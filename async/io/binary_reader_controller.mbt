@@ -64,7 +64,7 @@ pub fn BinaryReaderController::clear(self : BinaryReaderController) -> Unit {
 }
 
 ///|
-const SEGMENT_SIZE = 1024
+const SEGMENT_SIZE = 4096
 
 ///|
 fn BinaryReaderController::enlarge_to(
