@@ -40,20 +40,24 @@ pub fn Cookie::Cookie(
 }
 
 ///|
+// Cookie attributes ignore surrounding whitespace.
+#cfg(any(target="native", target="wasm"))
+const COOKIE_ATTR_START = re"^;[ \t\r\n]*"
+
+///|
 /// Parse the value of a `Set-Cookie` header.
 /// Following RFC 6265 section 5.2, a line without `=` in its name-value pair
 /// is ignored (`None`), and so is a malformed `Max-Age` attribute, instead of
 /// failing the whole response.
 #cfg(any(target="native", target="wasm"))
 fn Cookie::parse(line : StringView) -> Cookie? {
-  let (name_value, attrs) = match line.split_once(";") {
-    Some(pair) => pair
-    None => (line, "")
-  }
-  guard name_value.split_once("=") is Some((name, value)) else { return None }
-  let name = name.to_owned()
-  let value = value.to_owned()
-  if attrs is "" {
+  let end = line.find_code_unit(';').unwrap_or(line.length())
+  let pair = line[:end]
+  guard pair.find_code_unit('=') is Some(eq) else { return None }
+  let name = pair[:eq].to_owned()
+  let value = pair[eq + 1:].to_owned()
+  // A single trailing semicolon leaves the attribute list empty.
+  if line.length() - end <= 1 {
     return Some(Cookie(name, value))
   }
 
@@ -64,25 +68,33 @@ fn Cookie::parse(line : StringView) -> Cookie? {
   let mut secure = false
   let mut http_only = false
   let extensions = []
-  for attr in attrs.split(";") {
-    let attr = attr.trim()
-    if attr.split_once("=") is Some((name, value)) {
-      match name.to_lower() {
-        "path" => path = Some(value.to_owned())
-        "expires" => expires_raw = Some(value.to_owned())
-        "max-age" =>
-          if parse_max_age(value) is Some(value) {
-            max_age = Some(value)
-          }
-        "domain" => domain = Some(value.to_owned())
-        _ => extensions.push(attr.to_owned())
+  let scanner = @lexbuf.StringScanner(line, cursor=end)
+  fn scan_value() -> StringView {
+    lexscan scanner {
+      re"^[^;]*" as value => value.trim_end()
+    }
+  }
+  for ;; {
+    lexscan scanner {
+      re"^$" => break
+      COOKIE_ATTR_START + re"(?i:path)=" => path = Some(scan_value().to_owned())
+      COOKIE_ATTR_START + re"(?i:expires)=" =>
+        expires_raw = Some(scan_value().to_owned())
+      COOKIE_ATTR_START + re"(?i:max-age)=" =>
+        if parse_max_age(scan_value()) is Some(value) {
+          max_age = Some(value)
+        }
+      COOKIE_ATTR_START + re"(?i:domain)=" =>
+        domain = Some(scan_value().to_owned())
+      COOKIE_ATTR_START => {
+        let attr = scan_value()
+        lexmatch attr {
+          re"^(?i:secure)$" => secure = true
+          re"^(?i:httponly)$" => http_only = true
+          _ => extensions.push(attr.to_owned())
+        }
       }
-    } else {
-      match attr.to_lower() {
-        "secure" => secure = true
-        "httponly" => http_only = true
-        _ => extensions.push(attr.to_owned())
-      }
+      _ => return None
     }
   }
   Some({
