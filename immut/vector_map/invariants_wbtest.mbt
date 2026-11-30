@@ -52,12 +52,12 @@ fn[K : Eq + Hash + Show, V] check_invariants(map : VectorMap[K, V]) -> String? {
   // this is the direction that catches an index left stale by a rebuild.
   let mut failure = None
   map.spine.eachi((slot, entry) => {
-    if entry is Some((key, _)) {
-      if map.index.get(key) != Some(slot) && failure is None {
-        failure = Some(
-          "slot \{slot} holds \{key}, which the index sends elsewhere",
-        )
-      }
+    if entry is Some((key, _)) &&
+      map.index.get(key) != Some(slot) &&
+      failure is None {
+      failure = Some(
+        "slot \{slot} holds \{key}, which the index sends elsewhere",
+      )
     }
   })
   guard failure is None else { return failure }

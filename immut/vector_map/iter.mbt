@@ -139,11 +139,9 @@ pub fn[K, V] VectorMap::filter(
   let remap = FixedArray::make(self.spine.length(), -1)
   let kept : Array[(K, V)?] = []
   self.spine.eachi((slot, entry) => {
-    if entry is Some((k, v)) {
-      if pred(k, v) {
-        remap[slot] = kept.length()
-        kept.push(entry)
-      }
+    if entry is Some((k, v)) && pred(k, v) {
+      remap[slot] = kept.length()
+      kept.push(entry)
     }
   })
   if kept.length() == self.size {
