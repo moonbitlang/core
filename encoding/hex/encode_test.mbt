@@ -21,6 +21,14 @@ test "encode" {
 }
 
 ///|
+test "encode takes only the bytes in the view" {
+  let bytes = b"\xff\x01\x02\xfe"
+  inspect(@hex.encode(bytes[1:1]), content="")
+  inspect(@hex.encode(bytes[1:3]), content="0102")
+  inspect(@hex.encode(bytes[2:]), content="02fe")
+}
+
+///|
 test "encode all byte values" {
   let bytes = Bytes::makei(256, i => i.to_byte())
   let encoded = @hex.encode(bytes)

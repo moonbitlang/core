@@ -19,9 +19,35 @@ const HEX_DIGITS : Bytes = b"0123456789abcdef"
 /// Encodes bytes as a lowercase hexadecimal string.
 ///
 /// The returned string has length `2 * bytes.length()`.
-#cfg(not(any(target="native", target="wasm")))
+#cfg(not(any(target="js", target="native", target="wasm")))
 pub fn encode(bytes : BytesView) -> String {
   encode_scalar(bytes)
+}
+
+///|
+#cfg(target="js")
+extern "js" fn has_to_hex(bytes : Bytes) -> Bool =
+  #|(bytes) => typeof bytes.toHex === "function"
+
+///|
+#cfg(target="js")
+extern "js" fn to_hex(bytes : Bytes, start : Int32, length : Int32) -> String =
+  #|(bytes, start, length) => (length === bytes.length
+  #|  ? bytes
+  #|  : bytes.subarray(start, start + length)).toHex()
+
+///|
+/// Encodes bytes as a lowercase hexadecimal string.
+///
+/// The returned string has length `2 * bytes.length()`.
+#cfg(target="js")
+pub fn encode(bytes : BytesView) -> String {
+  let data = bytes.data()
+  if has_to_hex(data) {
+    to_hex(data, bytes.start_offset(), bytes.length())
+  } else {
+    encode_scalar(bytes)
+  }
 }
 
 ///|
@@ -34,8 +60,7 @@ pub fn encode(bytes : BytesView) -> String {
 }
 
 ///|
-/// Retained on every backend: the linear-memory backends reach it only from
-/// the differential tests, but it is the implementation everywhere else.
+/// Portable fallback, also used as the reference in differential tests.
 fn encode_scalar(bytes : BytesView) -> String {
   // Each input byte produces two UTF-16 code units.
   let builder = StringBuilder(capacity=2 * bytes.length())
