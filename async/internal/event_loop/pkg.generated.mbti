@@ -93,7 +93,7 @@ pub async fn spawn_unix(@os_string.OsString, UInt64, env~ : UInt64, stdin~ : @ty
 
 pub async fn spawn_windows(@os_string.OsString, env~ : UInt64, stdin~ : @types.Fd, stdout~ : @types.Fd, stderr~ : @types.Fd, cwd~ : @os_string.OsString?, no_console_window~ : Bool, is_orphan~ : Bool, context~ : String) -> Process
 
-pub async fn statx(StringView, parent~ : @types.Fd, follow_symlink~ : Bool, UInt32, FixedArray[Byte], Int32, context~ : String) -> Unit
+pub async fn statx(StringView, parent~ : @types.Fd, follow_symlink~ : Bool, UInt32, FixedArray[Int64], Int32, context~ : String) -> Unit
 
 pub let stderr : Result[IoHandle, Error]
 

@@ -201,7 +201,7 @@ extern "C" fn Job::fstatx(
 extern "C" fn Job::statx(
   path : @os_string.OsString,
   request : UInt32,
-  buf : FixedArray[Byte],
+  buf : FixedArray[Int64],
   buf_len : Int32,
   parent~ : @fd_util.Fd,
   follow_symlink~ : Bool,

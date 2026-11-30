@@ -208,7 +208,7 @@ pub async fn statx(
   parent~ : @fd_util.Fd,
   follow_symlink~ : Bool,
   request : UInt32,
-  buf : FixedArray[Byte],
+  buf : FixedArray[Int64],
   buf_len : Int32,
   context~ : String,
 ) -> Unit {
@@ -239,10 +239,19 @@ async fn statx_single(
   request : UInt32,
   length : Int32,
   context~ : String,
-) -> ArrayView[Byte] {
-  let buf = FixedArray::make(8 + (length << 3), b'\x00')
-  statx(path, parent~, follow_symlink~, request, buf, buf.length(), context~)
-  guard! buf is [u32le(_), u32le(mask), .. payload]
+) -> ArrayView[Int64] {
+  let buf = FixedArray::make(1 + length, 0L)
+  statx(
+    path,
+    parent~,
+    follow_symlink~,
+    request,
+    buf,
+    buf.length() * 8,
+    context~,
+  )
+  guard! buf is [header, .. payload]
+  let mask = (header >> 32).to_uint()
   guard (mask & request) != 0 else {
     raise @os_error.from_errno(@errno_util.not_supported, context~)
   }
@@ -278,7 +287,7 @@ pub async fn file_kind_by_path(
       1,
       context~,
     )
-    is [u64le(kind)]
+    is [kind]
   @fd_util.FileKind::from_int(kind.to_int())
 }
 
@@ -300,7 +309,7 @@ pub async fn file_size_of_path(path : StringView, context~ : String) -> Int64 {
       1,
       context~,
     )
-    is [i64le(size)]
+    is [size]
   size
 }
 
@@ -343,7 +352,7 @@ pub async fn mtime_by_path(
       2,
       context~,
     )
-    is [i64le(sec), i64le(nsec)]
+    is [sec, nsec]
   (sec, nsec.to_int())
 }
 
@@ -362,7 +371,7 @@ pub async fn atime_by_path(
       2,
       context~,
     )
-    is [i64le(sec), i64le(nsec)]
+    is [sec, nsec]
   (sec, nsec.to_int())
 }
 
@@ -381,7 +390,7 @@ pub async fn ctime_by_path(
       2,
       context~,
     )
-    is [i64le(sec), i64le(nsec)]
+    is [sec, nsec]
   (sec, nsec.to_int())
 }
 

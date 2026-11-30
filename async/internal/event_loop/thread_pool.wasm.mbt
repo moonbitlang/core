@@ -408,13 +408,18 @@ fn JobHandle::statx(
 fn Job::statx(
   path : @os_string.OsString,
   request : UInt32,
-  buf : FixedArray[Byte],
+  buf : FixedArray[Int64],
   buf_len : Int32,
   parent~ : @fd_util.Fd,
   follow_symlink~ : Bool,
 ) -> Job {
   Job(JobHandle::statx(path, request, buf_len, parent~, follow_symlink~), copy_output=job => {
-    job.get_stat_result(buf, buf_len)
+    let bytes = FixedArray::make(buf_len, b'\x00')
+    job.get_stat_result(bytes, buf_len)
+    let result = bytes.unsafe_reinterpret_as_bytes()
+    for i in 0..<buf.length().min(buf_len / 8) {
+      buf[i] = result.unsafe_read_uint64_le(i * 8).reinterpret_as_int64()
+    }
   })
 }
 
