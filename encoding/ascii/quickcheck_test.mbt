@@ -91,7 +91,12 @@ test "quickcheck: decode agrees with the byte model on valid payloads" {
 }
 
 ///|
-#warnings("-alert_visibility")
+/// `Debug` text of a `Malformed` error whose payload is `suffix`.
+fn malformed_debug(suffix : BytesView) -> String {
+  @debug.render(Repr::ctor("Malformed", [(None, Repr(suffix))]))
+}
+
+///|
 test "quickcheck: Malformed points at the first invalid byte" {
   @quickcheck.check(count=300, (input : (Array[Int32], Int32, Int32)) => {
     let (seeds, plant_seed, pad_seed) = input
@@ -110,8 +115,9 @@ test "quickcheck: Malformed points at the first invalid byte" {
       }
     }
     try @ascii.decode(view) catch {
-      Malformed(rest) =>
-        rest.to_owned() == Bytes::from_array(payload)[first:].to_owned() &&
+      err =>
+        @debug.to_string(err) ==
+        malformed_debug(Bytes::from_array(payload)[first:]) &&
         @ascii.decode_lossy(view) == model_decode_lossy(payload)
     } noraise {
       _ => false
@@ -122,7 +128,6 @@ test "quickcheck: Malformed points at the first invalid byte" {
 ///|
 /// Exhaustively plants an invalid byte at every position for lengths around
 /// the 16-byte SIMD blocks and the 64-byte crossover.
-#warnings("-alert_visibility")
 test "decode malformed position sweep" {
   let lengths = [1, 15, 16, 17, 31, 32, 63, 64, 65, 80, 96]
   for len in lengths {
@@ -133,8 +138,9 @@ test "decode malformed position sweep" {
       let payload = Array::make(len, b'A')
       payload[pos] = b'\x80'
       let view = poisoned_view(payload, 3)
+      let suffix = Bytes::from_array(payload)[pos:]
       try @ascii.decode(view) catch {
-        Malformed(rest) => assert_eq(rest.length(), len - pos)
+        err => @debug.debug_inspect(err, content=malformed_debug(suffix))
       } noraise {
         _ => fail("expected Malformed at \{pos} for length \{len}")
       }

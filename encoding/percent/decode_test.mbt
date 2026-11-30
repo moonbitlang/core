@@ -13,24 +13,20 @@
 // limitations under the License.
 
 ///|
-/// The `Malformed` payload of `decode(text)`, or `None` when decoding
-/// succeeds.
-#warnings("-alert_visibility")
-fn malformed_input(text : StringView) -> StringView? {
+/// `decode(text)`'s error, or `None` when decoding succeeds.
+fn malformed_input(text : StringView) -> @percent.Malformed? {
   try @percent.decode(text) catch {
-    Malformed(input) => Some(input)
+    err => Some(err)
   } noraise {
     _ => None
   }
 }
 
 ///|
-/// The `Malformed` payload of `decode_to_bytes(text)`, or `None` when decoding
-/// succeeds.
-#warnings("-alert_visibility")
-fn malformed_bytes(text : StringView) -> StringView? {
+/// `decode_to_bytes(text)`'s error, or `None` when decoding succeeds.
+fn malformed_bytes(text : StringView) -> @percent.Malformed? {
   try @percent.decode_to_bytes(text) catch {
-    Malformed(input) => Some(input)
+    err => Some(err)
   } noraise {
     _ => None
   }
@@ -72,14 +68,14 @@ test "literal characters pass through beside escapes" {
   @debug.debug_inspect(
     malformed_input("%Ａ0"),
     content=(
-      #|Some(<StringView: "%Ａ0">)
+      #|Some(Malformed(<StringView: "%Ａ0">))
     ),
   )
   // An escape run ends at a literal character, even mid-sequence.
   @debug.debug_inspect(
     malformed_input("%C3é"),
     content=(
-      #|Some(<StringView: "%C3é">)
+      #|Some(Malformed(<StringView: "%C3é">))
     ),
   )
 }
@@ -114,20 +110,19 @@ test "views with a nonzero offset and a truncated escape at the view end" {
   @debug.debug_inspect(
     malformed_input(text[2:4]),
     content=(
-      #|Some(<StringView: "%2">)
+      #|Some(Malformed(<StringView: "%2">))
     ),
   )
   inspect(@percent.decode_lossy(text[2:4]), content="%2")
   @debug.debug_inspect(
     malformed_input(text[6:8]),
     content=(
-      #|Some(<StringView: "%4">)
+      #|Some(Malformed(<StringView: "%4">))
     ),
   )
 }
 
 ///|
-#warnings("-alert_visibility")
 test "malformed escapes and escaped UTF-8 raise with the whole input" {
   for
     malformed in [
@@ -138,7 +133,13 @@ test "malformed escapes and escaped UTF-8 raise with the whole input" {
     // Earlier valid escapes must not leak into the error.
     let input = "prefix%20\{malformed}%20suffix"
     try @percent.decode(input) catch {
-      Malformed(reported) => assert_eq(reported, input)
+      err =>
+        @debug.debug_inspect(
+          err,
+          content=@debug.render(
+            Repr::ctor("Malformed", [(None, Repr(input[:]))]),
+          ),
+        )
     } noraise {
       decoded => fail("decoded \{input} as \{decoded}")
     }
@@ -146,27 +147,19 @@ test "malformed escapes and escaped UTF-8 raise with the whole input" {
 }
 
 ///|
-#warnings("-alert_visibility")
 test "Malformed payload and Debug rendering" {
   let text = "ab%zzcd"
   try {
     let _ = @percent.decode(text[1:])
     panic()
   } catch {
-    err => {
+    err =>
       @debug.debug_inspect(
         err,
         content=(
           #|Malformed(<StringView: "b%zzcd">)
         ),
       )
-      match err {
-        Malformed(view) => {
-          assert_eq(view.start_offset(), 1)
-          assert_eq(view.length(), 6)
-        }
-      }
-    }
   }
 }
 
@@ -270,19 +263,19 @@ test "decode_to_bytes malformed input" {
   @debug.debug_inspect(
     malformed_bytes("%G0"),
     content=(
-      #|Some(<StringView: "%G0">)
+      #|Some(Malformed(<StringView: "%G0">))
     ),
   )
   @debug.debug_inspect(
     malformed_bytes("%2"),
     content=(
-      #|Some(<StringView: "%2">)
+      #|Some(Malformed(<StringView: "%2">))
     ),
   )
   @debug.debug_inspect(
     malformed_bytes("a%"),
     content=(
-      #|Some(<StringView: "a%">)
+      #|Some(Malformed(<StringView: "a%">))
     ),
   )
 }

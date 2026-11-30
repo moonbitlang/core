@@ -37,19 +37,16 @@ test "decoding UTF8 encoded data to String" {
 }
 
 ///|
-#warnings("-alert_visibility")
 test "decoding UTF8 invalid data to String" {
   let table_3_8 = b"\xc0\xaf\xe0\x80\xbf\xf0\x81\x82\x41"
   try {
     let _ = @utf8.decode(table_3_8)
     panic()
   } catch {
-    Malformed(e) =>
-      inspect(
-        e,
-        content=(
-          #|b"\xc0\xaf\xe0\x80\xbf\xf0\x81\x82A"
-        ),
+    err =>
+      @debug.debug_inspect(
+        err,
+        content="Malformed(<BytesView: [0xc0, 0xaf, 0xe0, 0x80, 0xbf, 0xf0, 0x81, 0x82, 0x41]>)",
       )
   }
 }
@@ -119,30 +116,25 @@ test "decode sliced views" {
 }
 
 ///|
-#warnings("-alert_visibility")
 test "decode malformed sliced views" {
   try {
     let _ = @utf8.decode(b".A\x80\xFFB."[1:5])
     panic()
   } catch {
-    Malformed(e) =>
-      inspect(
-        e,
-        content=(
-          #|b"\x80\xffB"
-        ),
+    err =>
+      @debug.debug_inspect(
+        err,
+        content="Malformed(<BytesView: [0x80, 0xff, 0x42]>)",
       )
   }
   try {
     let _ = @utf8.decode(b"xy\xF4\x90\x80\x80z"[2:7])
     panic()
   } catch {
-    Malformed(e) =>
-      inspect(
-        e,
-        content=(
-          #|b"\xf4\x90\x80\x80z"
-        ),
+    err =>
+      @debug.debug_inspect(
+        err,
+        content="Malformed(<BytesView: [0xf4, 0x90, 0x80, 0x80, 0x7a]>)",
       )
   }
 }
