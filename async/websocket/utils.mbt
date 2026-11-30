@@ -21,7 +21,7 @@ fn mask_payload(
   len~ : Int32,
   mask_offset~ : Int32 = 0,
 ) -> Unit {
-  for i = 0; i < len; i = i + 1 {
+  for i in 0..<len {
     data[offset + i] = data[offset + i] ^ mask[(mask_offset + i) % 4]
   }
 }
