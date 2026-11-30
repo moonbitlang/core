@@ -53,8 +53,7 @@ fn buffer_growth_capacity(
   }
   // Never grow to fewer than 8 bytes: an empty or tiny buffer skips the 1, 2,
   // 4 steps, where copying costs more than the space it saves.
-  let start = current.max(8)
-  let enough_space = for space = start {
+  for space = current.max(8) {
     if space >= required {
       break space
     }
@@ -64,7 +63,6 @@ fn buffer_growth_capacity(
     }
     continue next
   }
-  enough_space
 }
 
 ///|
@@ -803,7 +801,7 @@ pub fn Buffer::write_bytesview(self : Buffer, value : BytesView) -> Unit {
     self.len,
     value.data(),
     value.start_offset(),
-    value.length(),
+    val_len,
   )
   self.len += val_len
 }
@@ -818,7 +816,7 @@ pub fn Buffer::write_char_utf8(buf : Self, value : Char) -> Unit {
         buf.grow(buf.len + 1)
       }
       // SAFETY: the guard above reserves 1 byte at `len`.
-      buf.data.unsafe_set(buf.len, ((code & 0x7F) | 0x00).to_byte())
+      buf.data.unsafe_set(buf.len, (code & 0x7F).to_byte())
       buf.len += 1
     }
     _..<0x0800 => {
