@@ -11,6 +11,7 @@ pub fn decode(StringView) -> Bytes raise Malformed
 pub fn encode(BytesView) -> String
 
 // Errors
+#visibility(change_to="abstract")
 #derive(@debug.Debug)
 pub suberror Malformed {
   Malformed(StringView)

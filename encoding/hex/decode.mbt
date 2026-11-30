@@ -15,8 +15,9 @@
 ///|
 /// Error type for malformed hexadecimal input.
 ///
-/// `Malformed(input)` reports that `input` has odd length or contains a
-/// character that is not a hexadecimal digit.
+/// Raised when the input has odd length or contains a character that is not
+/// a hexadecimal digit.
+#visibility(change_to="abstract")
 #derive(@debug.Debug)
 pub suberror Malformed {
   Malformed(StringView)
