@@ -172,10 +172,8 @@ pub fn extname(path : String) -> StringView {
 /// }
 /// ```
 pub fn is_absolute(path : String) -> Bool {
-  match WinPath::parse(path).prefix {
-    Root | VerbatimRoot | DeviceRoot | UNC(_) | VolumeLetterRoot(_) => true
-    _ => false
-  }
+  WinPath::parse(path).prefix
+  is (Root | VerbatimRoot | DeviceRoot | UNC(_) | VolumeLetterRoot(_))
 }
 
 ///|
@@ -217,7 +215,7 @@ pub fn join(lhs : String, rhs : String) -> String {
   guard !lhs.is_empty() || !rhs.is_empty() else { "." }
   guard !lhs.is_empty() else { normalize(rhs) }
   guard !rhs.is_empty() else { normalize(lhs) }
-  let joined = lhs + "\\" + rhs
+  let joined = "\{lhs}\\\{rhs}"
   // Only preserve a UNC prefix when lhs starts with exactly two separators
   // followed by a server name (also preserving verbatim and device prefixes).
   // Joining a local root to a name must not turn it into a network share.
@@ -278,11 +276,8 @@ fn needs_normalize_drive_guard(
 
 ///|
 fn is_regular_win_root(path : WinPath) -> Bool {
-  guard path.components.is_empty() else { false }
-  match path.prefix {
-    Root | VolumeLetterRoot(_) | UNC(_) => true
-    _ => false
-  }
+  path.components.is_empty() &&
+  path.prefix is (Root | VolumeLetterRoot(_) | UNC(_))
 }
 
 ///|
