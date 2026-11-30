@@ -471,11 +471,9 @@ pub fn[A] Deque::append(self : Deque[A], other : Deque[A]) -> Unit {
 #owned(value)
 pub fn[A] Deque::insert(self : Deque[A], index : Int32, value : A) -> Unit {
   guard index >= 0 && index <= self.length() else {
-    abort(
-      "index out of bounds: the len is from 0 to \{self.length()} but the index is \{index}",
-    )
+    index_out_of_bounds(self.length(), index)
   }
-  if self.buf.length() - self.len == 0 {
+  if self.len == self.buf.length() {
     self.realloc()
   }
   let cap = self.buf.length()
@@ -844,11 +842,7 @@ pub fn[A] Deque::at(self : Deque[A], index : Int32) -> A {
   if index < 0 || index >= self.len {
     index_out_of_bounds(self.len, index)
   }
-  if self.head + index < self.buf.length() {
-    self.buf[self.head + index]
-  } else {
-    self.buf[self.head + index - self.buf.length()]
-  }
+  self.buf[wrap_index(self.head + index, self.buf.length())]
 }
 
 ///|
@@ -870,11 +864,7 @@ pub fn[A] Deque::set(self : Deque[A], index : Int32, value : A) -> Unit {
   if index < 0 || index >= self.len {
     index_out_of_bounds(self.len, index)
   }
-  if self.head + index < self.buf.length() {
-    self.buf[self.head + index] = value
-  } else {
-    self.buf[self.head + index - self.buf.length()] = value
-  }
+  self.buf[wrap_index(self.head + index, self.buf.length())] = value
 }
 
 ///|
