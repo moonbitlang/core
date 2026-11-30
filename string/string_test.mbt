@@ -261,7 +261,7 @@ test "to_array" {
 ///|
 test "chars" {
   let mut str = ""
-  "A😊𠮷BA😊𠮷B".iter().each(c => str += c.to_int().to_string() + "\n")
+  "A😊𠮷BA😊𠮷B".iter().each(c => str += "\{c.to_int()}\n")
   inspect(
     str,
     content=(
@@ -289,9 +289,7 @@ test "chars" {
 ///|
 test "rev_iter" {
   let mut str = ""
-  "A😊𠮷BA😊𠮷B"
-  .rev_iter()
-  .each(c => str += c.to_int().to_string() + "\n")
+  "A😊𠮷BA😊𠮷B".rev_iter().each(c => str += "\{c.to_int()}\n")
   inspect(
     str,
     content=(

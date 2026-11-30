@@ -74,7 +74,7 @@ test "unicode scalars are never split" {
     guard re.execute(input) is Some(m) else { fail("expected a match") }
     assert_true(m.named_group("prefix") is Some(""))
     assert_true(m.named_group("last") is Some(last) && last == input)
-    let padded = "!" + input + "?"
+    let padded = "!\{input}?"
     let view = padded[1:1 + input.length()]
     let re = @string.Regex::unsafe_from_string("^.$")
     assert_true(re.execute(view) is Some(m) && m.content() == input)
