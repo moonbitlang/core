@@ -129,7 +129,7 @@ pub fn[K : Hash + Eq, V] HashMap::from_iter(
   iter : Iter[(K, V)],
 ) -> HashMap[K, V] {
   let m = new_hashmap(default_init_capacity)
-  while iter.next() is Some((k, v)) {
+  for (k, v) in iter {
     m[k] = v
   }
   m
@@ -163,8 +163,8 @@ pub fn[K : Hash + Eq, V] HashMap::from_iter(
 pub fn[K, V] HashMap::to_array(self : HashMap[K, V]) -> Array[(K, V)] {
   // Treat size as a capacity hint; only expose elements actually written.
   let res = Array(capacity=self.size)
-  for i in 0..<self.capacity {
-    if self.entries[i] is Some({ key, value, .. }) {
+  for entry in self.entries {
+    if entry is Some({ key, value, .. }) {
       res.push((key, value))
     }
   }
@@ -281,13 +281,12 @@ pub fn[K, V] HashMap::eachi(
   self : HashMap[K, V],
   f : (Int32, K, V) -> Unit raise?,
 ) -> Unit raise? {
-  for i = 0, idx = 0; i < self.capacity; {
-    match self.entries[i] {
-      Some({ key, value, .. }) => {
-        f(idx, key, value)
-        continue i + 1, idx + 1
-      }
-      None => continue i + 1, idx
+  for i in 0..<self.capacity; idx = 0 {
+    if self.entries[i] is Some({ key, value, .. }) {
+      f(idx, key, value)
+      continue idx + 1
+    } else {
+      continue idx
     }
   }
 }
