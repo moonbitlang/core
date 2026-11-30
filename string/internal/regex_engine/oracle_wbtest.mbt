@@ -23,10 +23,7 @@ fn pike(re : Regex, input : StringView, start : Int32) -> Array[Int32]? {
   let mut candidate : Array[Int32]? = None
   for pos in start..<=input.length() {
     let seen = Array::make(re.nodes.length(), false)
-    let stack : Array[(Int32, Array[Int32])] = []
-    for i in (seeds.length() - 1)>=..0 {
-      stack.push(seeds[i])
-    }
+    let stack = seeds.rev()
     let ready : Array[(RecharSet, Int32, Array[Int32])] = []
     let column = if pos == input.length() {
       re.nsym
@@ -71,12 +68,9 @@ fn pike(re : Regex, input : StringView, start : Int32) -> Array[Int32]? {
     if pos == input.length() {
       return candidate
     }
-    seeds = []
-    for (chars, next, caps) in ready {
-      if chars.contains(column) {
-        seeds.push((next, caps))
-      }
-    }
+    seeds = [
+      for (chars, next, caps) in ready if chars.contains(column) => (next, caps)
+    ]
     if seeds.is_empty() {
       return candidate
     }
