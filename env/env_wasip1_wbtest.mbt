@@ -13,6 +13,18 @@
 // limitations under the License.
 
 ///|
+test "Moonrun environment lookup follows the host's case rules" {
+  let key = "__MoonBit_Core_Case_" + now().to_string()
+  let upper = key.to_upper()
+  let value = "\u{FEFF}雪🌙"
+  set_env_var(key, value)
+  defer unset_env_var(key)
+  guard get_env_var(key) == Some(value) else { fail("exact lookup failed") }
+  let expected = if moonrun_platform() == 2 { Some(value) } else { None }
+  inspect(get_env_var(upper) == expected, content="true")
+}
+
+///|
 test "WASIp1 environment entries preserve Windows drive names" {
   guard split_wasi_env_entry("=D:=D:\\work=a") is Some((name, value)) else {
     fail("missing drive environment entry")

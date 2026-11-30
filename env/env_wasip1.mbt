@@ -58,16 +58,6 @@ fn split_wasi_env_entry(entry : String) -> (StringView, StringView)? {
 }
 
 ///|
-fn get_env_var_internal(key : String) -> String? {
-  for entry in get_wasi_env_entries() {
-    if split_wasi_env_entry(entry) is Some((name, value)) && name == key {
-      return Some(value.to_owned())
-    }
-  }
-  None
-}
-
-///|
 fn get_env_vars_internal() -> Map[String, String] {
   let result = Map([])
   for entry in get_wasi_env_entries() {
