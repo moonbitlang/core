@@ -24,22 +24,11 @@ test "String iter2 with surrogate pairs" {
   let s = "Hello🙂World"
 
   // Convert iter2 to array for inspection
-  let result = []
-  let mut i = 0
-  s
-  .iter2()
-  .each((idx, c) => {
-    if i < 3 {
-      result.push((idx, c))
-    }
-    i += 1
-  })
+  let result = s.iter2().iter().take(3).collect()
   debug_inspect(result, content="[(0, 'H'), (1, 'e'), (2, 'l')]")
 
   // Count characters using iter2
-  let mut count = 0
-  s.iter2().each((_, _) => count += 1)
-  inspect(count, content="11") // 5 chars + emoji + 5 chars
+  inspect(s.iter2().iter().count(), content="11") // 5 chars + emoji + 5 chars
 }
 
 ///|

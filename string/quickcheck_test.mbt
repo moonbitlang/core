@@ -182,8 +182,8 @@ test "quickcheck: case conversion across SIMD block boundaries" {
     (arg : (UInt32, String)) => {
       let (n, s) = arg
       let pad = "x".repeat((n % 70).reinterpret_as_int())
-      let source = pad + "A" + s
-      source.to_lower() == pad + "a" + qc_lower_ref(s) &&
+      let source = "\{pad}A\{s}"
+      source.to_lower() == "\{pad}a\{qc_lower_ref(s)}" &&
       source.to_lower().length() == source.length()
     },
     count=300,
