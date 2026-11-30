@@ -180,7 +180,7 @@ fn state_size() -> Int32 {
 fn State::flag(self : State, index : Int32) -> UInt64 {
   let width = if @event_loop.platform is MacOS { 8 } else { 4 }
   let mut value = 0UL
-  for i = width - 1; i >= 0; i = i - 1 {
+  for i in width>..0 {
     value = (value << 8) | self.0[index * width + i].to_uint64()
   }
   value
