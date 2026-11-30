@@ -108,9 +108,7 @@ pub impl TextReader for Utf8Reader with fn read(self) {
     UnexpectedEof => {
       // The decode operation here should fail
       let data = controller.buffered()
-      let text = @utf8.decode(data) catch {
-        _ => raise MalformedText
-      }
+      let text = @utf8.decode(data) catch { _ => raise MalformedText }
       inner.drop_exactly(data.length())
       return Some(text)
     }
@@ -161,9 +159,7 @@ pub impl TextReader for Utf8Reader with fn read_until(
   match inner.read_until(pattern_bytes, include_delimiter~) {
     None => None
     Some(result) => {
-      let text = @utf8.decode(result) catch {
-        _ => raise MalformedText
-      }
+      let text = @utf8.decode(result) catch { _ => raise MalformedText }
       Some(text)
     }
   }
