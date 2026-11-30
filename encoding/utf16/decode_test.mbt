@@ -82,6 +82,7 @@ test "decoding UTF16 invalid data with replacement" {
 }
 
 ///|
+#warnings("-alert_visibility")
 test "decoding UTF16 invalid data to String" {
   let unpaired = b"\x61\x00\x00"
   try {

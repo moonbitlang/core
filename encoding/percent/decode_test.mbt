@@ -15,6 +15,7 @@
 ///|
 /// The `Malformed` payload of `decode(text)`, or `None` when decoding
 /// succeeds.
+#warnings("-alert_visibility")
 fn malformed_input(text : StringView) -> StringView? {
   try @percent.decode(text) catch {
     Malformed(input) => Some(input)
@@ -26,6 +27,7 @@ fn malformed_input(text : StringView) -> StringView? {
 ///|
 /// The `Malformed` payload of `decode_to_bytes(text)`, or `None` when decoding
 /// succeeds.
+#warnings("-alert_visibility")
 fn malformed_bytes(text : StringView) -> StringView? {
   try @percent.decode_to_bytes(text) catch {
     Malformed(input) => Some(input)
@@ -125,6 +127,7 @@ test "views with a nonzero offset and a truncated escape at the view end" {
 }
 
 ///|
+#warnings("-alert_visibility")
 test "malformed escapes and escaped UTF-8 raise with the whole input" {
   for
     malformed in [
@@ -143,6 +146,7 @@ test "malformed escapes and escaped UTF-8 raise with the whole input" {
 }
 
 ///|
+#warnings("-alert_visibility")
 test "Malformed payload and Debug rendering" {
   let text = "ab%zzcd"
   try {

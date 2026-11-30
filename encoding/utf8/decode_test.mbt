@@ -37,6 +37,7 @@ test "decoding UTF8 encoded data to String" {
 }
 
 ///|
+#warnings("-alert_visibility")
 test "decoding UTF8 invalid data to String" {
   let table_3_8 = b"\xc0\xaf\xe0\x80\xbf\xf0\x81\x82\x41"
   try {
@@ -118,6 +119,7 @@ test "decode sliced views" {
 }
 
 ///|
+#warnings("-alert_visibility")
 test "decode malformed sliced views" {
   try {
     let _ = @utf8.decode(b".A\x80\xFFB."[1:5])

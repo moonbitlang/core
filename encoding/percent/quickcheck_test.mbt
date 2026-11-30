@@ -132,6 +132,7 @@ test "quickcheck: encode matches the reference and round-trips through decode" {
 }
 
 ///|
+#warnings("-alert_visibility")
 test "quickcheck: decode_lossy agrees with decode whenever decode succeeds" {
   @quickcheck.check(
     (input : Spiky) => {
