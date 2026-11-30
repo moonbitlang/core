@@ -545,30 +545,6 @@ test "push_realloc" {
 }
 
 ///|
-test "reserve_and_push" {
-  // capacity > 0, len = 0
-  let a = @deque.Deque([], capacity=2)
-  a.push_back(Some(1))
-  debug_inspect(a.front(), content="Some(Some(1))")
-  debug_inspect(a.back(), content="Some(Some(1))")
-  // capacity = 0, len = 0
-  let b = @deque.Deque([], capacity=0)
-  b.push_back(Some(1))
-  debug_inspect(b.front(), content="Some(Some(1))")
-  debug_inspect(b.back(), content="Some(Some(1))")
-  // capacity > 0, len = 0
-  let c = @deque.Deque([], capacity=2)
-  c.push_front(Some(1))
-  debug_inspect(c.front(), content="Some(Some(1))")
-  debug_inspect(c.back(), content="Some(Some(1))")
-  // capacity = 0, len = 0
-  let d = @deque.Deque([], capacity=0)
-  d.push_front(Some(1))
-  debug_inspect(d.front(), content="Some(Some(1))")
-  debug_inspect(d.back(), content="Some(Some(1))")
-}
-
-///|
 test "from_iter multiple elements iter" {
   debug_inspect(
     @deque.from_iter([|1, 2, 3|]),

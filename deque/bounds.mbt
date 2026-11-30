@@ -16,8 +16,9 @@
 /// Aborts with the standard "index out of bounds" diagnostic.
 ///
 /// Marked `#inline(never)` so the cold message-formatting path stays out of the
-/// checked accessor bodies (`Deque::at` / `Deque::set`), keeping them small
-/// enough for the C/LLVM backend to inline while preserving the exact message.
+/// checked bodies (`Deque::at`, `Deque::set` and `Deque::insert`), keeping them
+/// small enough for the C/LLVM backend to inline while preserving the exact
+/// message.
 #inline(never)
 fn[T] index_out_of_bounds(len : Int32, index : Int32) -> T {
   abort(
