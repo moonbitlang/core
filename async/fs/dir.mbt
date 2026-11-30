@@ -40,13 +40,13 @@ pub async fn mkdir(
       guard kind is Directory else { raise err }
     }
     @os_error.OsError(NotFound, ..) as err if recursive => {
-      let last_path_sep_index = match path.rev_find("/") {
-        Some(index) => index
+      let parent = match path.rev_before("/") {
+        Some(parent) => parent
         None if @event_loop.platform is Windows &&
-          path.rev_find("\\") is Some(index) => index
+          path.rev_before("\\") is Some(parent) => parent
         None => raise err
       }
-      let parent = path[:last_path_sep_index].trim_end(chars="/")
+      let parent = parent.trim_end(chars="/")
       let parent = if @event_loop.platform is Windows {
         parent.trim_end(chars="\\")
       } else {
