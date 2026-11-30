@@ -45,7 +45,7 @@ fn generate_accept_key(client_key : String) -> String raise {
 }
 
 ///|
-/// Raised by `verify_utf8` with the offset of the offending byte.
+/// Offset in the chunk of the invalid byte, or the end offset for incomplete text.
 #derive(@debug.Debug)
 priv suberror InvalidUtf8 {
   InvalidUtf8(Int32)
@@ -68,6 +68,7 @@ priv enum Utf8State {
 fn verify_utf8(
   data : BytesView,
   state~ : Utf8State,
+  at_message_end~ : Bool = false,
 ) -> Utf8State raise InvalidUtf8 {
   for i = 0, state = state; i < data.length(); {
     let next = match (state, data.unsafe_get(i)) {
@@ -88,6 +89,9 @@ fn verify_utf8(
     }
     continue i + 1, next
   } nobreak {
+    if at_message_end && !(state is Complete) {
+      raise InvalidUtf8(i)
+    }
     state
   }
 }

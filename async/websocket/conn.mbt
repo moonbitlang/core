@@ -75,9 +75,6 @@ pub struct Conn {
   // In this case, we use `mask_offset` to store current offset in the mask.
   priv mut mask_offset : Int32
 
-  // Incremental UTF-8 state for text messages.
-  priv mut utf8_state : Utf8State?
-
   // =================
   // state for writing
   // =================
@@ -143,6 +140,7 @@ priv enum MessageState {
 /// A message received from a WebSocket tunnel
 pub struct Message {
   kind : MessageKind
+  priv mut utf8_state : Utf8State
   text : @io.Utf8Reader
   priv mut state : MessageState
   priv conn : Conn
@@ -163,7 +161,6 @@ fn Conn::new(
     curr_message: None,
     read_mask: None,
     mask_offset: 0,
-    utf8_state: None,
     text: @io.Utf8Writer::new_uninitialized(),
     writer_ctrl: BinaryWriterController(),
     write_lock: Semaphore(1),
@@ -507,7 +504,6 @@ pub async fn Conn::recv(self : Conn) -> Message {
           self.read_opcode = Some(Text)
         }
         self.curr_frame_remaining = frame.payload_len
-        self.utf8_state = Some(Complete)
         break Text
       }
       Binary => {
@@ -515,13 +511,13 @@ pub async fn Conn::recv(self : Conn) -> Message {
           self.read_opcode = Some(Binary)
         }
         self.curr_frame_remaining = frame.payload_len
-        self.utf8_state = None
         break Binary
       }
     }
   }
   let message = {
     kind,
+    utf8_state: Complete,
     text: @io.Utf8Reader::new_uninitialized(),
     conn: self,
     state: Active,
@@ -566,10 +562,9 @@ impl @io.BinaryReaderImpl for Message with fn raw_read_impl(
     raise err
   }
   while conn.curr_frame_remaining == 0 {
-    // if we are not in the last frame of a message,
-    // the end of this frame is the end of the whole message
     if conn.read_opcode is None {
-      if conn.utf8_state is Some(state) && !(state is Complete) {
+      // An empty final continuation can end a message with a partial UTF-8 sequence.
+      if !(self.utf8_state is Complete) {
         conn.protocol_error(
           "Text message is not valid UTF8",
           code=InvalidFramePayload,
@@ -626,20 +621,25 @@ impl @io.BinaryReaderImpl for Message with fn raw_read_impl(
     mask_payload(buf, mask, offset~, len=n, mask_offset=conn.mask_offset)
     conn.mask_offset = (conn.mask_offset + n) % 4
   }
-  if conn.utf8_state is Some(state) {
-    let next = verify_utf8(
+  guard self.kind is Text else { return n }
+  try
+    verify_utf8(
       buf.unsafe_reinterpret_as_bytes()[offset:offset + n],
-      state~,
-    ) catch {
-      _ =>
-        conn.protocol_error(
-          "Text message is not valid UTF8",
-          code=InvalidFramePayload,
-        )
+      state=self.utf8_state,
+      at_message_end=conn.curr_frame_remaining == 0 && conn.read_opcode is None,
+    )
+  catch {
+    _ =>
+      conn.protocol_error(
+        "Text message is not valid UTF8",
+        code=InvalidFramePayload,
+      )
+  } noraise {
+    next => {
+      self.utf8_state = next
+      n
     }
-    conn.utf8_state = Some(next)
   }
-  n
 }
 
 ///|
