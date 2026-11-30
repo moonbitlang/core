@@ -44,10 +44,14 @@ async test "UTF8 validation" {
         }
       }
     }
-    async fn send_bad_message(msg : Bytes) {
+    async fn send_bad_message(msg : Bytes, empty_final_frame : Bool) {
       let client = @websocket.connect("ws://127.0.0.1:\{addr.port}")
       defer client.close()
-      client..start_message(Text)..write(msg).end_message()
+      client..start_message(Text).write(msg)
+      if empty_final_frame {
+        client.flush_partial_data()
+      }
+      client.end_message()
       let err = @test.expect_error_async <| () => { client.recv().read_all() }
       log.push(
         "client: \{@debug.to_string(msg.to_array())} => Err(\{@debug.to_string(err)})",
@@ -55,19 +59,25 @@ async test "UTF8 validation" {
       @async.sleep(100)
     }
 
-    send_bad_message([0xe2, 0x82])
-    send_bad_message([0x80])
-    send_bad_message([0x79, 0x80])
-    send_bad_message([0xc0, 0x80, 0x80])
-    send_bad_message([0xc0, 0x79])
-    send_bad_message([0xe0, 0x80, 0x80, 0x80])
-    send_bad_message([0xe0, 0x80, 0x79])
-    send_bad_message([0xf0, 0x80, 0x80, 0x80, 0x80])
-    send_bad_message([0xf0, 0x80, 0x80, 0x79])
-    send_bad_message([0xf0, 0x79, 0x80, 0x80])
+    let messages : ReadOnlyArray[Bytes] = [
+      [0xe2, 0x82],
+      [0x80],
+      [0x79, 0x80],
+      [0xc0, 0x80, 0x80],
+      [0xc0, 0x79],
+      [0xe0, 0x80, 0x80, 0x80],
+      [0xe0, 0x80, 0x79],
+      [0xf0, 0x80, 0x80, 0x80, 0x80],
+      [0xf0, 0x80, 0x80, 0x79],
+      [0xf0, 0x79, 0x80, 0x80],
+    ]
+    for msg in messages {
+      send_bad_message(msg, false)
+    }
+    send_bad_message([0xe2, 0x82], true)
   }
   json_inspect(log, content=[
-    "server failed with TransportError(\n  ProtocolError(\"Text message is not valid UTF8\"),\n  context=\"@websocket.Conn\",\n) at byte 2",
+    "server failed with TransportError(\n  ProtocolError(\"Text message is not valid UTF8\"),\n  context=\"@websocket.Conn\",\n) at byte 1",
     "client: [0xe2, 0x82] => Err(ConnectionClosed(\n  InvalidFramePayload,\n  Some(\"Text message is not valid UTF8\"),\n))",
     "server failed with TransportError(\n  ProtocolError(\"Text message is not valid UTF8\"),\n  context=\"@websocket.Conn\",\n) at byte 0",
     "client: [0x80] => Err(ConnectionClosed(\n  InvalidFramePayload,\n  Some(\"Text message is not valid UTF8\"),\n))",
@@ -87,6 +97,8 @@ async test "UTF8 validation" {
     "client: [0xf0, 0x80, 0x80, 0x79] => Err(ConnectionClosed(\n  InvalidFramePayload,\n  Some(\"Text message is not valid UTF8\"),\n))",
     "server failed with TransportError(\n  ProtocolError(\"Text message is not valid UTF8\"),\n  context=\"@websocket.Conn\",\n) at byte 1",
     "client: [0xf0, 0x79, 0x80, 0x80] => Err(ConnectionClosed(\n  InvalidFramePayload,\n  Some(\"Text message is not valid UTF8\"),\n))",
+    "server failed with TransportError(\n  ProtocolError(\"Text message is not valid UTF8\"),\n  context=\"@websocket.Conn\",\n) at byte 2",
+    "client: [0xe2, 0x82] => Err(ConnectionClosed(\n  InvalidFramePayload,\n  Some(\"Text message is not valid UTF8\"),\n))",
   ])
 }
 
