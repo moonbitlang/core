@@ -48,16 +48,23 @@ test "decode_uppercase" {
 ## Malformed Input
 
 `decode` raises `Malformed` when the input has odd length or contains any
-non-hexadecimal character.
+non-hexadecimal character. `Malformed` implements `Debug`, so `debug_inspect`
+shows the rejected input.
 
 ```mbt check
 ///|
 test "malformed" {
   try {
-    let _ = @hex.decode("0g")
-    panic()
+    ignore(@hex.decode("0g"))
+    fail("expected to fail")
   } catch {
-    Malformed(input) => inspect(input, content="0g")
+    err =>
+      debug_inspect(
+        err,
+        content=(
+          #|Malformed(<StringView: "0g">)
+        ),
+      )
   }
 }
 ```
