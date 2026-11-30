@@ -36,16 +36,14 @@ fn try_parse_19digits(
   s : StringView,
   x : UInt64,
 ) -> (StringView, UInt64, Int32) {
-  let mut x = x
-  let mut len = 0
-  for s = s {
+  for s = s, x = x, len = 0 {
     match s {
-      ['0'..<='9' as ch, .. rest] if x < min_19digit_int => {
-        len += 1
-        x = x * 10UL + (ch.to_int() - '0').reinterpret_as_uint().to_uint64() // no overflows here
-        continue rest
-      }
-      ['_', .. rest] => continue rest
+      // no overflows here
+      ['0'..<='9' as ch, .. rest] if x < min_19digit_int =>
+        continue rest,
+          x * 10UL + (ch.to_int() - '0').reinterpret_as_uint().to_uint64(),
+          len + 1
+      ['_', .. rest] => continue rest, x, len
       s => break (s, x, len)
     }
   }

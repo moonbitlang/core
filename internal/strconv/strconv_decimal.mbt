@@ -583,21 +583,21 @@ impl Show for Decimal with fn output(self, logger) {
     for _ in 0..<-self.decimal_point {
       logger.write_char('0')
     }
-    for i in 0..<self.digits_num {
-      logger <+ "\{self.digits[i].to_int()}"
+    for digit in self.digits[:self.digits_num] {
+      logger <+ "\{digit.to_int()}"
     }
   } else if self.decimal_point < self.digits_num {
     // decimal point in the middle of digits
-    for i in 0..<self.digits_num {
+    for i, digit in self.digits[:self.digits_num] {
       if i == self.decimal_point {
         logger.write_char('.')
       }
-      logger <+ "\{self.digits[i].to_int()}"
+      logger <+ "\{digit.to_int()}"
     }
   } else {
     // zeros filling between the digits and the decimal point
-    for i in 0..<self.digits_num {
-      logger <+ "\{self.digits[i].to_int()}"
+    for digit in self.digits[:self.digits_num] {
+      logger <+ "\{digit.to_int()}"
     }
     for _ in 0..<(self.decimal_point - self.digits_num) {
       logger.write_char('0')

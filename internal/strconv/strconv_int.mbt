@@ -164,8 +164,7 @@ fn check_underscore(str : StringView) -> Bool {
     _ => (rest, false, false)
   }
   // Track whether the previous character was an underscore
-  let follow_underscore = false
-  for rest = rest, allow_underscore = allow_underscore, follow_underscore = follow_underscore {
+  for rest = rest, allow_underscore = allow_underscore, follow_underscore = false {
     match (rest, allow_underscore, follow_underscore) {
       // Empty string is valid.
       ([], _, _) => break true
