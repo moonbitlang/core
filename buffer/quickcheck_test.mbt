@@ -237,10 +237,7 @@ test "quickcheck: write_bytesview of any slice equals writing the sliced copy" {
       let len = (b & 0x7FFFFFFF) % (n - start + 1)
       let buf = @buffer.Buffer()
       buf.write_bytesview(data[start:start + len])
-      let model : Array[Byte] = []
-      for i in start..<(start + len) {
-        model.push(data[i])
-      }
+      let model : Array[Byte] = [ for i in start..<(start + len) => data[i] ]
       buf.length() == len && buf.contents() == model_bytes(model)
     },
     count=300,
@@ -303,12 +300,7 @@ test "quickcheck: capacity never affects observable contents" {
         }
         results.push(buf.contents())
       }
-      for r in results {
-        if r != results[0] {
-          return false
-        }
-      }
-      true
+      results.all(r => r == results[0])
     },
     count=200,
   )
