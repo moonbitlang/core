@@ -86,12 +86,8 @@ priv trait Output {
 priv struct StringBuffer(Array[String])
 
 ///|
-impl Output for StringBuffer with fn output(
-  self : StringBuffer,
-  content : String,
-) -> Unit {
-  let StringBuffer(self) = self
-  self.push(content)
+impl Output for StringBuffer with fn output(self, content) -> Unit {
+  self.0.push(content)
 }
 
 ///|
@@ -171,9 +167,9 @@ fn coverage_log(
     io.output("\n")
   }
   print("{ ")
-  for a = counters, b = 0 {
-    match (a, b) {
-      (MCons((name, counter), xs), ix) => {
+  for x = counters, ix = 0 {
+    match x {
+      MCons((name, counter), xs) => {
         if ix != 0 {
           print(", ")
         }
@@ -183,7 +179,7 @@ fn coverage_log(
         println(counter_dump)
         continue xs, ix + 1
       }
-      (MNil, _) => break
+      MNil => break
     }
   }
   print("}")
