@@ -131,8 +131,8 @@ test "T::retain - with collisions" {
   // Create keys that likely hash to same buckets
   let map = @hashmap.HashMap([])
   let keys : ReadOnlyArray[String] = ["a", "aa", "aaa", "aaaa", "aaaaa"]
-  for i in 0..<keys.length() {
-    map.set(keys[i], i)
+  for i, key in keys {
+    map.set(key, i)
   }
 
   // Keep only keys with odd length
