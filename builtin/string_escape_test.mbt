@@ -47,11 +47,9 @@ fn escape_units_to_string(units : ArrayView[Int32]) -> String {
 
 ///|
 fn escape_string_units(s : StringView) -> Array[Int32] {
-  let units = []
-  for i in 0..<s.length() {
-    units.push(s.unsafe_get(i).to_int())
-  }
-  units
+  [
+    for i in 0..<s.length() => s.unsafe_get(i).to_int()
+  ]
 }
 
 ///|

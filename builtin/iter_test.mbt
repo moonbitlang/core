@@ -1092,11 +1092,10 @@ test "Double::until with large numbers" {
 ///|
 #warnings("-deprecated")
 test "Double::until with NaN step" {
-  let values = []
-  for x in 1.0.until(1.0, step=@double.not_a_number, inclusive=true) {
-    values.push(x)
-  }
-  debug_inspect(values, content="[1]")
+  debug_inspect(
+    1.0.until(1.0, step=@double.not_a_number, inclusive=true).collect(),
+    content="[1]",
+  )
 }
 
 ///|

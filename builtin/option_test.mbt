@@ -52,12 +52,8 @@ test "compare default iter" {
   inspect((None : Int32?).compare(None), content="0")
   let default_opt : Int32? = Default::default()
   debug_inspect(default_opt, content="None")
-  let iter_values = []
-  (Some(3) : Int32?).iter().each(x => iter_values.push(x))
-  debug_inspect(iter_values, content="[3]")
-  let iter_empty = []
-  (None : Int32?).iter().each(x => iter_empty.push(x))
-  debug_inspect(iter_empty, content="[]")
+  debug_inspect((Some(3) : Int32?).iter().collect(), content="[3]")
+  debug_inspect((None : Int32?).iter().collect(), content="[]")
 }
 
 ///|

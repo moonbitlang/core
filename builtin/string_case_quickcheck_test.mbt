@@ -58,7 +58,6 @@ fn case_code_units_to_string(units : Array[UInt16]) -> String {
 /// reached. The index is mixed into each seed because generated arrays often
 /// repeat small values.
 fn case_input(seeds : Array[Int32]) -> String {
-  let units : Array[UInt16] = []
   let n = if seeds.is_empty() {
     0
   } else if seeds.length() > 40 {
@@ -66,10 +65,11 @@ fn case_input(seeds : Array[Int32]) -> String {
   } else {
     40
   }
-  for i in 0..<n {
-    units.push(case_code_unit(seeds[i % seeds.length()] ^ (i * 0x9E37)))
-  }
-  case_code_units_to_string(units)
+  case_code_units_to_string(
+    [
+      for i in 0..<n => case_code_unit(seeds[i % seeds.length()] ^ (i * 0x9E37))
+    ],
+  )
 }
 
 ///|
