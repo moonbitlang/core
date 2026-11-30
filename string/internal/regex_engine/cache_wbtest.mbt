@@ -38,9 +38,7 @@ test "states of a wide capturing alternation stay small" {
   // 800 threads, each with the start of the match and its own two groups:
   // a few thousand words, where full-width rows need 800 * 3202.
   @test.assert_eq(re.ntags, 3202)
-  for kernel in re.kernels {
-    assert_true(kernel.key.length() < 16_000)
-  }
+  assert_true(re.kernels.all(kernel => kernel.key.length() < 16_000))
   assert_true(re.cache_words < 100_000)
   // Nothing was dropped, so scanning again builds no transition.
   let built = re.epoch
