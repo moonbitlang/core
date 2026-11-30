@@ -77,12 +77,7 @@ test "quickcheck: decode agrees with the byte model on valid payloads" {
     let payload = seeds.map(valid_byte)
     let view = poisoned_view(payload, wrap_index(pad_seed, 17))
     let expected = model_decode_lossy(payload)
-    fn decode(view : BytesView) -> String raise {
-      @ascii.decode(view)
-    }
-
-    try decode(view) catch {
-      @ascii.Malformed::_ => false
+    try @ascii.decode(view) catch {
       _ => false
     } noraise {
       decoded =>
