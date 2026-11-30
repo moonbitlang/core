@@ -53,10 +53,7 @@ pub fn Regex::execute(
   input : BytesView,
   last_index : Int32,
 ) -> MatchResult? {
-  match self.search(input, last_index) {
-    None => None
-    Some(offsets) => Some(MatchResult(offsets.copy()))
-  }
+  self.search(input, last_index).map(offsets => MatchResult(offsets.copy()))
 }
 
 ///|
@@ -138,9 +135,7 @@ pub fn Regex::search(
   // and then `(tag, register)` pairs.
   let key = self.kernels[terminal_state(stop)].key
   let offsets = self.offsets
-  for i in 0..<self.ntags {
-    offsets[i] = -1
-  }
+  offsets.fill(-1, end=self.ntags)
   for i in 0..<key[2] {
     offsets[key[3 + 2 * i]] = regs[key[4 + 2 * i]] - shift
   }
