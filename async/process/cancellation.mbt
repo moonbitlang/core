@@ -58,7 +58,7 @@ pub fn graceful_cancel(
 ) -> CancellationHandler {
   pid => {
     if signal.to_int() is code && code >= 0 {
-      terminate_process(pid, signal.to_int())
+      terminate_process(pid, code)
     }
     @async.sleep(timeout)
     kill_process(pid)
