@@ -88,8 +88,7 @@ pub fn[K : Eq + Hash, V] VectorMap::from_iter(
 fn[K : Eq + Hash, V] from_pairs(iter : Iter[(K, V)]) -> VectorMap[K, V] {
   let entries : Array[(K, V)] = []
   let mut index : @hashmap.HashMap[K, Int32] = @hashmap.empty()
-  for kv in iter {
-    let (key, value) = kv
+  for (key, value) in iter {
     match index.get(key) {
       // Keep the key first inserted, so that the retained key and the
       // retained position always come from the same occurrence.
