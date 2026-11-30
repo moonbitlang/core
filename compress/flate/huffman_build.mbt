@@ -156,12 +156,9 @@ fn gen_huffman(
   code_len : FixedArray[Int32],
   code_val? : FixedArray[UInt32],
 ) -> Unit {
-  let nodes : Array[Node] = []
-  for i in 0..<size {
-    if freq[i] != 0 {
-      nodes.push({ lit: i, freq: freq[i], })
-    }
-  }
+  let nodes : Array[Node] = [
+    for i in 0..<size if freq[i] != 0 => { lit: i, freq: freq[i], }
+  ]
   let count = nodes.length()
   guard count != 0 else { return }
   guard count > 2 else {
@@ -214,7 +211,7 @@ fn bit_counts(
     weights[built] = sum
   }
   let counts = FixedArray::make(max_bits + 1, 0)
-  for i = 2 * n - 3; i >= 0; i = i - 1 {
+  for i in (2 * n - 3)>=..0 {
     let depth = parents[parents[i]] + 1
     guard depth <= max_bits else {
       return bounded_bit_counts(nodes, n, max_bits)

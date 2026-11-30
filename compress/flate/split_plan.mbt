@@ -178,13 +178,11 @@ fn fixed_cadence_cuts(
   let cuts : Array[Int32] = []
   let end = all_pos[m]
   let mut target = next_block_target(pos, end, block_size)
-  let mut k = 1
-  while k < m {
+  for k in 1..<m {
     if all_pos[k] >= target {
       cuts.push(k)
       target = next_block_target(target, end, block_size)
     }
-    k = k + 1
   }
   cuts
 }

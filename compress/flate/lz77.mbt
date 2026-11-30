@@ -968,8 +968,8 @@ fn tokenize(
       used[data[j].to_int()] = 1
     }
     let mut distinct = 0
-    for j in 0..<256 {
-      distinct += used[j]
+    for u in used {
+      distinct += u
     }
     finder.min_match_length = minimum_match_length(distinct)
   }
@@ -1152,8 +1152,8 @@ fn tokenize_window(
       used[data[j & STREAM_RING_MASK].to_int()] = 1
     }
     let mut distinct = 0
-    for j in 0..<256 {
-      distinct += used[j]
+    for u in used {
+      distinct += u
     }
     finder.min_match_length = minimum_match_length(distinct)
   }

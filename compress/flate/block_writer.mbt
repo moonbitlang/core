@@ -70,9 +70,8 @@ fn build_codelen_syms(
         out.push({ sym: 17, extra: r - 3, nextra: 3, })
         run = run - r
       }
-      while run > 0 {
+      for _ in 0..<run {
         out.push({ sym: 0, extra: 0, nextra: 0, })
-        run = run - 1
       }
     } else {
       out.push({ sym: cur, extra: 0, nextra: 0, })
@@ -82,9 +81,8 @@ fn build_codelen_syms(
         out.push({ sym: 16, extra: r - 3, nextra: 2, })
         run = run - r
       }
-      while run > 0 {
+      for _ in 0..<run {
         out.push({ sym: cur, extra: 0, nextra: 0, })
-        run = run - 1
       }
     }
   }
