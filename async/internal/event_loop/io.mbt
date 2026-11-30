@@ -72,9 +72,6 @@ pub fn IoHandle::detach_from_event_loop(handle : IoHandle) -> Unit {
       _ => ()
     }
   }
-  if handle.console_state.read_worker is Some(worker) {
-    worker.cancel()
-  }
 }
 
 ///|
@@ -172,56 +169,39 @@ async fn IoHandle::read_console(
   if console.pending_len > 0 {
     return console.write_pending(buf, offset~, len~)
   }
-  if console.buffer_len > 0 {
-    let produced = console.decode_utf16(buf, offset~, len~)
-    if produced > 0 {
-      return produced
-    } else {
-      // Remaining buffered data contain solely one unpaired surrogate,
-      // since 0 inidicates EOF, we must read more data here.
-      return handle.read_console(buf, offset~, len~, context~)
-    }
-  }
 
-  let read_worker = if console.read_worker is Some(worker) {
-    worker
-  } else {
-    let worker = @coroutine.spawn() <| () => {
-      defer {
-        console.read_worker = None
-      }
-      let job = Job::read_console(
-        handle.fd,
-        console.buffer,
-        0, // we perform actual read only when the buffer is empty
-        console.buffer.length(),
-      )
-      defer job.free()
-      let n = perform_job_in_worker(job, context~, cancellable=true)
-      if n is 0 && console.unpaired_surrogate > 0 {
-        console.unpaired_surrogate = 0
-        console.buffer[0] = 0xFFFD
-        console.buffer_len = 1
-      } else {
-        console.buffer_len = n
-      }
-    }
-    console.read_worker = Some(worker)
-    worker
-  }
-  {
+  let max_read_len = @cmp.minimum(
+    WINDOWS_CONSOLE_BUFFER_SIZE,
+    @cmp.maximum(len / 3, 1),
+  )
+  let n = {
     handle.read = Submitted
     defer {
       handle.read = Idle
     }
-    match read_worker.wait() {
-      Continue => ()
-      Cancelled => return 0
+    let job = Job::read_console(
+      handle.fd,
+      handle.console_state.buffer,
+      0,
+      max_read_len,
+    )
+    defer job.free()
+    perform_job_in_worker(job, context~, cancellable=true)
+  }
+
+  if n is 0 {
+    if console.unpaired_surrogate > 0 {
+      // Corner case: the last code unit before EOF is an unpaired high surrogate.
+      // Convert it to `U+FFFD` (replacement character)
+      console.unpaired_surrogate = 0
+      return console.emit_char(0xFFFD, buf, offset~, len~, produced=0)
+    } else {
+      return n
     }
   }
 
-  let produced = console.decode_utf16(buf, offset~, len~)
-  if produced > 0 || console.unpaired_surrogate is 0 {
+  let produced = console.decode_utf16(n, buf, offset~, len~)
+  if produced > 0 {
     produced
   } else {
     // The input contain solely one unpaired surrogate,
