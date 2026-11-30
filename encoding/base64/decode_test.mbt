@@ -63,7 +63,7 @@ test "decode malformed" {
       let _ = @base64.decode(str)
       false
     } catch {
-      Malformed(_) => true
+      _ => true
     }
   }
   assert_true(f("Zh=="))
@@ -108,7 +108,7 @@ test "decode rejects the other alphabet" {
       let _ = @base64.decode(str, url_safe~)
       false
     } catch {
-      Malformed(_) => true
+      _ => true
     }
   }
   assert_true(f("+/8=", true))

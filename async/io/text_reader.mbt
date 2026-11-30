@@ -99,7 +99,7 @@ pub impl TextReader for Utf8Reader with fn read(self) {
     data => (data, 0)
   }
   if data.length() > 0 {
-    let text = @utf8.decode(data) catch { Malformed(_) => raise MalformedText }
+    let text = @utf8.decode(data) catch { _ => raise MalformedText }
     inner.drop_exactly(data.length())
     return Some(text)
   }
@@ -108,9 +108,7 @@ pub impl TextReader for Utf8Reader with fn read(self) {
     UnexpectedEof => {
       // The decode operation here should fail
       let data = controller.buffered()
-      let text = @utf8.decode(data) catch {
-        Malformed(_) => raise MalformedText
-      }
+      let text = @utf8.decode(data) catch { _ => raise MalformedText }
       inner.drop_exactly(data.length())
       return Some(text)
     }
@@ -128,7 +126,7 @@ pub impl TextReader for Utf8Reader with fn read_all(self) {
   guard! self.inner is Some(inner)
   let data = inner.read_all()
   @utf8.decode(data) catch {
-    Malformed(_) => raise MalformedText
+    _ => raise MalformedText
   }
 }
 
@@ -161,9 +159,7 @@ pub impl TextReader for Utf8Reader with fn read_until(
   match inner.read_until(pattern_bytes, include_delimiter~) {
     None => None
     Some(result) => {
-      let text = @utf8.decode(result) catch {
-        Malformed(_) => raise MalformedText
-      }
+      let text = @utf8.decode(result) catch { _ => raise MalformedText }
       Some(text)
     }
   }
@@ -198,7 +194,7 @@ pub impl TextReader for Utf8Reader with fn read_line(
   }
   inner.drop_exactly(whole_line.length())
   Some(@utf8.decode(line_bytes)) catch {
-    Malformed(_) => raise MalformedText
+    _ => raise MalformedText
   }
 }
 

@@ -13,6 +13,7 @@ pub fn decode_lossy(BytesView, ignore_bom? : Bool) -> String
 pub fn encode(StringView, bom? : Bool) -> Bytes
 
 // Errors
+#visibility(change_to="abstract")
 #derive(@debug.Debug)
 pub suberror Malformed {
   Malformed(BytesView)

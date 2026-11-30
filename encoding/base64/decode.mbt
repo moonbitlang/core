@@ -14,6 +14,7 @@
 
 ///|
 /// Error type `Malformed`.
+#visibility(change_to="abstract")
 #derive(@debug.Debug)
 pub suberror Malformed {
   Malformed(StringView)

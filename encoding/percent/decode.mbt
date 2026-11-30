@@ -15,9 +15,9 @@
 ///|
 /// Error type for malformed percent-encoded input.
 ///
-/// `Malformed(input)` reports that `input` contains a `%` that is not
-/// followed by two hexadecimal digits, or a run of escaped bytes that is not
-/// valid UTF-8.
+/// Raised when a `%` is not followed by two hexadecimal digits, or a run of
+/// escaped bytes is not valid UTF-8.
+#visibility(change_to="abstract")
 #derive(@debug.Debug)
 pub suberror Malformed {
   Malformed(StringView)

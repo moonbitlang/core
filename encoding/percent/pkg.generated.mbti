@@ -17,6 +17,7 @@ pub fn encode(StringView) -> String
 pub fn encode_bytes(BytesView) -> String
 
 // Errors
+#visibility(change_to="abstract")
 #derive(@debug.Debug)
 pub suberror Malformed {
   Malformed(StringView)

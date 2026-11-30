@@ -19,6 +19,7 @@ test "decoding ASCII bytes" {
 }
 
 ///|
+#warnings("-alert_visibility")
 test "decoding ASCII invalid bytes" {
   let bytes = b"ok\xffmore"
   try {

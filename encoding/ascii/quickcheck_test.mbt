@@ -78,7 +78,7 @@ test "quickcheck: decode agrees with the byte model on valid payloads" {
     let view = poisoned_view(payload, wrap_index(pad_seed, 17))
     let expected = model_decode_lossy(payload)
     try @ascii.decode(view) catch {
-      Malformed(_) => false
+      _ => false
     } noraise {
       decoded =>
         decoded == expected &&
@@ -91,6 +91,7 @@ test "quickcheck: decode agrees with the byte model on valid payloads" {
 }
 
 ///|
+#warnings("-alert_visibility")
 test "quickcheck: Malformed points at the first invalid byte" {
   @quickcheck.check(count=300, (input : (Array[Int32], Int32, Int32)) => {
     let (seeds, plant_seed, pad_seed) = input
@@ -121,6 +122,7 @@ test "quickcheck: Malformed points at the first invalid byte" {
 ///|
 /// Exhaustively plants an invalid byte at every position for lengths around
 /// the 16-byte SIMD blocks and the 64-byte crossover.
+#warnings("-alert_visibility")
 test "decode malformed position sweep" {
   let lengths = [1, 15, 16, 17, 31, 32, 63, 64, 65, 80, 96]
   for len in lengths {

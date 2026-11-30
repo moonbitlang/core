@@ -186,6 +186,8 @@ priv enum Outcome {
 }
 
 ///|
+// The suffix length is the decoder's current report of where input failed.
+#warnings("-alert_visibility")
 fn decode_outcome(bytes : BytesView) -> Outcome {
   try @utf8.decode(bytes) catch {
     Malformed(suffix) => Rejected(suffix.length())

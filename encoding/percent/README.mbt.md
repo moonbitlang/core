@@ -78,23 +78,35 @@ test "raw_bytes" {
 ## Malformed Input
 
 `decode` raises `Malformed` when a `%` is not followed by two hexadecimal
-digits, or when a run of escaped bytes is not valid UTF-8. The error carries
-the whole input.
+digits, or when a run of escaped bytes is not valid UTF-8. `Malformed`
+implements `Debug`, so `debug_inspect` shows the rejected input.
 
 ```mbt check
 ///|
 test "malformed" {
   try {
-    let _ = @percent.decode("a%zz")
-    panic()
+    ignore(@percent.decode("a%zz"))
+    fail("expected to fail")
   } catch {
-    Malformed(input) => inspect(input, content="a%zz")
+    err =>
+      debug_inspect(
+        err,
+        content=(
+          #|Malformed(<StringView: "a%zz">)
+        ),
+      )
   }
   try {
-    let _ = @percent.decode("%C0%AF")
-    panic()
+    ignore(@percent.decode("%C0%AF"))
+    fail("expected to fail")
   } catch {
-    Malformed(input) => inspect(input, content="%C0%AF")
+    err =>
+      debug_inspect(
+        err,
+        content=(
+          #|Malformed(<StringView: "%C0%AF">)
+        ),
+      )
   }
 }
 ```
