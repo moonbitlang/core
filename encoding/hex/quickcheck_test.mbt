@@ -89,13 +89,12 @@ test "quickcheck: corrupting any position makes decode raise" {
           },
         )
       }
-      fn decode(text : StringView) -> Bytes raise {
+      fn decode(text : StringView) -> Bytes raise @hex.Malformed {
         @hex.decode(text)
       }
 
       try decode(sb.to_string()) catch {
-        @hex.Malformed::_ => true
-        _ => false
+        _ => true
       } noraise {
         _ => false
       }
@@ -109,13 +108,12 @@ test "quickcheck: odd-length inputs always raise" {
   @quickcheck.check(
     (bytes : Bytes) => {
       let text = @hex.encode(bytes) + "a"
-      fn decode(text : StringView) -> Bytes raise {
+      fn decode(text : StringView) -> Bytes raise @hex.Malformed {
         @hex.decode(text)
       }
 
       try decode(text) catch {
-        @hex.Malformed::_ => true
-        _ => false
+        _ => true
       } noraise {
         _ => false
       }
