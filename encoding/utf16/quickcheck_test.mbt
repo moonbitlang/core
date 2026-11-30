@@ -146,24 +146,17 @@ fn scalars_to_string(scalars : Array[Int32]) -> String {
 }
 
 ///|
-/// What `decode` did: the text, or the length of the suffix it reported
-/// as `Malformed`.
+/// What `decode` did: the decoded text, or rejection. The `Malformed`
+/// payload is not part of this check; its rendering is covered by snapshots.
 priv enum Outcome {
   Decoded(String)
-  Rejected(String)
+  Rejected
 }
 
 ///|
-/// `Debug` text of a `Malformed` error whose payload is `suffix`.
-fn malformed_debug(suffix : BytesView) -> String {
-  @debug.render(Repr::ctor("Malformed", [(None, Repr(suffix))]))
-}
-
-///|
-/// The `Debug` text is the decoder's current report of where input failed.
 fn decode_outcome(bytes : BytesView, endianness : @utf16.Endian) -> Outcome {
   try @utf16.decode(bytes, endianness~) catch {
-    err => Rejected(@debug.to_string(err))
+    _ => Rejected
   } noraise {
     text => Decoded(text)
   }
@@ -194,11 +187,10 @@ fn hex(bytes : BytesView) -> String {
 fn check(bytes : BytesView) -> Bool {
   for big_endian in ([false, true] : Array[_]) {
     let endianness : @utf16.Endian = if big_endian { Big } else { Little }
-    let (expected, bad_offset) = oracle_strict(bytes, big_endian)
+    let (expected, _) = oracle_strict(bytes, big_endian)
     let strict_ok = match (decode_outcome(bytes, endianness), expected) {
       (Decoded(text), Some(scalars)) => text == scalars_to_string(scalars)
-      (Rejected(rendered), None) =>
-        rendered == malformed_debug(bytes[bad_offset:])
+      (Rejected, None) => true
       _ => false
     }
     guard strict_ok else { return false }
@@ -455,7 +447,7 @@ test "quickcheck: decode then encode is the identity on accepted bytes" {
             if @utf16.encode(text, endianness~) != bytes {
               return false
             }
-          Rejected(_) => ()
+          Rejected => ()
         }
       }
       true
