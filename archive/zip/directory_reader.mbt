@@ -380,11 +380,7 @@ fn DirectoryReader::begin_records(
     raise ZipError(Truncated, "zip: central directory out of bounds")
   }
   check_directory_limit(DirectoryBytes, self.limits.max_directory_bytes, size)
-  let entry_limit = if self.limits.max_entries < 0x7fff_ffffUL {
-    self.limits.max_entries
-  } else {
-    0x7fff_ffffUL
-  }
+  let entry_limit = self.limits.max_entries.min(0x7fff_ffffUL)
   check_directory_limit(Entries, entry_limit, entries)
   guard entries <= size / 46UL else {
     raise ZipError(
