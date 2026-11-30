@@ -234,10 +234,7 @@ pub async fn Process::wait(self : Process) -> Int32 {
 /// produced while cancelling the process. A rejection caused by cancellation
 /// does not fail the process's task group.
 pub fn Process::try_wait(self : Process) -> Int32? raise {
-  match self.result.try_wait() {
-    Some(result) => Some(result.unwrap_or_error())
-    None => None
-  }
+  self.result.try_wait().map(result => result.unwrap_or_error())
 }
 
 ///|

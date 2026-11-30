@@ -131,10 +131,7 @@ async fn raw_spawn_unix(
   defer stderr.close(stderr_child)
   errdefer stderr_parent.close()
   let cmd = @os_string.from_string(cmd)
-  let cwd = match cwd {
-    None => None
-    Some(cwd) => Some(@os_string.from_string(cwd))
-  }
+  let cwd = cwd.map(@os_string.from_string)
   let argv = OsArgv::new(args.length() + 1)
   argv.add_encoded_entry(0, cmd)
   for i, arg in args {

@@ -91,13 +91,7 @@ fn StringBuilder::write_arg_with_windows_escape(
   // Do not add double quotes if it is unnecessary to do so.
   // This help with simple cases when the program is not using C argv syntax,
   // such as `rundll32.exe`.
-  let need_quote = for char in arg.code_units() {
-    if char is (' ' | '\t' | '"' | 0) {
-      break true
-    }
-  } nobreak {
-    false
-  }
+  let need_quote = arg.code_units().any(char => char is (' ' | '\t' | '"' | 0))
   if !need_quote {
     builder.write_stringview(arg)
     return
@@ -172,10 +166,7 @@ async fn raw_spawn_windows(
     command_line..write_char(' ').write_arg_with_windows_escape(arg)
   }
   let command_line = @os_string.from_string(command_line.to_string())
-  let cwd = match cwd {
-    None => None
-    Some(cwd) => Some(@os_string.from_string(cwd))
-  }
+  let cwd = cwd.map(@os_string.from_string)
   let proc = @event_loop.spawn_windows(
     command_line,
     env=OsEnv::make(extra_env, inherit_env~).0,
