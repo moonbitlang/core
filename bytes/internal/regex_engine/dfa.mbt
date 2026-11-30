@@ -207,10 +207,7 @@ fn add_shape(
   hash : Int32,
   state : Int32,
 ) -> Unit {
-  match shapes.get(hash) {
-    Some(states) => states.push(state)
-    None => shapes.set(hash, [state])
-  }
+  shapes.get_or_init(hash, () => []).push(state)
 }
 
 ///|
