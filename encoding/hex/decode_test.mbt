@@ -44,13 +44,12 @@ test "decode all byte values" {
 ///|
 test "decode malformed" {
   let malformed = text => {
-    fn decode(text : StringView) -> Bytes raise {
+    fn decode(text : StringView) -> Bytes raise @hex.Malformed {
       @hex.decode(text)
     }
 
     try decode(text) catch {
-      @hex.Malformed::_ => true
-      _ => false
+      _ => true
     } noraise {
       _ => false
     }
