@@ -78,6 +78,12 @@ pub fn Utf8Reader::close(self : Utf8Reader) -> Unit {
 }
 
 ///|
+/// Widen `@utf8.Malformed` to `Error` so it can be recognized with `Malformed::_`.
+fn decode_utf8(bytes : BytesView) -> String raise {
+  @utf8.decode(bytes)
+}
+
+///|
 /// `read()` fetch and returns a chunk of text from the stream.
 /// The length of the returned chunk is random.
 /// `read()` will return as soon as enough data has arrived.
@@ -99,7 +105,10 @@ pub impl TextReader for Utf8Reader with fn read(self) {
     data => (data, 0)
   }
   if data.length() > 0 {
-    let text = @utf8.decode(data) catch { _ => raise MalformedText }
+    let text = decode_utf8(data) catch {
+      @utf8.Malformed::_ => raise MalformedText
+      _ => raise MalformedText
+    }
     inner.drop_exactly(data.length())
     return Some(text)
   }
@@ -108,7 +117,10 @@ pub impl TextReader for Utf8Reader with fn read(self) {
     UnexpectedEof => {
       // The decode operation here should fail
       let data = controller.buffered()
-      let text = @utf8.decode(data) catch { _ => raise MalformedText }
+      let text = decode_utf8(data) catch {
+        @utf8.Malformed::_ => raise MalformedText
+        _ => raise MalformedText
+      }
       inner.drop_exactly(data.length())
       return Some(text)
     }
@@ -125,7 +137,8 @@ pub impl TextReader for Utf8Reader with fn read(self) {
 pub impl TextReader for Utf8Reader with fn read_all(self) {
   guard! self.inner is Some(inner)
   let data = inner.read_all()
-  @utf8.decode(data) catch {
+  decode_utf8(data) catch {
+    @utf8.Malformed::_ => raise MalformedText
     _ => raise MalformedText
   }
 }
@@ -159,7 +172,10 @@ pub impl TextReader for Utf8Reader with fn read_until(
   match inner.read_until(pattern_bytes, include_delimiter~) {
     None => None
     Some(result) => {
-      let text = @utf8.decode(result) catch { _ => raise MalformedText }
+      let text = decode_utf8(result) catch {
+        @utf8.Malformed::_ => raise MalformedText
+        _ => raise MalformedText
+      }
       Some(text)
     }
   }
@@ -193,7 +209,8 @@ pub impl TextReader for Utf8Reader with fn read_line(
     line => line
   }
   inner.drop_exactly(whole_line.length())
-  Some(@utf8.decode(line_bytes)) catch {
+  Some(decode_utf8(line_bytes)) catch {
+    @utf8.Malformed::_ => raise MalformedText
     _ => raise MalformedText
   }
 }
