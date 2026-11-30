@@ -16,10 +16,3 @@
 
 ///|
 pub extend ParserError with Show::{to_string}
-
-// --- deprecated: hidden from the generated interface ---
-
-///|
-#deprecated("Use `Debug::to_repr` instead", skip_current_package=true)
-#doc(hidden)
-pub extend ParserError with @debug.Debug::{to_repr}

@@ -22,10 +22,3 @@ pub extend RecharSet with BitAnd::{land}
 
 ///|
 pub extend RecharSet with Sub::{sub}
-
-// --- deprecated: hidden from the generated interface ---
-
-///|
-#deprecated("Use `Debug::to_repr` instead", skip_current_package=true)
-#doc(hidden)
-pub extend RecharSet with @debug.Debug::{to_repr}
