@@ -705,8 +705,7 @@ fn write_directory(
   plans : Array[EntryPlan],
   preserve : Bool,
 ) -> Unit raise ZipError {
-  for index in 0..<archive.entries.length() {
-    let entry = archive.entries[index]
+  for index, entry in archive.entries {
     let plan = plans[positions[index]]
     if preserve && entry.source is Some(source) {
       out.write_preserved_central_record(source, plan.local_offset)
@@ -782,8 +781,8 @@ fn write_impl(
   let order = archive.local_order()
   // Map central-directory order to the plans prepared in local-record order.
   let positions = FixedArray::make(order.length(), 0)
-  for position in 0..<order.length() {
-    positions[order[position]] = position
+  for position, entry_index in order {
+    positions[entry_index] = position
   }
   let counting = Output::counting(max_output)
   let plans = prepare_archive(
@@ -802,8 +801,8 @@ fn write_impl(
     false,
   )
   let out = Output::writing(None, capacity=counting.size)
-  for position in 0..<order.length() {
-    let entry = archive.entries[order[position]]
+  for position, entry_index in order {
+    let entry = archive.entries[entry_index]
     let plan = plans[position]
     if preserve && entry.source is Some(source) {
       out.write_bytes(source.local_record)
