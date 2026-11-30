@@ -313,19 +313,26 @@ async test "bad client" {
 async test "client rejects masked server frames" {
   @async.with_task_group() <| group => {
     let server = @http.Server(@socket.Addr::parse("127.0.0.1:0"))
-    defer server.close()
-    group.spawn_bg(no_wait=true) <| () => {
-      server.run_forever() <| ((req, conn) => {
-        let ws = @websocket.from_http_server(req, conn)
-        defer ws.close()
-        // a masked text frame "ab" (all-zero mask)
-        conn.write([0x81, 0x82, 0, 0, 0, 0, b'a', b'b'])
-        ignore(conn.read_exactly(2))
-      })
+    let port = server.local_addr().port
+    let peer = group.spawn() <| () => {
+      defer server.close()
+      let conn = server.accept()
+      defer conn.close()
+      let ws = @websocket.from_http_server(conn.read_request(), conn)
+      defer ws.close()
+      // A masked text frame "ab" (all-zero mask).
+      conn.write([0x81, 0x82, 0, 0, 0, 0, b'a', b'b'])
+      debug_inspect(
+        @test.expect_error_async(() => ws.recv()),
+        content=(
+          #|ConnectionClosed(
+          #|  ProtocolError,
+          #|  Some("Frames from a server must not be masked"),
+          #|)
+        ),
+      )
     }
-    let client = @websocket.connect(
-      "ws://127.0.0.1:\{server.local_addr().port}",
-    )
+    let client = @websocket.connect("ws://127.0.0.1:\{port}")
     defer client.close()
     debug_inspect(
       @test.expect_error_async(() => client.recv().read_all()),
@@ -333,5 +340,6 @@ async test "client rejects masked server frames" {
         #|ProtocolError("Frames from a server must not be masked")
       ),
     )
+    peer.wait()
   }
 }
