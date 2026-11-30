@@ -550,9 +550,7 @@ pub async fn Watcher::wait(self : Watcher) -> Array[FsEvent] {
     }
   }
   self.wait_aux(on_event~)
-  for _, event in pending_rename {
-    events.push(event)
-  }
+  events.push_iter(pending_rename.values())
   events
 }
 
