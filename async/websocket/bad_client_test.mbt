@@ -323,7 +323,9 @@ async test "client rejects masked server frames" {
         ignore(conn.read_exactly(2))
       })
     }
-    let client = @websocket.connect("ws://127.0.0.1:\{server.addr.port}")
+    let client = @websocket.connect(
+      "ws://127.0.0.1:\{server.local_addr().port}",
+    )
     defer client.close()
     debug_inspect(
       @test.expect_error_async(() => client.recv().read_all()),
