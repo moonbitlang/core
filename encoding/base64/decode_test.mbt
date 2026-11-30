@@ -57,13 +57,19 @@ test "decode with whitespace" {
 }
 
 ///|
+fn decode_raises(text : StringView, url_safe~ : Bool = false) -> Bytes raise {
+  @base64.decode(text, url_safe~)
+}
+
+///|
 test "decode malformed" {
   let f = str => {
     try {
-      let _ = @base64.decode(str)
+      ignore(decode_raises(str))
       false
     } catch {
-      _ => true
+      @base64.Malformed::_ => true
+      _ => false
     }
   }
   assert_true(f("Zh=="))
@@ -105,10 +111,11 @@ test "decode url_safe" {
 test "decode rejects the other alphabet" {
   let f = (str, url_safe) => {
     try {
-      let _ = @base64.decode(str, url_safe~)
+      ignore(decode_raises(str, url_safe~))
       false
     } catch {
-      _ => true
+      @base64.Malformed::_ => true
+      _ => false
     }
   }
   assert_true(f("+/8=", true))
