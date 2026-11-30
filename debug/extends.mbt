@@ -16,10 +16,3 @@
 
 ///|
 pub extend Repr with Show::{to_string}
-
-// --- deprecated: hidden from the generated interface ---
-
-///|
-#deprecated("Use `Debug::to_repr` instead", skip_current_package=true)
-#doc(hidden)
-pub extend Repr with Debug::{to_repr}

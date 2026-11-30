@@ -17,11 +17,6 @@
 // --- deprecated: hidden from the generated interface ---
 
 ///|
-#deprecated("Use `Debug::to_repr` instead", skip_current_package=true)
-#doc(hidden)
-pub extend Ref with @debug.Debug::{to_repr}
-
-///|
 #deprecated("Use `@debug.Debug` instead of `Show`", skip_current_package=true)
 #doc(hidden)
 pub extend Ref with Show::{to_string}

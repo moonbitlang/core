@@ -33,11 +33,6 @@ pub extend VectorMap with Default::{default}
 pub extend VectorMap with @json.ToJson::{to_json}
 
 ///|
-#deprecated("Use `Debug::to_repr` instead", skip_current_package=true)
-#doc(hidden)
-pub extend VectorMap with @debug.Debug::{to_repr}
-
-///|
 #deprecated("Use `!=` instead", skip_current_package=true)
 #doc(hidden)
 pub extend VectorMap with Eq::{not_equal}
