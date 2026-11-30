@@ -116,10 +116,9 @@ pub async fn Conn::connect(
     protocol =>
       abort("`@websocket.Conn::connect()`: invalid protocol \{protocol}")
   }
-  let (host, path) = if rest.find("/") is Some(i) {
-    (rest[:i], rest[i:])
-  } else {
-    (rest, "/")
+  let (host, path) = lexmatch rest {
+    (re"^[^/]*" as host, after=path) =>
+      (host, if path.length() > 0 { path } else { "/" })
   }
   let conn = @http.ClientConnection("\{http_protocol}://\{host}", proxy?)
   Conn::from_http_client(conn, path, extra_headers=headers)
