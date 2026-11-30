@@ -19,19 +19,16 @@ test "decoding ASCII bytes" {
 }
 
 ///|
-#warnings("-alert_visibility")
 test "decoding ASCII invalid bytes" {
   let bytes = b"ok\xffmore"
   try {
     let _ = @ascii.decode(bytes)
     panic()
   } catch {
-    Malformed(e) =>
-      inspect(
-        e,
-        content=(
-          #|b"\xffmore"
-        ),
+    err =>
+      @debug.debug_inspect(
+        err,
+        content="Malformed(<BytesView: [0xff, 0x6d, 0x6f, 0x72, 0x65]>)",
       )
   }
 }

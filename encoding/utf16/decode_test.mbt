@@ -82,85 +82,52 @@ test "decoding UTF16 invalid data with replacement" {
 }
 
 ///|
-#warnings("-alert_visibility")
 test "decoding UTF16 invalid data to String" {
   let unpaired = b"\x61\x00\x00"
   try {
     let _ = @utf16.decode(unpaired)
     panic()
   } catch {
-    Malformed(e) =>
-      inspect(
-        e,
-        content=(
-          #|b"\x00"
-        ),
-      )
+    err => @debug.debug_inspect(err, content="Malformed(<BytesView: [0x00]>)")
   }
   let unpaired_be = b"\x00\x61\x00"
   try {
     let _ = @utf16.decode(unpaired_be, endianness=Big)
     panic()
   } catch {
-    Malformed(e) =>
-      inspect(
-        e,
-        content=(
-          #|b"\x00"
-        ),
-      )
+    err => @debug.debug_inspect(err, content="Malformed(<BytesView: [0x00]>)")
   }
   let high_surrogate = b"\x00\xd8"
   try {
     let _ = @utf16.decode(high_surrogate)
     panic()
   } catch {
-    Malformed(e) =>
-      inspect(
-        e,
-        content=(
-          #|b"\x00\xd8"
-        ),
-      )
+    err =>
+      @debug.debug_inspect(err, content="Malformed(<BytesView: [0x00, 0xd8]>)")
   }
   let high_surrogate_be = b"\xd8\x00"
   try {
     let _ = @utf16.decode(high_surrogate_be, endianness=Big)
     panic()
   } catch {
-    Malformed(e) =>
-      inspect(
-        e,
-        content=(
-          #|b"\xd8\x00"
-        ),
-      )
+    err =>
+      @debug.debug_inspect(err, content="Malformed(<BytesView: [0xd8, 0x00]>)")
   }
   let low_surrogate = b"\x00\xdc"
   try {
     let _ = @utf16.decode(low_surrogate)
     panic()
   } catch {
-    Malformed(e) =>
-      inspect(
-        e,
-        content=(
-          #|b"\x00\xdc"
-        ),
-      )
+    err =>
+      @debug.debug_inspect(err, content="Malformed(<BytesView: [0x00, 0xdc]>)")
   }
   let low_surrogate_be = b"\xdc\x00"
   try {
     let _ = @utf16.decode(low_surrogate_be, endianness=Big)
     panic()
   } catch {
-    Malformed(e) =>
-      inspect(
-        e,
-        content=(
-          #|b"\xdc\x00"
-        ),
-      )
+    err =>
+      @debug.debug_inspect(err, content="Malformed(<BytesView: [0xdc, 0x00]>)")
   }
 }
 

@@ -182,15 +182,20 @@ fn scalars_to_string(scalars : Array[Int32]) -> String {
 /// reported as `Malformed`.
 priv enum Outcome {
   Decoded(String)
-  Rejected(Int32)
+  Rejected(String)
 }
 
 ///|
-// The suffix length is the decoder's current report of where input failed.
-#warnings("-alert_visibility")
+/// `Debug` text of a `Malformed` error whose payload is `suffix`.
+fn malformed_debug(suffix : BytesView) -> String {
+  @debug.render(Repr::ctor("Malformed", [(None, Repr(suffix))]))
+}
+
+///|
+/// The `Debug` text is the decoder's current report of where input failed.
 fn decode_outcome(bytes : BytesView) -> Outcome {
   try @utf8.decode(bytes) catch {
-    Malformed(suffix) => Rejected(suffix.length())
+    err => Rejected(@debug.to_string(err))
   } noraise {
     text => Decoded(text)
   }
@@ -306,8 +311,9 @@ fn check_strict(bytes : Bytes) -> Bool {
   let (expected, bad_offset) = oracle_strict(array)
   match (decode_outcome(bytes), expected) {
     (Decoded(text), Some(scalars)) => text == scalars_to_string(scalars)
-    // the payload is the input from the first ill-formed byte on
-    (Rejected(length), None) => length == bytes.length() - bad_offset
+    // `Debug` shows the input from the first ill-formed byte on
+    (Rejected(rendered), None) =>
+      rendered == malformed_debug(bytes[bad_offset:])
     // accepted an ill-formed string, or rejected a well-formed one
     _ => false
   }
@@ -554,9 +560,9 @@ test "quickcheck: every proper prefix of a sequence is rejected at its start" {
       for drop in 1..<tail.length() {
         let bytes = prefix +
           Bytes::from_array(tail[0:tail.length() - drop].to_owned())
-        guard decode_outcome(bytes) is Rejected(length) else { return false }
+        guard decode_outcome(bytes) is Rejected(rendered) else { return false }
         // the suffix starts at the lead byte, three ASCII bytes in
-        guard length == bytes.length() - 3 else { return false }
+        guard rendered == malformed_debug(bytes[3:]) else { return false }
         // and lossy replaces the whole truncated remainder with one U+FFFD
         guard @utf8.decode_lossy(bytes) == "abc\u{FFFD}" else { return false }
       }
