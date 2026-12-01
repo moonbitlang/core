@@ -133,10 +133,8 @@ test "quickcheck: interleaved pushes and pops match the model prediction" {
         q.push(x)
       }
       for _ in 0..<k {
-        match q.pop() {
-          Some(x) => out.push(x)
-          None => return false
-        }
+        guard q.pop() is Some(x) else { return false }
+        out.push(x)
       }
       for x in b_elems {
         q.push(x)
