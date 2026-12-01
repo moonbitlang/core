@@ -43,19 +43,10 @@ test "gzip header FNAME bytes are discarded, not retained" {
 test "gzip completion leaves transport suffix unconsumed" {
   let gzip_stream = compress(b"release the completed member")
   let suffix = b"NEXT-FRAME"
-  let combined : Array[Byte] = []
-  for byte in gzip_stream {
-    combined.push(byte)
-  }
-  for byte in suffix {
-    combined.push(byte)
-  }
+  let combined = gzip_stream + suffix
   let decoder = Decoder()
   let output = FixedArray::make(128, b'\x00')
-  let status_result = decoder.step(
-    Bytes::from_array(combined),
-    output.mut_view(),
-  )
+  let status_result = decoder.step(combined, output.mut_view())
   let status = status_result.status
   let consumed = status_result.consumed
   let _produced = status_result.produced
@@ -63,7 +54,7 @@ test "gzip completion leaves transport suffix unconsumed" {
   @test.assert_eq(consumed, gzip_stream.length())
   @test.assert_eq(decoder.pending.length(), 0)
   assert_false(decoder.borrowed_input)
-  @test.assert_eq(Bytes::from_array(combined)[consumed:].to_owned(), suffix)
+  @test.assert_eq(combined[consumed:].to_owned(), suffix)
 }
 
 ///|

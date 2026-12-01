@@ -71,8 +71,7 @@ test "compress output matches the original framing byte for byte" {
     Split(level=-3),
   ]
   let summary = StringBuilder()
-  for entry in inputs {
-    let (name, input) = entry
+  for (name, input) in inputs {
     for strategy in strategies {
       // Optimal parsing is slow; its framing is the same for any size.
       guard !(strategy is Optimal(_)) || input.length() <= 200_000 else {
