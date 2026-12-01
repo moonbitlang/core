@@ -1,8 +1,10 @@
 import {
   "moonbitlang/core/builtin",
   "moonbitlang/core/env",
+  "moonbitlang/core/string",
   "moonbitlang/core/async",
   "moonbitlang/core/async/process",
+  "moonbitlang/core/async/signal",
 }
 
 supported_targets = "-all+native"

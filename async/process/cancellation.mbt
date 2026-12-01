@@ -43,21 +43,33 @@ let default_signal : @signal.Signal = if @event_loop.platform is Windows {
 }
 
 ///|
-/// A process cancellation handler that first try to gracefully stop the process,
+/// A process cancellation handler that first tries to gracefully stop the process,
 /// and if the process is still running after `timeout` milliseconds,
-/// forcefully stop the process.
+/// forcefully stops the process.
 ///
-/// Graceful process termination is implemented by sendig `signal` to the process.
-/// The default signal is `SIGTERM` on POSIX-like systems
-/// and `SIGBREAK` (aka `CTRL_BREAK_EVENT`) on Windows.
-///
-/// Note that on Windows, `SIGBREAK` is the only signal allowed to be be sent.
+/// Graceful process termination is implemented by sending `signal` to the process.
+/// When `signal` is omitted, on POSIX-like systems this forwards the global
+/// cancellation signal that cancelled the current program if one was received,
+/// and falls back to `SIGTERM` otherwise.
+/// On Windows, the default is always `SIGBREAK` (aka `CTRL_BREAK_EVENT`),
+/// as it is the only signal allowed to be sent to a child process.
 pub fn graceful_cancel(
   timeout~ : Int32,
-  signal~ : @signal.Signal = default_signal,
+  signal? : @signal.Signal,
 ) -> CancellationHandler {
   pid => {
-    if signal.to_int() is code && code >= 0 {
+    let code = match signal {
+      Some(signal) => signal.to_int()
+      None =>
+        if @event_loop.platform is Windows {
+          default_signal.to_int()
+        } else if @event_loop.killed_by_signal() is Some(sig) {
+          sig
+        } else {
+          default_signal.to_int()
+        }
+    }
+    if code >= 0 {
       terminate_process(pid, code)
     }
     @async.sleep(timeout)

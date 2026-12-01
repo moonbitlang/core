@@ -548,9 +548,10 @@ field when it is no longer needed.
 
 Cancelling the task running `run()`, cancelling the task group containing a
 spawned process, or calling `Process.cancel()` invokes the process cancellation
-handler. The default is `graceful_cancel(timeout=5000)`: it sends `SIGTERM` on
-POSIX systems or `SIGBREAK` on Windows, waits up to five seconds, and then kills
-the process if necessary.
+handler. The default is `graceful_cancel(timeout=5000)`: on POSIX systems it
+forwards the global cancellation signal if the program is being cancelled by a
+signal, or sends `SIGTERM` otherwise (and always sends `SIGBREAK` on Windows),
+waits up to five seconds, and then kills the process if necessary.
 
 Use `hard_cancel()` to kill immediately, or construct
 `graceful_cancel(timeout~, signal?)` to select a timeout and, on POSIX systems,

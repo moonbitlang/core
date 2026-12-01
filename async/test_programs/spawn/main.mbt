@@ -21,17 +21,46 @@ async fn main {
     }
     args => args
   }
-  let (is_orphan, args) = match args {
-    ["-orphan", .. rest] => (true, rest)
-    args => (false, args)
+  let mut is_orphan = false
+  let mut cancel_signal : @signal.Signal? = None
+  let mut cancel_timeout : Int32? = None
+  let args = for args = args {
+    match args {
+      ["-orphan", .. rest] => {
+        is_orphan = true
+        continue rest
+      }
+      ["-cancel-signal", sig, .. rest] => {
+        cancel_signal = Some(
+          match sig {
+            "SIGINT" => SIGINT
+            "SIGTERM" => SIGTERM
+            "SIGHUP" => SIGHUP
+            _ => fail("unrecognized signal \{sig}")
+          },
+        )
+        continue rest
+      }
+      ["-cancel-timeout", timeout, .. rest] => {
+        cancel_timeout = Some(@string.parse_int(timeout))
+        continue rest
+      }
+      args => break args
+    }
   }
   guard args is [cmd, .. args] else { fail("invalid argument") }
   let exit_code = if is_orphan {
     let proc = @process.spawn_orphan(cmd, args)
     defer proc.close()
     proc.wait()
-  } else {
+  } else if cancel_signal is None && cancel_timeout is None {
     @process.run(cmd, args).exit_code
+  } else {
+    let cancel_handler = @process.graceful_cancel(
+      timeout=cancel_timeout.unwrap_or(5000),
+      signal?=cancel_signal,
+    )
+    @process.run(cmd, args, cancel_handler~).exit_code
   }
   println(exit_code)
 }

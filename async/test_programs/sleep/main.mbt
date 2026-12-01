@@ -19,6 +19,9 @@ extern "C" fn register_termination_handler() = "register_termination_handler"
 extern "C" fn set_swallow_cancel_signal() = "set_swallow_cancel_signal"
 
 ///|
+extern "C" fn set_report_signal() = "set_report_signal"
+
+///|
 extern "C" fn use_stderr_in_stub() = "set_use_stderr"
 
 ///|
@@ -46,6 +49,10 @@ async fn main {
         set_swallow_cancel_signal()
         continue rest
       }
+      ["-report-signal", .. rest] => {
+        set_report_signal()
+        continue rest
+      }
       ["-print-after-sleep", .. rest] => {
         guard rest is [msg, .. rest] else { fail("invalid arguments") }
         msg_after_sleep = Some(msg)
@@ -69,7 +76,7 @@ async fn main {
         wait_on_init = true
         continue rest
       }
-      ["-stderr", ..rest] => {
+      ["-stderr", .. rest] => {
         use_stderr = true
         use_stderr_in_stub()
         continue rest
@@ -82,11 +89,13 @@ async fn main {
     }
   }
   let output = if use_stderr { @stdio.stderr } else { @stdio.stdout }
-  defer (
-    if msg_finally is Some(msg) {
-      if use_stderr { eprintln(msg) } else { println(msg) }
+  defer (if msg_finally is Some(msg) {
+    if use_stderr {
+      eprintln(msg)
+    } else {
+      println(msg)
     }
-  )
+  })
   if wait_on_init {
     ignore(@stdio.stdin.read())
   }

@@ -237,10 +237,12 @@ fn EventLoop::handle_completed_job(self : Self, job_id : Int32) -> Unit {
     if notify_resize(signal) {
       return
     }
+    if self.killed_by_signal is None {
+      self.killed_by_signal = Some(signal)
+    }
     if self.main is Some(main) {
       main.cancel()
     }
-    self.killed_by_signal = Some(signal)
   }
   guard self.running_workers.get(job_id) is Some(worker) else { return }
   // Completion message for a job may receive in two cases:
