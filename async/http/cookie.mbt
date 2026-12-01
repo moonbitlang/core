@@ -53,9 +53,9 @@ const COOKIE_ATTR_START = re"^;[ \t\r\n]*"
 fn Cookie::parse(line : StringView) -> Cookie? {
   let end = line.find_code_unit(';').unwrap_or(line.length())
   let pair = line[:end]
-  guard pair.find_code_unit('=') is Some(eq) else { return None }
-  let name = pair[:eq].to_owned()
-  let value = pair[eq + 1:].to_owned()
+  guard pair.split_once("=") is Some((name, value)) else { return None }
+  let name = name.to_owned()
+  let value = value.to_owned()
   // A single trailing semicolon leaves the attribute list empty.
   if line.length() - end <= 1 {
     return Some(Cookie(name, value))

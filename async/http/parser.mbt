@@ -314,12 +314,9 @@ async fn Reader::read_headers(self : Reader) -> (Headers, Array[Cookie]) {
     if !is_valid_http_header_field_name(key.0) {
       raise BadMessage
     }
-    let value = if colon_index + 1 == header_line.length() {
-      ""
-    } else if header_line[colon_index + 1] == b' ' {
-      @utf8.decode(header_line[colon_index + 2:])
-    } else {
-      @utf8.decode(header_line[colon_index + 1:])
+    let value = match header_line[colon_index + 1:] {
+      [b' ', .. rest] => @utf8.decode(rest)
+      rest => @utf8.decode(rest)
     }
     if key == "Set-Cookie" {
       if Cookie::parse(value) is Some(cookie) {
