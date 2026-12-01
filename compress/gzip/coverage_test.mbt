@@ -17,29 +17,19 @@
 fn cov_join(parts : Array[Bytes]) -> Bytes {
   let out = @buffer.Buffer()
   for part in parts {
-    for byte in part {
-      out.write_byte(byte)
-    }
+    out.write_bytesview(part)
   }
   out.to_bytes()
 }
 
 ///|
 fn cov_prefix(input : Bytes, length : Int32) -> Bytes {
-  let out = @buffer.Buffer()
-  for i in 0..<length {
-    out.write_byte(input[i])
-  }
-  out.to_bytes()
+  input[:length].to_owned()
 }
 
 ///|
 fn cov_suffix(input : Bytes, start : Int32) -> Bytes {
-  let out = @buffer.Buffer()
-  for i in start..<input.length() {
-    out.write_byte(input[i])
-  }
-  out.to_bytes()
+  input[start:].to_owned()
 }
 
 ///|
@@ -52,9 +42,7 @@ fn cov_header(compression_method : Int32, flags : Int32, rest : Bytes) -> Bytes 
     ] {
     out.write_byte(value.to_byte())
   }
-  for byte in rest {
-    out.write_byte(byte)
-  }
+  out.write_bytesview(rest)
   out.to_bytes()
 }
 
@@ -66,10 +54,7 @@ fn cov_reheader(base : Bytes, flags : Int32, fields : Bytes) -> Bytes {
 
 ///|
 fn cov_xor_at(input : Bytes, index : Int32) -> Bytes {
-  let bytes : Array[Byte] = []
-  for byte in input {
-    bytes.push(byte)
-  }
+  let bytes = input.to_array()
   bytes[index] = (bytes[index].to_int() ^ 1).to_byte()
   Bytes::from_array(bytes)
 }

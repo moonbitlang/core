@@ -378,7 +378,7 @@ fn StreamTestBitWriter::code(
   code : UInt32,
   n : Int32,
 ) -> Unit {
-  for i = n - 1; i >= 0; i = i - 1 {
+  for i in n>..0 {
     self.bits((code >> i) & 1, 1)
   }
 }

@@ -63,9 +63,7 @@ test "Optimal strategy round-trips and is no larger than level 6" {
 fn concat_bytes(parts : Array[Bytes]) -> Bytes {
   let b = @buffer.Buffer()
   for part in parts {
-    for x in part {
-      b.write_byte(x)
-    }
+    b.write_bytesview(part)
   }
   b.to_bytes()
 }
@@ -73,11 +71,7 @@ fn concat_bytes(parts : Array[Bytes]) -> Bytes {
 ///|
 /// Copy the first `n` bytes of `data` into an owned value.
 fn prefix_bytes(data : Bytes, n : Int32) -> Bytes {
-  let out = @buffer.Buffer()
-  for i in 0..<n {
-    out.write_byte(data[i])
-  }
-  out.to_bytes()
+  data[:n].to_owned()
 }
 
 ///|
@@ -361,10 +355,7 @@ test "streaming gzip Decoder validates optional header fields" {
 /// member when any of them is non-zero.
 test "gzip decoders reject reserved FLG bits" {
   let gz = @gzip.compress(b"reserved flag payload")
-  let arr : Array[Byte] = []
-  for b in gz {
-    arr.push(b)
-  }
+  let arr = gz.to_array()
   arr[3] = (arr[3].to_int() | 0x20).to_byte()
   let bad = Bytes::from_array(arr)
   try ignore(@gzip.decompress(bad)) catch {
@@ -523,11 +514,7 @@ test "streaming gzip Decoder resumes with one-byte input and output" {
 /// Drain a sizeable stored stream one byte at a time, exercising the
 /// minimum-buffer suspend/resume path end to end.
 test "streaming gzip Decoder drains a large stored member one byte at a time" {
-  let bytes : Array[Byte] = []
-  for i in 0..<8192 {
-    bytes.push((i & 0xFF).to_byte())
-  }
-  let payload = Bytes::from_array(bytes)
+  let payload = Bytes::makei(8192, i => (i & 0xFF).to_byte())
   let gz = @gzip.compress(payload, strategy=Standard(level=0))
   let dec = @gzip.Decoder()
   let obuf = FixedArray::make(1, b'\x00')
@@ -663,12 +650,8 @@ test "streaming gzip Decoder preserves input after the final member" {
   let next_frame = b"NEXT-FRAME"
   let encoded = @gzip.compress(source)
   let combined = @buffer.Buffer()
-  for byte in encoded {
-    combined.write_byte(byte)
-  }
-  for byte in next_frame {
-    combined.write_byte(byte)
-  }
+  combined.write_bytesview(encoded)
+  combined.write_bytesview(next_frame)
   let decoder = @gzip.Decoder()
   let output = FixedArray::make(1, b'\x00')
   let decoded = @buffer.Buffer()
@@ -710,12 +693,8 @@ test "streaming gzip Decoder stops after one member" {
   let second_member = @gzip.compress(b"belongs to the next frame")
   let first_member = @gzip.compress(first_payload)
   let combined = @buffer.Buffer()
-  for byte in first_member {
-    combined.write_byte(byte)
-  }
-  for byte in second_member {
-    combined.write_byte(byte)
-  }
+  combined.write_bytesview(first_member)
+  combined.write_bytesview(second_member)
   let decoder = @gzip.Decoder()
   let output = FixedArray::make(1, b'\x00')
   let decoded = @buffer.Buffer()
