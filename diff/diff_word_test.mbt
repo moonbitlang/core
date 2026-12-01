@@ -269,10 +269,7 @@ impl Hash for Loose with fn hash_combine(self, hasher) {
 /// aware), then drop whitespace tokens and rejoin — so any respacing or
 /// comment rewrite compares equal.
 fn loose(line : String) -> Loose {
-  let code = match line.split_once("//") {
-    Some((code, _)) => code
-    None => line.exact_view()
-  }
+  let code = line.before("//").unwrap_or(line.exact_view())
   let kept = tokenize(code).filter(t => !(t is [' ' | '\t', ..]))
   { text: line, key: kept.join("\u{0}"), }
 }
