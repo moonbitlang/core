@@ -125,7 +125,7 @@ fn no_parens(r : ContentParens) -> Content {
 
 ///|
 fn compact_middle(middle : ArrayView[String]) -> StringView {
-  let parts = middle.map(m => m.trim()).filter(t => t != "")
+  let parts = [ for m in middle if m.trim() is x && x != "" => x ]
   let joined0 = parts.join(" ")
   joined0.strip_suffix(",").unwrap_or(joined0)
 }
