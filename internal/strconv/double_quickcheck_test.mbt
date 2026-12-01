@@ -92,8 +92,8 @@ fn Literal::plain(self : Literal) -> String {
 fn Literal::pointed(self : Literal, p : Int32) -> String {
   let len = self.digits.length()
   let p = wrap_index(p, len + 1)
-  let head = self.digits[0:p].to_owned()
-  let tail = self.digits[p:len].to_owned()
+  let head = self.digits[:p].to_owned()
+  let tail = self.digits[p:].to_owned()
   let head = if head == "" { "0" } else { head }
   "\{self.sign()}\{head}.\{tail}e\{self.exponent + len - p}"
 }
