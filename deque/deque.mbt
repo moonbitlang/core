@@ -2089,7 +2089,11 @@ pub fn[A] Deque::chunk_by(
 /// }
 /// ```
 pub fn[A] Deque::flatten(self : Deque[Deque[A]]) -> Deque[A] {
-  let len = self.iter().fold((acc, deque) => acc + deque.length(), init=0)
+  let len = for deque in self; len = 0 {
+    continue len + deque.length()
+  } nobreak {
+    len
+  }
   let target = Deque::{ buf: UninitializedArray::make(len), len, head: 0, }
   for deque in self; i = 0 {
     let (front, back) = deque.as_views()
