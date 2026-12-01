@@ -110,11 +110,9 @@ test "mutarrayview_helpers" {
   inspect(view.is_empty(), content="false")
   inspect(view.start_offset(), content="1")
   debug_inspect(view.to_owned(), content="[2, 3, 4]")
-  let values = []
-  view.iter().each(v => values.push(v))
+  let values = view.iter().to_array()
   debug_inspect(values, content="[2, 3, 4]")
-  let pairs = []
-  view.iter2().each((i, v) => pairs.push((i, v)))
+  let pairs = view.iter2().to_array()
   debug_inspect(pairs, content="[(0, 2), (1, 3), (2, 4)]")
 }
 

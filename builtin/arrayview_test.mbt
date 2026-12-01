@@ -579,11 +579,7 @@ test "ArrayView::rev_iter empty" {
 test "ArrayView::iter2" {
   let v = [10, 20, 30, 40, 50]
   let view = v[1:4]
-  let iter = view.iter2()
-  let results = []
-  while iter.next() is Some((i, x)) {
-    results.push((i, x))
-  }
+  let results = view.iter2().to_array()
   debug_inspect(results, content="[(0, 20), (1, 30), (2, 40)]")
 }
 
