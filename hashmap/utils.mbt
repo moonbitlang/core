@@ -285,8 +285,6 @@ pub fn[K, V] HashMap::eachi(
     if self.entries[i] is Some({ key, value, .. }) {
       f(idx, key, value)
       continue idx + 1
-    } else {
-      continue idx
     }
   }
 }

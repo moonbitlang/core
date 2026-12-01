@@ -112,7 +112,7 @@ test "T::retain - single element map" {
 test "T::retain - large map with complex predicate" {
   let map = @hashmap.HashMap([])
   for i in 0..<100 {
-    map.set("key" + i.to_string(), i)
+    map.set("key\{i}", i)
   }
 
   // Keep only elements where value is divisible by 6 (both divisible by 2 and 3)
