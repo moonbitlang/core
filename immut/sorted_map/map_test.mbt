@@ -107,12 +107,7 @@ test "SortedMap large unordered duplicate keeps first key and last value" {
     }
   })
   let m = @sorted_map.SortedMap(items)
-  let matched = []
-  for k, v in m {
-    if k.rank == 10 {
-      matched.push((k.label, v))
-    }
-  }
+  let matched = [ for k, v in m if k.rank == 10 => (k.label, v) ]
   @test.assert_eq(matched, [("first", "b")])
 }
 
@@ -319,12 +314,7 @@ test "from_iter large unordered duplicate keeps first key and last value" {
     }
   })
   let m = @sorted_map.from_iter(items.iter())
-  let matched = []
-  for k, v in m {
-    if k.rank == 10 {
-      matched.push((k.label, v))
-    }
-  }
+  let matched = [ for k, v in m if k.rank == 10 => (k.label, v) ]
   @test.assert_eq(matched, [("first", "b")])
 }
 

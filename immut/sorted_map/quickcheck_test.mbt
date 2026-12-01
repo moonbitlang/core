@@ -241,10 +241,7 @@ test "quickcheck: range yields exactly the in-bounds entries in order" {
       // (empty range) is generated as often as low <= high.
       let low = raw_low % 40
       let high = raw_high % 40
-      let actual = []
-      for k, v in map.range(low~, high~) {
-        actual.push((k, v))
-      }
+      let actual = map.range(low~, high~).to_array()
       let expected = sorted_entries(model).filter(entry => {
         low <= entry.0 && entry.0 <= high
       })

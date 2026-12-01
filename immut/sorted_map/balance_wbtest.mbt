@@ -69,7 +69,7 @@ test "merge of ascending singletons" {
 ///|
 test "merge of descending singletons" {
   let mut m : SortedMap[Int32, Int32] = SortedMap::empty()
-  for i = 2000; i > 0; i = i - 1 {
+  for i in 2000>=..1 {
     m = m.merge(singleton(i, i))
   }
   inspect(m.length(), content="2000")
@@ -404,7 +404,7 @@ fn ascending_map(lo : Int32, n : Int32) -> SortedMap[Int32, Int32] {
 ///|
 fn descending_map(lo : Int32, n : Int32) -> SortedMap[Int32, Int32] {
   let mut m : SortedMap[Int32, Int32] = SortedMap::empty()
-  for i = lo + n - 1; i >= lo; i = i - 1 {
+  for i in (lo + n - 1)>=..lo {
     m = m.insert(i, i)
   }
   m

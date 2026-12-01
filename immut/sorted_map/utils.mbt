@@ -232,8 +232,6 @@ fn[K : Show, V : Show] SortedMap::debug_tree(self : SortedMap[K, V]) -> String {
 }
 
 ///|
-
-///|
 /// Build a map from an array of key-value pairs.
 /// O(n) when the input is already monotonic by key, otherwise O(n*log n).
 #as_free_fn(deprecated="Use @immut/sorted_map.SortedMap([...]) instead")
