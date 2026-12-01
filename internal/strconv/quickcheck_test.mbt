@@ -76,13 +76,10 @@ fn digit_value(c : Char) -> Int32? {
 ///|
 /// The base a prefix introduces, if `chars[i..]` starts with one.
 fn prefix_base(chars : ArrayView[Char], i : Int32) -> Int32? {
-  if i + 1 >= chars.length() || chars[i] != '0' {
-    return None
-  }
-  match chars[i + 1] {
-    'x' | 'X' => Some(16)
-    'o' | 'O' => Some(8)
-    'b' | 'B' => Some(2)
+  match chars[i:] {
+    ['0', 'x' | 'X', ..] => Some(16)
+    ['0', 'o' | 'O', ..] => Some(8)
+    ['0', 'b' | 'B', ..] => Some(2)
     _ => None
   }
 }
@@ -101,9 +98,9 @@ fn scan_prefix(
   guard chars.length() > 0 else { return None }
   let mut i = 0
   let mut neg = false
-  if chars[0] is ('+' | '-') {
+  if chars is ['+' | '-' as ch, ..] {
     guard signed else { return None }
-    neg = chars[0] == '-'
+    neg = ch == '-'
     i = 1
   }
   match prefix_base(chars, i) {

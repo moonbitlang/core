@@ -28,8 +28,6 @@
 // approximations with the implementation.
 
 ///|
-
-///|
 let big_one : @bigint.BigInt = @bigint.BigInt::from_int(1)
 
 ///|
