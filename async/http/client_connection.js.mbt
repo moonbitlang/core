@@ -365,5 +365,6 @@ pub async fn ClientConnection::request(
 ///|
 let _mute_unused_warning : Unit = {
   ignore(IncorrectBodyLength)
+  ignore(InvalidRequestTarget(""))
   ignore({ meth: Get, path: "", headers: {}, })
 }

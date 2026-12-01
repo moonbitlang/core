@@ -383,6 +383,54 @@ async test "send_request invalid extension method" {
 }
 
 ///|
+async test "send_request rejects CRLF in the request target" {
+  @async.with_task_group() <| group => {
+    let (r, w) = @io.memory_pipe()
+    group.spawn_bg() <| () => {
+      defer w.close()
+      let sender = Sender::client(w, host="x.y.org")
+      @debug.debug_inspect(
+        @test.expect_error_async(() => {
+          sender.send_request(Get, "/\r\nX-Injected: yes", extra_headers={})
+        }),
+        content=(
+          #|InvalidRequestTarget("/\r\nX-Injected: yes")
+        ),
+      )
+    }
+    defer r.close()
+    inspect(r.read_all() |> @bytes_util.ascii_to_string, content="")
+  }
+}
+
+///|
+async test "send_request sanitizes Accept-Encoding" {
+  @async.with_task_group() <| group => {
+    let (r, w) = @io.memory_pipe()
+    group.spawn_bg() <| () => {
+      defer w.close()
+      let sender = Sender::client(w, host="x.y.org", user_agent="MoonBit")
+      let _ = sender.send_request(Get, "/", extra_headers={
+        "Accept-Encoding": "gzip\r\nX-Injected: yes",
+      })
+      sender.end_body()
+    }
+    defer r.close()
+    inspect(
+      r.read_all() |> @bytes_util.ascii_to_string,
+      content=(
+        #|GET / HTTP/1.1\r
+        #|Host: x.y.org\r
+        #|User-Agent: MoonBit\r
+        #|Accept-Encoding: gzipX-Injected: yes\r
+        #|\r
+        #|
+      ),
+    )
+  }
+}
+
+///|
 async test "send invalid header" {
   @async.with_task_group() <| root => {
     let (r, w) = @io.memory_pipe()

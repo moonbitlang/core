@@ -63,6 +63,13 @@ fn sanitize_header_value(s : StringView) -> StringView {
 }
 
 ///|
+fn validate_request_target(path : StringView) -> Unit raise {
+  guard !path.contains_any(chars="\r\n") else {
+    raise InvalidRequestTarget(path.to_owned())
+  }
+}
+
+///|
 fn[W : @io.BinaryWriter] Sender::client(
   w : W,
   host~ : StringView,
@@ -391,6 +398,7 @@ async fn Sender::send_request(
   extra_headers~ : Headers,
 ) -> Bool {
   guard! self.mode is SendingHeader
+  validate_request_target(path)
   match meth {
     Get => self.write(b"GET ")
     Head => self.write(b"HEAD ")
@@ -431,7 +439,7 @@ async fn Sender::send_request(
     Some(encoding) => {
       self
       ..write(b"Accept-Encoding: ")
-      ..write(@utf8.encode(encoding))
+      ..write(@utf8.encode(sanitize_header_value(encoding)))
       .write(b"\r\n")
       false
     }

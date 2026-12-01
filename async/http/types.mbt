@@ -144,5 +144,6 @@ suberror UriParseError {
 #derive(@debug.Debug, @json.ToJson)
 suberror InvalidMessage {
   InvalidMethod(String)
+  InvalidRequestTarget(String)
   IncorrectBodyLength
 }
