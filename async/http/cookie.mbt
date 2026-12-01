@@ -131,20 +131,22 @@ fn parse_max_age(value : StringView) -> Int64? {
 #cfg(any(target="native", target="wasm"))
 async fn[W : @io.BinaryWriter] Cookie::write_to(cookie : Cookie, w : W) -> Unit {
   w
-  ..write(@utf8.encode(cookie.name))
+  ..write(@utf8.encode(sanitize_header_value(cookie.name)))
   ..write(b"=")
-  .write(@utf8.encode(cookie.value))
+  .write(@utf8.encode(sanitize_header_value(cookie.value)))
   if cookie.path is Some(path) {
-    w..write(b"; Path=").write(@utf8.encode(path))
+    w..write(b"; Path=").write(@utf8.encode(sanitize_header_value(path)))
   }
   if cookie.expires_raw is Some(expires_raw) {
-    w..write(b"; Expires=").write(@utf8.encode(expires_raw))
+    w
+    ..write(b"; Expires=")
+    .write(@utf8.encode(sanitize_header_value(expires_raw)))
   }
   if cookie.max_age is Some(max_age) {
     w..write(b"; Max-Age=").write(@utf8.encode(max_age.to_string()))
   }
   if cookie.domain is Some(domain) {
-    w..write(b"; Domain=").write(@utf8.encode(domain))
+    w..write(b"; Domain=").write(@utf8.encode(sanitize_header_value(domain)))
   }
   if cookie.secure {
     w.write(b"; Secure")
@@ -153,6 +155,6 @@ async fn[W : @io.BinaryWriter] Cookie::write_to(cookie : Cookie, w : W) -> Unit 
     w.write(b"; HttpOnly")
   }
   for ext in cookie.extensions {
-    w..write(b"; ").write(@utf8.encode(ext))
+    w..write(b"; ").write(@utf8.encode(sanitize_header_value(ext)))
   }
 }
