@@ -354,7 +354,8 @@ pub fn StringView::range_equal(
 ) -> Bool {
   let self_len = self.length()
   let other_len = other.length()
-  // Validate view-relative ranges before adding the backing string offsets.
+  // Validate view-relative ranges before subtracting, avoiding overflow in
+  // offset + len.
   guard len >= 0 &&
     start >= 0 &&
     start <= self_len &&
@@ -364,6 +365,33 @@ pub fn StringView::range_equal(
     len <= other_len - other_start else {
     abort("StringView::range_equal: invalid range")
   }
+  self.unsafe_range_equal(other, start~, other_start~, len~)
+}
+
+///|
+/// **UNSAFE**: Compares two UTF-16 code unit ranges for equality without bounds
+/// checking.
+///
+/// `start` and `other_start` are relative to their respective views, and `len`
+/// counts code units, not Unicode characters. Range boundaries may fall inside
+/// surrogate pairs: this only compares code units and does not construct a
+/// string or a `StringView`.
+///
+/// # Safety
+/// Both offsets and `len` must be nonnegative, and both ranges
+/// `[start, start + len)` and `[other_start, other_start + len)` must be fully
+/// within their respective views. An empty range at the end of a view is valid.
+/// Violating these requirements causes undefined behavior.
+///
+/// Use `range_equal` to check the range bounds.
+#internal(unsafe, "Undefined behavior if a range is out of bounds.")
+pub fn StringView::unsafe_range_equal(
+  self : StringView,
+  start~ : Int32,
+  other : StringView,
+  other_start~ : Int32,
+  len~ : Int32,
+) -> Bool {
   self
   .str()
   .unsafe_range_equal(
