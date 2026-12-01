@@ -23,11 +23,13 @@ pub fn[K : Compare, V] SortedMap::at(Self[K, V], K) -> V
 pub fn[K, V] SortedMap::clear(Self[K, V]) -> Unit
 pub fn[K : Compare, V : Compare] SortedMap::compare(Self[K, V], Self[K, V]) -> Int32
 pub fn[K : Compare, V] SortedMap::contains(Self[K, V], K) -> Bool
+pub fn[K : Compare, V : Eq] SortedMap::contains_kv(Self[K, V], K, V) -> Bool
 #alias(clone, deprecated)
 pub fn[K, V] SortedMap::copy(Self[K, V]) -> Self[K, V]
 pub fn[K, V] SortedMap::each(Self[K, V], (K, V) -> Unit raise?) -> Unit raise?
 pub fn[K, V] SortedMap::eachi(Self[K, V], (Int32, K, V) -> Unit raise?) -> Unit raise?
 pub fn[K : Eq, V : Eq] SortedMap::equal(Self[K, V], Self[K, V]) -> Bool
+pub fn[K, V] SortedMap::filter(Self[K, V], (K, V) -> Bool raise?) -> Self[K, V] raise?
 pub fn[K, V] SortedMap::first(Self[K, V]) -> (K, V)?
 pub fn[K : Compare, V] SortedMap::first_ge(Self[K, V], K) -> (K, V)?
 pub fn[K : Compare, V] SortedMap::first_gt(Self[K, V], K) -> (K, V)?
@@ -50,6 +52,7 @@ pub fn[K : Compare, V] SortedMap::last_le(Self[K, V], K) -> (K, V)?
 pub fn[K : Compare, V] SortedMap::last_lt(Self[K, V], K) -> (K, V)?
 #alias(size, deprecated)
 pub fn[K, V] SortedMap::length(Self[K, V]) -> Int32
+pub fn[K, V, V2] SortedMap::map(Self[K, V], (K, V) -> V2 raise?) -> Self[K, V2] raise?
 pub fn[K : Compare, V] SortedMap::merge(Self[K, V], Self[K, V]) -> Self[K, V]
 pub fn[K : Compare, V] SortedMap::merge_in_place(Self[K, V], Self[K, V]) -> Unit
 #as_free_fn(deprecated)
@@ -62,6 +65,8 @@ pub fn[K, V] SortedMap::pop_last(Self[K, V]) -> (K, V)?
 pub fn[K : Compare, V] SortedMap::range(Self[K, V], low~ : K, high~ : K) -> Iter2[K, V]
 pub fn[K : Compare, V] SortedMap::range_bounds(Self[K, V], @cmp.Bound[K], @cmp.Bound[K]) -> Iter2[K, V]
 pub fn[K : Compare, V] SortedMap::remove(Self[K, V], K) -> Unit
+pub fn[K : Compare, V] SortedMap::remove_and_get(Self[K, V], K) -> V?
+pub fn[K, V] SortedMap::retain(Self[K, V], (K, V) -> Bool) -> Unit
 pub fn[K, V] SortedMap::rev_iter(Self[K, V]) -> Iter[(K, V)]
 pub fn[K, V] SortedMap::rev_iter2(Self[K, V]) -> Iter2[K, V]
 pub fn[K, V] SortedMap::rev_keys(Self[K, V]) -> Iter[K]

@@ -519,3 +519,140 @@ test "iter: map cleared mid-iteration" {
   inspect(m.length(), content="0")
   inspect(m.iter().count(), content="0")
 }
+
+///|
+test "contains_kv" {
+  let empty : @sorted_map.SortedMap[Int32, String] = SortedMap([])
+  inspect(empty.contains_kv(1, "a"), content="false")
+  let map = @sorted_map.SortedMap([(1, "a"), (2, "b")])
+  inspect(map.contains_kv(1, "a"), content="true")
+  inspect(map.contains_kv(1, "x"), content="false")
+  inspect(map.contains_kv(3, "a"), content="false")
+}
+
+///|
+test "remove_and_get" {
+  let empty : @sorted_map.SortedMap[Int32, String] = SortedMap([])
+  debug_inspect(empty.remove_and_get(1), content="None")
+  // 2 is the root with two children (1 and 3); removing 2 exercises
+  // `replace_root_with_min` and must still return "b", not "c".
+  let map = @sorted_map.SortedMap([(1, "a"), (2, "b"), (3, "c"), (4, "d")])
+  debug_inspect(map.remove_and_get(99), content="None")
+  debug_inspect(map.remove_and_get(2), content="Some(\"b\")")
+  debug_inspect(map.remove_and_get(2), content="None")
+  debug_inspect(map.to_array(), content="[(1, \"a\"), (3, \"c\"), (4, \"d\")]")
+  debug_inspect(map.remove_and_get(3), content="Some(\"c\")")
+  debug_inspect(map.remove_and_get(1), content="Some(\"a\")")
+  debug_inspect(map.remove_and_get(4), content="Some(\"d\")")
+  inspect(map.is_empty(), content="true")
+}
+
+///|
+test "map transforms values in ascending order and propagates errors" {
+  let empty : @sorted_map.SortedMap[Int32, String] = SortedMap([])
+  debug_inspect(empty.map((k, v) => "\{k}:\{v}").to_array(), content="[]")
+  let m = @sorted_map.SortedMap([(3, "c"), (1, "a"), (2, "b")])
+  let order = []
+  let mapped = m.map((k, v) => {
+    order.push(k)
+    "\{k}:\{v}"
+  })
+  debug_inspect(order, content="[1, 2, 3]")
+  debug_inspect(
+    mapped.to_array(),
+    content="[(1, \"1:a\"), (2, \"2:b\"), (3, \"3:c\")]",
+  )
+  debug_inspect(m.to_array(), content="[(1, \"a\"), (2, \"b\"), (3, \"c\")]")
+  let seen = []
+  debug_inspect(
+    @test.expect_error(() => {
+      m.map((k, _) => {
+        seen.push(k)
+        if k == 2 {
+          raise Failure::Failure("stop")
+        }
+        k
+      })
+    }),
+    content="Failure(\"stop\")",
+  )
+  debug_inspect(seen, content="[1, 2]")
+  debug_inspect(m.to_array(), content="[(1, \"a\"), (2, \"b\"), (3, \"c\")]")
+}
+
+///|
+test "filter and retain" {
+  let empty : @sorted_map.SortedMap[Int32, Int32] = SortedMap([])
+  debug_inspect(empty.filter((_, _) => true).to_array(), content="[]")
+  empty.retain((_, _) => true)
+  inspect(empty.length(), content="0")
+  let m = @sorted_map.SortedMap([(1, 10), (2, 21), (3, 30), (4, 41), (5, 50)])
+  let even = m.filter((_, v) => v % 2 == 0)
+  debug_inspect(even.to_array(), content="[(1, 10), (3, 30), (5, 50)]")
+  inspect(m.length(), content="5")
+  debug_inspect(
+    @test.expect_error(() => {
+      m.filter((k, _) => {
+        if k == 3 {
+          raise Failure::Failure("boom")
+        }
+        true
+      })
+    }),
+    content="Failure(\"boom\")",
+  )
+  inspect(m.length(), content="5")
+  m.retain((k, v) => k != 3 && v % 2 == 0)
+  debug_inspect(m.to_array(), content="[(1, 10), (5, 50)]")
+  m.retain((_, _) => false)
+  debug_inspect(m.to_array(), content="[]")
+  inspect(m.is_empty(), content="true")
+}
+
+///|
+test "get_or_init supports re-entrant reads and writes" {
+  let memo : @sorted_map.SortedMap[Int32, Int32] = SortedMap([(0, 0), (1, 1)])
+  fn fib(n : Int32) -> Int32 {
+    memo.get_or_init(n, () => fib(n - 1) + fib(n - 2))
+  }
+
+  inspect(fib(10), content="55")
+  inspect(memo.length(), content="11")
+  // Returned value wins even if `init` wrote under the same key or cleared.
+  let m = @sorted_map.SortedMap([(1, 10)])
+  let v = m.get_or_init(2, () => {
+    m.clear()
+    m.set(2, 99)
+    20
+  })
+  inspect(v, content="20")
+  debug_inspect(m.to_array(), content="[(2, 20)]")
+}
+
+///|
+test "update_or_default supports re-entrant mutations" {
+  // Re-entrant `clear()` must not be undone by a stale root.
+  let m1 = @sorted_map.SortedMap([(1, 10), (2, 20), (3, 30)])
+  m1.update_or_default(2, 0, old => {
+    m1.clear()
+    old + 5
+  })
+  debug_inspect(m1.to_array(), content="[(2, 25)]")
+  // Re-entrant removal of a 2-child node (`replace_root_with_min` overwrites
+  // the original node's key/value with its successor 3 -> 30): must not clobber
+  // key 3 and must re-insert key 2.
+  let m2 = @sorted_map.SortedMap([(1, 10), (2, 20), (3, 30)])
+  m2.update_or_default(2, 0, old => {
+    m2.remove(2)
+    old + 5
+  })
+  debug_inspect(m2.to_array(), content="[(1, 10), (2, 25), (3, 30)]")
+  // Re-entrant removal of the parent (successor `3` gets copied into parent and
+  // its original leaf node is unlinked): must update the live node for `3`.
+  let m3 = @sorted_map.SortedMap([(1, 10), (2, 20), (3, 30), (4, 40)])
+  m3.update_or_default(3, 0, old => {
+    m3.remove(2)
+    old + 5
+  })
+  debug_inspect(m3.to_array(), content="[(1, 10), (3, 35), (4, 40)]")
+}

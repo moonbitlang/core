@@ -307,3 +307,61 @@ test "range agrees with model and leaves tree intact" {
   }
   check_invariants(map)
 }
+
+///|
+test "remove_and_get, filter, retain, map and re-entrant update_or_default keep invariants" {
+  let rng = Rand::{ state: 2026UL, }
+  let map : SortedMap[Int32, Int32] = new_sorted_map()
+  let model : Map[Int32, Int32] = Map([])
+  for _ in 0..<250 {
+    let k = rng.below(80)
+    let v = rng.below(1000)
+    map.set(k, v)
+    model[k] = v
+  }
+  // filter & map
+  let filtered = map.filter((k, v) => (k + v) % 3 != 0)
+  check_invariants(filtered)
+  let mapped = filtered.map((k, v) => k * 10 + v)
+  check_invariants(mapped)
+  @test.assert_eq(mapped.length(), filtered.length())
+  // remove_and_get
+  for _ in 0..<80 {
+    let k = rng.below(80)
+    @test.assert_eq(map.remove_and_get(k), model.remove_and_get(k))
+    check_invariants(map)
+  }
+  check_against_model(map, model, 80)
+  // retain (including re-entrant writes inside callback)
+  map.retain((k, v) => (k + v) % 2 == 0)
+  model.retain((k, v) => (k + v) % 2 == 0)
+  check_invariants(map)
+  check_against_model(map, model, 80)
+  let reentrant_retain = map.copy()
+  reentrant_retain.retain((k, _) => {
+    if k % 5 == 0 {
+      reentrant_retain.set(999, 1)
+    }
+    k % 3 == 0
+  })
+  check_invariants(reentrant_retain)
+  // re-entrant update_or_default under rotations/removals/clears
+  for k in 0..<40 {
+    map.set(k, k * 10)
+  }
+  map.update_or_default(15, 0, old => {
+    for i in 100..<130 {
+      map.set(i, i)
+    }
+    map.remove(15)
+    old + 1
+  })
+  check_invariants(map)
+  @test.assert_eq(map.get(15), Some(151))
+  map.update_or_default(15, 0, old => {
+    map.clear()
+    old + 1
+  })
+  check_invariants(map)
+  @test.assert_eq(map.to_array(), [(15, 152)])
+}

@@ -163,31 +163,16 @@ pub fn[K : Compare, V] SortedMap::set(
 }
 
 ///|
-/// Removes the entry for the given key. Does nothing if the key is not present.
-pub fn[K : Compare, V] SortedMap::remove(
+fn[K : Compare, V] SortedMap::find_node(
   self : SortedMap[K, V],
   key : K,
-) -> Unit {
-  if self.root is Some(old_root) {
-    let (new_root, deleted) = delete_node(old_root, key)
-    if self.root != new_root {
-      self.root = new_root
-    }
-    if deleted {
-      self.size -= 1
-    }
-  }
-}
-
-///|
-/// Returns the value associated with the key, or `None` if not found.
-pub fn[K : Compare, V] SortedMap::get(self : SortedMap[K, V], key : K) -> V? {
+) -> Node[K, V]? {
   for x = self.root {
     match x {
       Some(node) => {
         let cmp = key.compare(node.key)
         if cmp == 0 {
-          break Some(node.value)
+          break Some(node)
         } else if cmp > 0 {
           continue node.right
         } else {
@@ -200,23 +185,57 @@ pub fn[K : Compare, V] SortedMap::get(self : SortedMap[K, V], key : K) -> V? {
 }
 
 ///|
+/// Removes the entry for the given key. Does nothing if the key is not present.
+pub fn[K : Compare, V] SortedMap::remove(
+  self : SortedMap[K, V],
+  key : K,
+) -> Unit {
+  ignore(self.remove_and_get(key))
+}
+
+///|
+/// Removes the entry for `key` and returns its value, or returns `None` and
+/// leaves the map unchanged if `key` is absent. The key is looked up once,
+/// unlike a `get` followed by a `remove`.
+///
+/// # Example
+/// ```mbt check
+/// test {
+///   let map = @sorted_map.from_array([(1, "a"), (2, "b")])
+///   debug_inspect(map.remove_and_get(1), content="Some(\"a\")")
+///   debug_inspect(map.remove_and_get(1), content="None")
+///   inspect(map.length(), content="1")
+/// }
+/// ```
+pub fn[K : Compare, V] SortedMap::remove_and_get(
+  self : SortedMap[K, V],
+  key : K,
+) -> V? {
+  guard self.root is Some(old_root) else { return None }
+  let (new_root, removed) = delete_node(old_root, key)
+  if removed is Some(_) {
+    self.root = new_root
+    self.size -= 1
+  }
+  removed
+}
+
+///|
+/// Returns the value associated with the key, or `None` if not found.
+pub fn[K : Compare, V] SortedMap::get(self : SortedMap[K, V], key : K) -> V? {
+  match self.find_node(key) {
+    Some(node) => Some(node.value)
+    None => None
+  }
+}
+
+///|
 /// Returns the value for the key. Panics if the key is not present.
 #alias("_[_]")
 pub fn[K : Compare, V] SortedMap::at(self : SortedMap[K, V], key : K) -> V {
-  for x = self.root {
-    match x {
-      Some(node) => {
-        let cmp = key.compare(node.key)
-        if cmp == 0 {
-          break node.value
-        } else if cmp > 0 {
-          continue node.right
-        } else {
-          continue node.left
-        }
-      }
-      None => panic()
-    }
+  match self.find_node(key) {
+    Some(node) => node.value
+    None => panic()
   }
 }
 
@@ -224,15 +243,11 @@ pub fn[K : Compare, V] SortedMap::at(self : SortedMap[K, V], key : K) -> V {
 /// Returns the value for the key if present, otherwise inserts the value
 /// produced by `init` and returns it.
 ///
+/// `init` may read or write `self`. Its result is stored under `key` once it
+/// returns, replacing any value that `init` itself stored under `key`.
 /// If `key` is present, `init` is not called. If `init` raises, the error is
-/// propagated without inserting a value. Side effects performed by `init`
-/// are not rolled back.
-///
-/// `init` must not structurally modify `self`, directly or through an alias:
-/// it must not insert or remove keys, or clear the map. Violations have
-/// unspecified results and are not guaranteed to be detected. Memory and type
-/// safety remain guaranteed. If initialization needs to modify this map,
-/// perform an explicit lookup, compute the value, then insert it separately.
+/// propagated without inserting its result. Side effects performed by `init`,
+/// including changes to this map, are not rolled back.
 pub fn[K : Compare, V] SortedMap::get_or_init(
   self : SortedMap[K, V],
   key : K,
@@ -269,26 +284,27 @@ pub fn[K : Compare, V] SortedMap::get_or_init(
 /// the value stored when the key is absent. This mirrors Java's `Map.merge`
 /// and Rust's `Entry::and_modify(f).or_insert(default)`.
 ///
+/// `f` may read or write `self`. Its result is stored under `key` once it
+/// returns, even if `f` removed `key`.
 /// If `f` raises, the error is propagated without storing a replacement value.
-/// Side effects performed by `f` are not rolled back.
-///
-/// `f` must not structurally modify `self`, directly or through an alias:
-/// it must not insert or remove keys, or clear the map. Violations have
-/// unspecified results and are not guaranteed to be detected. Memory and type
-/// safety remain guaranteed. If the computation needs to modify this map,
-/// perform an explicit lookup, compute the value, then insert it separately.
+/// Side effects performed by `f`, including changes to this map, are not rolled
+/// back. For an absent key, `default` is inserted without calling `f`.
 pub fn[K : Compare, V] SortedMap::update_or_default(
   self : SortedMap[K, V],
   key : K,
   default : V,
   f : (V) -> V raise?,
 ) -> Unit raise? {
-  let (new_root, inserted) = update_or_default_node(self.root, key, default, f)
-  if self.root != new_root {
-    self.root = new_root
-  }
-  if inserted {
-    self.size += 1
+  match self.find_node(key) {
+    Some(node) => {
+      let new_value = f(node.value)
+      // Re-locate `key` in case `f` modified `self`.
+      match self.find_node(key) {
+        Some(cur) => cur.value = new_value
+        None => self.set(key, new_value)
+      }
+    }
+    None => self.set(key, default)
   }
 }
 
@@ -348,7 +364,28 @@ pub fn[K : Compare, V] SortedMap::contains(
   self : SortedMap[K, V],
   key : K,
 ) -> Bool {
-  self.get(key) is Some(_)
+  self.find_node(key) is Some(_)
+}
+
+///|
+/// Returns `true` if the map contains `key` and its associated value equals
+/// `value`.
+///
+/// # Example
+/// ```mbt check
+/// test {
+///   let map = @sorted_map.from_array([(1, "a"), (2, "b")])
+///   inspect(map.contains_kv(1, "a"), content="true")
+///   inspect(map.contains_kv(1, "b"), content="false")
+///   inspect(map.contains_kv(3, "a"), content="false")
+/// }
+/// ```
+pub fn[K : Compare, V : Eq] SortedMap::contains_kv(
+  self : SortedMap[K, V],
+  key : K,
+  value : V,
+) -> Bool {
+  self.find_node(key) is Some(node) && node.value == value
 }
 
 ///|
@@ -643,6 +680,146 @@ pub fn[K, V] SortedMap::copy(self : SortedMap[K, V]) -> SortedMap[K, V] {
 }
 
 ///|
+/// Applies `f` to each key-value pair in ascending key order and returns a new
+/// map with the results, keeping the original keys. `self` is unchanged.
+///
+/// If `f` raises, iteration stops immediately and the error propagates.
+/// If `f` structurally modifies `self`, the result is unspecified, though
+/// memory-safe.
+///
+/// # Example
+/// ```mbt check
+/// test {
+///   let map = @sorted_map.from_array([(1, 10), (2, 20)])
+///   let doubled = map.map((k, v) => k + v)
+///   debug_inspect(doubled.to_array(), content="[(1, 11), (2, 22)]")
+///   debug_inspect(map.to_array(), content="[(1, 10), (2, 20)]")
+/// }
+/// ```
+pub fn[K, V, V2] SortedMap::map(
+  self : SortedMap[K, V],
+  f : (K, V) -> V2 raise?,
+) -> SortedMap[K, V2] raise? {
+  let mut size = 0
+  fn map_node(node : Node[K, V]?) -> Node[K, V2]? raise? {
+    match node {
+      None => None
+      Some({ key, value, left, right, .. }) => {
+        let left = map_node(left)
+        let value = f(key, value)
+        let right = map_node(right)
+        size += 1
+        let height = 1 + Int32::max(height(left), height(right))
+        Some({ key, value, left, right, height, })
+      }
+    }
+  }
+
+  let root = map_node(self.root)
+  { root, size, }
+}
+
+///|
+/// Returns a new sorted map holding the key-value pairs for which `f` returns
+/// `true`. `self` is unchanged.
+///
+/// `true` means *keep*, as with `Array::filter`. To filter in place instead,
+/// use `SortedMap::retain`.
+///
+/// If `f` structurally modifies `self`, the result is unspecified, though
+/// memory-safe.
+///
+/// # Example
+/// ```mbt check
+/// test {
+///   let map = @sorted_map.from_array([("a", 1), ("b", 2), ("c", 3), ("d", 4)])
+///   let even = map.filter((_k, v) => v % 2 == 0)
+///   debug_inspect(even.to_array(), content="[(\"b\", 2), (\"d\", 4)]")
+///   inspect(map.length(), content="4")
+/// }
+/// ```
+pub fn[K, V] SortedMap::filter(
+  self : SortedMap[K, V],
+  f : (K, V) -> Bool raise?,
+) -> SortedMap[K, V] raise? {
+  let kept : Array[(K, V)] = []
+  self.each((k, v) => if f(k, v) { kept.push((k, v)) })
+  {
+    root: sorted_map_build_ordered(kept, 0, kept.length(), true),
+    size: kept.length(),
+  }
+}
+
+///|
+/// Keeps only the key-value pairs for which `f` returns `true`, removing the
+/// rest in place.
+///
+/// `true` means *keep*, as with `SortedMap::filter`, which returns a new map
+/// and leaves `self` unchanged; use `retain` when the original is no longer
+/// needed. `f` must not modify the map: the result is then unspecified, though
+/// memory-safe.
+///
+/// # Example
+/// ```mbt check
+/// test {
+///   let map = @sorted_map.from_array([("a", 1), ("b", 2), ("c", 3), ("d", 4)])
+///   map.retain((_k, v) => v % 2 == 0)
+///   debug_inspect(map.to_array(), content="[(\"b\", 2), (\"d\", 4)]")
+/// }
+/// ```
+#locals(f)
+pub fn[K, V] SortedMap::retain(
+  self : SortedMap[K, V],
+  f : (K, V) -> Bool,
+) -> Unit {
+  guard self.root is Some(old_root) else { return }
+  // Detach the old tree upfront so kept nodes can be relinked in place without
+  // risking cycles even if `f` writes to `self`.
+  self.root = None
+  self.size = 0
+  let kept : Array[Node[K, V]] = []
+  let todo : Array[Node[K, V]] = []
+  for cur = (Some(old_root) : Node[K, V]?) {
+    match cur {
+      Some(n) => {
+        todo.push(n)
+        continue n.left
+      }
+      None =>
+        match todo.pop() {
+          Some(n) => {
+            let right = n.right
+            if f(n.key, n.value) {
+              kept.push(n)
+            }
+            continue right
+          }
+          None => break
+        }
+    }
+  }
+  self.root = rebuild_ordered_nodes(kept, 0, kept.length())
+  self.size = kept.length()
+}
+
+///|
+fn[K, V] rebuild_ordered_nodes(
+  nodes : Array[Node[K, V]],
+  start : Int32,
+  end : Int32,
+) -> Node[K, V]? {
+  guard start < end else { return None }
+  let mid = start + (end - start) / 2
+  let node = nodes[mid]
+  let left = rebuild_ordered_nodes(nodes, start, mid)
+  let right = rebuild_ordered_nodes(nodes, mid + 1, end)
+  node.left = left
+  node.right = right
+  node.height = 1 + Int32::max(height(left), height(right))
+  Some(node)
+}
+
+///|
 /// Merges two sorted maps into a new map. Returns a new map containing all
 /// key-value pairs from both maps. When both maps contain the same key, the
 /// value from `other` takes precedence.
@@ -846,39 +1023,10 @@ fn[K : Compare, V] add_node(
 }
 
 ///|
-fn[K : Compare, V] update_or_default_node(
-  root : Node[K, V]?,
-  key : K,
-  default : V,
-  f : (V) -> V raise?,
-) -> (Node[K, V]?, Bool) raise? {
-  match root {
-    None => (Some(new_node(key, default)), true)
-    Some(n) =>
-      if key == n.key {
-        n.value = f(n.value)
-        (Some(n), false)
-      } else {
-        let (l, r) = (n.left, n.right)
-        if key < n.key {
-          let (nl, inserted) = update_or_default_node(l, key, default, f)
-          n.left = nl
-          (Some(balance(n)), inserted)
-        } else {
-          let (nr, inserted) = update_or_default_node(r, key, default, f)
-          n.right = nr
-          (Some(balance(n)), inserted)
-        }
-      }
-  }
-}
-
-///|
-fn[K : Compare, V] delete_node(
-  root : Node[K, V],
-  key : K,
-) -> (Node[K, V]?, Bool) {
-  if key == root.key {
+fn[K : Compare, V] delete_node(root : Node[K, V], key : K) -> (Node[K, V]?, V?) {
+  let cmp = key.compare(root.key)
+  if cmp == 0 {
+    let removed = root.value
     let (l, r) = (root.left, root.right)
     let n = match (l, r) {
       (Some(_), Some(nr)) => {
@@ -888,23 +1036,25 @@ fn[K : Compare, V] delete_node(
       (None, Some(_)) => r
       (Some(_), None) | (None, None) => l
     }
-    (n, true)
-  } else if key < root.key {
+    (n, Some(removed))
+  } else if cmp < 0 {
     match root.left {
-      None => (Some(root), false)
+      None => (Some(root), None)
       Some(l) => {
-        let (nl, deleted) = delete_node(l, key)
+        let (nl, removed) = delete_node(l, key)
         root.left = nl
-        (Some(balance(root)), deleted)
+        let root = if removed is Some(_) { balance(root) } else { root }
+        (Some(root), removed)
       }
     }
   } else {
     match root.right {
-      None => (Some(root), false)
+      None => (Some(root), None)
       Some(r) => {
-        let (nr, deleted) = delete_node(r, key)
+        let (nr, removed) = delete_node(r, key)
         root.right = nr
-        (Some(balance(root)), deleted)
+        let root = if removed is Some(_) { balance(root) } else { root }
+        (Some(root), removed)
       }
     }
   }
