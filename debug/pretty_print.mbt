@@ -160,7 +160,7 @@ fn Repr::pretty_print(self : Repr, children : Array[Content]) -> Content {
             [] => empty_content()
             [first, .. rest] =>
               no_parens(
-                content_parens(1 + val.size, [name + "=" + first, ..rest]),
+                content_parens(1 + val.size, ["\{name}=\{first}", ..rest]),
               )
           }
         _ => empty_content()
@@ -174,7 +174,7 @@ fn Repr::pretty_print(self : Repr, children : Array[Content]) -> Content {
             [] => empty_content()
             [first, .. rest] =>
               no_parens(
-                content_parens(1 + v.size, [label + ": " + first, ..rest]),
+                content_parens(1 + v.size, ["\{label}: \{first}", ..rest]),
               )
           }
         }

@@ -90,7 +90,7 @@ fn surround_lines(
 ) -> Array[String] {
   match lines {
     [] => [start + finish]
-    [item] => [start + item + finish]
+    [item] => ["\{start}\{item}\{finish}"]
     [first, .. middle, last] => [start + first, ..middle, last + finish]
   }
 }
@@ -125,13 +125,7 @@ fn no_parens(r : ContentParens) -> Content {
 
 ///|
 fn compact_middle(middle : ArrayView[String]) -> StringView {
-  let parts : Array[StringView] = []
-  for m in middle {
-    let t = m.trim()
-    if t != "" {
-      parts.push(t)
-    }
-  }
+  let parts = middle.map(m => m.trim()).filter(t => t != "")
   let joined0 = parts.join(" ")
   joined0.strip_suffix(",").unwrap_or(joined0)
 }
@@ -299,7 +293,7 @@ fn bracket_seq_lines(
                 ["{ \{inner} }"]
               }
             } else {
-              [open + x + close]
+              ["\{open}\{x}\{close}"]
             }
           _ =>
             [
@@ -369,7 +363,7 @@ fn comma_seq_lines(
         let item_lines = item.filter(line => line != "")
         match item_lines {
           [] => [begin + end]
-          [x] => [begin + x + end]
+          [x] => ["\{begin}\{x}\{end}"]
           [.. pre_lines, last_line] =>
             [
               begin,
