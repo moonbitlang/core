@@ -36,6 +36,17 @@ const SIGWINCH : Int32 = 28
 const SIGWINCH : Int32 = -1
 
 ///|
+/// Return the first OS signal code that triggered global cancellation in the
+/// current event loop, if any.
+pub fn killed_by_signal() -> Int32? {
+  if curr_loop.val is Some(evloop) {
+    evloop.killed_by_signal
+  } else {
+    None
+  }
+}
+
+///|
 /// Error raised when current event loop is cancelled by a registered cancellation signal
 pub suberror KilledBySignal {
   KilledBySignal(Int32)

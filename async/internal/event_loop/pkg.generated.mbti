@@ -57,6 +57,8 @@ pub async fn getaddrinfo(StringView, context~ : String) -> Result[AddrInfo, Stri
 
 pub async fn inotify_add_watch(@types.Fd, StringView, is_dir~ : Bool, context~ : String) -> @types.Fd
 
+pub fn killed_by_signal() -> Int32?
+
 pub async fn kind_of_fd(@types.Fd, context~ : String) -> @fd_util.FileKind
 
 pub async fn mkdir(StringView, mode~ : Int32, context~ : String) -> Unit

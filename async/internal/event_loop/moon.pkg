@@ -77,6 +77,7 @@ options(
     "process_windows.mbt": [ "native", "wasm" ],
     "event_bus.wasm.mbt": [ "wasm" ],
     "signal.mbt": [ "native", "wasm" ],
+    "signal_wbtest.mbt": [ "native", "wasm" ],
     "resize.mbt": [ "native" ],
     "stdio.mbt": [ "native", "wasm" ],
     "thread_pool.mbt": [ "native" ],

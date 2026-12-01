@@ -197,3 +197,98 @@ async test "do not kill orphan children on hard cancel" {
     inspect(child.stdout.text.read_all().trim(), content="after sleep")
   }
 }
+
+///|
+async test "graceful cancel forwards global cancellation signal" {
+  guard !(@event_loop.platform is Windows) else {  }
+  let spawn = spawn_prog.wait()
+  let sleep = sleep_prog.wait()
+  let cases : ReadOnlyArray[(@signal.Signal, String)] = [
+    (SIGINT, "SIGINT"),
+    (SIGTERM, "SIGTERM"),
+    (SIGHUP, "SIGHUP"),
+  ]
+  for case in cases {
+    let (sig, expected) = case
+    @async.with_task_group() <| group => {
+      let parent = @process.spawn(
+        group,
+        spawn,
+        [sleep, "10000", "-print-after-init", "ready", "-report-signal"],
+        stdout=Collect,
+        cancel_handler=@process.graceful_cancel(timeout=5000, signal=sig),
+      )
+      defer parent.stdout.close()
+      assert_eq(parent.stdout.text.read_until("\n"), Some("ready"))
+      parent.cancel()
+      assert_eq(parent.stdout.text.read_all().trim(), expected)
+      assert_eq(parent.wait(), -sig.to_int())
+    }
+  }
+}
+
+///|
+async test "graceful cancel explicit signal overrides global cancellation signal" {
+  guard !(@event_loop.platform is Windows) else {  }
+  let spawn = spawn_prog.wait()
+  let sleep = sleep_prog.wait()
+  @async.with_task_group() <| group => {
+    let parent = @process.spawn(
+      group,
+      spawn,
+      [
+        "-cancel-signal", "SIGTERM", sleep, "10000", "-print-after-init", "ready",
+        "-report-signal",
+      ],
+      stdout=Collect,
+      cancel_handler=@process.graceful_cancel(timeout=5000, signal=SIGINT),
+    )
+    defer parent.stdout.close()
+    debug_inspect(
+      parent.stdout.text.read_until("\n"),
+      content=(
+        #|Some("ready")
+      ),
+    )
+    parent.cancel()
+    inspect(parent.stdout.text.read_all().trim(), content="SIGTERM")
+    assert_eq(parent.wait(), -@signal.SIGINT.to_int())
+  }
+}
+
+///|
+async test "graceful cancel keeps first global cancellation signal" {
+  guard !(@event_loop.platform is Windows) else {  }
+  let spawn = spawn_prog.wait()
+  let sleep = sleep_prog.wait()
+  @async.with_task_group() <| group => {
+    let parent = @process.spawn(
+      group,
+      spawn,
+      [
+        "-cancel-timeout", "500", sleep, "10000", "-print-after-init", "ready", "-report-signal",
+        "-swallow-cancel-signal",
+      ],
+      stdout=Collect,
+      cancel_handler=@process.graceful_cancel(timeout=5000, signal=SIGINT),
+    )
+    defer parent.stdout.close()
+    debug_inspect(
+      parent.stdout.text.read_until("\n"),
+      content=(
+        #|Some("ready")
+      ),
+    )
+    parent.cancel()
+    debug_inspect(
+      parent.stdout.text.read_until("\n"),
+      content=(
+        #|Some("SIGINT")
+      ),
+    )
+    let kill_result = @process.run("kill", ["-s", "TERM", "\{parent.pid}"])
+    inspect(kill_result.exit_code, content="0")
+    inspect(parent.stdout.text.read_all().trim(), content="")
+    assert_eq(parent.wait(), -@signal.SIGINT.to_int())
+  }
+}
