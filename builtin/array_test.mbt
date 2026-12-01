@@ -1543,11 +1543,7 @@ test "Array::rev_iter empty" {
 ///|
 test "Array::iter2" {
   let arr = [10, 20, 30, 40]
-  let iter = arr.iter2()
-  let results = []
-  while iter.next() is Some((i, x)) {
-    results.push((i, x))
-  }
+  let results = arr.iter2().to_array()
   debug_inspect(results, content="[(0, 10), (1, 20), (2, 30), (3, 40)]")
 }
 

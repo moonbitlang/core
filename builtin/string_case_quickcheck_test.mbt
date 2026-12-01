@@ -79,16 +79,15 @@ fn model_case_map(
   last : UInt16,
   delta : Int32,
 ) -> String {
-  let units : Array[UInt16] = []
-  for u in s.code_units() {
-    units.push(
+  let units : Array[UInt16] = [
+    for u in s.code_units() => {
       if u >= first && u <= last {
         (u.to_int() + delta).to_uint16()
       } else {
         u
-      },
-    )
-  }
+      }
+    }
+  ]
   case_code_units_to_string(units)
 }
 
