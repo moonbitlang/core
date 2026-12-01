@@ -75,10 +75,7 @@ pub async fn tmpdir(prefix~ : StringView) -> String {
     hasher.combine_uint64(tmpdir_seed.uint64())
     hasher.combine_uint64(ms_since_epoch())
     let h = hasher.finalize().reinterpret_as_uint()
-    let path = StringBuilder()
-    path <+
-      "\{tmp_base_path}\{prefix}.\{@env_util.current_process}.\{h.to_string(radix=16)}"
-    let path = path.to_string()
+    let path = "\{tmp_base_path}\{prefix}.\{@env_util.current_process}.\{h.to_string(radix=16)}"
     try @event_loop.mkdir(path, mode=0o700, context="@fs.tmpdir()") catch {
       @os_error.OsError(AlreadyExists, ..) => ()
       err => raise err
