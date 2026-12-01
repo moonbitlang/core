@@ -67,8 +67,8 @@ fn parse_path(
   } else if windows {
     match windows_root(text) {
       Some((root, rest)) =>
-        if root.has_suffix("\u{0000}") {
-          (DriveRelative(root[:root.length() - 1].to_owned()), rest)
+        if root.strip_suffix("\u{0000}") is Some(stripped) {
+          (DriveRelative(stripped.to_owned()), rest)
         } else {
           (Rooted(root), rest)
         }
@@ -506,11 +506,7 @@ pub async fn glob(pattern : String, cwd~ : String = ".") -> Array[String] {
 /// `Array::sort` on strings orders by length first, which would list
 /// "plain.txt" before "od d*name.txt". A shell does not.
 fn compare_code_units(left : String, right : String) -> Int32 {
-  let shared = if left.length() < right.length() {
-    left.length()
-  } else {
-    right.length()
-  }
+  let shared = left.length().min(right.length())
   for index in 0..<shared {
     if left[index] != right[index] {
       return if left[index] < right[index] { -1 } else { 1 }
