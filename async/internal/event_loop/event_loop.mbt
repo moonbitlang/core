@@ -364,8 +364,7 @@ pub fn set_deadlock_handler(f : (Array[SourceLoc]) -> Unit) -> Unit {
 
 ///|
 fn EventLoop::check_dead_lock(_self : Self) -> Unit {
-  let all_coros = @coroutine.all_coroutines().iter()
-  let all_coros = all_coros.map(coro => coro.loc).collect()
+  let all_coros = [ for coro in @coroutine.all_coroutines() => coro.loc ]
   if all_coros.length() > 0 {
     (deadlock_handler.val)(all_coros)
   }
