@@ -488,7 +488,7 @@ pub fn[A] Deque::insert(self : Deque[A], index : Int32, value : A) -> Unit {
     self.head = new_head
   } else {
     // Shift back elements right
-    for i = self.len; i > index; i = i - 1 {
+    for i in self.len>=..(index + 1) {
       let from = (self.head + i - 1) % cap
       let to = (self.head + i) % cap
       self.buf[to] = self.buf[from]
@@ -1543,7 +1543,7 @@ pub fn[A] Deque::retain_map(self : Deque[A], f : (A) -> A?) -> Unit {
     return
   }
   let kept_len = for cur in back; idx = idx, kept_len = kept_len {
-    let idx = if idx == cap { 0 } else { idx }
+    let idx = wrap_index(idx, cap)
     if f(cur) is Some(v) {
       buf[idx] = v
       continue idx + 1, kept_len + 1
@@ -1603,7 +1603,7 @@ pub fn[A] Deque::retain(self : Deque[A], f : (A) -> Bool) -> Unit {
     return
   }
   let kept_len = for cur in back; idx = idx, kept_len = kept_len {
-    let idx = if idx == cap { 0 } else { idx }
+    let idx = wrap_index(idx, cap)
     if f(cur) {
       buf[idx] = cur
       continue idx + 1, kept_len + 1
@@ -2089,11 +2089,7 @@ pub fn[A] Deque::chunk_by(
 /// }
 /// ```
 pub fn[A] Deque::flatten(self : Deque[Deque[A]]) -> Deque[A] {
-  let len = for deque in self; len = 0 {
-    continue len + deque.length()
-  } nobreak {
-    len
-  }
+  let len = self.iter().fold((acc, deque) => acc + deque.length(), init=0)
   let target = Deque::{ buf: UninitializedArray::make(len), len, head: 0, }
   for deque in self; i = 0 {
     let (front, back) = deque.as_views()
