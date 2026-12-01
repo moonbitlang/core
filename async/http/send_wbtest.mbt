@@ -831,6 +831,44 @@ async test "send_response cookies" {
 }
 
 ///|
+async test "send_response cookies sanitize CRLF" {
+  let cookie = Cookie(
+    "sid\r\nX-Injected: yes",
+    "value\r\nX-Injected: yes",
+    path="/\r\nX-Injected: yes",
+    expires_raw="Sun, 06 Nov 1994 08:49:37 GMT\r\nX-Injected: yes",
+    domain="example.com\r\nX-Injected: yes",
+    extensions=["Ext\r\nX-Injected: yes"],
+  )
+  @async.with_task_group() <| group => {
+    let (r, w) = @io.memory_pipe()
+    group.spawn_bg() <| () => {
+      defer w.close()
+      let sender = Sender::server(w)
+      let _ = sender.send_response(
+        200,
+        "OK",
+        cookies=[cookie],
+        request_method=Get,
+        extra_headers={},
+      )
+      sender.end_body()
+    }
+    defer r.close()
+    inspect(
+      r.read_all() |> @bytes_util.ascii_to_string,
+      content=(
+        #|HTTP/1.1 200 OK\r
+        #|Set-Cookie: sidX-Injected: yes=valueX-Injected: yes; Path=/X-Injected: yes; Expires=Sun, 06 Nov 1994 08:49:37 GMTX-Injected: yes; Domain=example.comX-Injected: yes; ExtX-Injected: yes\r
+        #|Content-Length: 0\r
+        #|\r
+        #|
+      ),
+    )
+  }
+}
+
+///|
 async test "send_request empty body" {
   @async.with_task_group <| group => {
     let (r, w) = @io.memory_pipe()
