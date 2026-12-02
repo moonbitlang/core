@@ -29,6 +29,9 @@ suberror JsError {
 
 ///|
 #internal(unimplemented, "unimplemented in native backend")
+pub impl Show for JsError
+
+///|
 #coverage.skip
 pub impl Show for JsError with fn output(self, _logger) {
   let JsError(x) = self
@@ -38,6 +41,9 @@ pub impl Show for JsError with fn output(self, _logger) {
 
 ///|
 #internal(unimplemented, "unimplemented in native backend")
+pub impl @debug.Debug for JsError
+
+///|
 #coverage.skip
 pub impl @debug.Debug for JsError with fn to_repr(_self) {
   abort("unimplemented in native backend")
