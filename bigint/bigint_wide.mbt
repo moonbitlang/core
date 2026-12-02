@@ -1081,23 +1081,26 @@ pub fn BigInt::ctz(self : BigInt) -> Int32 {
 fn unsafe_fixedarray_to_bytes(arr : FixedArray[Byte]) -> Bytes = "%identity"
 
 ///|
-fn can_convert_to_int(x : BigInt) -> Bool {
+/// A single-limb magnitude fits a signed integer of the given limit when it is
+/// strictly below the limit, or at most the limit for a negative value. The
+/// limb is only read once `x.len == 1` has been established.
+fn fits_signed_limit(x : BigInt, limit : UInt64) -> Bool {
   x.len == 1 &&
   (if x.sign == Negative {
-    x.limbs.unsafe_get(0) <= 0x8000_0000UL
+    x.limbs.unsafe_get(0) <= limit
   } else {
-    x.limbs.unsafe_get(0) < 0x8000_0000UL
+    x.limbs.unsafe_get(0) < limit
   })
 }
 
 ///|
+fn can_convert_to_int(x : BigInt) -> Bool {
+  fits_signed_limit(x, 0x8000_0000UL)
+}
+
+///|
 fn can_convert_to_int64(x : BigInt) -> Bool {
-  x.len == 1 &&
-  (if x.sign == Negative {
-    x.limbs.unsafe_get(0) <= 0x8000_0000_0000_0000UL
-  } else {
-    x.limbs.unsafe_get(0) < 0x8000_0000_0000_0000UL
-  })
+  fits_signed_limit(x, 0x8000_0000_0000_0000UL)
 }
 
 ///|
@@ -1106,17 +1109,17 @@ fn is_neg(x : BigInt) -> Bool {
 }
 
 ///|
-/// Returns the magnitude as 32-bit words so hashing remains representation
-/// independent and agrees with the JavaScript backend.
-fn BigInt::limbs(self : Self) -> Array[UInt32] {
-  let result = []
+/// Feeds the magnitude to the hasher as 32-bit words (low then high half of
+/// each 64-bit limb), eliding only a zero high half of the top limb. This is
+/// the same word sequence `limbs` produces, without the allocation.
+fn BigInt::hash_magnitude_words(self : Self, hasher : Hasher) -> Unit {
   for i in 0..<self.len {
     let word = self.limbs.unsafe_get(i)
-    result.push(word.to_uint())
+    hasher.combine(word.to_uint())
     let high = (word >> 32).to_uint()
     if i + 1 < self.len || high != 0 {
-      result.push(high)
+      hasher.combine(high)
     }
   }
-  result
 }
+
