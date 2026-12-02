@@ -320,9 +320,7 @@ test "can_convert_to_int64" {
 /// ```
 pub impl Hash for BigInt with fn hash_combine(self, hasher) {
   hasher.combine(self.signum())
-  for limb in self.limbs() {
-    hasher.combine(limb)
-  }
+  self.hash_magnitude_words(hasher)
 }
 
 ///|
