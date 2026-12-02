@@ -202,33 +202,49 @@ fn Entry::name_bytes(entry : Entry) -> Bytes raise ZipError {
 /// The fixed-width local-record fields, derived once so the counting and
 /// writing paths cannot drift apart.
 priv struct LocalRecordLayout {
-  version : Int
-  flags : Int
-  extra_size : Int
-  descriptor_size : Int
-  crc_field : UInt
-  comp_field : UInt
-  uncomp_field : UInt
+  version : Int32
+  flags : Int32
+  extra_size : Int32
+  descriptor_size : Int32
+  crc_field : UInt32
+  comp_field : UInt32
+  uncomp_field : UInt32
 }
 
 ///|
 fn local_record_layout(
   needs_zip64_sizes : Bool,
   use_descriptor : Bool,
-  crc : UInt,
+  crc : UInt32,
   compressed_size : Int32,
   data_len : Int32,
 ) -> LocalRecordLayout raise ZipError {
   {
-    version: if needs_zip64_sizes { 45 } else { 20 },
+    version: if needs_zip64_sizes {
+      45
+    } else {
+      20
+    },
     flags: FLAG_UTF8 | (if use_descriptor { FLAG_DATA_DESCRIPTOR } else { 0 }),
-    extra_size: if needs_zip64_sizes { 20 } else { 0 },
-    descriptor_size: if use_descriptor {
-      if needs_zip64_sizes { 24 } else { 16 }
+    extra_size: if needs_zip64_sizes {
+      20
     } else {
       0
     },
-    crc_field: if use_descriptor { 0 } else { crc },
+    descriptor_size: if use_descriptor {
+      if needs_zip64_sizes {
+        24
+      } else {
+        16
+      }
+    } else {
+      0
+    },
+    crc_field: if use_descriptor {
+      0
+    } else {
+      crc
+    },
     comp_field: if needs_zip64_sizes {
       MAX_U32
     } else if use_descriptor {
@@ -327,12 +343,12 @@ fn Output::write_local_record(
 /// The fixed-width central-record fields, derived once so the counting and
 /// writing paths cannot drift apart.
 priv struct CentralRecordLayout {
-  version : Int
-  flags : Int
-  extra_size : Int
-  comp_field : UInt
-  uncomp_field : UInt
-  offset_field : UInt
+  version : Int32
+  flags : Int32
+  extra_size : Int32
+  comp_field : UInt32
+  uncomp_field : UInt32
+  offset_field : UInt32
 }
 
 ///|
@@ -346,10 +362,14 @@ fn central_record_layout(
 ) -> CentralRecordLayout raise ZipError {
   let needs_zip64_entry = needs_zip64_sizes || needs_zip64_offset
   {
-    version: if needs_zip64_entry { 45 } else { 20 },
+    version: if needs_zip64_entry {
+      45
+    } else {
+      20
+    },
     flags: FLAG_UTF8 | (if use_descriptor { FLAG_DATA_DESCRIPTOR } else { 0 }),
     extra_size: (if needs_zip64_sizes { 16 } else { 0 }) +
-      (if needs_zip64_offset { 8 } else { 0 }),
+    (if needs_zip64_offset { 8 } else { 0 }),
     comp_field: if needs_zip64_sizes {
       MAX_U32
     } else {
@@ -386,11 +406,7 @@ fn Output::write_central_record(
   let needs_zip64_offset = force_zip64 ||
     local_offset.to_uint_checked() > MAX_U32
   let layout = central_record_layout(
-    needs_zip64_sizes,
-    needs_zip64_offset,
-    use_descriptor,
-    compressed_size,
-    data_len,
+    needs_zip64_sizes, needs_zip64_offset, use_descriptor, compressed_size, data_len,
     local_offset,
   )
   if output.is_counting() {
