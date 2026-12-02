@@ -251,10 +251,11 @@ async fn Conn::flush_frame_unprotected(
   }
   let frame_end = self.payload_start + self.write_len
   let fin : Byte = if fin { 0x80 } else { 0 }
-  let masked : Byte = if self.write_mask is None { 0 } else { 0x80 }
   self.write_buf[frame_start] = fin | op_code.to_byte()
-  self.write_buf[frame_start + 1] = masked |
-    @cmp.minimum(self.write_len, 126).to_byte()
+  self.write_buf[frame_start + 1] = frame_second_byte(
+    self.write_len,
+    self.write_mask is Some(_),
+  )
 
   // actually send the frame
   let data = self.write_buf.unsafe_reinterpret_as_bytes()[frame_start:frame_end]
@@ -378,22 +379,19 @@ async fn Conn::recv_frame_header(self : Conn) -> FrameHeader {
 }
 
 ///|
+/// The second header byte: the MASK bit plus the payload-length field. For
+/// lengths above 125 the length field is 126 and the real length follows in
+/// the extended field; control-frame payloads never exceed 125.
+fn frame_second_byte(len : Int32, masked : Bool) -> Byte {
+  (if masked { 0x80 } else { 0 }) | @cmp.minimum(len, 126).to_byte()
+}
+
+///|
 /// The fixed header layout of a control frame: the payload offset and the
 /// second byte (payload length plus the MASK bit). Control-frame payloads are
 /// at most 125 bytes, so no extended length encoding is needed.
 fn control_frame_layout(len : Int32, masked : Bool) -> (Int32, Byte) {
-  (
-    if masked {
-      2 + MASK_SIZE
-    } else {
-      2
-    },
-    if masked {
-      0x80 | len.to_byte()
-    } else {
-      len.to_byte()
-    },
-  )
+  (if masked { 2 + MASK_SIZE } else { 2 }, frame_second_byte(len, masked))
 }
 
 ///|
