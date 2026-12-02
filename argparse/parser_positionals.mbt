@@ -20,17 +20,17 @@ fn positional_args(args : Array[Arg]) -> Array[Arg] {
 }
 
 ///|
-fn next_positional(positionals : Array[Arg], collected : Array[String]) -> Arg? {
+fn next_positional(plan : PositionalPlan, collected : Array[String]) -> Arg? {
   let target = collected.length()
   let total = target + 1
-  for idx, arg in positionals; cursor = 0 {
+  for idx, arg in plan.args; cursor = 0 {
     if cursor >= total {
       break None
     }
     let remaining = total - cursor
     let take = if arg.multiple {
       let (min, max) = arg_min_max(arg)
-      let reserve = remaining_positional_min(positionals, idx + 1)
+      let reserve = plan.suffix_min[idx + 1]
       let mut take = remaining - reserve
       if take < 0 {
         take = 0
@@ -63,7 +63,7 @@ fn next_positional(positionals : Array[Arg], collected : Array[String]) -> Arg? 
 ///|
 fn should_parse_as_positional(
   arg : String,
-  positionals : Array[Arg],
+  plan : PositionalPlan,
   collected : Array[String],
   long_index : Map[String, Arg],
   short_index : Map[Char, Arg],
@@ -71,7 +71,7 @@ fn should_parse_as_positional(
   if !arg.has_prefix("-") || arg == "-" {
     return false
   }
-  guard next_positional(positionals, collected) is Some(next) else {
+  guard next_positional(plan, collected) is Some(next) else {
     return false
   }
   let next_allow = match next.info {

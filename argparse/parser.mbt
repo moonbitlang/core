@@ -378,6 +378,7 @@ fn parse_command_impl(
   let builtin_version_long = version_flag_enabled(cmd) &&
     long_index.get("version") is None
   let positionals = positional_args(args)
+  let positional_plan = build_positional_plan(positionals)
   let positional_values = []
   let mut i = 0
   let mut positional_arg_found = false
@@ -419,7 +420,7 @@ fn parse_command_impl(
     )
     let env_args = env_resolution_args(inherited_globals, args)
     let parent_matches = finalize_matches(
-      cmd, args, groups, matches, positionals, positional_values, env_args, env,
+      cmd, args, groups, matches, positional_plan, positional_values, env_args, env,
     )
     validate_relationships(parent_matches, args)
     if parent_matches.parsed_subcommand is Some((sub_name, sub_m)) {
@@ -443,20 +444,14 @@ fn parse_command_impl(
       positional_values.append(argv[i + 1:])
       break
     }
-    if builtin_help_short && arg == "-h" {
+    if (builtin_help_short && arg == "-h") || (builtin_help_long && arg == "--help") {
       raise_context_help(cmd, inherited_globals, command_path)
     }
-    if builtin_help_long && arg == "--help" {
-      raise_context_help(cmd, inherited_globals, command_path)
-    }
-    if builtin_version_short && arg == "-V" {
-      raise_version(command_version(cmd))
-    }
-    if builtin_version_long && arg == "--version" {
+    if (builtin_version_short && arg == "-V") || (builtin_version_long && arg == "--version") {
       raise_version(command_version(cmd))
     }
     if should_parse_as_positional(
-        arg, positionals, positional_values, long_index, short_index,
+        arg, positional_plan, positional_values, long_index, short_index,
       ) {
       positional_values.push(arg)
       positional_arg_found = true
@@ -618,7 +613,7 @@ fn parse_command_impl(
   }
   let env_args = env_resolution_args(inherited_globals, args)
   let final_matches = finalize_matches(
-    cmd, args, groups, matches, positionals, positional_values, env_args, env,
+    cmd, args, groups, matches, positional_plan, positional_values, env_args, env,
   )
   validate_relationships(final_matches, args)
   final_matches
@@ -630,12 +625,12 @@ fn finalize_matches(
   args : Array[Arg],
   groups : Array[ArgGroup],
   matches : Matches,
-  positionals : Array[Arg],
+  plan : PositionalPlan,
   positional_values : Array[String],
   env_args : Array[Arg],
   env : Map[String, String],
 ) -> Matches raise ArgParseError {
-  assign_positionals(matches, positionals, positional_values)
+  assign_positionals(matches, plan, positional_values)
   apply_env(matches, env_args, env)
   apply_defaults(matches, env_args)
   validate_values(args, matches)
