@@ -1122,4 +1122,3 @@ fn BigInt::hash_magnitude_words(self : Self, hasher : Hasher) -> Unit {
     }
   }
 }
-

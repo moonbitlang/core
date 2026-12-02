@@ -151,7 +151,11 @@ fn write_decimal(
 /// Writes `end - start` `'0'` characters (nothing when `start >= end`), shared
 /// by the three decimal padding sites: the zero leaf's special width, the head
 /// padding before the most significant chunk, and each lower chunk's padding.
-fn write_zero_padding(builder : StringBuilder, start : Int32, end : Int32) -> Unit {
+fn write_zero_padding(
+  builder : StringBuilder,
+  start : Int32,
+  end : Int32,
+) -> Unit {
   for _ in start..<end {
     builder.write_char('0')
   }
