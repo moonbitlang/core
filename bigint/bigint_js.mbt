@@ -723,6 +723,17 @@ extern "js" fn is_neg(x : BigInt) -> Bool =
   #|(x) => x < 0n
 
 ///|
+fn BigInt::hash_magnitude_words(self : Self, hasher : Hasher) -> Unit {
+  guard !self.is_zero() else {
+    hasher.combine(0)
+    return
+  }
+  for n = self * BigInt::from_int(self.signum()); n > 0; n = n >> 32 {
+    hasher.combine(n.to_uint())
+  }
+}
+
+///|
 fn BigInt::limbs(self : Self) -> Array[UInt32] {
   guard !self.is_zero() else { [0] }
   let result = []

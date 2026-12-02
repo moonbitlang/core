@@ -2098,6 +2098,13 @@ test "limb length" {
 }
 
 ///|
+fn BigInt::hash_magnitude_words(self : Self, hasher : Hasher) -> Unit {
+  for i in 0..<self.len {
+    hasher.combine(self.limbs.unsafe_get(i))
+  }
+}
+
+///|
 fn BigInt::limbs(self : Self) -> Array[UInt32] {
   self.limbs[:self.len].to_owned()
 }

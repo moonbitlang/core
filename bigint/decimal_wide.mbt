@@ -148,6 +148,16 @@ fn write_decimal(
 }
 
 ///|
+/// Writes `end - start` `'0'` characters (nothing when `start >= end`), shared
+/// by the three decimal padding sites: the zero leaf's special width, the head
+/// padding before the most significant chunk, and each lower chunk's padding.
+fn write_zero_padding(builder : StringBuilder, start : Int32, end : Int32) -> Unit {
+  for _ in start..<end {
+    builder.write_char('0')
+  }
+}
+
+///|
 /// Convert a small block iteratively, padding lower recursive blocks exactly.
 fn write_decimal_leaf(
   value : BigInt,
@@ -155,9 +165,7 @@ fn write_decimal_leaf(
   builder : StringBuilder,
 ) -> Unit {
   if value.is_zero() {
-    for _ in 0..<(if width == 0 { 1 } else { width }) {
-      builder.write_char('0')
-    }
+    write_zero_padding(builder, 0, if width == 0 { 1 } else { width })
     return
   }
   let work = make(value.len)
@@ -172,15 +180,11 @@ fn write_decimal_leaf(
   }
   let head = chunks[chunks.length() - 1].to_string()
   let digits = head.length() + (chunks.length() - 1) * DECIMAL_CHUNK_DIGITS
-  for _ in digits..<width {
-    builder.write_char('0')
-  }
+  write_zero_padding(builder, digits, width)
   builder.write_string(head)
   for i in (chunks.length() - 1)>..0 {
     let chunk = chunks[i].to_string()
-    for _ in chunk.length()..<DECIMAL_CHUNK_DIGITS {
-      builder.write_char('0')
-    }
+    write_zero_padding(builder, chunk.length(), DECIMAL_CHUNK_DIGITS)
     builder.write_string(chunk)
   }
 }
