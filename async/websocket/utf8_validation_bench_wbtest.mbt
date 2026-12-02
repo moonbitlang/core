@@ -20,6 +20,12 @@ test "bench WebSocket UTF-8 validation" (it : @bench.T) {
     ("mixed 126 B", "chat café 日本🌕".repeat(6)),
     ("ASCII 4096 B", "a".repeat(4096)),
     ("Japanese 4095 B", "日本語".repeat(455)),
+    (
+      "Chinese 4095 B",
+      "中文测试数据用于验证网络消息中的文本编码。".repeat(
+        65,
+      ),
+    ),
   ]
   for (name, text) in workloads {
     let data = @utf8.encode(text)
