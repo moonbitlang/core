@@ -70,7 +70,32 @@ fn verify_utf8(
   state~ : Utf8State,
   at_message_end~ : Bool = false,
 ) -> Utf8State raise InvalidUtf8 {
-  for i = 0, state = state; i < data.length(); {
+  let len = data.length()
+  let (start, state) = if len >= 8 {
+    let start = if state is Complete { utf8_ascii_prefix(data) } else { 0 }
+    if start == len {
+      return Complete
+    }
+    if len - start >= 32 {
+      scan_utf8_blocks(data, start, state)
+    } else {
+      (start, state)
+    }
+  } else {
+    (0, state)
+  }
+  verify_utf8_scalar(data, start, state, at_message_end~)
+}
+
+///|
+#inline
+fn verify_utf8_scalar(
+  data : BytesView,
+  start : Int32,
+  state : Utf8State,
+  at_message_end~ : Bool,
+) -> Utf8State raise InvalidUtf8 {
+  for i = start, state = state; i < data.length(); {
     let next = match (state, data.unsafe_get(i)) {
       (Complete, 0x00..<=0x7f) => Complete
       (Complete, 0xc2..<=0xdf) => NeedOne

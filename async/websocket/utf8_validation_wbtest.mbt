@@ -170,3 +170,59 @@ test "validate utf8 in the middle" {
     content="InvalidUtf8(0)",
   )
 }
+
+///|
+fn check_utf8_paths(
+  data : BytesView,
+  state : Utf8State,
+  at_message_end~ : Bool,
+) -> Unit raise Error {
+  let expected = Ok(
+    verify_utf8_scalar(data, 0, state, at_message_end~).dfa_offset(),
+  ) catch {
+    InvalidUtf8(i) => Err(i)
+  }
+  let actual = Ok(verify_utf8(data, state~, at_message_end~).dfa_offset()) catch {
+    InvalidUtf8(i) => Err(i)
+  }
+  @debug.assert_eq(actual, expected)
+}
+
+///|
+test "bulk UTF-8 validation at every split of mixed text" {
+  let text = "WebSocket café 日本語 🌕 \u{0800}\u{D7FF}\u{10FFFF}"
+  let data = @utf8.encode(text.repeat(4))
+  for split in 0..<=data.length() {
+    let incoming = verify_utf8_scalar(
+      data[:split],
+      0,
+      Complete,
+      at_message_end=false,
+    )
+    check_utf8_paths(data[split:], incoming, at_message_end=true)
+    check_utf8_paths(
+      data[split:(split + 35).min(data.length())],
+      incoming,
+      at_message_end=false,
+    )
+  }
+}
+
+///|
+test "bulk UTF-8 validation reports the same bad byte as the scalar scan" {
+  let data = @utf8.encode("abcd".repeat(8) + "日本語 café 🌕".repeat(4))
+  for offset in 0..<data.length() {
+    for byte in [b' ', b'\x80', b'\xed', b'\xf4', b'\xff'] {
+      let changed = Bytes::from_array(
+        Array::makei(data.length(), i => {
+          if i == offset {
+            byte
+          } else {
+            data[i]
+          }
+        }),
+      )
+      check_utf8_paths(changed, Complete, at_message_end=true)
+    }
+  }
+}
