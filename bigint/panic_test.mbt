@@ -27,6 +27,13 @@ test "panic modulo by zero" {
 }
 
 ///|
+test "panic div_rem by zero" {
+  let a = @bigint.BigInt::from_int(10)
+  let b = @bigint.BigInt::from_int(0)
+  a.div_rem(b) |> ignore
+}
+
+///|
 test "panic negative shift left" {
   let a = @bigint.BigInt::from_int(10)
   (a << -1) |> ignore
