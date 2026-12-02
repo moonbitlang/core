@@ -62,7 +62,6 @@ fn wrap_index(i : Int32, cap : Int32) -> Int32 {
 /// from a `(buf, head, len)` captured together: the deque invariant gives
 /// `0 <= head < cap` and `len <= cap` whenever `len > 0`, so `head + i` is in
 /// `0..<2 * cap` and `wrap_index` brings it into `0..<cap`.
-#inline
 fn[T] UninitializedArray::unsafe_get(
   self : UninitializedArray[T],
   index : Int32,
@@ -71,7 +70,6 @@ fn[T] UninitializedArray::unsafe_get(
 ///|
 /// Writes `self[index]` without a bounds check. The caller must prove
 /// `index` in bounds, as for `UninitializedArray::unsafe_get`.
-#inline
 fn[T] UninitializedArray::unsafe_set(
   self : UninitializedArray[T],
   index : Int32,

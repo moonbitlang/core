@@ -643,8 +643,6 @@ pub impl Show for String
 pub impl ToStringView for String
 
 pub type V128
-pub fn V128::equal(V128, V128) -> Bool
-pub fn V128::to_string(V128) -> String
 pub impl Eq for V128
 pub impl Show for V128
 

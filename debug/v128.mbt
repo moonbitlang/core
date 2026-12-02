@@ -39,6 +39,9 @@ fn u64_hex(value : UInt64) -> String {
 /// Shows the two 64-bit words in the same zero-padded hex form as `Show`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+pub impl Debug for V128
+
+///|
 pub impl Debug for V128 with fn to_repr(self) {
   Repr::opaque_(
     "V128",
