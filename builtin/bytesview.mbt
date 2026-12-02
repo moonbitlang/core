@@ -187,9 +187,7 @@ pub fn Bytes::exact_view(
   let end = match end {
     Some(end) | (None with end = len) => end
   }
-  guard view_bounds_ok(start, end, len) else {
-    abort("Invalid index for View")
-  }
+  guard view_bounds_ok(start, end, len) else { abort("Invalid index for View") }
   self.unsafe_view(start~, end~)
 }
 
@@ -267,9 +265,7 @@ pub fn BytesView::exact_view(
   let end = match end {
     Some(end) | (None with end = len) => end
   }
-  guard view_bounds_ok(start, end, len) else {
-    abort("Invalid index for View")
-  }
+  guard view_bounds_ok(start, end, len) else { abort("Invalid index for View") }
   self.unsafe_view(start~, end~)
 }
 

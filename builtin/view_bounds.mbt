@@ -18,6 +18,6 @@
 ///
 /// One definition for the rule: `arrayview`, `mutarrayview`, `bytesview`,
 /// `stringview` and `string` all build views from it.
-fn view_bounds_ok(start : Int, end : Int, len : Int) -> Bool {
+fn view_bounds_ok(start : Int32, end : Int32, len : Int32) -> Bool {
   start >= 0 && start <= end && end <= len
 }
