@@ -95,7 +95,7 @@ pub fn[T] UninitializedArray::exact_view(
   let end = match end {
     Some(end) | (None with end = len) => end
   }
-  guard start >= 0 && start <= end && end <= len else {
+  guard view_bounds_ok(start, end, len) else {
     abort("View index out of bounds")
   }
   self.unsafe_view(start~, end~)

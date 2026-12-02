@@ -263,7 +263,7 @@ pub fn[T] Array::mut_view(
   let end = match end {
     Some(end) | (None with end = len) => end
   }
-  guard start >= 0 && start <= end && end <= len else {
+  guard view_bounds_ok(start, end, len) else {
     abort("View index out of bounds")
   }
   MutArrayView::make_view(self.buffer(), start, end)
@@ -311,7 +311,7 @@ pub fn[T] MutArrayView::mut_view(
   let end = match end {
     Some(end) | (None with end = len) => end
   }
-  guard start >= 0 && start <= end && end <= len else {
+  guard view_bounds_ok(start, end, len) else {
     abort("View index out of bounds")
   }
   MutArrayView::make_view(self.buf(), self.start() + start, self.start() + end)
@@ -355,7 +355,7 @@ pub fn[T] FixedArray::mut_view(
   let end = match end {
     Some(end) | (None with end = len) => end
   }
-  guard start >= 0 && start <= end && end <= len else {
+  guard view_bounds_ok(start, end, len) else {
     abort("View index out of bounds")
   }
   MutArrayView::make_view(
@@ -388,7 +388,7 @@ pub fn[T] MutArrayView::exact_view(
   let end = match end {
     Some(end) | (None with end = len) => end
   }
-  guard start >= 0 && start <= end && end <= len else {
+  guard view_bounds_ok(start, end, len) else {
     abort("View index out of bounds")
   }
   self.buf().unsafe_view(start=self.start() + start, end=self.start() + end)

@@ -644,10 +644,7 @@ fn d2d_small_int(
 ) -> FloatingDecimal64? {
   let m2 : UInt64 = (1UL << gDOUBLE_MANTISSA_BITS) | ieeeMantissa
   let e2 : Int32 = ieeeExponent - gDOUBLE_BIAS - gDOUBLE_MANTISSA_BITS
-  if e2 > 0 {
-    return None
-  }
-  if e2 < -52 {
+  if (e2 > 0) || (e2 < -52) {
     return None
   }
   let mask : UInt64 = (1UL << -e2) - 1UL
