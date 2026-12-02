@@ -413,10 +413,6 @@ const ENABLE_VIRTUAL_TERMINAL_PROCESSING : UInt64 = 0x4
 const DISABLE_NEWLINE_AUTO_RETURN : UInt64 = 0x8
 
 ///|
-/// Windows `ERROR_INVALID_PARAMETER`
-const ERROR_INVALID_PARAMETER : Int32 = 87
-
-///|
 /// The raw mode of `self`: no echo, no line buffering,
 /// no signals from keys and no output post-processing, as `cfmakeraw` in C.
 /// Reads return as soon as one byte is available.
@@ -599,7 +595,7 @@ pub fn Tty::set_echo(self : Tty, enabled : Bool) -> Bool raise {
     enabled &&
     (state.flag(0) & ENABLE_LINE_INPUT) == 0 {
     raise @os_error.OsError::from_errno(
-      ERROR_INVALID_PARAMETER,
+      @errno_util.windows_ERROR_INVALID_PARAMETER,
       context="@tty: set terminal state",
     )
   }
