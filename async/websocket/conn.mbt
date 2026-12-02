@@ -378,18 +378,27 @@ async fn Conn::recv_frame_header(self : Conn) -> FrameHeader {
 }
 
 ///|
+/// The fixed header layout of a control frame: the payload offset and the
+/// second byte (payload length plus the MASK bit). Control-frame payloads are
+/// at most 125 bytes, so no extended length encoding is needed.
+fn control_frame_layout(len : Int, masked : Bool) -> (Int, Byte) {
+  (
+    if masked { 2 + MASK_SIZE } else { 2 },
+    if masked { 0x80 | len.to_byte() } else { len.to_byte() },
+  )
+}
+
+///|
 /// reply `PING` frame with a `PONG` frame
 async fn Conn::handle_ping(self : Conn, frame : FrameHeader) -> Unit {
   // the protocol requires `payload_len <= 125`
   let len = frame.payload_len.to_int()
-  let payload_start = if self.write_mask is Some(_) { 2 + MASK_SIZE } else { 2 }
+  let (payload_start, second_byte) = control_frame_layout(
+    len, self.write_mask is Some(_),
+  )
   let pong_message = FixedArray::make(payload_start + len, b'\x00')
   pong_message[0] = 0x8a
-  pong_message[1] = if self.write_mask is Some(_) {
-    0x80 | len.to_byte()
-  } else {
-    len.to_byte()
-  }
+  pong_message[1] = second_byte
   for received = 0; received < len; {
     let n = self.transport.read_into(
       pong_message.mut_view(
@@ -439,14 +448,12 @@ async fn Conn::handle_close(self : Conn, frame : FrameHeader) -> Unit {
     ()
   }
   let len = frame.payload_len.to_int()
-  let payload_start = if self.write_mask is Some(_) { 2 + MASK_SIZE } else { 2 }
+  let (payload_start, second_byte) = control_frame_layout(
+    len, self.write_mask is Some(_),
+  )
   let reply = FixedArray::make(payload_start + len, b'\x00')
   reply[0] = 0x88
-  reply[1] = if self.write_mask is Some(_) {
-    0x80 | len.to_byte()
-  } else {
-    len.to_byte()
-  }
+  reply[1] = second_byte
   for received = 0; received < len; {
     let n = self.transport.read_into(
       reply.mut_view(start=payload_start + received, end=payload_start + len),
@@ -815,14 +822,12 @@ pub async fn Conn::ping(self : Conn, msg? : BytesView) -> Unit {
   }
   let len = msg.length()
   guard! len <= 125
-  let payload_start = if self.write_mask is Some(_) { 2 + MASK_SIZE } else { 2 }
+  let (payload_start, second_byte) = control_frame_layout(
+    len, self.write_mask is Some(_),
+  )
   let frame = FixedArray::make(payload_start + len, b'\x00')
   frame[0] = 0x89
-  frame[1] = if self.write_mask is Some(_) {
-    0x80 | len.to_byte()
-  } else {
-    len.to_byte()
-  }
+  frame[1] = second_byte
   frame.blit_from_bytesview(payload_start, msg)
   if self.write_mask is Some(rand) {
     frame.unsafe_write_uint32_be(2, rand.uint())
