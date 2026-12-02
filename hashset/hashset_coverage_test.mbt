@@ -27,7 +27,6 @@ test "is_disjoint with different sizes" {
   set2.insert(5)
   set2.insert(6)
   inspect(set1.is_disjoint(set2), content="true")
-  // This should trigger the else branch where other.length() < self.length()
   inspect(set2.is_disjoint(set1), content="true")
 }
 
@@ -42,6 +41,20 @@ test "is_disjoint with overlap" {
   set2.insert(4)
   inspect(set1.is_disjoint(set2), content="false")
   inspect(set2.is_disjoint(set1), content="false")
+}
+
+///|
+test "is_disjoint with a sparse reserved table" {
+  let sparse = @hashset.HashSet([1], capacity=128)
+  let compact = @hashset.HashSet([2, 3])
+  inspect(sparse.is_disjoint(compact), content="true")
+  inspect(compact.is_disjoint(sparse), content="true")
+  sparse.insert(3)
+  inspect(sparse.is_disjoint(compact), content="false")
+  inspect(compact.is_disjoint(sparse), content="false")
+  let empty = @hashset.HashSet([], capacity=128)
+  inspect(empty.is_disjoint(compact), content="true")
+  inspect(compact.is_disjoint(empty), content="true")
 }
 
 ///|
