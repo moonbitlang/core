@@ -43,3 +43,28 @@ test "div_rem signed quotient and remainder" {
     assert_eq(r, a % b)
   }
 }
+
+///|
+test "div_rem with divisors exceeding 64 and 128 bits" {
+  let p64 = @bigint.parse_bigint("18446744073709551616") // 2^64
+  let b64p = @bigint.parse_bigint("18446744073709551617") // 2^64 + 1
+  // (2^64 + 1) * 2^64 = 2^128 + 2^64, so the quotient is exactly 2^64.
+  let exact = p64 * b64p
+  let (q, r) = exact.div_rem(b64p)
+  assert_eq(q, p64)
+  assert_eq(r, 0N)
+  let (q2, r2) = (exact + 1N).div_rem(b64p)
+  assert_eq(q2, p64)
+  assert_eq(r2, 1N)
+
+  // Divisor exceeding 128 bits: 2^128 + 1.
+  let p128 = @bigint.parse_bigint("340282366920938463463374607431768211456") // 2^128
+  let b128p = p128 + 1N
+  let square = b128p * b128p
+  let (q3, r3) = square.div_rem(b128p)
+  assert_eq(q3, b128p)
+  assert_eq(r3, 0N)
+  let (q4, r4) = (square + 1N).div_rem(b128p)
+  assert_eq(q4, b128p)
+  assert_eq(r4, 1N)
+}
