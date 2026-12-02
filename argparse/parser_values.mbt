@@ -29,7 +29,7 @@ fn build_positional_plan(positionals : Array[Arg]) -> PositionalPlan {
     suffix_min[i] = suffix_min[i + 1] + positional_min_required(positionals[i])
     continue i - 1
   }
-  { args: positionals, suffix_min }
+  { args: positionals, suffix_min, }
 }
 
 ///|

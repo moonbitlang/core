@@ -71,9 +71,7 @@ fn should_parse_as_positional(
   if !arg.has_prefix("-") || arg == "-" {
     return false
   }
-  guard next_positional(plan, collected) is Some(next) else {
-    return false
-  }
+  guard next_positional(plan, collected) is Some(next) else { return false }
   let next_allow = match next.info {
     FlagInfo(_) => false
     OptionInfo(allow_hyphen_values~, ..)

@@ -444,10 +444,12 @@ fn parse_command_impl(
       positional_values.append(argv[i + 1:])
       break
     }
-    if (builtin_help_short && arg == "-h") || (builtin_help_long && arg == "--help") {
+    if (builtin_help_short && arg == "-h") ||
+      (builtin_help_long && arg == "--help") {
       raise_context_help(cmd, inherited_globals, command_path)
     }
-    if (builtin_version_short && arg == "-V") || (builtin_version_long && arg == "--version") {
+    if (builtin_version_short && arg == "-V") ||
+      (builtin_version_long && arg == "--version") {
       raise_version(command_version(cmd))
     }
     if should_parse_as_positional(
