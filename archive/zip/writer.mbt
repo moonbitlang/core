@@ -199,6 +199,54 @@ fn Entry::name_bytes(entry : Entry) -> Bytes raise ZipError {
 }
 
 ///|
+/// The fixed-width local-record fields, derived once so the counting and
+/// writing paths cannot drift apart.
+priv struct LocalRecordLayout {
+  version : Int
+  flags : Int
+  extra_size : Int
+  descriptor_size : Int
+  crc_field : UInt
+  comp_field : UInt
+  uncomp_field : UInt
+}
+
+///|
+fn local_record_layout(
+  needs_zip64_sizes : Bool,
+  use_descriptor : Bool,
+  crc : UInt,
+  compressed_size : Int32,
+  data_len : Int32,
+) -> LocalRecordLayout raise ZipError {
+  {
+    version: if needs_zip64_sizes { 45 } else { 20 },
+    flags: FLAG_UTF8 | (if use_descriptor { FLAG_DATA_DESCRIPTOR } else { 0 }),
+    extra_size: if needs_zip64_sizes { 20 } else { 0 },
+    descriptor_size: if use_descriptor {
+      if needs_zip64_sizes { 24 } else { 16 }
+    } else {
+      0
+    },
+    crc_field: if use_descriptor { 0 } else { crc },
+    comp_field: if needs_zip64_sizes {
+      MAX_U32
+    } else if use_descriptor {
+      0
+    } else {
+      compressed_size.to_uint_checked()
+    },
+    uncomp_field: if needs_zip64_sizes {
+      MAX_U32
+    } else if use_descriptor {
+      0
+    } else {
+      data_len.to_uint_checked()
+    },
+  }
+}
+
+///|
 fn Output::write_local_record(
   output : Output,
   entry : Entry,
@@ -214,18 +262,17 @@ fn Output::write_local_record(
   let needs_zip64_sizes = force_zip64 ||
     data_len.to_uint_checked() > MAX_U32 ||
     compressed_size.to_uint_checked() > MAX_U32
+  let layout = local_record_layout(
+    needs_zip64_sizes, use_descriptor, crc, compressed_size, data_len,
+  )
   if output.is_counting() {
-    let extra_size = if needs_zip64_sizes { 20 } else { 0 }
-    output.count(30 + name_bytes.length() + extra_size)
+    output.count(30 + name_bytes.length() + layout.extra_size)
     output.count(compressed_size)
     if use_descriptor {
-      output.count(if needs_zip64_sizes { 24 } else { 16 })
+      output.count(layout.descriptor_size)
     }
     return
   }
-  let version = if needs_zip64_sizes { 45 } else { 20 }
-  let flags = FLAG_UTF8 |
-    (if use_descriptor { FLAG_DATA_DESCRIPTOR } else { 0 })
   let local_extra = if needs_zip64_sizes {
     build_zip64_extra(
       uncomp=Some(data_len),
@@ -238,34 +285,20 @@ fn Output::write_local_record(
   guard name_bytes.length() <= 0xffff else {
     raise ZipError(UnsupportedFeature, "zip: u16 overflow")
   }
-  let comp_field = if needs_zip64_sizes {
-    MAX_U32
-  } else if use_descriptor {
-    0
-  } else {
-    compressed_size.to_uint_checked()
-  }
-  let uncomp_field = if needs_zip64_sizes {
-    MAX_U32
-  } else if use_descriptor {
-    0
-  } else {
-    data_len.to_uint_checked()
-  }
   let start = output.size
   output.grow(30)
   if output.buf is Some(buf) {
     // grow reserves the entire fixed header before any unchecked store.
     // All u16 fields are constants, bounded enum codes, or validated lengths.
     buf.unsafe_write_uint32_le(start, LOCAL_HEADER_SIG)
-    buf.unsafe_write_uint16_le(start + 4, version.to_uint16())
-    buf.unsafe_write_uint16_le(start + 6, flags.to_uint16())
+    buf.unsafe_write_uint16_le(start + 4, layout.version.to_uint16())
+    buf.unsafe_write_uint16_le(start + 6, layout.flags.to_uint16())
     buf.unsafe_write_uint16_le(start + 8, method_id.to_uint16())
     buf.unsafe_write_uint16_le(start + 10, entry.dos_time.to_uint16())
     buf.unsafe_write_uint16_le(start + 12, entry.dos_date.to_uint16())
-    buf.unsafe_write_uint32_le(start + 14, if use_descriptor { 0 } else { crc })
-    buf.unsafe_write_uint32_le(start + 18, comp_field)
-    buf.unsafe_write_uint32_le(start + 22, uncomp_field)
+    buf.unsafe_write_uint32_le(start + 14, layout.crc_field)
+    buf.unsafe_write_uint32_le(start + 18, layout.comp_field)
+    buf.unsafe_write_uint32_le(start + 22, layout.uncomp_field)
     buf.unsafe_write_uint16_le(start + 26, name_bytes.length().to_uint16())
     buf.unsafe_write_uint16_le(start + 28, local_extra.length().to_uint16())
   }
@@ -291,6 +324,51 @@ fn Output::write_local_record(
 }
 
 ///|
+/// The fixed-width central-record fields, derived once so the counting and
+/// writing paths cannot drift apart.
+priv struct CentralRecordLayout {
+  version : Int
+  flags : Int
+  extra_size : Int
+  comp_field : UInt
+  uncomp_field : UInt
+  offset_field : UInt
+}
+
+///|
+fn central_record_layout(
+  needs_zip64_sizes : Bool,
+  needs_zip64_offset : Bool,
+  use_descriptor : Bool,
+  compressed_size : Int32,
+  data_len : Int32,
+  local_offset : Int32,
+) -> CentralRecordLayout raise ZipError {
+  let needs_zip64_entry = needs_zip64_sizes || needs_zip64_offset
+  {
+    version: if needs_zip64_entry { 45 } else { 20 },
+    flags: FLAG_UTF8 | (if use_descriptor { FLAG_DATA_DESCRIPTOR } else { 0 }),
+    extra_size: (if needs_zip64_sizes { 16 } else { 0 }) +
+      (if needs_zip64_offset { 8 } else { 0 }),
+    comp_field: if needs_zip64_sizes {
+      MAX_U32
+    } else {
+      compressed_size.to_uint_checked()
+    },
+    uncomp_field: if needs_zip64_sizes {
+      MAX_U32
+    } else {
+      data_len.to_uint_checked()
+    },
+    offset_field: if needs_zip64_offset {
+      MAX_U32
+    } else {
+      local_offset.to_uint_checked()
+    },
+  }
+}
+
+///|
 fn Output::write_central_record(
   output : Output,
   entry : Entry,
@@ -307,21 +385,22 @@ fn Output::write_central_record(
     compressed_size.to_uint_checked() > MAX_U32
   let needs_zip64_offset = force_zip64 ||
     local_offset.to_uint_checked() > MAX_U32
+  let layout = central_record_layout(
+    needs_zip64_sizes,
+    needs_zip64_offset,
+    use_descriptor,
+    compressed_size,
+    data_len,
+    local_offset,
+  )
   if output.is_counting() {
-    let extra_size = (if needs_zip64_sizes { 16 } else { 0 }) +
-      (if needs_zip64_offset { 8 } else { 0 })
     output.count(
       46 +
       name_bytes.length() +
-      (if extra_size > 0 { 4 + extra_size } else { 0 }),
+      (if layout.extra_size > 0 { 4 + layout.extra_size } else { 0 }),
     )
     return
   }
-  let needs_zip64_entry = needs_zip64_sizes || needs_zip64_offset
-  let version = if needs_zip64_entry { 45 } else { 20 }
-  let version_made_by = (entry.creator_system << 8) | version
-  let flags = FLAG_UTF8 |
-    (if use_descriptor { FLAG_DATA_DESCRIPTOR } else { 0 })
   let central_extra = build_zip64_extra(
     uncomp=if needs_zip64_sizes { Some(data_len) } else { None },
     comp=if needs_zip64_sizes { Some(compressed_size) } else { None },
@@ -330,41 +409,27 @@ fn Output::write_central_record(
   guard name_bytes.length() <= 0xffff else {
     raise ZipError(UnsupportedFeature, "zip: u16 overflow")
   }
-  let comp_field = if needs_zip64_sizes {
-    MAX_U32
-  } else {
-    compressed_size.to_uint_checked()
-  }
-  let uncomp_field = if needs_zip64_sizes {
-    MAX_U32
-  } else {
-    data_len.to_uint_checked()
-  }
-  let offset_field = if needs_zip64_offset {
-    MAX_U32
-  } else {
-    local_offset.to_uint_checked()
-  }
+  let version_made_by = (entry.creator_system << 8) | layout.version
   let start = output.size
   output.grow(46)
   if output.buf is Some(buf) {
     // grow reserves all 46 bytes; the generated extra is at most 28 bytes.
     buf.unsafe_write_uint32_le(start, CENTRAL_HEADER_SIG)
     buf.unsafe_write_uint16_le(start + 4, version_made_by.to_uint16())
-    buf.unsafe_write_uint16_le(start + 6, version.to_uint16())
-    buf.unsafe_write_uint16_le(start + 8, flags.to_uint16())
+    buf.unsafe_write_uint16_le(start + 6, layout.version.to_uint16())
+    buf.unsafe_write_uint16_le(start + 8, layout.flags.to_uint16())
     buf.unsafe_write_uint16_le(start + 10, method_id.to_uint16())
     buf.unsafe_write_uint16_le(start + 12, entry.dos_time.to_uint16())
     buf.unsafe_write_uint16_le(start + 14, entry.dos_date.to_uint16())
     buf.unsafe_write_uint32_le(start + 16, entry.crc32)
-    buf.unsafe_write_uint32_le(start + 20, comp_field)
-    buf.unsafe_write_uint32_le(start + 24, uncomp_field)
+    buf.unsafe_write_uint32_le(start + 20, layout.comp_field)
+    buf.unsafe_write_uint32_le(start + 24, layout.uncomp_field)
     buf.unsafe_write_uint16_le(start + 28, name_bytes.length().to_uint16())
     buf.unsafe_write_uint16_le(start + 30, central_extra.length().to_uint16())
     buf.unsafe_write_uint32_le(start + 32, 0)
     buf.unsafe_write_uint16_le(start + 36, 0)
     buf.unsafe_write_uint32_le(start + 38, entry.external_attributes)
-    buf.unsafe_write_uint32_le(start + 42, offset_field)
+    buf.unsafe_write_uint32_le(start + 42, layout.offset_field)
   }
   output.write_bytes(name_bytes)
   output.write_bytes(central_extra)
