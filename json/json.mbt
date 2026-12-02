@@ -408,18 +408,18 @@ pub fn Json::stringify(
 
 ///|
 #inline
-fn need_escape_scalar(
+fn first_escape_scalar(
   str : String,
   escape_slash : Bool,
   start : Int32,
   end : Int32,
-) -> Bool {
+) -> Int32 {
   for i in start..<end {
     if needs_escape_unit(str.unsafe_get(i), escape_slash) {
-      return true
+      return i
     }
   }
-  false
+  end
 }
 
 ///|
@@ -439,17 +439,18 @@ fn suppress_unused_v128_import_on_scalar_targets() -> Unit {
 
 ///|
 #cfg(not(any(target="native", target="wasm")))
-fn need_escape(str : String, escape_slash : Bool) -> Bool {
-  need_escape_scalar(str, escape_slash, 0, str.length())
+fn first_escape(str : String, escape_slash : Bool) -> Int32 {
+  first_escape_scalar(str, escape_slash, 0, str.length())
 }
 
 ///|
+// Return the first escapable code unit, or the string length when there is none.
 // Scan eight UTF-16 code units at a time on linear-memory backends, then scan
 // the remaining tail one code unit at a time.
 #cfg(any(target="native", target="wasm"))
-fn need_escape(str : String, escape_slash : Bool) -> Bool {
+fn first_escape(str : String, escape_slash : Bool) -> Int32 {
   let len = str.length()
-  guard len >= 8 else { return need_escape_scalar(str, escape_slash, 0, len) }
+  guard len >= 8 else { return first_escape_scalar(str, escape_slash, 0, len) }
   let control_limit = @simd.i16x8_splat(' ')
   let quote = @simd.i16x8_splat('"')
   let backslash = @simd.i16x8_splat('\\')
@@ -469,13 +470,13 @@ fn need_escape(str : String, escape_slash : Bool) -> Bool {
       escaped
     }
     if @simd.v128_any_true(escaped) {
-      return true
+      return pos + @simd.i16x8_bitmask(escaped).ctz()
     }
     continue pos + 8
   } nobreak {
     pos
   }
-  need_escape_scalar(str, escape_slash, tail_start, len)
+  first_escape_scalar(str, escape_slash, tail_start, len)
 }
 
 ///|
@@ -484,7 +485,8 @@ fn write_escaped(
   str : String,
   escape_slash~ : Bool,
 ) -> Unit {
-  if !need_escape(str, escape_slash) {
+  let first = first_escape(str, escape_slash)
+  if first == str.length() {
     buf.write_string(str)
     return
   }
@@ -492,7 +494,8 @@ fn write_escaped(
   // `write_view`, and write the escapes in between. Escaped code units are
   // ASCII, so every run boundary sits next to an ASCII unit and never inside
   // a surrogate pair of a (valid UTF-16) string.
-  for i, code in str.code_units(); run_start = 0 {
+  for i in first..<str.length(); run_start = 0 {
+    let code = str.unsafe_get(i)
     guard needs_escape_unit(code, escape_slash) else { continue run_start }
     buf.write_view(str.exact_view(start=run_start, end=i))
     write_escape(buf, code)

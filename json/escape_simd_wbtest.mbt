@@ -13,21 +13,21 @@
 // limitations under the License.
 
 ///|
-test "need_escape SIMD blocks and scalar tail" {
-  let cases : Array[(String, Bool, Bool)] = [
-    ("", false, false),
-    ("0123456", false, false),
-    ("01234567", false, false),
-    ("012345678", false, false),
-    ("0123456\"", false, true),
-    ("01234567\\", false, true),
-    ("012345678901234\n", false, true),
-    ("01234567/89", false, false),
-    ("01234567/89", true, true),
-    ("0123456😀", false, false),
+test "first_escape SIMD blocks and scalar tail" {
+  let cases : Array[(String, Bool, Int32)] = [
+    ("", false, 0),
+    ("0123456", false, 7),
+    ("01234567", false, 8),
+    ("012345678", false, 9),
+    ("0123456\"", false, 7),
+    ("01234567\\", false, 8),
+    ("012345678901234\n", false, 15),
+    ("01234567/89", false, 11),
+    ("01234567/89", true, 8),
+    ("0123456😀", false, 9),
   ]
   for case in cases {
     let (str, escape_slash, expected) = case
-    @debug.assert_eq(need_escape(str, escape_slash), expected)
+    @debug.assert_eq(first_escape(str, escape_slash), expected)
   }
 }
