@@ -325,6 +325,14 @@ pub impl Mod for BigInt with fn mod(self : BigInt, other : BigInt) -> BigInt {
 }
 
 ///|
+/// Returns the truncating quotient and remainder of self divided by other.
+/// The remainder has the sign of self unless it is zero.
+/// Aborts if other is zero.
+pub fn BigInt::div_rem(self : BigInt, other : BigInt) -> (BigInt, BigInt) {
+  self.div_mod(other)
+}
+
+///|
 /// Truncating division: the quotient rounds toward zero and the remainder takes
 /// the sign of the dividend, matching core's `Div`/`Mod`.
 fn BigInt::div_mod(self : BigInt, other : BigInt) -> (BigInt, BigInt) {

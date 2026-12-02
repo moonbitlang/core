@@ -23,6 +23,7 @@ pub fn BigInt::compare_uint(Self, UInt32) -> Int32
 pub fn BigInt::compare_uint64(Self, UInt64) -> Int32
 pub fn BigInt::ctz(Self) -> Int32
 pub fn BigInt::div(Self, Self) -> Self
+pub fn BigInt::div_rem(Self, Self) -> (Self, Self)
 pub fn BigInt::equal(Self, Self) -> Bool
 pub fn BigInt::equal_int(Self, Int32) -> Bool
 pub fn BigInt::equal_int64(Self, Int64) -> Bool
