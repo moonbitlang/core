@@ -16,14 +16,14 @@
 /// Compares two `V128` values for bitwise equality across both 64-bit words.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+pub impl Eq for V128
+
+///|
 pub impl Eq for V128 with fn equal(self : V128, other : V128) -> Bool {
   v128_lo(self) == v128_lo(other) && v128_hi(self) == v128_hi(other)
 }
 
 ///|
-/// Compares two `V128` values for bitwise inequality across both 64-bit words.
-#internal(experimental, "subject to breaking change without notice")
-#doc(hidden)
 pub impl Eq for V128 with fn not_equal(self : V128, other : V128) -> Bool {
   v128_lo(self) != v128_lo(other) || v128_hi(self) != v128_hi(other)
 }
@@ -43,6 +43,9 @@ fn u64_hex_to(logger : &Logger, value : UInt64) -> Unit {
 /// visible; lane 0 is the lowest byte of the first word.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+pub impl Show for V128
+
+///|
 pub impl Show for V128 with fn output(self : V128, logger) {
   logger <+
     "V128(\{cb => u64_hex_to(cb, v128_lo(self))}, \{cb => u64_hex_to(cb, v128_hi(self))})"
