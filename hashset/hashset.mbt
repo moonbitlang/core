@@ -560,7 +560,12 @@ pub fn[K : Eq] HashSet::is_disjoint(
   self : HashSet[K],
   other : HashSet[K],
 ) -> Bool {
-  let (small, large) = if self.length() <= other.length() {
+  if self.size == 0 || other.size == 0 {
+    return true
+  }
+  // The scan visits empty slots too, so choose by table capacity.
+  let (small, large) = if self.capacity < other.capacity ||
+    (self.capacity == other.capacity && self.size <= other.size) {
     (self, other)
   } else {
     (other, self)
