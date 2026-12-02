@@ -350,7 +350,7 @@ pub fn String::substring(
   let end = match end {
     Some(end) | (None with end = len) => end
   }
-  guard! start >= 0 && start <= end && end <= len
+  guard! view_bounds_ok(start, end, len)
   self.unsafe_substring(start~, end~)
 }
 

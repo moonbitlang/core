@@ -695,7 +695,7 @@ pub fn String::get_view(
   let end = match end {
     Some(end) | (None with end = len) => end
   }
-  guard start >= 0 && start <= end && end <= len else { None }
+  guard view_bounds_ok(start, end, len) else { None }
   if start < len && self.unsafe_get(start).is_trailing_surrogate() {
     return None
   }
@@ -981,7 +981,7 @@ pub fn String::exact_view(
   let end = match end {
     Some(end) | (None with end = len) => end
   }
-  guard! start >= 0 && start <= end && end <= len
+  guard! view_bounds_ok(start, end, len)
   if start < len {
     guard! !self.unsafe_get(start).is_trailing_surrogate()
   }

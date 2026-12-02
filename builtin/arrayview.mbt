@@ -270,7 +270,7 @@ pub fn[T] Array::exact_view(
   let end = match end {
     Some(end) | (None with end = len) => end
   }
-  guard start >= 0 && start <= end && end <= len else {
+  guard view_bounds_ok(start, end, len) else {
     abort("View index out of bounds")
   }
   self.buffer().unsafe_view(start~, end~)
@@ -318,7 +318,7 @@ pub fn[T] Array::get_view(
   let end = match end {
     Some(end) | (None with end = len) => end
   }
-  guard start >= 0 && start <= end && end <= len else { None }
+  guard view_bounds_ok(start, end, len) else { None }
   Some(self.buffer().unsafe_view(start~, end~))
 }
 
@@ -365,7 +365,7 @@ pub fn[T] ArrayView::exact_view(
   let end = match end {
     Some(end) | (None with end = len) => end
   }
-  guard start >= 0 && start <= end && end <= len else {
+  guard view_bounds_ok(start, end, len) else {
     abort("View index out of bounds")
   }
   self.buf().unsafe_view(start=self.start() + start, end=self.start() + end)
@@ -415,7 +415,7 @@ pub fn[T] ArrayView::get_view(
   let end = match end {
     Some(end) | (None with end = len) => end
   }
-  guard start >= 0 && start <= end && end <= len else { None }
+  guard view_bounds_ok(start, end, len) else { None }
   Some(
     self.buf().unsafe_view(start=self.start() + start, end=self.start() + end),
   )
@@ -573,7 +573,7 @@ pub fn[T] FixedArray::exact_view(
   let end = match end {
     Some(end) | (None with end = len) => end
   }
-  guard start >= 0 && start <= end && end <= len else {
+  guard view_bounds_ok(start, end, len) else {
     abort("View index out of bounds")
   }
   unsafe_cast_fixedarray_to_uninitializedarray(self).unsafe_view(start~, end~)
@@ -621,7 +621,7 @@ pub fn[T] FixedArray::get_view(
   let end = match end {
     Some(end) | (None with end = len) => end
   }
-  guard start >= 0 && start <= end && end <= len else { None }
+  guard view_bounds_ok(start, end, len) else { None }
   Some(
     unsafe_cast_fixedarray_to_uninitializedarray(self).unsafe_view(start~, end~),
   )
