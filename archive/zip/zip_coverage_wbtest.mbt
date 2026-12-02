@@ -1154,3 +1154,14 @@ test "read_all decodes a DEFLATE entry once" {
   assert_true(two_pass - single > 64)
   assert_true(total < single + crc + 32)
 }
+
+///|
+test "zip64 extra and descriptor layout derive sizes" {
+  @test.assert_eq({ uncomp: false, comp: false, offset: false, }.size(), 0)
+  @test.assert_eq({ uncomp: true, comp: false, offset: false, }.size(), 12)
+  @test.assert_eq({ uncomp: true, comp: true, offset: false, }.size(), 20)
+  @test.assert_eq({ uncomp: true, comp: true, offset: true, }.size(), 28)
+  @test.assert_eq(DescriptorLayout::Absent.size(), 0)
+  @test.assert_eq(DescriptorLayout::Zip32.size(), 16)
+  @test.assert_eq(DescriptorLayout::Zip64.size(), 24)
+}
