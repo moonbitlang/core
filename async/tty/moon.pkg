@@ -5,6 +5,7 @@ import {
   "moonbitlang/core/async/internal/event_loop",
   "moonbitlang/core/async/internal/coroutine",
   "moonbitlang/core/async/internal/env_util",
+  "moonbitlang/core/async/internal/errno_util",
   "moonbitlang/core/async/internal/fd_util",
   "moonbitlang/core/async/io",
   "moonbitlang/core/async/os_error",

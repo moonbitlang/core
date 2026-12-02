@@ -83,3 +83,7 @@ pub let windows_ERROR_DIR_NOT_EMPTY : Int32 = 145
 ///|
 /// `ERROR_NOT_EMPTY`
 pub let windows_ERROR_NOT_EMPTY : Int32 = 4307
+
+///|
+/// `ERROR_INVALID_PARAMETER`
+pub let windows_ERROR_INVALID_PARAMETER : Int32 = 87
