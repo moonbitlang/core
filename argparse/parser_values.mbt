@@ -13,16 +13,36 @@
 // limitations under the License.
 
 ///|
+/// A suffix-sum plan of the minimum token count each positional suffix needs.
+/// `suffix_min[i]` is the minimum tokens required by `args[i:]`;
+/// `suffix_min[args.length()]` is 0.
+priv struct PositionalPlan {
+  args : Array[Arg]
+  suffix_min : Array[Int32]
+}
+
+///|
+fn build_positional_plan(positionals : Array[Arg]) -> PositionalPlan {
+  let n = positionals.length()
+  let suffix_min : Array[Int32] = Array::makei(n + 1, _ => 0)
+  for i = n - 1; i >= 0; {
+    suffix_min[i] = suffix_min[i + 1] + positional_min_required(positionals[i])
+    continue i - 1
+  }
+  { args: positionals, suffix_min }
+}
+
+///|
 fn assign_positionals(
   matches : Matches,
-  positionals : Array[Arg],
+  plan : PositionalPlan,
   values : Array[String],
 ) -> Unit raise ArgParseError {
-  let cursor = for idx, arg in positionals; cursor = 0 {
+  let cursor = for idx, arg in plan.args; cursor = 0 {
     let remaining = values.length() - cursor
     if arg.multiple {
       let (min, max) = arg_min_max(arg)
-      let reserve = remaining_positional_min(positionals, idx + 1)
+      let reserve = plan.suffix_min[idx + 1]
       let mut take = remaining - reserve
       if take < 0 {
         take = 0
@@ -52,7 +72,7 @@ fn assign_positionals(
     cursor
   }
   if cursor < values.length() {
-    let overflow_label = if positionals is [.., last] {
+    let overflow_label = if plan.args is [.., last] {
       if last.multiple {
         Some("<\{last.name}...>")
       } else {
@@ -69,15 +89,6 @@ fn assign_positionals(
 fn positional_min_required(arg : Arg) -> Int32 {
   let (min, _) = arg_min_max(arg)
   min.max(0)
-}
-
-///|
-fn remaining_positional_min(positionals : Array[Arg], start : Int32) -> Int32 {
-  for idx = start, total = 0; idx < positionals.length(); {
-    continue idx + 1, total + positional_min_required(positionals[idx])
-  } nobreak {
-    total
-  }
 }
 
 ///|
