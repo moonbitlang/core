@@ -477,22 +477,22 @@ pub fn[A] Deque::insert(self : Deque[A], index : Int32, value : A) -> Unit {
   let cap = self.buf.length()
   if index < self.len / 2 {
     // Shift front elements left
-    let new_head = (self.head - 1 + cap) % cap
+    let new_head = if self.head == 0 { cap - 1 } else { self.head - 1 }
     for i in 0..<index {
-      let to = (new_head + i) % cap
-      let from = (self.head + i) % cap
+      let to = wrap_index(new_head + i, cap)
+      let from = wrap_index(self.head + i, cap)
       self.buf[to] = self.buf[from]
     }
     self.head = new_head
   } else {
     // Shift back elements right
     for i in self.len>=..(index + 1) {
-      let from = (self.head + i - 1) % cap
-      let to = (self.head + i) % cap
+      let from = wrap_index(self.head + i - 1, cap)
+      let to = wrap_index(self.head + i, cap)
       self.buf[to] = self.buf[from]
     }
   }
-  self.buf[(self.head + index) % cap] = value
+  self.buf[wrap_index(self.head + index, cap)] = value
   self.len += 1
 }
 
@@ -553,18 +553,18 @@ pub fn[A] Deque::remove(self : Deque[A], index : Int32) -> A {
   let cap = self.buf.length()
   if index < self.len / 2 {
     // Shift front elements right
-    let new_head = (self.head + 1) % cap
+    let new_head = wrap_index(self.head + 1, cap)
     for i in index>..0 {
-      let to = (self.head + i + 1) % cap
-      let from = (self.head + i) % cap
+      let to = wrap_index(self.head + i + 1, cap)
+      let from = wrap_index(self.head + i, cap)
       self.buf[to] = self.buf[from]
     }
     self.head = new_head
   } else {
     // Shift back elements left
     for i in (index + 1)..<self.len {
-      let to = (self.head + i - 1) % cap
-      let from = (self.head + i) % cap
+      let to = wrap_index(self.head + i - 1, cap)
+      let from = wrap_index(self.head + i, cap)
       self.buf[to] = self.buf[from]
     }
   }
