@@ -381,10 +381,18 @@ async fn Conn::recv_frame_header(self : Conn) -> FrameHeader {
 /// The fixed header layout of a control frame: the payload offset and the
 /// second byte (payload length plus the MASK bit). Control-frame payloads are
 /// at most 125 bytes, so no extended length encoding is needed.
-fn control_frame_layout(len : Int, masked : Bool) -> (Int, Byte) {
+fn control_frame_layout(len : Int32, masked : Bool) -> (Int32, Byte) {
   (
-    if masked { 2 + MASK_SIZE } else { 2 },
-    if masked { 0x80 | len.to_byte() } else { len.to_byte() },
+    if masked {
+      2 + MASK_SIZE
+    } else {
+      2
+    },
+    if masked {
+      0x80 | len.to_byte()
+    } else {
+      len.to_byte()
+    },
   )
 }
 
@@ -394,7 +402,8 @@ async fn Conn::handle_ping(self : Conn, frame : FrameHeader) -> Unit {
   // the protocol requires `payload_len <= 125`
   let len = frame.payload_len.to_int()
   let (payload_start, second_byte) = control_frame_layout(
-    len, self.write_mask is Some(_),
+    len,
+    self.write_mask is Some(_),
   )
   let pong_message = FixedArray::make(payload_start + len, b'\x00')
   pong_message[0] = 0x8a
@@ -449,7 +458,8 @@ async fn Conn::handle_close(self : Conn, frame : FrameHeader) -> Unit {
   }
   let len = frame.payload_len.to_int()
   let (payload_start, second_byte) = control_frame_layout(
-    len, self.write_mask is Some(_),
+    len,
+    self.write_mask is Some(_),
   )
   let reply = FixedArray::make(payload_start + len, b'\x00')
   reply[0] = 0x88
@@ -823,7 +833,8 @@ pub async fn Conn::ping(self : Conn, msg? : BytesView) -> Unit {
   let len = msg.length()
   guard! len <= 125
   let (payload_start, second_byte) = control_frame_layout(
-    len, self.write_mask is Some(_),
+    len,
+    self.write_mask is Some(_),
   )
   let frame = FixedArray::make(payload_start + len, b'\x00')
   frame[0] = 0x89
