@@ -725,7 +725,7 @@ extern "js" fn is_neg(x : BigInt) -> Bool =
 ///|
 fn BigInt::hash_magnitude_words(self : Self, hasher : Hasher) -> Unit {
   guard !self.is_zero() else {
-    hasher.combine(0)
+    hasher.combine(0U)
     return
   }
   for n = self * BigInt::from_int(self.signum()); n > 0; n = n >> 32 {

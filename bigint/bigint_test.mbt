@@ -1434,3 +1434,69 @@ test "bitwise negation carry recurrence" {
   assert_eq(-1N | max64, -1N)
   assert_eq(-1N ^ max64, -(max64 + 1N))
 }
+/// Derives the canonical 32-bit magnitude words independently of the backend
+/// limb layout: big-endian magnitude bytes grouped least-significant word
+/// first. This must match `hash_magnitude_words` on every backend.
+fn canonical_magnitude_words(x : @bigint.BigInt) -> Array[UInt32] {
+  let bytes = x.abs().to_octets()
+  let n = bytes.length()
+  let words : Array[UInt32] = []
+  let mut i = n
+  while i > 0 {
+    let lo = if i >= 4 { i - 4 } else { 0 }
+    let mut word : UInt32 = 0
+    for b = lo; b < i; b = b + 1 {
+      word = (word << 8) | bytes[b].to_uint()
+    }
+    words.push(word)
+    i = lo
+  }
+  words
+}
+
+///|
+test "BigInt hash matches independent canonical word sequence" {
+  let cases = [
+    "0", "1", "-1", "42", "-42", "4294967295", "4294967296", "4294967297", "-4294967296",
+    "18446744073709551615", "18446744073709551616", "18446744073709551617", "340282366920938463463374607431768211455",
+    "340282366920938463463374607431768211456", "12345678901234567890123456789012345678901234567890",
+    "-12345678901234567890123456789012345678901234567890",
+  ]
+  for s in cases {
+    let x = @bigint.parse_bigint(s)
+    let prod = Hasher(seed=0)
+    prod.combine(x)
+    let sign : Int32 = if x.is_zero() { 0 } else if x < 0N { -1 } else { 1 }
+    let reference = Hasher(seed=0)
+    reference.combine(sign)
+    for w in canonical_magnitude_words(x) {
+      reference.combine(w)
+    }
+    assert_eq(reference.finalize(), prod.finalize())
+  }
+}
+
+///|
+test "BigInt hash is representation independent" {
+  let a = @bigint.parse_bigint("12345678901234567890")
+  let b = @bigint.parse_bigint("0012345678901234567890")
+  let c = 12345678901234567890N
+  let h1 = Hasher(seed=0)
+  h1.combine(a)
+  let h2 = Hasher(seed=0)
+  h2.combine(b)
+  let h3 = Hasher(seed=0)
+  h3.combine(c)
+  assert_eq(h1.finalize(), h2.finalize())
+  assert_eq(h1.finalize(), h3.finalize())
+  let hz = Hasher(seed=0)
+  hz.combine(0N)
+  let hnz = Hasher(seed=0)
+  hnz.combine(@bigint.parse_bigint("-0"))
+  assert_eq(hz.finalize(), hnz.finalize())
+  let hp = Hasher(seed=0)
+  hp.combine(42N)
+  let hn = Hasher(seed=0)
+  hn.combine(-42N)
+  assert_not_eq(hp.finalize(), hn.finalize())
+}
