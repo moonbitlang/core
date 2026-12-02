@@ -394,6 +394,9 @@ pub impl Mod for BigInt with fn mod(self, other) {
 /// Returns the truncating quotient and remainder of self divided by other.
 /// The remainder has the sign of self unless it is zero.
 /// Aborts if other is zero.
+///
+/// The JavaScript backend delegates to native `/` and `%`; unlike the default
+/// backend, the two operations are not fused here.
 pub fn BigInt::div_rem(self : BigInt, other : BigInt) -> (BigInt, BigInt) {
   (self / other, self % other)
 }
