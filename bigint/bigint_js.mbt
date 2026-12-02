@@ -732,4 +732,3 @@ fn BigInt::hash_magnitude_words(self : Self, hasher : Hasher) -> Unit {
     hasher.combine(n.to_uint())
   }
 }
-

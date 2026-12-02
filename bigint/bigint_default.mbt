@@ -2112,4 +2112,3 @@ fn BigInt::hash_magnitude_words(self : Self, hasher : Hasher) -> Unit {
     hasher.combine(self.limbs.unsafe_get(i))
   }
 }
-
