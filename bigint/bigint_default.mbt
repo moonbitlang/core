@@ -1441,32 +1441,33 @@ pub fn BigInt::pow(self : BigInt, exp : BigInt, modulus? : BigInt) -> BigInt {
   }
   let bits = exp.bit_length()
   match modulus {
-    None => {
-      let mut result = 1N
-      let mut base = self
-      for i in 0..<bits {
-        if exp.pow_exponent_bit(i) {
-          result *= base
+    None =>
+      for i in 0..<bits; result = 1N, base = self {
+        let result = if exp.pow_exponent_bit(i) {
+          result * base
+        } else {
+          result
         }
-        if i + 1 < bits {
-          base *= base
-        }
+        let base = if i + 1 < bits { base * base } else { base }
+        continue result, base
+      } nobreak {
+        result
       }
-      result
-    }
     Some(modulus) => {
       guard! !(modulus.is_zero() || modulus.sign == Negative)
-      let mut result = 1N % modulus
-      let mut base = (self % modulus + modulus) % modulus
-      for i in 0..<bits {
-        if exp.pow_exponent_bit(i) {
-          result = result * base % modulus
+      let init_result = 1N % modulus
+      let init_base = (self % modulus + modulus) % modulus
+      for i in 0..<bits; result = init_result, base = init_base {
+        let result = if exp.pow_exponent_bit(i) {
+          result * base % modulus
+        } else {
+          result
         }
-        if i + 1 < bits {
-          base = base * base % modulus
-        }
+        let base = if i + 1 < bits { base * base % modulus } else { base }
+        continue result, base
+      } nobreak {
+        result
       }
-      result
     }
   }
 }
