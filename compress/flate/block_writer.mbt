@@ -224,6 +224,7 @@ fn estimate_block_cost(
   // from stored, so they join the comparison.
   let mut dyn_sym_bits = 0
   let mut fixed_sym_bits = 0
+  let mut extra_bits = 0
   for s in 0..<286 {
     if ll_freq[s] != 0 {
       dyn_sym_bits = dyn_sym_bits + ll_freq[s] * codes.dll_len[s]
@@ -234,14 +235,11 @@ fn estimate_block_cost(
     if d_freq[d] != 0 {
       dyn_sym_bits = dyn_sym_bits + d_freq[d] * codes.dd_len[d]
       fixed_sym_bits = fixed_sym_bits + d_freq[d] * 5
+      extra_bits = extra_bits + d_freq[d] * dist_extra[d]
     }
   }
-  let mut extra_bits = 0
   for i in 0..<29 {
     extra_bits = extra_bits + ll_freq[257 + i] * len_extra[i]
-  }
-  for d in 0..<30 {
-    extra_bits = extra_bits + d_freq[d] * dist_extra[d]
   }
   let mut dyn_hdr_bits = 14 + 3 * codes.hclen
   for it in codes.codelen_syms {
