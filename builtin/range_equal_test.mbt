@@ -459,12 +459,12 @@ test "BytesView range equality agrees with byte comparison" {
   // start to the range start. The payload includes zero and high bytes and is
   // long enough to cross the sixteen-byte SIMD threshold in
   // `Bytes::unsafe_range_equal`.
-  let left_backing = Bytes::makei(48, i => ((i + 2) * 37 % 256).to_byte())
+  let left_backing = Bytes::makei(48, i => ((i - 5) * 37).to_byte())
   let right_backing = Bytes::makei(51, i => {
     if i == 31 {
       b'\xff'
     } else {
-      ((i + 5) * 37 % 256).to_byte()
+      ((i - 2) * 37).to_byte()
     }
   })
   let left = left_backing[3:]

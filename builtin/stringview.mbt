@@ -354,8 +354,7 @@ pub fn StringView::range_equal(
 ) -> Bool {
   let self_len = self.length()
   let other_len = other.length()
-  // Validate view-relative ranges before subtracting, avoiding overflow in
-  // offset + len.
+  // Validate view-relative ranges before adding the backing string offsets.
   guard len >= 0 &&
     start >= 0 &&
     start <= self_len &&
@@ -365,7 +364,14 @@ pub fn StringView::range_equal(
     len <= other_len - other_start else {
     abort("StringView::range_equal: invalid range")
   }
-  self.unsafe_range_equal(other, start~, other_start~, len~)
+  self
+  .str()
+  .unsafe_range_equal(
+    other.str(),
+    start=self.start() + start,
+    other_start=other.start() + other_start,
+    len~,
+  )
 }
 
 ///|
