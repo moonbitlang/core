@@ -1439,17 +1439,18 @@ pub fn BigInt::pow(self : BigInt, exp : BigInt, modulus? : BigInt) -> BigInt {
   if exp.sign == Negative {
     abort("negative exponent")
   }
+  let bits = exp.bit_length()
   match modulus {
     None => {
       let mut result = 1N
       let mut base = self
-      let mut exp = exp
-      while exp > 0 {
-        if exp % 2 == 1 {
+      for i in 0..<bits {
+        if exp.pow_exponent_bit(i) {
           result *= base
         }
-        base *= base
-        exp /= 2
+        if i + 1 < bits {
+          base *= base
+        }
       }
       result
     }
@@ -1457,17 +1458,24 @@ pub fn BigInt::pow(self : BigInt, exp : BigInt, modulus? : BigInt) -> BigInt {
       guard! !(modulus.is_zero() || modulus.sign == Negative)
       let mut result = 1N % modulus
       let mut base = (self % modulus + modulus) % modulus
-      let mut exp = exp
-      while exp > 0 {
-        if exp % 2 == 1 {
+      for i in 0..<bits {
+        if exp.pow_exponent_bit(i) {
           result = result * base % modulus
         }
-        base = base * base % modulus
-        exp /= 2
+        if i + 1 < bits {
+          base = base * base % modulus
+        }
       }
       result
     }
   }
+}
+
+///|
+/// Requires a nonnegative exponent and 0 <= i < its bit length.
+fn BigInt::pow_exponent_bit(self : BigInt, i : Int32) -> Bool {
+  let word = self.limbs.unsafe_get(i / RADIX_BIT_LEN)
+  ((word >> (i % RADIX_BIT_LEN)) & 1U) != 0U
 }
 
 ///|
