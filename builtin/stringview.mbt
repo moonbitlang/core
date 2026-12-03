@@ -375,6 +375,40 @@ pub fn StringView::range_equal(
 }
 
 ///|
+/// **UNSAFE**: Compares two UTF-16 code unit ranges for equality without bounds
+/// checking.
+///
+/// `start` and `other_start` are relative to their respective views, and `len`
+/// counts code units, not Unicode characters. Range boundaries may fall inside
+/// surrogate pairs: this only compares code units and does not construct a
+/// string or a `StringView`.
+///
+/// # Safety
+/// Both offsets and `len` must be nonnegative, and both ranges
+/// `[start, start + len)` and `[other_start, other_start + len)` must be fully
+/// within their respective views. An empty range at the end of a view is valid.
+/// Violating these requirements causes undefined behavior.
+///
+/// Use `range_equal` to check the range bounds.
+#internal(unsafe, "Undefined behavior if a range is out of bounds.")
+pub fn StringView::unsafe_range_equal(
+  self : StringView,
+  start~ : Int32,
+  other : StringView,
+  other_start~ : Int32,
+  len~ : Int32,
+) -> Bool {
+  self
+  .str()
+  .unsafe_range_equal(
+    other.str(),
+    start=self.start() + start,
+    other_start=other.start() + other_start,
+    len~,
+  )
+}
+
+///|
 /// Compares two views for equality. Returns true only if both views
 /// have the same length and contain identical characters in the same order.
 pub impl Eq for StringView with fn equal(self, other) {
