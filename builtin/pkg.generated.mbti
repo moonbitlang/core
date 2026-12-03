@@ -1393,6 +1393,7 @@ pub fn BytesView::iter(Self) -> Iter[Byte]
 pub fn BytesView::iter2(Self) -> Iter2[Int32, Byte]
 pub fn BytesView::length(Self) -> Int32
 pub fn BytesView::lexical_compare(Self, Self) -> Int32
+pub fn BytesView::range_equal(Self, start~ : Int32, Self, other_start~ : Int32, len~ : Int32) -> Bool
 pub fn BytesView::rev_find(Self, Self) -> Int32?
 pub fn BytesView::start_offset(Self) -> Int32
 #alias(chop_prefix, deprecated)
@@ -1508,6 +1509,7 @@ pub fn StringView::trim_start(Self, chars? : Self) -> Self
 #deprecated
 pub fn StringView::unsafe_charcode_at(Self, Int32) -> Int32
 pub fn StringView::unsafe_get(Self, Int32) -> UInt16
+pub fn StringView::unsafe_range_equal(Self, start~ : Int32, Self, other_start~ : Int32, len~ : Int32) -> Bool
 pub fn StringView::unsafe_view(Self, start~ : Int32, end~ : Int32) -> Self
 #deprecated
 pub fn StringView::view(Self, start_offset? : Int32, end_offset? : Int32) -> Self

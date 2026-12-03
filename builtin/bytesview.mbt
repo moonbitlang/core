@@ -635,6 +635,58 @@ fn BytesView::bytesview_lexical_compare_impl(
 }
 
 ///|
+/// Compares two byte ranges for equality without constructing intermediate
+/// views.
+///
+/// `start` and `other_start` are relative to their respective views, and `len`
+/// counts bytes. This validates the view-relative ranges before delegating to
+/// `Bytes::unsafe_range_equal`.
+///
+/// # Panics
+/// Panics if either start or `len` is negative, or if either range extends
+/// beyond its view. An empty range at the end of a view is valid.
+///
+/// # Example
+/// ```mbt check
+/// test {
+///   let left = b"xhello!"[1:6]
+///   let right = b"yyhello?"[2:7]
+///   inspect(
+///     left.range_equal(right, start=0, other_start=0, len=5),
+///     content="true",
+///   )
+/// }
+/// ```
+pub fn BytesView::range_equal(
+  self : BytesView,
+  start~ : Int32,
+  other : BytesView,
+  other_start~ : Int32,
+  len~ : Int32,
+) -> Bool {
+  let self_len = self.length()
+  let other_len = other.length()
+  // Validate view-relative ranges before adding the backing bytes offsets.
+  guard len >= 0 &&
+    start >= 0 &&
+    start <= self_len &&
+    other_start >= 0 &&
+    other_start <= other_len &&
+    len <= self_len - start &&
+    len <= other_len - other_start else {
+    abort("BytesView::range_equal: invalid range")
+  }
+  self
+  .bytes()
+  .unsafe_range_equal(
+    other.bytes(),
+    start=self.start() + start,
+    other_start=other.start() + other_start,
+    len~,
+  )
+}
+
+///|
 /// Retrieves the underlying `Bytes` from a `View`.
 pub fn BytesView::data(self : BytesView) -> Bytes {
   self.bytes()

@@ -376,6 +376,66 @@ test "panic Bytes range_equal overflowing other offset" {
 }
 
 ///|
+test "panic BytesView range_equal negative start within backing bytes" {
+  let view = b"xabcy"[1:4]
+  view.range_equal(view, start=-1, other_start=0, len=1) |> ignore
+}
+
+///|
+test "panic BytesView range_equal negative other start within backing bytes" {
+  let view = b"xabcy"[1:4]
+  view.range_equal(view, start=0, other_start=-1, len=1) |> ignore
+}
+
+///|
+test "panic BytesView range_equal negative length" {
+  let view = b"xabcy"[1:4]
+  view.range_equal(view, start=0, other_start=0, len=-1) |> ignore
+}
+
+///|
+test "panic BytesView range_equal self range past view within backing bytes" {
+  let view = b"xabcy"[1:4]
+  view.range_equal(view, start=1, other_start=0, len=3) |> ignore
+}
+
+///|
+test "panic BytesView range_equal other range past view within backing bytes" {
+  let view = b"xabcy"[1:4]
+  view.range_equal(view, start=0, other_start=1, len=3) |> ignore
+}
+
+///|
+test "panic BytesView range_equal empty self range past view" {
+  let view = b"xabcy"[1:4]
+  view.range_equal(view, start=4, other_start=0, len=0) |> ignore
+}
+
+///|
+test "panic BytesView range_equal empty other range past view" {
+  let view = b"xabcy"[1:4]
+  view.range_equal(view, start=0, other_start=4, len=0) |> ignore
+}
+
+///|
+test "panic BytesView range_equal overflowing length" {
+  let view = b"xabcy"[1:4]
+  view.range_equal(view, start=1, other_start=1, len=2147483647) |> ignore
+}
+
+///|
+test "panic BytesView range_equal overflowing self start" {
+  let view = b"xabcy"[1:4]
+  view.range_equal(view, start=2147483647, other_start=0, len=1) |> ignore
+}
+
+///|
+test "panic BytesView range_equal overflowing other start" {
+  let view = b"xabcy"[1:4]
+  view.range_equal(view, start=0, other_start=2147483647, len=1) |> ignore
+}
+
+///|
 test "panic FixedArray::blit_to negative len" {
   let src = FixedArray::make(4, 1)
   let dst = FixedArray::make(4, 0)

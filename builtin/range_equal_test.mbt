@@ -209,6 +209,48 @@ test "StringView range equality agrees with code unit comparison" {
 }
 
 ///|
+test "StringView unsafe_range_equal agrees with range_equal" {
+  // View-relative starts in different backing strings.
+  let left = "xxhelloworld!"[2:12]
+  let right = "yyyworldhello?"[3:13]
+  inspect(
+    left.unsafe_range_equal(right, start=0, other_start=5, len=5),
+    content="true",
+  )
+  inspect(
+    left.unsafe_range_equal(right, start=5, other_start=0, len=5),
+    content="true",
+  )
+  inspect(
+    left.unsafe_range_equal(right, start=0, other_start=0, len=5),
+    content="false",
+  )
+  // Empty ranges are equal even when the backing content differs.
+  inspect(
+    left.unsafe_range_equal(right, start=10, other_start=10, len=0),
+    content="true",
+  )
+  // A boundary may split a surrogate pair: U+1F600 and U+1F601 share the high
+  // surrogate D83D and differ in the low one.
+  let emoji_left = "x😀y"[1:3]
+  let emoji_right = "zz😁w"[2:4]
+  inspect(
+    emoji_left.unsafe_range_equal(emoji_right, start=0, other_start=0, len=1),
+    content="true",
+  )
+  inspect(
+    emoji_left.unsafe_range_equal(emoji_right, start=1, other_start=1, len=1),
+    content="false",
+  )
+  // Ranges from the same backing string.
+  let repeated = "xabcabcy"[1:7]
+  inspect(
+    repeated.unsafe_range_equal(repeated, start=0, other_start=3, len=3),
+    content="true",
+  )
+}
+
+///|
 test "range equality through the public view APIs" {
   let text = "0123456789abcdef中文😀0123456789abcdef中文😀"
   let half = text.length() / 2
@@ -374,6 +416,71 @@ test "Bytes range equality agrees with byte comparison" {
           left.unsafe_range_equal(right, start~, other_start~, len~),
           expected,
         )
+      }
+    }
+  }
+}
+
+///|
+test "BytesView range equality uses view-relative starts" {
+  let left = b"xxhelloworld!"[2:12]
+  let right = b"yyyworldhello?"[3:13]
+  inspect(
+    left.range_equal(right, start=0, other_start=5, len=5),
+    content="true",
+  )
+  inspect(
+    left.range_equal(right, start=5, other_start=0, len=5),
+    content="true",
+  )
+  inspect(
+    left.range_equal(right, start=0, other_start=0, len=5),
+    content="false",
+  )
+  let repeated = b"xabcabcy"[1:7]
+  inspect(
+    repeated.range_equal(repeated, start=0, other_start=3, len=3),
+    content="true",
+  )
+  inspect(
+    left.range_equal(right, start=10, other_start=10, len=0),
+    content="true",
+  )
+  let empty = b"prefix:suffix"[7:7]
+  inspect(
+    empty.range_equal(empty, start=0, other_start=0, len=0),
+    content="true",
+  )
+}
+
+///|
+test "BytesView range equality agrees with byte comparison" {
+  // The views start at a nonzero offset, so the comparison must add the view
+  // start to the range start. The payload includes zero and high bytes and is
+  // long enough to cross the sixteen-byte SIMD threshold in
+  // `Bytes::unsafe_range_equal`.
+  let left_backing = Bytes::makei(48, i => ((i - 5) * 37).to_byte())
+  let right_backing = Bytes::makei(51, i => {
+    if i == 31 {
+      b'\xff'
+    } else {
+      ((i - 2) * 37).to_byte()
+    }
+  })
+  let left = left_backing[3:]
+  let right = right_backing[2:]
+  for start in 0..<=left.length() {
+    for other_start in 0..<=right.length() {
+      let max_len = (left.length() - start).min(right.length() - other_start)
+      for len in 0..<=max_len {
+        let mut expected = true
+        for i in 0..<len {
+          if left[start + i] != right[other_start + i] {
+            expected = false
+            break
+          }
+        }
+        assert_eq(left.range_equal(right, start~, other_start~, len~), expected)
       }
     }
   }
