@@ -17,7 +17,7 @@
 // (https://orlp.net/blog/utf8-dfa/). See NOTICE for the original Zlib license.
 // Each byte selects a word. Its low five bits after shifting by the current
 // state encode the next state. Rejected states stay rejected.
-let utf8_dfa_words : FixedArray[UInt32] = FixedArray::makei(256, byte => {
+let utf8_dfa_words : ReadOnlyArray[UInt32] = ReadOnlyArray::makei(256, byte => {
   match byte {
     0x00..<=0x7f => 0xcae2bb8aU
     0x80..<=0x8f => 0xaef05f22U
