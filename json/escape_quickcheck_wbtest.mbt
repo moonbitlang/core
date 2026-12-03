@@ -13,7 +13,7 @@
 // limitations under the License.
 
 // Property-based tests for the `Json::stringify` escape fast path: the SIMD
-// `need_escape` must agree with the scalar reference, and `escape` must agree
+// `first_escape` must agree with the scalar reference, and `escape` must agree
 // with a straightforward per-code-unit model and with the real parser,
 // including at SIMD block boundaries and on surrogate halves.
 
@@ -105,19 +105,19 @@ fn model_escape(str : String, escape_slash : Bool) -> String {
 }
 
 ///|
-test "quickcheck: need_escape agrees with the scalar reference" {
+test "quickcheck: first_escape agrees with the scalar reference" {
   @quickcheck.check(count=300, (input : (Array[Int32], Bool)) => {
     let (seeds, escape_slash) = input
     let str = adversarial_string(seeds, allow_surrogates=true)
-    need_escape(str, escape_slash) ==
-    need_escape_scalar(str, escape_slash, 0, str.length())
+    first_escape(str, escape_slash) ==
+    first_escape_scalar(str, escape_slash, 0, str.length())
   })
   // Also over ordinary ASCII-biased Unicode strings, which cover other
   // lengths and multi-code-unit characters.
   @quickcheck.check(count=300, (input : (String, Bool)) => {
     let (str, escape_slash) = input
-    need_escape(str, escape_slash) ==
-    need_escape_scalar(str, escape_slash, 0, str.length())
+    first_escape(str, escape_slash) ==
+    first_escape_scalar(str, escape_slash, 0, str.length())
   })
 }
 
@@ -134,8 +134,9 @@ test "quickcheck: write_escaped matches the per-code-unit model" {
     guard actual(str, escape_slash) == model_escape(str, escape_slash) else {
       return false
     }
-    (actual(str, escape_slash) == str) ==
-    !need_escape_scalar(str, escape_slash, 0, str.length())
+    let unchanged = first_escape_scalar(str, escape_slash, 0, str.length()) ==
+      str.length()
+    (actual(str, escape_slash) == str) == unchanged
   })
   @quickcheck.check(count=300, (input : (String, Bool)) => {
     let (str, escape_slash) = input
@@ -160,7 +161,7 @@ test "quickcheck: stringify/parse roundtrip on adversarial strings" {
 /// otherwise clean string, for every length spanning several 8-unit SIMD
 /// blocks, so block starts, block interiors, and the scalar tail are all
 /// covered for both `escape_slash` values.
-test "need_escape boundary sweep" {
+test "first_escape boundary sweep" {
   let specials : Array[UInt16] = ['"', '\\', '\n', 0x00, 0x1F]
   fn place(len : Int32, pos : Int32, special : UInt16) -> String {
     let buf = StringBuilder(capacity=len)
@@ -176,16 +177,16 @@ test "need_escape boundary sweep" {
 
   for len in 0..<=24 {
     let clean = "a".repeat(len)
-    assert_false(need_escape(clean, false))
-    assert_false(need_escape(clean, true))
+    @debug.assert_eq(first_escape(clean, false), len)
+    @debug.assert_eq(first_escape(clean, true), len)
     for pos in 0..<len {
       for special in specials {
-        assert_true(need_escape(place(len, pos, special), false))
-        assert_true(need_escape(place(len, pos, special), true))
+        @debug.assert_eq(first_escape(place(len, pos, special), false), pos)
+        @debug.assert_eq(first_escape(place(len, pos, special), true), pos)
       }
       let with_slash = place(len, pos, '/')
-      assert_false(need_escape(with_slash, false))
-      assert_true(need_escape(with_slash, true))
+      @debug.assert_eq(first_escape(with_slash, false), len)
+      @debug.assert_eq(first_escape(with_slash, true), pos)
     }
   }
 }
