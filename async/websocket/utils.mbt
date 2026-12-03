@@ -71,7 +71,7 @@ fn verify_utf8(
   at_message_end~ : Bool = false,
 ) -> Utf8State raise InvalidUtf8 {
   let len = data.length()
-  let (start, state) = if len >= 8 {
+  let checkpoint = if len >= 8 {
     let start = if state is Complete { utf8_ascii_prefix(data) } else { 0 }
     if start == len {
       return Complete
@@ -79,12 +79,12 @@ fn verify_utf8(
     if len - start >= 32 {
       scan_utf8_blocks(data, start, state)
     } else {
-      (start, state)
+      { offset: start, state, }
     }
   } else {
-    (0, state)
+    { offset: 0, state, }
   }
-  verify_utf8_scalar(data, start, state, at_message_end~)
+  verify_utf8_scalar(data, checkpoint.offset, checkpoint.state, at_message_end~)
 }
 
 ///|

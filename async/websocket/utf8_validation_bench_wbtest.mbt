@@ -15,7 +15,9 @@
 ///|
 test "bench WebSocket UTF-8 validation" (it : @bench.T) {
   let workloads = [
+    ("ASCII 1 B", "a"),
     ("ASCII 8 B", "ws hello"),
+    ("ASCII 9 B", "websocket"),
     ("ASCII 16 B", "hello-websocket!"),
     ("mixed 126 B", "chat café 日本🌕".repeat(6)),
     ("ASCII 4096 B", "a".repeat(4096)),
@@ -29,8 +31,11 @@ test "bench WebSocket UTF-8 validation" (it : @bench.T) {
   ]
   for (name, text) in workloads {
     let data = @utf8.encode(text)
+    // Bench::keep boxes its argument, so keep the result outside the timed loop.
+    let mut result = Complete
     it.bench(name~, fn() {
-      it.keep(try! verify_utf8(data, state=Complete, at_message_end=true))
+      result = try! verify_utf8(data, state=Complete, at_message_end=true)
     })
+    it.keep(result)
   }
 }
