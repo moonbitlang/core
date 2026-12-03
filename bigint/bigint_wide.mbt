@@ -964,19 +964,24 @@ pub fn BigInt::to_octets(self : BigInt, length? : Int32) -> Bytes {
 }
 
 ///|
+/// Negates `words` in place modulo 2^(64 * words.length()): computes
+/// `~words + 1` in a single carry pass. This is the shared core of
+/// `fill_twos_complement` (fixed-width two's complement) and `bitwise`'s
+/// negative-result normalization.
+fn negate_words_in_place(words : FixedArray[UInt64]) -> Unit {
+  let mut carry = 1UL
+  for i in 0..<words.length() {
+    let y = words.unsafe_get(i).lnot() + carry
+    words.unsafe_set(i, y)
+    carry = if carry == 1UL && y == 0UL { 1UL } else { 0UL }
+  }
+}
+
+///|
 fn fill_twos_complement(value : BigInt, out : FixedArray[UInt64]) -> Unit {
   out.unsafe_blit(0, value.limbs, 0, value.len)
   if value.sign == Negative {
-    for i in 0..<out.length() {
-      out.unsafe_set(i, out.unsafe_get(i).lnot())
-    }
-    for i in 0..<out.length() {
-      let word = out.unsafe_get(i) + 1
-      out.unsafe_set(i, word)
-      if word != 0 {
-        break
-      }
-    }
+    negate_words_in_place(out)
   }
 }
 
@@ -996,16 +1001,7 @@ fn BigInt::bitwise(
   }
   let negative = x.unsafe_get(limbs_len - 1) == 0xffff_ffff_ffff_ffffUL
   if negative {
-    for i in 0..<limbs_len {
-      let word = x.unsafe_get(i) - 1
-      x.unsafe_set(i, word)
-      if word != 0xffff_ffff_ffff_ffffUL {
-        break
-      }
-    }
-    for i in 0..<limbs_len {
-      x.unsafe_set(i, x.unsafe_get(i).lnot())
-    }
+    negate_words_in_place(x)
   }
   let len = normalize_len(x, limbs_len)
   {

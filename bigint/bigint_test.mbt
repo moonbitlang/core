@@ -1413,3 +1413,24 @@ test "to_string non-power-of-two radixes round-trip and match known values" {
     inspect(p.to_string(radix=3).length(), content=(e + 1).to_string())
   }
 }
+
+///|
+test "bitwise negation carry recurrence" {
+  // Negating 2^128 needs a carry that propagates through two zero limbs before
+  // reaching the sign limb, exercising the long-carry path of the unified
+  // `~x + 1` negation used by `fill_twos_complement` and `bitwise`.
+  let two128 = @bigint.parse_bigint("340282366920938463463374607431768211456")
+  let neg = -two128
+  let zero = @bigint.parse_bigint("0")
+  // Round-trip: `fill_twos_complement` then the result normalization must be
+  // exact inverses, otherwise these identities fail.
+  assert_eq(neg & neg, neg)
+  assert_eq(neg ^ neg, zero)
+  assert_eq(neg & zero, zero)
+  assert_eq(neg | zero, neg)
+  // Mixed-sign operands with a maximum-value limb.
+  let max64 = @bigint.parse_bigint("18446744073709551615") // 2^64 - 1
+  assert_eq(-1N & max64, max64)
+  assert_eq(-1N | max64, -1N)
+  assert_eq(-1N ^ max64, -(max64 + 1N))
+}

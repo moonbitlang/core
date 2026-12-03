@@ -795,9 +795,13 @@ pub extend Unit with Hash::{hash}
 pub extend Unit with Show::{to_string}
 
 ///|
+#internal(experimental, "subject to breaking change without notice")
+#doc(hidden)
 pub extend V128 with Eq::{equal}
 
 ///|
+#internal(experimental, "subject to breaking change without notice")
+#doc(hidden)
 pub extend V128 with Show::{to_string}
 
 ///|
