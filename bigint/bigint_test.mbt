@@ -1434,6 +1434,8 @@ test "bitwise negation carry recurrence" {
   assert_eq(-1N | max64, -1N)
   assert_eq(-1N ^ max64, -(max64 + 1N))
 }
+
+///|
 /// Derives the canonical 32-bit magnitude words independently of the backend
 /// limb layout: big-endian magnitude bytes grouped least-significant word
 /// first. This must match `hash_magnitude_words` on every backend.
