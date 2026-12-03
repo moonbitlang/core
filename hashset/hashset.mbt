@@ -563,15 +563,15 @@ pub fn[K : Eq] HashSet::is_disjoint(
   if self.size == 0 || other.size == 0 {
     return true
   }
-  // The scan visits empty slots too, so choose by table capacity.
-  let (small, large) = if self.capacity < other.capacity ||
-    (self.capacity == other.capacity && self.size <= other.size) {
-    (self, other)
-  } else {
+  // Prefer self when scanning fewer slots would require more lookups.
+  let (scan, probe) = if other.capacity <= self.capacity &&
+    other.size <= self.size {
     (other, self)
+  } else {
+    (self, other)
   }
-  for entry in small.entries {
-    if entry is Some({ key, hash, .. }) && large.contains_with_hash(key, hash) {
+  for entry in scan.entries {
+    if entry is Some({ key, hash, .. }) && probe.contains_with_hash(key, hash) {
       return false
     }
   }
