@@ -21,9 +21,21 @@ test "bench is_disjoint with sparse and dense tables" (it : @bench.T) {
   let empty = @hashset.HashSet([], capacity=131072)
   let dense = @hashset.HashSet(Array::makei(128, i => i + 8))
   let other_dense = @hashset.HashSet(Array::makei(128, i => i + 136))
-  it.bench(name="sparse left disjoint", () => it.keep(sparse.is_disjoint(dense)))
-  it.bench(name="empty left disjoint", () => it.keep(empty.is_disjoint(dense)))
-  it.bench(name="same size disjoint", () => {
-    it.keep(dense.is_disjoint(other_dense))
-  })
+  fn run(
+    name : String,
+    left : @hashset.HashSet[Int32],
+    right : @hashset.HashSet[Int32],
+  ) -> Unit {
+    let mut result = false
+    it.bench(name~, () => result = left.is_disjoint(right))
+    it.keep(result)
+  }
+  run("8 sparse / 128 dense", sparse, dense)
+  run("128 dense / 8 sparse", dense, sparse)
+  run("empty / 128 dense", empty, dense)
+  run("128 dense / 128 dense", dense, other_dense)
+  let reserved = @hashset.HashSet(Array::makei(8, i => i), capacity=65536)
+  let large = @hashset.HashSet(Array::makei(49152, i => i + 8))
+  run("8 sparse / 49152 dense", reserved, large)
+  run("49152 dense / 8 sparse", large, reserved)
 }
