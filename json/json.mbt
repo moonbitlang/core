@@ -494,15 +494,16 @@ fn write_escaped(
   // `write_view`, and write the escapes in between. Escaped code units are
   // ASCII, so every run boundary sits next to an ASCII unit and never inside
   // a surrogate pair of a (valid UTF-16) string.
-  for i in first..<str.length(); run_start = 0 {
+  let mut run_start = 0
+  for i in first..<str.length() {
     let code = str.unsafe_get(i)
-    guard needs_escape_unit(code, escape_slash) else { continue run_start }
-    buf.write_view(str.exact_view(start=run_start, end=i))
-    write_escape(buf, code)
-    continue i + 1
-  } nobreak {
-    buf.write_view(str.exact_view(start=run_start))
+    if needs_escape_unit(code, escape_slash) {
+      buf.write_view(str.exact_view(start=run_start, end=i))
+      write_escape(buf, code)
+      run_start = i + 1
+    }
   }
+  buf.write_view(str.exact_view(start=run_start))
 }
 
 ///|
