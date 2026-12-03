@@ -141,3 +141,15 @@ test "bench Deque::shuffle_in_place wrapped n=50000" (it : @bench.T) {
     it.keep(dq)
   })
 }
+
+///|
+test "bench Deque insert/remove wrapped n=4096" (it : @bench.T) {
+  let dq = wrapped_bench_deque(4097)
+  ignore(dq.pop_back()) // Leave a spare slot so insert does not reallocate.
+  for index in [1024, 2048] {
+    it.bench(name="index=\{index}", fn() {
+      dq.insert(index, -1)
+      it.keep(dq.remove(index))
+    })
+  }
+}

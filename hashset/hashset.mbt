@@ -560,13 +560,18 @@ pub fn[K : Eq] HashSet::is_disjoint(
   self : HashSet[K],
   other : HashSet[K],
 ) -> Bool {
-  let (small, large) = if self.length() <= other.length() {
-    (self, other)
-  } else {
-    (other, self)
+  if self.size == 0 || other.size == 0 {
+    return true
   }
-  for entry in small.entries {
-    if entry is Some({ key, hash, .. }) && large.contains_with_hash(key, hash) {
+  // Prefer self when scanning fewer slots would require more lookups.
+  let (scan, probe) = if other.capacity <= self.capacity &&
+    other.size <= self.size {
+    (other, self)
+  } else {
+    (self, other)
+  }
+  for entry in scan.entries {
+    if entry is Some({ key, hash, .. }) && probe.contains_with_hash(key, hash) {
       return false
     }
   }

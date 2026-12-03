@@ -74,6 +74,16 @@ fn Tty::new(
     input.close()
   }
   let original_state = State::read(input.fd(), output.fd())
+  if @event_loop.platform is Windows {
+    // `SetConsoleMode` ignores `ENABLE_QUICK_EDIT_MODE` and
+    // `ENABLE_INSERT_MODE` unless `ENABLE_EXTENDED_FLAGS` is set.
+    // Normalize the saved state so `leave_raw_mode` restores them
+    // even if `GetConsoleMode` omitted `ENABLE_EXTENDED_FLAGS`.
+    let mode = original_state.flag(0)
+    if (mode & (ENABLE_QUICK_EDIT_MODE | ENABLE_INSERT_MODE)) != 0 {
+      original_state.set_flag(0, mode | ENABLE_EXTENDED_FLAGS)
+    }
+  }
   {
     tty: @event_loop.Tty::new(input~),
     output,
@@ -379,6 +389,9 @@ const ENABLE_ECHO_INPUT : UInt64 = 0x4
 
 ///|
 const ENABLE_WINDOW_INPUT : UInt64 = 0x8
+
+///|
+const ENABLE_INSERT_MODE : UInt64 = 0x20
 
 ///|
 const ENABLE_QUICK_EDIT_MODE : UInt64 = 0x40

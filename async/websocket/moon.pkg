@@ -6,6 +6,7 @@ import {
 import {
   "moonbitlang/core/debug",
   "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/simd",
   "moonbitlang/core/cmp",
   "moonbitlang/core/random",
   "moonbitlang/core/encoding/base64",
@@ -35,9 +36,11 @@ import {
 #cfg(any(target="native", target="wasm"))
 import {
   "moonbitlang/core/test",
+  "moonbitlang/core/bench",
 } for "wbtest"
 
 options(
+  "allow-experimental-packages": [ "moonbitlang/core/simd" ],
   targets: {
     "bad_client_test.mbt": [ "native", "wasm" ],
     "client.mbt": [ "native", "wasm" ],
@@ -50,6 +53,8 @@ options(
     "server.mbt": [ "native", "wasm" ],
     "types.mbt": [ "native", "wasm" ],
     "types_wbtest.mbt": [ "native", "wasm" ],
+    "utf8_dfa.mbt": [ "native", "wasm" ],
+    "utf8_validation_bench_wbtest.mbt": [ "native", "wasm" ],
     "utf8_validation_test.mbt": [ "native", "wasm" ],
     "utf8_validation_wbtest.mbt": [ "native", "wasm" ],
     "utils.mbt": [ "native", "wasm" ],
