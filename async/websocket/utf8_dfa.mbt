@@ -104,6 +104,14 @@ fn utf8_ascii_prefix(data : BytesView) -> Int32 {
 }
 
 ///|
+// Pass the offset and continuation state to the scalar scan without allocating.
+#valtype
+priv struct Utf8Checkpoint {
+  offset : Int32
+  state : Utf8State
+}
+
+///|
 // Two independent 18-byte scans cover each 32-byte block. The second scan
 // starts four bytes before the first ends. Its SYNC state skips continuation
 // bytes until the next character. If the first scan succeeds, the overlap
@@ -112,7 +120,7 @@ fn scan_utf8_blocks(
   data : BytesView,
   start : Int32,
   incoming : Utf8State,
-) -> (Int32, Utf8State) {
+) -> Utf8Checkpoint {
   let (tail, state) = for offset = start, state = incoming.dfa_offset(); data.length() -
                          offset >=
                          32; {
@@ -130,5 +138,5 @@ fn scan_utf8_blocks(
   } nobreak {
     (offset, state)
   }
-  (tail, utf8_state_from_dfa(state))
+  { offset: tail, state: utf8_state_from_dfa(state), }
 }
