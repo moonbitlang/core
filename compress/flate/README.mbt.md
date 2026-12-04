@@ -5,9 +5,7 @@ compression engine in `moonbitlang/core/compress/flate`. The sibling
 `compress/gzip` (RFC 1952) and `compress/zlib` (RFC 1950) packages provide
 compressed formats; `archive/zip` (APPNOTE.TXT) provides ZIP archives.
 
-gzip, zlib, and zip share CRC-32 and Adler-32 implementations in the internal
-`moonbitlang/core/internal/checksum` package. This package is an
-implementation detail and cannot be imported from outside `moonbitlang/core`.
+gzip, zlib, and ZIP use `moonbitlang/core/checksum` for CRC-32 and Adler-32.
 
 ## Import
 
