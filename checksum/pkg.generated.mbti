@@ -1,0 +1,18 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbitlang/core/checksum"
+
+// Values
+pub fn adler32(BytesView) -> UInt32
+
+pub fn crc32(BytesView) -> UInt32
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+pub using @moonbitlang/core/internal/checksum {type Adler32}
+
+pub using @moonbitlang/core/internal/checksum {type Crc32}
+
+// Traits

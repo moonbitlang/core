@@ -1,0 +1,4 @@
+import {
+  "moonbitlang/core/builtin",
+  "moonbitlang/core/internal/checksum" @internal_checksum,
+}
