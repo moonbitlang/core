@@ -553,36 +553,56 @@ int size_of_property[] = {
 #ifdef _WIN32
 static inline
 int32_t get_file_type_no_dir_check(HANDLE handle) {
-  SetLastError(0);
-  DWORD kind = GetFileType(handle);
-  switch (kind) {
-    case FILE_TYPE_DISK: return Regular;
-    case FILE_TYPE_CHAR: {
-      DWORD mode;
-      return GetConsoleMode(handle, &mode) ? Console : CharDevice;
+  IO_STATUS_BLOCK io_status;
+  FILE_FS_DEVICE_INFORMATION device_info;
+  NTSTATUS nt_status = NtQueryVolumeInformationFile(
+    handle,
+    &io_status,
+    &device_info,
+    sizeof(device_info),
+    FileFsDeviceInformation
+  );
+
+  if (!NT_SUCCESS(nt_status)) {
+    SetLastError(RtlNtStatusToDosError(nt_status));
+    return -1;
+  }
+
+  // https://learn.microsoft.com/en-us/windows-hardware/drivers/kernel/specifying-device-types
+  if (0x02 <= device_info.DeviceType <= 0x08 || device_info.DeviceType == 0x24) {
+    // Disk file. The classification strategy come from ReactOS
+    return Regular
+  } else if (device_info.DeviceType == 0x50) {
+    return Console;
+  } else if (device_info.DeviceType == 0x11) {
+    // FS_DEVICE_NAMED_PIPE, may be socket as well
+    int opt = 0, opt_len = sizeof(int);
+    if (0 == getsockopt((SOCKET)handle, SOL_SOCKET, SO_TYPE, (char*)&opt, &opt_len)) {
+      return Socket;
+    } else {
+      return Pipe;
     }
-    case FILE_TYPE_PIPE: {
-      int opt = 0, opt_len = sizeof(int);
-      if (0 == getsockopt((SOCKET)handle, SOL_SOCKET, SO_TYPE, (char*)&opt, &opt_len)) {
-        return Socket;
-      } else {
-        return Pipe;
-      }
+  } else if (device_info.DeviceType == 0x12) {
+    // FS_DEVICE_NETWORK, not necessarily a socket
+    int opt = 0, opt_len = sizeof(int);
+    if (0 == getsockopt((SOCKET)handle, SOL_SOCKET, SO_TYPE, (char*)&opt, &opt_len)) {
+      return Socket;
+    } else {
+      return Unknown;
     }
-    case FILE_TYPE_UNKNOWN: {
-      DWORD err = GetLastError();
-      int opt = 0, opt_len = sizeof(int);
-      if (0 == getsockopt((SOCKET)handle, SOL_SOCKET, SO_TYPE, (char*)&opt, &opt_len)) {
-        return Socket;
-      } else if (err) {
-        SetLastError(err);
-        return -1;
-      } else {
-        return UnknownFileKind;
-      }
-    }
-    default:
-      return UnknownFileKind;
+  } else if (
+    device_info.DeviceType == 0x0B // FILE_DEVICE_KEYBOARD
+    || device_info.DeviceType == 0x0F // FILE_DEVICE_MOUSE
+    || device_info.DeviceType == 0x15 // FILE_DEVICE_NULL
+    || device_info.DeviceType == 0x16 // FILE_DEVICE_PARALLEL_PORT
+    || device_info.DeviceType == 0x18 // FILE_DEVICE_PRINTER
+    || device_info.DeviceType == 0x1C // FILE_DEVICE_SCREEN
+    || device_info.DeviceType == 0x1D // FILE_DEVICE_SOUND
+    || device_info.DeviceType == 0x2B // FILE_DEVICE_MODEM
+  ) {
+    return CharDevice;
+  } else {
+    return UnknownFileKind;
   }
 }
 #endif
@@ -753,7 +773,6 @@ int32_t moonbit_generic_stat(
    uint32_t remaining_request = request;
 
    if (request & STAT_FILE_KIND) {
-     SetLastError(0);
      sys_stat.file_type = get_file_type_no_dir_check(handle);
      if (sys_stat.file_type < 0)
        goto exit;
