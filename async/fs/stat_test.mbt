@@ -31,3 +31,27 @@ async test "kind of symlink to directory" {
   debug_inspect(@fs.kind(link_path), content="Directory")
   debug_inspect(@fs.kind(link_path, follow_symlink=false), content="SymLink")
 }
+
+///|
+async test "kind of console" {
+  match @async.platform {
+    Linux | MacOS => {
+      debug_inspect(@fs.kind("/dev/tty"), content="Console")
+      let handle = @fs.open("/dev/tty", mode=ReadOnly)
+      defer handle.close()
+      debug_inspect(handle.kind(), content="Console")
+    }
+    Windows => {
+      debug_inspect(@fs.kind("CONIN$"), content="Console")
+      let handle = @fs.open("CONIN$", mode=ReadOnly)
+      defer handle.close()
+      debug_inspect(handle.kind(), content="Console")
+
+      debug_inspect(@fs.kind("CONOUT$"), content="Console")
+      let handle = @fs.open("CONOUT$", mode=ReadOnly)
+      defer handle.close()
+      debug_inspect(handle.kind(), content="Console")
+    }
+    @event_loop.Platform::.. => ()
+  }
+}
