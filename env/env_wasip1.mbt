@@ -123,3 +123,19 @@ fn wasi_environ_sizes_get(
 #unsafe_skip_stub_check
 #borrow(pointers, buffer)
 fn wasi_environ_get(pointers : FixedArray[Int32], buffer : Bytes) -> Int32 = "wasi_snapshot_preview1" "environ_get"
+
+///|
+fn exit_internal(code : Int32) -> Unit = "wasi_snapshot_preview1" "proc_exit"
+
+///|
+fn rand_internal(to_be_filled : FixedArray[Byte]) -> Bool {
+  // A WASI host can report an error even when random_get is available.
+  // Only expose the buffer when the host successfully filled it.
+  wasi_random_get(to_be_filled, to_be_filled.length()) == 0
+}
+
+///|
+/// WASI treats the fixed array as a linear-memory address.
+#unsafe_skip_stub_check
+#borrow(to_be_filled)
+fn wasi_random_get(to_be_filled : FixedArray[Byte], length : Int32) -> Int32 = "wasi_snapshot_preview1" "random_get"

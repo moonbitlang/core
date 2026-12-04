@@ -49,8 +49,7 @@ pub fn current_dir() -> String? {
 
 ///|
 /// Get an environment variable by key. Returns `None` if the key does not exist.
-/// On linear Wasm, uses Moonrun's host lookup. Names are case-insensitive
-/// on Windows and case-sensitive on Unix.
+/// Names are case-insensitive on Windows and case-sensitive on Unix.
 pub fn get_env_var(key : String) -> String? {
   get_env_var_internal(key)
 }

@@ -70,66 +70,6 @@ fn string_from_extern(e : XExternString) -> String {
 }
 
 ///|
-#cfg(target="wasm-gc")
-#external
-priv type XStringArrayReadHandle
-
-///|
-#cfg(target="wasm-gc")
-#external
-priv type XExternStringArray
-
-///|
-#cfg(target="wasm-gc")
-fn begin_read_string_array(sa : XExternStringArray) -> XStringArrayReadHandle = "__moonbit_fs_unstable" "begin_read_string_array"
-
-///|
-#cfg(target="wasm-gc")
-fn string_array_read_string(handle : XStringArrayReadHandle) -> XExternString = "__moonbit_fs_unstable" "string_array_read_string"
-
-///|
-#cfg(target="wasm-gc")
-fn finish_read_string_array(handle : XStringArrayReadHandle) = "__moonbit_fs_unstable" "finish_read_string_array"
-
-///|
-#cfg(target="wasm-gc")
-fn string_array_from_extern(e : XExternStringArray) -> Array[String] {
-  let buf = []
-  let handle = begin_read_string_array(e)
-  while true {
-    let extern_str = string_array_read_string(handle)
-    let str = string_from_extern(extern_str)
-    // keep "ffi_end_of_/string_array" same with moonrun
-    if str == "ffi_end_of_/string_array" {
-      break
-    } else {
-      buf.push(str)
-    }
-  }
-  finish_read_string_array(handle)
-  buf
-}
-
-///|
-#cfg(target="wasm-gc")
-fn get_cli_args_internal() -> Array[String] {
-  let args = get_cli_args_ffi()
-  string_array_from_extern(args)
-}
-
-///|
-#cfg(target="wasm-gc")
-fn get_cli_args_ffi() -> XExternStringArray = "__moonbit_fs_unstable" "args_get"
-
-///|
-#cfg(target="wasm")
-fn exit_internal(code : Int32) -> Unit = "wasi_snapshot_preview1" "proc_exit"
-
-///|
-#cfg(target="wasm-gc")
-fn exit_internal(code : Int32) -> Unit = "__moonbit_sys_unstable" "exit"
-
-///|
 fn now_internal() -> UInt64 = "__moonbit_time_unstable" "now"
 
 ///|
@@ -147,40 +87,6 @@ fn current_dir_internal() -> String? {
 fn current_dir_ffi() -> XExternString = "__moonbit_fs_unstable" "current_dir"
 
 ///|
-#cfg(target="wasm-gc")
-fn get_env_var_internal(key : String) -> String? {
-  let key = string_to_extern(key)
-  if get_env_var_exists_ffi(key) {
-    Some(string_from_extern(get_env_var_ffi(key)))
-  } else {
-    None
-  }
-}
-
-///|
-#cfg(target="wasm-gc")
-fn get_env_var_ffi(key : XExternString) -> XExternString = "__moonbit_fs_unstable" "get_env_var"
-
-///|
-#cfg(target="wasm-gc")
-fn get_env_var_exists_ffi(key : XExternString) -> Bool = "__moonbit_fs_unstable" "get_env_var_exists"
-
-///|
-#cfg(target="wasm-gc")
-fn get_env_vars_internal() -> Map[String, String] {
-  let tmp = string_array_from_extern(get_env_vars_ffi())
-  let res = Map([])
-  for i = 0; i < tmp.length(); i = i + 2 {
-    res[tmp[i]] = tmp[i + 1]
-  }
-  res
-}
-
-///|
-#cfg(target="wasm-gc")
-fn get_env_vars_ffi() -> XExternStringArray = "__moonbit_fs_unstable" "get_env_vars"
-
-///|
 fn set_env_var_internal(key : String, value : String) -> Unit {
   set_env_var_ffi(string_to_extern(key), string_to_extern(value))
 }
@@ -195,24 +101,3 @@ fn unset_env_var_internal(key : String) -> Unit {
 
 ///|
 fn unset_env_var_ffi(key : XExternString) = "__moonbit_fs_unstable" "unset_env_var"
-
-///|
-#cfg(target="wasm")
-fn rand_internal(to_be_filled : FixedArray[Byte]) -> Bool {
-  // A WASI host can report an error even when random_get is available.
-  // Only expose the buffer when the host successfully filled it.
-  wasi_random_get(to_be_filled, to_be_filled.length()) == 0
-}
-
-///|
-/// WASI treats the fixed array as a linear-memory address.
-#cfg(target="wasm")
-#unsafe_skip_stub_check
-#borrow(to_be_filled)
-fn wasi_random_get(to_be_filled : FixedArray[Byte], length : Int32) -> Int32 = "wasi_snapshot_preview1" "random_get"
-
-///|
-#cfg(target="wasm-gc")
-fn rand_internal(_to_be_filled : FixedArray[Byte]) -> Bool {
-  false
-}
