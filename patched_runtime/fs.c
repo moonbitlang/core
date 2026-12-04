@@ -1173,7 +1173,10 @@ exit:
             output->properties[offset++] = BlockDevice;
             break;
           case VCHR:
-            output->properties[offset++] = CharDevice;
+            output->properties[offset++] =
+              file->kind == BY_HANDLE && isatty(file->fd)
+              ? Console
+              : CharDevice;
             break;
           default:
             output->properties[offset++] = UnknownFileKind;
