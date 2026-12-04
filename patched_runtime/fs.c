@@ -587,6 +587,31 @@ int32_t get_file_type_no_dir_check(HANDLE handle) {
 }
 #endif
 
+#ifndef _WIN32
+static inline
+int32_t char_device_is_console(struct FileSpec *file) {
+  int fd;
+  if (file->kind == BY_HANDLE) {
+    fd = file->fd;
+  } else {
+    fd = openat(
+      file->path_spec.parent < 0 ? AT_FDCWD : file->path_spec.parent,
+      file->path_spec.path,
+      O_RDONLY | O_NONBLOCK | O_NOCTTY
+    );
+    if (fd < 0)
+      return -1;
+  }
+
+  int32_t result = isatty(fd);
+
+  if (file->kind == BY_PATH)
+    close(fd);
+
+  return result;
+}
+#endif
+
 /* A generic `statx`/`getattrlist`-like function for retrieving information about OS objects.
 
    `file` determines which object to query:
@@ -949,10 +974,7 @@ exit:
             output->properties[offset++] = BlockDevice;
             break;
           case S_IFCHR:
-            output->properties[offset++] =
-              file->kind == BY_HANDLE && isatty(file->fd)
-              ? Console
-              : CharDevice;
+            output->properties[offset++] = char_device_is_console(file) ? Console : CharDevice;
             break;
           default:
             output->properties[offset++] = UnknownFileKind;
@@ -1110,10 +1132,7 @@ exit:
           output->properties[0] = BlockDevice;
           break;
         case S_IFCHR:
-          output->properties[0] =
-            file->kind == BY_HANDLE && isatty(file->fd)
-            ? Console
-            : CharDevice;
+          output->properties[0] = char_device_is_console(file) ? Console : CharDevice;
           break;
         default:
           output->properties[0] = UnknownFileKind;
@@ -1173,10 +1192,7 @@ exit:
             output->properties[offset++] = BlockDevice;
             break;
           case VCHR:
-            output->properties[offset++] =
-              file->kind == BY_HANDLE && isatty(file->fd)
-              ? Console
-              : CharDevice;
+            output->properties[offset++] = char_device_is_console(file) ? Console : CharDevice;
             break;
           default:
             output->properties[offset++] = UnknownFileKind;
