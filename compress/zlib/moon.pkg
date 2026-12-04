@@ -7,7 +7,7 @@ import {
   "moonbitlang/core/builtin",
   "moonbitlang/core/debug",
   "moonbitlang/core/compress/flate",
-  "moonbitlang/core/internal/checksum",
+  "moonbitlang/core/checksum",
 }
 
 import {

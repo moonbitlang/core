@@ -9,7 +9,7 @@ import {
   "moonbitlang/core/buffer",
   "moonbitlang/core/async/io",
   "moonbitlang/core/compress/flate",
-  "moonbitlang/core/internal/checksum",
+  "moonbitlang/core/checksum",
 }
 
 import {
