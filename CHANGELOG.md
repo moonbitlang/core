@@ -6,7 +6,7 @@
 
 #### Added
 
-- Added the `checksum` package, publishing the CRC-32 and Adler-32 implementations previously kept in `internal/checksum`.
+- Added the `checksum` package, publishing the CRC-32 and Adler-32 implementations previously kept in `internal/checksum` (#5070).
 - Added `@percent.encode_bytes` and `@percent.decode_to_bytes` for percent-encoding raw bytes, including non-UTF-8 payloads.
 - Added Node.js support for `@os_error.OsError`, preserving libuv error codes and mapping common system errors to portable `Kind` values.
 
