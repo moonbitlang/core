@@ -1,0 +1,15 @@
+import {
+  "moonbitlang/core/builtin",
+  "moonbitlang/core/crypto/sha1",
+  "moonbitlang/core/crypto/sha256",
+  "moonbitlang/core/crypto/sha512",
+  "moonbitlang/core/debug",
+}
+
+// PBKDF2 key derivation as defined in RFC 8018 (PKCS #5 v2.1).
+
+import {
+  "moonbitlang/core/bench",
+  "moonbitlang/core/encoding/hex",
+  "moonbitlang/core/test",
+} for "test"
