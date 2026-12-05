@@ -74,6 +74,23 @@ test "bench StringView find one code unit absent n=256" (it : @bench.T) {
 }
 
 ///|
+test "bench StringView find consecutive short fields" (it : @bench.T) {
+  let text = ";a;aa;aaaa;aaaaa;aaa;aaaa;aa;".repeat(32)
+  let end = text.length()
+  it.bench(() => {
+    let mut cursor = 0
+    while cursor < end {
+      let rest = text.unsafe_view(start=cursor, end~)
+      guard rest.find_code_unit(0x3B) is Some(offset) else {
+        abort("missing delimiter")
+      }
+      cursor += offset + 1
+    }
+    it.keep(cursor)
+  })
+}
+
+///|
 test "bench StringView rev_find one code unit absent n=256" (it : @bench.T) {
   let str = "x" + String::make(256, 'a') + "y"
   let view = str[1:257]
