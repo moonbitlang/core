@@ -23,6 +23,14 @@
 // byte substitution avoids secret-dependent memory lookups and branches; on
 // `wasm`, register-only execution requires a runtime that lowers
 // `i8x16.swizzle` to hardware SIMD rather than a branching interpreter.
+//
+// TODO(perf): Revisit enabling this `V128` vpaes path on `native` once `#cfg`
+// supports arch/feature gating (ARM64 NEON `vqtbl1q_u8` / x86-64 SSSE3
+// `pshufb`). Today `native` stays on `aes_scalar.mbt` because `moonbit_simd.h`
+// falls back to a branching scalar loop for `i8x16_swizzle` on x86-64 without
+// `-mssse3` (or with `-DMOONBIT_NATIVE_NO_SYS_HEADER`). On ARM64 native,
+// enabling `vpaes` (or future hardware AES-CE / AES-NI intrinsics) would
+// substantially close the gap with Go's `crypto/aes`.
 
 ///|
 /// Basis isomorphism `phi`: GF(2^8) -> GF((2^4)^2) normal basis, low nibble.

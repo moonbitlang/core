@@ -22,6 +22,12 @@
 // all 16 bytes in parallel using pure bitwise arithmetic over the eight scalar
 // bitplanes with no lookup tables, no secret-dependent branches, and no
 // explicit scratch array or per-round tuple allocations.
+//
+// TODO(perf): Single-block SWAR bitslicing only uses 16 bits of each 32/64-bit
+// register. For bulk CTR/GCM throughput in `crypto/cipher`, consider an
+// internal 4-block parallel bitsliced path (packing 4 × 16 bits into `UInt64`
+// bitplanes), or enabling `aes_v128.mbt` / hardware AES-CE / AES-NI on native
+// when arch/feature gating is available.
 
 ///|
 /// Transposes an 8x8 bit matrix stored in a 64-bit word (byte `j` bit `k` <->
