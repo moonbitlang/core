@@ -33,8 +33,8 @@ test "CRC slicing matches bitwise reference for unaligned views and tails" {
   for offset in 0..<8 {
     for
       size in [
-        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 15, 16, 17, 255, 256, 257, 4095, 4096, 4097,
-        16384,
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 15, 16, 17, 255, 256, 257, 1023, 1024, 1025,
+        4095, 4096, 4097, 5119, 5120, 5121, 16384,
       ] {
       let view = data[offset:offset + size]
       let expected = crc_bitwise_reference(view)
