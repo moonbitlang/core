@@ -147,6 +147,38 @@ async fn IoHandle::connect_windows(
 }
 
 ///|
+/// Connect to an AF_UNIX stream socket asynchronously on Windows.
+#cfg(all(target="native", platform="windows"))
+pub async fn IoHandle::connect_unix_stream(
+  handle : IoHandle,
+  addr : Bytes,
+  context~ : String,
+) -> Unit {
+  let job = Job::unix_connect(handle.fd, addr)
+  defer job.free()
+  ignore(perform_job_in_worker(job, context~, cancellable=true))
+}
+
+///|
+/// Accept an AF_UNIX connection on Windows without relying on AcceptEx.
+#cfg(all(target="native", platform="windows"))
+pub async fn IoHandle::accept_unix_stream(
+  handle : IoHandle,
+  context~ : String,
+) -> IoHandle {
+  guard! handle.read is Idle
+  handle.read = Submitted
+  defer {
+    handle.read = Idle
+  }
+  let job = Job::unix_accept(handle.fd)
+  defer job.free()
+  ignore(perform_job_in_worker(job, context~, cancellable=true))
+  let accepted = job.unix_accept_result()
+  IoHandle::from_fd(accepted, kind=Socket)
+}
+
+///|
 /// Connect to remote peer at `addr` asynchronously on a TCP Socket
 #cfg(platform="windows")
 pub async fn IoHandle::connect(

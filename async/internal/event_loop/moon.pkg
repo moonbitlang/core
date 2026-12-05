@@ -52,6 +52,7 @@ import {
 } for "wbtest"
 
 options(
+  "native-stub": [ "unix_socket.c" ],
   targets: {
     "cancel_before_submit_test.mbt": [ "native", "wasm" ],
     "event_loop.js.mbt": [ "js" ],

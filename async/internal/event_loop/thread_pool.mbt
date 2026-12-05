@@ -390,6 +390,21 @@ extern "C" fn Job::wait_for_process(handle : @fd_util.Fd, pid~ : Int32) -> Job =
 extern "C" fn Job::bind(socket : @fd_util.Fd, addr : Bytes) -> Job = "moonbit_rt_make_bind_job"
 
 ///|
+#cfg(all(target="native", platform="windows"))
+#owned(addr)
+#borrow(socket)
+extern "C" fn Job::unix_connect(socket : @fd_util.Fd, addr : Bytes) -> Job = "moonbit_rt_make_unix_connect_job"
+
+///|
+#cfg(all(target="native", platform="windows"))
+#borrow(socket)
+extern "C" fn Job::unix_accept(socket : @fd_util.Fd) -> Job = "moonbit_rt_make_unix_accept_job"
+
+///|
+#cfg(all(target="native", platform="windows"))
+extern "C" fn Job::unix_accept_result(job : Job) -> @fd_util.Fd = "moonbit_rt_take_unix_accept_result"
+
+///|
 #owned(host)
 extern "C" fn Job::getaddrinfo(host : @os_string.OsString) -> Job = "moonbit_rt_make_getaddrinfo_job"
 

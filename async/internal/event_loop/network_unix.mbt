@@ -17,6 +17,40 @@
 extern "C" fn gai_strerror(code : Int32) -> @c_buffer.Buffer = "gai_strerror"
 
 ///|
+#cfg(target="native")
+extern "C" fn make_unix_stream_socket_ffi() -> @fd_util.Fd = "moonbit_rt_async_make_unix_stream_socket"
+
+///|
+/// Create a native AF_UNIX stream socket.
+#cfg(target="native")
+pub fn make_unix_stream_socket() -> @fd_util.Fd {
+  make_unix_stream_socket_ffi()
+}
+
+///|
+#cfg(target="native")
+extern "C" fn unix_addr_size_ffi(path_length : Int32) -> Int32 = "moonbit_rt_async_unix_addr_size"
+
+///|
+/// Return the address length for an AF_UNIX pathname of `path_length` bytes.
+#cfg(target="native")
+pub fn unix_addr_size(path_length : Int32) -> Int32 {
+  unix_addr_size_ffi(path_length)
+}
+
+///|
+#cfg(target="native")
+#borrow(addr, path)
+extern "C" fn init_unix_addr_ffi(addr : Bytes, path : Bytes) -> Int32 = "moonbit_rt_async_init_unix_addr"
+
+///|
+/// Initialize an AF_UNIX address from UTF-8 path bytes.
+#cfg(target="native")
+pub fn init_unix_addr(addr : Bytes, path : Bytes) -> Int32 {
+  init_unix_addr_ffi(addr, path)
+}
+
+///|
 #cfg(all(target="native", not(platform="windows")))
 fn gai_error_to_string(code : Int32) -> String {
   gai_strerror(code).decode_as_os_string()
@@ -192,11 +226,20 @@ async fn IoHandle::connect_unix(
   handle : IoHandle,
   addr : Bytes,
   context~ : String,
+  path_socket~ : Bool = false,
 ) -> Unit {
   if 0 == connect_unix_ffi(handle.fd, addr) {
     return
   }
-  if @errno_util.is_nonblocking_io_error() {
+  let err = @errno_util.get_errno()
+  // On Linux, AF_UNIX can return EAGAIN when the listener's queue is full.
+  // In that case there is no connection in progress to wait for.
+  let pending = if path_socket && platform is Linux {
+    err == @errno_util.linux_EINPROGRESS
+  } else {
+    @errno_util.errno_is_nonblocking_io_error(err)
+  }
+  if pending {
     handle.wait_write()
     let err = get_socket_err(handle.fd)
     if err < 0 {
@@ -205,7 +248,7 @@ async fn IoHandle::connect_unix(
       raise @os_error.from_errno(err, context~)
     }
   } else {
-    @os_error.check_errno(context)
+    raise @os_error.from_errno(err, context~)
   }
 }
 
@@ -219,6 +262,45 @@ pub async fn IoHandle::connect(
 ) -> Unit {
   @coroutine.check_cancellation()
   handle.connect_unix(addr, context~)
+}
+
+///|
+/// Connect to a pathname AF_UNIX stream socket on Unix.
+#cfg(all(target="native", not(platform="windows")))
+pub async fn IoHandle::connect_unix_stream(
+  handle : IoHandle,
+  addr : Bytes,
+  context~ : String,
+) -> Unit {
+  @coroutine.check_cancellation()
+  handle.connect_unix(addr, context~, path_socket=true)
+}
+
+///|
+#cfg(all(target="native", not(platform="windows")))
+#borrow(sock)
+extern "C" fn accept_unix_stream_ffi(sock : @fd_util.Fd) -> @fd_util.Fd = "moonbit_rt_async_accept_unix_stream"
+
+///|
+/// Accept a pathname AF_UNIX stream connection on Unix.
+#cfg(all(target="native", not(platform="windows")))
+pub async fn IoHandle::accept_unix_stream(
+  handle : IoHandle,
+  context~ : String,
+) -> IoHandle {
+  @coroutine.check_cancellation()
+  for ;; {
+    let fd = accept_unix_stream_ffi(handle.fd)
+    if @fd_util.fd_is_valid(fd) {
+      let conn = IoHandle::from_fd(fd, kind=Socket)
+      @coroutine.pause_nocancel()
+      return conn
+    }
+    if !@errno_util.is_nonblocking_io_error() {
+      @os_error.check_errno(context)
+    }
+    handle.wait_read()
+  }
 }
 
 ///|
