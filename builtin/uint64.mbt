@@ -194,3 +194,86 @@ pub fn UInt64::clamp(self : UInt64, min~ : UInt64, max~ : UInt64) -> UInt64 {
     self
   }
 }
+
+///|
+/// Return layout required by `#intrinsic("%u64.mul_wide")` (`lo` first, `hi`
+/// second). Only `hi` is returned by `UInt64::mul_hi`; `lo` is kept for ABI
+/// compatibility with the intrinsic.
+#cfg(target="native")
+#valtype
+priv struct UInt64MulWide {
+  lo : UInt64
+  hi : UInt64
+}
+
+///|
+#cfg(target="native")
+#intrinsic("%u64.mul_wide")
+fn uint64_mul_wide(a : UInt64, b : UInt64) -> UInt64MulWide {
+  let mask = 0xFFFF_FFFFUL
+  let a_lo = a & mask
+  let a_hi = a >> 32
+  let b_lo = b & mask
+  let b_hi = b >> 32
+  let x = a_lo * b_lo
+  let y = a_hi * b_lo + (x >> 32)
+  let z = a_lo * b_hi + (y & mask)
+  let hi = a_hi * b_hi + (y >> 32) + (z >> 32)
+  { lo: a * b, hi, }
+}
+
+///|
+/// Returns the upper 64 bits of the exact 128-bit unsigned product
+/// `self * other` (i.e., `floor((self * other) / 2^64)`). `self * other` gives
+/// the lower 64 bits.
+///
+/// Example:
+///
+/// ```mbt check
+/// test {
+///   inspect(
+///     0xFFFF_FFFF_FFFF_FFFFUL.mul_hi(0xFFFF_FFFF_FFFF_FFFFUL),
+///     content="18446744073709551614",
+///   )
+///   inspect(0x1_0000_0000UL.mul_hi(0x1_0000_0000UL), content="1")
+/// }
+/// ```
+#cfg(target="native")
+#inline
+pub fn UInt64::mul_hi(self : UInt64, other : UInt64) -> UInt64 {
+  let p = uint64_mul_wide(self, other)
+  // `lo` is required by `#intrinsic("%u64.mul_wide")`'s 2-field `#valtype`
+  // layout; silence `unused_field` (`--deny-warn`) without runtime cost.
+  ignore(p.lo)
+  p.hi
+}
+
+///|
+/// Returns the upper 64 bits of the exact 128-bit unsigned product
+/// `self * other` (i.e., `floor((self * other) / 2^64)`). `self * other` gives
+/// the lower 64 bits.
+///
+/// Example:
+///
+/// ```mbt check
+/// test {
+///   inspect(
+///     0xFFFF_FFFF_FFFF_FFFFUL.mul_hi(0xFFFF_FFFF_FFFF_FFFFUL),
+///     content="18446744073709551614",
+///   )
+///   inspect(0x1_0000_0000UL.mul_hi(0x1_0000_0000UL), content="1")
+/// }
+/// ```
+#cfg(not(target="native"))
+#inline
+pub fn UInt64::mul_hi(self : UInt64, other : UInt64) -> UInt64 {
+  let mask = 0xFFFF_FFFFUL
+  let a_lo = self & mask
+  let a_hi = self >> 32
+  let b_lo = other & mask
+  let b_hi = other >> 32
+  let x = a_lo * b_lo
+  let y = a_hi * b_lo + (x >> 32)
+  let z = a_lo * b_hi + (y & mask)
+  a_hi * b_hi + (y >> 32) + (z >> 32)
+}
