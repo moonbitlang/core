@@ -88,6 +88,8 @@ pub let windows_ERROR_HANDLE_EOF : Int32
 
 pub let windows_ERROR_INVALID_HANDLE : Int32
 
+pub let windows_ERROR_INVALID_PARAMETER : Int32
+
 pub let windows_ERROR_IO_INCOMPLETE : Int32
 
 pub let windows_ERROR_IO_PENDING : Int32
