@@ -1,0 +1,27 @@
+import {
+  "moonbitlang/core/builtin",
+  "moonbitlang/core/simd",
+}
+
+// SHA-1 hash function as defined in RFC 3174 and FIPS 180-4.
+// SHA-1 is cryptographically broken for collision resistance and should only be
+// used for legacy protocol compatibility.
+
+// simd is experimental; its import is used only by native/linear-wasm paths.
+
+warnings = "-alert_experimental-unused_package"
+
+import {
+  "moonbitlang/core/bench",
+  "moonbitlang/core/encoding/hex",
+  "moonbitlang/core/test",
+} for "test"
+
+import {
+  "moonbitlang/core/encoding/hex",
+  "moonbitlang/core/test",
+} for "wbtest"
+
+options(
+  "allow-experimental-packages": [ "moonbitlang/core/simd" ],
+)
