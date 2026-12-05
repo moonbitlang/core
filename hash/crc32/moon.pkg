@@ -6,5 +6,6 @@ import {
 // Independent of compression formats, I/O, and cancellation policies.
 
 import {
+  "moonbitlang/core/bench",
   "moonbitlang/core/test",
 } for "test"
