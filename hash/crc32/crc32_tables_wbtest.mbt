@@ -13,8 +13,8 @@
 // limitations under the License.
 
 ///|
-#cfg(any(target="native", target="wasm"))
-test "static ReadOnlyArray tables match bitwise CRC-32 recurrence" {
+#cfg(target="native")
+test "precomputed native ReadOnlyArray tables match bitwise CRC-32 recurrence" {
   let slices : Array[ReadOnlyArray[UInt32]] = [
     crc32_s0, crc32_s1, crc32_s2, crc32_s3, crc32_s4, crc32_s5, crc32_s6, crc32_s7,
     crc32_s8, crc32_s9, crc32_s10, crc32_s11, crc32_s12, crc32_s13, crc32_s14, crc32_s15,
@@ -50,13 +50,37 @@ test "static ReadOnlyArray tables match bitwise CRC-32 recurrence" {
 }
 
 ///|
-#cfg(not(any(target="native", target="wasm")))
-test "slice-0 table matches bitwise CRC-32 recurrence" {
+#cfg(not(target="native"))
+test "runtime table matches bitwise CRC-32 recurrence" {
   for n in 0..<256 {
     let mut c = n.reinterpret_as_uint()
     for _ in 0..<8 {
       c = if (c & 1U) != 0U { 0xEDB88320U ^ (c >> 1) } else { c >> 1 }
     }
     @test.assert_eq(crc32_table[n], c)
+  }
+  for s in 1..<16 {
+    for n in 0..<256 {
+      let prev = crc32_table[(s - 1) * 256 + n]
+      let expected = crc32_table[(prev & 0xFFU).reinterpret_as_int()] ^
+        (prev >> 8)
+      @test.assert_eq(crc32_table[s * 256 + n], expected)
+    }
+  }
+}
+
+///|
+#cfg(target="wasm")
+test "wasm shift-256 table matches feeding 256 zero bytes" {
+  let shift_table = get_shift_256_table()
+  for k in 0..<4 {
+    let shift = k * 8
+    for b in 0..<256 {
+      let mut state = b.reinterpret_as_uint() << shift
+      for _ in 0..<256 {
+        state = crc32_table[(state & 0xFFU).reinterpret_as_int()] ^ (state >> 8)
+      }
+      @test.assert_eq(shift_table[k * 256 + b], state)
+    }
   }
 }
