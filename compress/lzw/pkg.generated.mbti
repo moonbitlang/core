@@ -1,0 +1,29 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbitlang/core/compress/lzw"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn compress(BytesView, order~ : Order, lit_width~ : Int32) -> Bytes raise LzwError
+
+pub fn decompress(BytesView, order~ : Order, lit_width~ : Int32, max_output_bytes? : Int32) -> Bytes raise LzwError
+
+// Errors
+#derive(@debug.Debug)
+type LzwError
+pub fn LzwError::to_string(Self) -> String
+pub impl Show for LzwError
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum Order {
+  Lsb
+  Msb
+}
+pub fn Order::equal(Self, Self) -> Bool
+
+// Type aliases
+
+// Traits
