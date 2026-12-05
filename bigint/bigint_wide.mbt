@@ -1081,26 +1081,23 @@ pub fn BigInt::ctz(self : BigInt) -> Int32 {
 fn unsafe_fixedarray_to_bytes(arr : FixedArray[Byte]) -> Bytes = "%identity"
 
 ///|
-/// A single-limb magnitude fits a signed integer of the given limit when it is
-/// strictly below the limit, or at most the limit for a negative value. The
-/// limb is only read once `x.len == 1` has been established.
-fn fits_signed_limit(x : BigInt, limit : UInt64) -> Bool {
+fn can_convert_to_int(x : BigInt) -> Bool {
   x.len == 1 &&
   (if x.sign == Negative {
-    x.limbs.unsafe_get(0) <= limit
+    x.limbs.unsafe_get(0) <= 0x8000_0000UL
   } else {
-    x.limbs.unsafe_get(0) < limit
+    x.limbs.unsafe_get(0) < 0x8000_0000UL
   })
 }
 
 ///|
-fn can_convert_to_int(x : BigInt) -> Bool {
-  fits_signed_limit(x, 0x8000_0000UL)
-}
-
-///|
 fn can_convert_to_int64(x : BigInt) -> Bool {
-  fits_signed_limit(x, 0x8000_0000_0000_0000UL)
+  x.len == 1 &&
+  (if x.sign == Negative {
+    x.limbs.unsafe_get(0) <= 0x8000_0000_0000_0000UL
+  } else {
+    x.limbs.unsafe_get(0) < 0x8000_0000_0000_0000UL
+  })
 }
 
 ///|
