@@ -71,6 +71,11 @@ Files `hash/maphash/maphash.mbt`, `hash/maphash/maphash_test.mbt`, and
 `src/hash/maphash/maphash_purego.go`, Copyright 2023 The Go Authors;
 `src/runtime/hash64.go`, Copyright 2014 The Go Authors).
 
+Files `html/entity_table_gen.mbt`, `html/html.mbt`, `html/html_test.mbt`, and
+`html/html_bench_test.mbt` are adapted from Go's `html` package
+(`src/html/entity.go`, `src/html/escape.go`, Copyright 2010 The Go Authors;
+`src/html/escape_test.go`, Copyright 2013 The Go Authors).
+
 License from Golang:
 Copyright 2009 The Go Authors.
 
