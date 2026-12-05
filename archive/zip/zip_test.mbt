@@ -98,7 +98,7 @@ test "zip round-trips store and deflate entries" {
   )
   let deflated = parsed.get("deflated.txt").unwrap()
   @test.assert_eq(parsed.entries()[0].compression(), Deflate)
-  @test.assert_eq(parsed.entries()[0].crc32(), @checksum.crc32(deflated))
+  @test.assert_eq(parsed.entries()[0].crc32(), @crc32.checksum(deflated))
   assert_true(bytes.length() < 1024 + 1024)
 }
 
@@ -269,7 +269,7 @@ test "zip reads and retains Python entry metadata when replacing content" {
   @test.assert_eq(parsed.entries().length(), 1)
   @test.assert_eq(parsed.get("a.txt"), Some(b"hi"))
   @test.assert_eq(parsed.entries()[0].compression(), Deflate)
-  @test.assert_eq(parsed.entries()[0].crc32(), @checksum.crc32(b"hi"))
+  @test.assert_eq(parsed.entries()[0].crc32(), @crc32.checksum(b"hi"))
   @test.assert_eq(@zip.write(parsed, preserve=true), py_mini)
   let original = parsed.entries()[0]
   let payload = b"replacement with a different length"
@@ -295,7 +295,7 @@ test "zip reads a python-produced data-descriptor archive" {
   @test.assert_eq(parsed.get("desc.txt"), Some(b"descriptor entry payload"))
   @test.assert_eq(
     parsed.entries()[0].crc32(),
-    @checksum.crc32(parsed.entries()[0].data()),
+    @crc32.checksum(parsed.entries()[0].data()),
   )
 }
 

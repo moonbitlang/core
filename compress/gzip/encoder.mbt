@@ -35,7 +35,7 @@ priv enum EncMode {
 /// Streaming gzip compressor.
 struct Encoder {
   def : @flate.IncrementalEncoder
-  mut crc : @checksum.Crc32
+  mut crc : @crc32.Crc32
   mut isize : UInt32 // total input length, mod 2^32 (gzip ISIZE)
   mut mode : EncMode
   mut stage : FixedArray[Byte] // header or trailer bytes being drained

@@ -100,8 +100,8 @@ fn crc32_cancellable(
   input : BytesView,
   cancelled : (() -> Bool)?,
 ) -> UInt32 raise GzipError {
-  guard cancelled is Some(_) else { return @checksum.crc32(input) }
-  let crc = @checksum.Crc32()
+  guard cancelled is Some(_) else { return @crc32.checksum(input) }
+  let crc = @crc32.Crc32()
   let mut start = 0
   while start < input.length() {
     check_cancelled(cancelled)
@@ -193,7 +193,7 @@ fn put_trailer(
   offset : Int32,
   input : BytesView,
 ) -> Unit {
-  let crc = @checksum.crc32(input)
+  let crc = @crc32.checksum(input)
   let isize = input.length().reinterpret_as_uint()
   for i in 0..<4 {
     out[offset + i] = (crc >> (8 * i)).to_byte()

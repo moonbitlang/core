@@ -35,7 +35,7 @@ priv enum DecMode {
 /// Streaming zlib decompressor
 struct Decoder {
   inf : @flate.IncrementalDecoder
-  adler : @checksum.Adler32 // of the decompressed output
+  adler : @adler32.Adler32 // of the decompressed output
   checksum_buffer : FixedArray[Byte] // owned batch storage; empty on direct-view backends
   mut checksum_pending : Int32
   mut pending : BytesView
@@ -203,7 +203,7 @@ fn Decoder::read_zheader(self : Decoder) -> Bool raise ZlibError {
     guard self.dict is Some(dict) else {
       raise ZlibError(DictionaryRequired, "zlib: preset dictionary required")
     }
-    guard @checksum.adler32(dict) == dictid else {
+    guard @adler32.checksum(dict) == dictid else {
       raise ZlibError(DictionaryMismatch, "zlib: dictionary id mismatch")
     }
     // Configure the raw inflater only after FDICT and DICTID have been

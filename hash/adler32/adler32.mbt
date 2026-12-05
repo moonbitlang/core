@@ -24,7 +24,7 @@ const ADLER_BLOCK_SIZE : Int32 = 3800
 
 ///|
 /// Incremental Adler-32 accumulator (RFC 1950 §9), the streaming counterpart to
-/// `adler32`. Feed bytes with `update`, read with `finish`.
+/// `checksum`. Feed bytes with `update`, read with `finish`.
 struct Adler32 {
   mut a : Int32
   mut b : Int32
@@ -263,8 +263,8 @@ pub fn Adler32::finish(self : Adler32) -> UInt32 {
 
 ///|
 /// Compute the Adler-32 checksum of `data` in one shot. Shared primitive:
-/// `@checksum.adler32`.
-pub fn adler32(data : BytesView) -> UInt32 {
+/// `@adler32.checksum`.
+pub fn checksum(data : BytesView) -> UInt32 {
   let d = Adler32()
   d.update(data[:])
   d.finish()

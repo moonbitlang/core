@@ -181,7 +181,7 @@ pub fn Archive::insert(
     data,
     compression,
     data_descriptor: false,
-    crc32: @checksum.crc32(data),
+    crc32: @crc32.checksum(data),
     dos_date: 0,
     dos_time: 0,
     creator_system: 0,
@@ -210,7 +210,7 @@ pub fn Archive::replace(
   self.entries[index] = {
     ..entry,
     data,
-    crc32: @checksum.crc32(data),
+    crc32: @crc32.checksum(data),
     compressed_size: data.length(),
     source: None,
   }

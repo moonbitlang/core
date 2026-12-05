@@ -69,7 +69,7 @@ struct EntryReader {
   entry : DirectoryEntry
   central_offset : UInt64
   max_output : UInt64
-  crc : @checksum.Crc32
+  crc : @crc32.Crc32
   mut inflater : @flate.IncrementalDecoder?
   mut phase : EntryPhase
   mut payload_offset : UInt64

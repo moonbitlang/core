@@ -1,0 +1,10 @@
+import {
+  "moonbitlang/core/builtin",
+}
+
+// Non-cryptographic CRC-32 (IEEE 802.3 / ISO 3309) checksum over byte views.
+// Independent of compression formats, I/O, and cancellation policies.
+
+import {
+  "moonbitlang/core/test",
+} for "test"

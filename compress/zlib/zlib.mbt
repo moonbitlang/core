@@ -99,8 +99,8 @@ fn adler32_cancellable(
   input : BytesView,
   cancelled : (() -> Bool)?,
 ) -> UInt32 raise ZlibError {
-  guard cancelled is Some(_) else { return @checksum.adler32(input) }
-  let adler = @checksum.Adler32()
+  guard cancelled is Some(_) else { return @adler32.checksum(input) }
+  let adler = @adler32.Adler32()
   let mut start = 0
   while start < input.length() {
     check_cancelled(cancelled)
@@ -182,7 +182,7 @@ fn put_trailer(
   offset : Int32,
   input : BytesView,
 ) -> Unit {
-  let adler = @checksum.adler32(input)
+  let adler = @adler32.checksum(input)
   for i in 0..<4 {
     out[offset + i] = (adler >> (24 - 8 * i)).to_byte()
   }

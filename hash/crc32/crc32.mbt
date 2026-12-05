@@ -14,7 +14,7 @@
 
 ///|
 /// CRC-32 (IEEE 802.3 / ISO 3309, polynomial 0xEDB88320 reflected) as used by
-/// gzip and ZIP. Shared primitive: `@checksum.crc32`.
+/// gzip and ZIP. Shared primitive: `@crc32.checksum`.
 fn build_crc32_table() -> FixedArray[UInt32] {
   let t = FixedArray::make(16 * 256, 0U)
   for n in 0..<256 {
@@ -155,7 +155,7 @@ pub fn Crc32::finish(self : Crc32) -> UInt32 {
 
 ///|
 /// Compute the CRC-32 checksum of `data` in one shot.
-pub fn crc32(data : BytesView) -> UInt32 {
+pub fn checksum(data : BytesView) -> UInt32 {
   let d = Crc32()
   d.update(data)
   d.finish()

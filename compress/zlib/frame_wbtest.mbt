@@ -27,7 +27,7 @@ fn reference_compress(
     out.write_byte(byte)
   }
   out.write_bytesview(deflated)
-  out.write_uint_be(@checksum.adler32(input))
+  out.write_uint_be(@adler32.checksum(input))
   out.to_bytes()
 }
 
@@ -107,7 +107,7 @@ test "compress output matches the original framing byte for byte" {
     let standard = compress(input)
     let with_dictionary = compress(input, dictionary=b"brown fox lazy dog")
     summary.write_string(
-      "\{name}: \{standard.length()} \{@checksum.crc32(standard)} \{with_dictionary.length()} \{@checksum.crc32(with_dictionary)}\n",
+      "\{name}: \{standard.length()} \{@crc32.checksum(standard)} \{with_dictionary.length()} \{@crc32.checksum(with_dictionary)}\n",
     )
   }
   inspect(

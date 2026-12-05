@@ -72,7 +72,7 @@ test "range readers extract independent classic, ZIP64 and descriptor fixtures" 
     @test.assert_eq(directory.entries().length(), 1)
     let entry = directory.entries()[0]
     @test.assert_eq(entry.name(), name)
-    @test.assert_eq(entry.crc32(), @checksum.crc32(expected))
+    @test.assert_eq(entry.crc32(), @crc32.checksum(expected))
     @test.assert_eq(entry.uncompressed_size(), expected.length().to_uint64())
     guard directory_reader.advance(b"") is Done(repeated) else {
       @test.fail("completed directory reader requested more input")

@@ -20,7 +20,7 @@ fn crc32_cancellable(
   cancelled~ : () -> Bool,
 ) -> UInt32 raise ZipError {
   check_cancelled(cancelled)
-  let crc = @checksum.Crc32()
+  let crc = @crc32.Crc32()
   let mut start = 0
   while start < bytes.length() {
     if start > 0 {

@@ -948,7 +948,7 @@ test "CRC-32 computation honours ZIP cancellation" {
   let data = Bytes::make(16 * 1024, b'x')
   @test.assert_eq(
     crc32_cancellable(data, cancelled=() => false),
-    @checksum.crc32(data),
+    @crc32.checksum(data),
   )
   let mut polls = 0
   let ZipError(kind, _) = @test.expect_error(() => {

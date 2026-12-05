@@ -36,7 +36,7 @@ priv enum EncMode {
 /// with `step`, finalize with `action=Finish`; binds no I/O trait.
 struct Encoder {
   def : @flate.IncrementalEncoder
-  mut adler : @checksum.Adler32
+  mut adler : @adler32.Adler32
   mut mode : EncMode
   mut stage : FixedArray[Byte]
   mut stage_pos : Int32
@@ -76,7 +76,7 @@ pub fn Encoder::Encoder(
 /// The zlib header: CMF and FLG, followed by the DICTID of a preset dictionary.
 fn zlib_header(dictionary : BytesView?) -> FixedArray[Byte] {
   guard dictionary is Some(dict) else { return zlib_header_bytes }
-  let id = @checksum.adler32(dict)
+  let id = @adler32.checksum(dict)
   let h = FixedArray::make(6, b'\x00')
   // CMF=0x78; FLG=0x20 sets FDICT (0x7820 is a multiple of 31, FCHECK ok),
   // followed by the 4-byte big-endian DICTID.
