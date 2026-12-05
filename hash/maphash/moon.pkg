@@ -1,0 +1,16 @@
+import {
+  "moonbitlang/core/builtin",
+  "moonbitlang/core/random",
+}
+
+// Fast, non-cryptographic, seeded 64-bit hash functions for byte sequences and
+// strings, suitable for hash tables and randomized data structures.
+
+import {
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/test",
+} for "test"
+
+import {
+  "moonbitlang/core/test",
+} for "wbtest"
