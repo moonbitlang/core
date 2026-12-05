@@ -1,0 +1,70 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbitlang/core/net/netip"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+
+// Errors
+#derive(@debug.Debug)
+type ParseError
+pub fn ParseError::to_string(Self) -> String
+pub impl Show for ParseError
+
+// Types and methods
+#derive(Eq, Hash)
+type Addr
+pub fn Addr::compare(Self, Self) -> Int32
+pub fn Addr::equal(Self, Self) -> Bool
+pub fn Addr::from_v4(Byte, Byte, Byte, Byte) -> Self
+pub fn Addr::from_v6(BytesView, zone? : String) -> Self raise ParseError
+pub fn Addr::hash(Self) -> Int32
+pub fn Addr::is_loopback(Self) -> Bool
+pub fn Addr::is_multicast(Self) -> Bool
+pub fn Addr::is_private(Self) -> Bool
+pub fn Addr::is_unspecified(Self) -> Bool
+pub fn Addr::is_v4(Self) -> Bool
+pub fn Addr::is_v6(Self) -> Bool
+pub fn Addr::parse(StringView) -> Self raise ParseError
+pub fn Addr::to_bytes(Self) -> Bytes
+pub fn Addr::to_string(Self) -> String
+pub fn Addr::zone(Self) -> String
+pub impl Compare for Addr
+pub impl Show for Addr
+pub impl @debug.Debug for Addr
+
+#derive(Compare, Eq, Hash)
+type AddrPort
+pub fn AddrPort::AddrPort(Addr, UInt16) -> Self
+pub fn AddrPort::addr(Self) -> Addr
+pub fn AddrPort::compare(Self, Self) -> Int32
+pub fn AddrPort::equal(Self, Self) -> Bool
+pub fn AddrPort::hash(Self) -> Int32
+pub fn AddrPort::parse(StringView) -> Self raise ParseError
+pub fn AddrPort::port(Self) -> UInt16
+pub fn AddrPort::to_string(Self) -> String
+pub impl Show for AddrPort
+pub impl @debug.Debug for AddrPort
+
+#derive(Eq, Hash)
+type Prefix
+pub fn Prefix::Prefix(Addr, Int32) -> Self raise ParseError
+pub fn Prefix::addr(Self) -> Addr
+pub fn Prefix::bits(Self) -> Int32
+pub fn Prefix::compare(Self, Self) -> Int32
+pub fn Prefix::contains(Self, Addr) -> Bool
+pub fn Prefix::equal(Self, Self) -> Bool
+pub fn Prefix::hash(Self) -> Int32
+pub fn Prefix::masked(Self) -> Self
+pub fn Prefix::overlaps(Self, Self) -> Bool
+pub fn Prefix::parse(StringView) -> Self raise ParseError
+pub fn Prefix::to_string(Self) -> String
+pub impl Compare for Prefix
+pub impl Show for Prefix
+pub impl @debug.Debug for Prefix
+
+// Type aliases
+
+// Traits
