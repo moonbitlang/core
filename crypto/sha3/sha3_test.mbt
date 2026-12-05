@@ -474,7 +474,7 @@ test "streaming chunking matches one-shot for all variants" {
 }
 
 ///|
-test "Sha3::finish is non-destructive and reset restores initial state" {
+test "Sha3::finish is non-destructive" {
   let h = @sha3.Sha3::new256()
   @test.assert_eq(h.finish(), @sha3.sum256(b""))
   h.update(b"")
@@ -488,23 +488,6 @@ test "Sha3::finish is non-destructive and reset restores initial state" {
   let d2 = h.finish()
   @test.assert_eq(d1, @sha3.sum256(b"abc"))
   @test.assert_eq(d2, d1)
-
-  h.reset()
-  @test.assert_eq(h.finish(), @sha3.sum256(b""))
-  h.update(b"abc")
-  @test.assert_eq(h.finish(), d1)
-}
-
-///|
-test "Shake::reset allows absorbing again after squeezing" {
-  let x = @sha3.Shake::new128()
-  x.update(b"first message")
-  let out1 = x.read(40)
-  @test.assert_eq(out1, @sha3.sum_shake128(b"first message", 40))
-  x.reset()
-  x.update(b"abc")
-  let out2 = x.read(32)
-  @test.assert_eq(out2, @sha3.sum_shake128(b"abc", 32))
 }
 
 ///|

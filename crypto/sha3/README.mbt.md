@@ -50,7 +50,7 @@ test "incremental sha3" {
 
 For incremental SHAKE squeezing (arbitrary output lengths across multiple
 `read` calls; the first `read` call — including `read(0)` — finalizes
-absorption, and subsequent `update` calls abort until `reset`):
+absorption, and subsequent `update` calls abort):
 
 ```mbt check
 ///|
