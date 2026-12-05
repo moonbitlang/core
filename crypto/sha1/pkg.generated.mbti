@@ -1,0 +1,18 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbitlang/core/crypto/sha1"
+
+// Values
+pub fn sum(BytesView) -> Bytes
+
+// Errors
+
+// Types and methods
+type Sha1
+pub fn Sha1::Sha1() -> Self
+pub fn Sha1::finish(Self) -> Bytes
+pub fn Sha1::update(Self, BytesView) -> Unit
+pub fn Sha1::update_byte(Self, Byte) -> Unit
+
+// Type aliases
+
+// Traits
