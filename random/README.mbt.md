@@ -66,6 +66,17 @@ test {
 }
 ```
 
+For fast, compact non-cryptographic generation with two 64-bit seeds (matching
+Go's `math/rand/v2.NewPCG`), use `Rand::pcg`:
+
+```mbt check
+///|
+test {
+  let r = @random.Rand::pcg(1UL, 2UL)
+  inspect(r.uint64(), content="14192431797130687760")
+}
+```
+
 ## Generating Integers
 
 The instance methods `Rand::int`, `Rand::uint`, `Rand::int64`, and
