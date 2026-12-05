@@ -13,12 +13,12 @@
 // limitations under the License.
 
 // Static CRC-32 (IEEE 802.3 / ISO 3309, reflected polynomial 0xEDB88320)
-// slicing-by-16 tables and 256-byte GF(2) shift tables for the native backend.
-// Compile-time `ReadOnlyArray` literals live in `.rodata` with zero runtime
-// initialization cost and statically known length 256 so bounds checks fold away.
+// slicing-by-16 tables and 256-byte GF(2) shift tables for native, LLVM,
+// and linear-memory Wasm backends. Compile-time `ReadOnlyArray` literals live
+// in static read-only data with zero runtime initialization or heap allocation.
 
 ///|
-#cfg(target="native")
+#cfg(any(target="native", target="wasm"))
 let crc32_s0 : ReadOnlyArray[UInt32] = [
   0x00000000U, 0x77073096U, 0xEE0E612CU, 0x990951BAU, 0x076DC419U, 0x706AF48FU, 0xE963A535U,
   0x9E6495A3U, 0x0EDB8832U, 0x79DCB8A4U, 0xE0D5E91EU, 0x97D2D988U, 0x09B64C2BU, 0x7EB17CBDU,
@@ -60,7 +60,7 @@ let crc32_s0 : ReadOnlyArray[UInt32] = [
 ]
 
 ///|
-#cfg(target="native")
+#cfg(any(target="native", target="wasm"))
 let crc32_s1 : ReadOnlyArray[UInt32] = [
   0x00000000U, 0x191B3141U, 0x32366282U, 0x2B2D53C3U, 0x646CC504U, 0x7D77F445U, 0x565AA786U,
   0x4F4196C7U, 0xC8D98A08U, 0xD1C2BB49U, 0xFAEFE88AU, 0xE3F4D9CBU, 0xACB54F0CU, 0xB5AE7E4DU,
@@ -102,7 +102,7 @@ let crc32_s1 : ReadOnlyArray[UInt32] = [
 ]
 
 ///|
-#cfg(target="native")
+#cfg(any(target="native", target="wasm"))
 let crc32_s2 : ReadOnlyArray[UInt32] = [
   0x00000000U, 0x01C26A37U, 0x0384D46EU, 0x0246BE59U, 0x0709A8DCU, 0x06CBC2EBU, 0x048D7CB2U,
   0x054F1685U, 0x0E1351B8U, 0x0FD13B8FU, 0x0D9785D6U, 0x0C55EFE1U, 0x091AF964U, 0x08D89353U,
@@ -144,7 +144,7 @@ let crc32_s2 : ReadOnlyArray[UInt32] = [
 ]
 
 ///|
-#cfg(target="native")
+#cfg(any(target="native", target="wasm"))
 let crc32_s3 : ReadOnlyArray[UInt32] = [
   0x00000000U, 0xB8BC6765U, 0xAA09C88BU, 0x12B5AFEEU, 0x8F629757U, 0x37DEF032U, 0x256B5FDCU,
   0x9DD738B9U, 0xC5B428EFU, 0x7D084F8AU, 0x6FBDE064U, 0xD7018701U, 0x4AD6BFB8U, 0xF26AD8DDU,
@@ -186,7 +186,7 @@ let crc32_s3 : ReadOnlyArray[UInt32] = [
 ]
 
 ///|
-#cfg(target="native")
+#cfg(any(target="native", target="wasm"))
 let crc32_s4 : ReadOnlyArray[UInt32] = [
   0x00000000U, 0x3D6029B0U, 0x7AC05360U, 0x47A07AD0U, 0xF580A6C0U, 0xC8E08F70U, 0x8F40F5A0U,
   0xB220DC10U, 0x30704BC1U, 0x0D106271U, 0x4AB018A1U, 0x77D03111U, 0xC5F0ED01U, 0xF890C4B1U,
@@ -228,7 +228,7 @@ let crc32_s4 : ReadOnlyArray[UInt32] = [
 ]
 
 ///|
-#cfg(target="native")
+#cfg(any(target="native", target="wasm"))
 let crc32_s5 : ReadOnlyArray[UInt32] = [
   0x00000000U, 0xCB5CD3A5U, 0x4DC8A10BU, 0x869472AEU, 0x9B914216U, 0x50CD91B3U, 0xD659E31DU,
   0x1D0530B8U, 0xEC53826DU, 0x270F51C8U, 0xA19B2366U, 0x6AC7F0C3U, 0x77C2C07BU, 0xBC9E13DEU,
@@ -270,7 +270,7 @@ let crc32_s5 : ReadOnlyArray[UInt32] = [
 ]
 
 ///|
-#cfg(target="native")
+#cfg(any(target="native", target="wasm"))
 let crc32_s6 : ReadOnlyArray[UInt32] = [
   0x00000000U, 0xA6770BB4U, 0x979F1129U, 0x31E81A9DU, 0xF44F2413U, 0x52382FA7U, 0x63D0353AU,
   0xC5A73E8EU, 0x33EF4E67U, 0x959845D3U, 0xA4705F4EU, 0x020754FAU, 0xC7A06A74U, 0x61D761C0U,
@@ -312,7 +312,7 @@ let crc32_s6 : ReadOnlyArray[UInt32] = [
 ]
 
 ///|
-#cfg(target="native")
+#cfg(any(target="native", target="wasm"))
 let crc32_s7 : ReadOnlyArray[UInt32] = [
   0x00000000U, 0xCCAA009EU, 0x4225077DU, 0x8E8F07E3U, 0x844A0EFAU, 0x48E00E64U, 0xC66F0987U,
   0x0AC50919U, 0xD3E51BB5U, 0x1F4F1B2BU, 0x91C01CC8U, 0x5D6A1C56U, 0x57AF154FU, 0x9B0515D1U,
@@ -354,7 +354,7 @@ let crc32_s7 : ReadOnlyArray[UInt32] = [
 ]
 
 ///|
-#cfg(target="native")
+#cfg(any(target="native", target="wasm"))
 let crc32_s8 : ReadOnlyArray[UInt32] = [
   0x00000000U, 0x177B1443U, 0x2EF62886U, 0x398D3CC5U, 0x5DEC510CU, 0x4A97454FU, 0x731A798AU,
   0x64616DC9U, 0xBBD8A218U, 0xACA3B65BU, 0x952E8A9EU, 0x82559EDDU, 0xE634F314U, 0xF14FE757U,
@@ -396,7 +396,7 @@ let crc32_s8 : ReadOnlyArray[UInt32] = [
 ]
 
 ///|
-#cfg(target="native")
+#cfg(any(target="native", target="wasm"))
 let crc32_s9 : ReadOnlyArray[UInt32] = [
   0x00000000U, 0xEFC26B3EU, 0x04F5D03DU, 0xEB37BB03U, 0x09EBA07AU, 0xE629CB44U, 0x0D1E7047U,
   0xE2DC1B79U, 0x13D740F4U, 0xFC152BCAU, 0x172290C9U, 0xF8E0FBF7U, 0x1A3CE08EU, 0xF5FE8BB0U,
@@ -438,7 +438,7 @@ let crc32_s9 : ReadOnlyArray[UInt32] = [
 ]
 
 ///|
-#cfg(target="native")
+#cfg(any(target="native", target="wasm"))
 let crc32_s10 : ReadOnlyArray[UInt32] = [
   0x00000000U, 0xC18EDFC0U, 0x586CB9C1U, 0x99E26601U, 0xB0D97382U, 0x7157AC42U, 0xE8B5CA43U,
   0x293B1583U, 0xBAC3E145U, 0x7B4D3E85U, 0xE2AF5884U, 0x23218744U, 0x0A1A92C7U, 0xCB944D07U,
@@ -480,7 +480,7 @@ let crc32_s10 : ReadOnlyArray[UInt32] = [
 ]
 
 ///|
-#cfg(target="native")
+#cfg(any(target="native", target="wasm"))
 let crc32_s11 : ReadOnlyArray[UInt32] = [
   0x00000000U, 0x9BA54C6FU, 0xEC3B9E9FU, 0x779ED2F0U, 0x03063B7FU, 0x98A37710U, 0xEF3DA5E0U,
   0x7498E98FU, 0x060C76FEU, 0x9DA93A91U, 0xEA37E861U, 0x7192A40EU, 0x050A4D81U, 0x9EAF01EEU,
@@ -522,7 +522,7 @@ let crc32_s11 : ReadOnlyArray[UInt32] = [
 ]
 
 ///|
-#cfg(target="native")
+#cfg(any(target="native", target="wasm"))
 let crc32_s12 : ReadOnlyArray[UInt32] = [
   0x00000000U, 0xDD96D985U, 0x605CB54BU, 0xBDCA6CCEU, 0xC0B96A96U, 0x1D2FB313U, 0xA0E5DFDDU,
   0x7D730658U, 0x5A03D36DU, 0x87950AE8U, 0x3A5F6626U, 0xE7C9BFA3U, 0x9ABAB9FBU, 0x472C607EU,
@@ -564,7 +564,7 @@ let crc32_s12 : ReadOnlyArray[UInt32] = [
 ]
 
 ///|
-#cfg(target="native")
+#cfg(any(target="native", target="wasm"))
 let crc32_s13 : ReadOnlyArray[UInt32] = [
   0x00000000U, 0x9D0FE176U, 0xE16EC4ADU, 0x7C6125DBU, 0x19AC8F1BU, 0x84A36E6DU, 0xF8C24BB6U,
   0x65CDAAC0U, 0x33591E36U, 0xAE56FF40U, 0xD237DA9BU, 0x4F383BEDU, 0x2AF5912DU, 0xB7FA705BU,
@@ -606,7 +606,7 @@ let crc32_s13 : ReadOnlyArray[UInt32] = [
 ]
 
 ///|
-#cfg(target="native")
+#cfg(any(target="native", target="wasm"))
 let crc32_s14 : ReadOnlyArray[UInt32] = [
   0x00000000U, 0xB9FBDBE8U, 0xA886B191U, 0x117D6A79U, 0x8A7C6563U, 0x3387BE8BU, 0x22FAD4F2U,
   0x9B010F1AU, 0xCF89CC87U, 0x7672176FU, 0x670F7D16U, 0xDEF4A6FEU, 0x45F5A9E4U, 0xFC0E720CU,
@@ -648,7 +648,7 @@ let crc32_s14 : ReadOnlyArray[UInt32] = [
 ]
 
 ///|
-#cfg(target="native")
+#cfg(any(target="native", target="wasm"))
 let crc32_s15 : ReadOnlyArray[UInt32] = [
   0x00000000U, 0xAE689191U, 0x87A02563U, 0x29C8B4F2U, 0xD4314C87U, 0x7A59DD16U, 0x539169E4U,
   0xFDF9F875U, 0x73139F4FU, 0xDD7B0EDEU, 0xF4B3BA2CU, 0x5ADB2BBDU, 0xA722D3C8U, 0x094A4259U,
@@ -690,7 +690,7 @@ let crc32_s15 : ReadOnlyArray[UInt32] = [
 ]
 
 ///|
-#cfg(target="native")
+#cfg(any(target="native", target="wasm"))
 let crc32_shift256_0 : ReadOnlyArray[UInt32] = [
   0x00000000U, 0xCE3371CBU, 0x4717E5D7U, 0x8924941CU, 0x8E2FCBAEU, 0x401CBA65U, 0xC9382E79U,
   0x070B5FB2U, 0xC72E911DU, 0x091DE0D6U, 0x803974CAU, 0x4E0A0501U, 0x49015AB3U, 0x87322B78U,
@@ -732,7 +732,7 @@ let crc32_shift256_0 : ReadOnlyArray[UInt32] = [
 ]
 
 ///|
-#cfg(target="native")
+#cfg(any(target="native", target="wasm"))
 let crc32_shift256_1 : ReadOnlyArray[UInt32] = [
   0x00000000U, 0x52955477U, 0xA52AA8EEU, 0xF7BFFC99U, 0x9124579DU, 0xC3B103EAU, 0x340EFF73U,
   0x669BAB04U, 0xF939A97BU, 0xABACFD0CU, 0x5C130195U, 0x0E8655E2U, 0x681DFEE6U, 0x3A88AA91U,
@@ -774,7 +774,7 @@ let crc32_shift256_1 : ReadOnlyArray[UInt32] = [
 ]
 
 ///|
-#cfg(target="native")
+#cfg(any(target="native", target="wasm"))
 let crc32_shift256_2 : ReadOnlyArray[UInt32] = [
   0x00000000U, 0xFDB641B3U, 0x201D8527U, 0xDDABC494U, 0x403B0A4EU, 0xBD8D4BFDU, 0x60268F69U,
   0x9D90CEDAU, 0x8076149CU, 0x7DC0552FU, 0xA06B91BBU, 0x5DDDD008U, 0xC04D1ED2U, 0x3DFB5F61U,
@@ -816,7 +816,7 @@ let crc32_shift256_2 : ReadOnlyArray[UInt32] = [
 ]
 
 ///|
-#cfg(target="native")
+#cfg(any(target="native", target="wasm"))
 let crc32_shift256_3 : ReadOnlyArray[UInt32] = [
   0x00000000U, 0xD4B8C91AU, 0x72009475U, 0xA6B85D6FU, 0xE40128EAU, 0x30B9E1F0U, 0x9601BC9FU,
   0x42B97585U, 0x13735795U, 0xC7CB9E8FU, 0x6173C3E0U, 0xB5CB0AFAU, 0xF7727F7FU, 0x23CAB665U,

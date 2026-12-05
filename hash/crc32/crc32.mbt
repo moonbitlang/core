@@ -42,111 +42,50 @@ pub fn checksum(data : BytesView) -> UInt32 {
 }
 
 // ============================================================================
-// Native backend: static ReadOnlyArray slicing-by-8 tables (.rodata, zero init)
-// with 4-way striped parallelism (4x1024B and 4x256B stripes).
+// Native, LLVM, and linear-memory Wasm backends: static `.rodata` ReadOnlyArray
+// slice tables (`crc32_s0..crc32_s15`, `crc32_shift256_0..3`) accessed with
+// `unsafe_get` (every byte index is in `0..255` and every table has 256 entries).
 // ============================================================================
 
 ///|
-#cfg(target="native")
+#cfg(any(target="native", target="wasm"))
 #inline
-fn crc32_native_shift_256(crc : UInt32) -> UInt32 {
-  crc32_shift256_0[(crc & 0xFFU).reinterpret_as_int()] ^
-  crc32_shift256_1[((crc >> 8) & 0xFFU).reinterpret_as_int()] ^
-  crc32_shift256_2[((crc >> 16) & 0xFFU).reinterpret_as_int()] ^
-  crc32_shift256_3[(crc >> 24).reinterpret_as_int()]
+fn crc32_shift_256(crc : UInt32) -> UInt32 {
+  crc32_shift256_0.unsafe_get((crc & 0xFFU).reinterpret_as_int()) ^
+  crc32_shift256_1.unsafe_get(((crc >> 8) & 0xFFU).reinterpret_as_int()) ^
+  crc32_shift256_2.unsafe_get(((crc >> 16) & 0xFFU).reinterpret_as_int()) ^
+  crc32_shift256_3.unsafe_get((crc >> 24).reinterpret_as_int())
 }
 
 ///|
-#cfg(target="native")
+#cfg(any(target="native", target="wasm"))
 #inline
-fn crc32_native_shift_1024(crc : UInt32) -> UInt32 {
-  crc32_native_shift_256(
-    crc32_native_shift_256(crc32_native_shift_256(crc32_native_shift_256(crc))),
-  )
+fn crc32_shift_1024(crc : UInt32) -> UInt32 {
+  crc32_shift_256(crc32_shift_256(crc32_shift_256(crc32_shift_256(crc))))
 }
 
 ///|
-#cfg(target="native")
+#cfg(any(target="native", target="wasm"))
 #inline
-fn crc32_native_slice8_step(
-  crc : UInt32,
-  bytes : Bytes,
-  offset : Int32,
-) -> UInt32 {
+fn crc32_slice8_step(crc : UInt32, bytes : Bytes, offset : Int32) -> UInt32 {
   let q = bytes.unsafe_read_uint64_le(offset) ^ crc.to_uint64()
   let w0 = q.to_uint()
   let w1 = (q >> 32).to_uint()
-  crc32_s7[(w0 & 0xFFU).reinterpret_as_int()] ^
-  crc32_s6[((w0 >> 8) & 0xFFU).reinterpret_as_int()] ^
-  crc32_s5[((w0 >> 16) & 0xFFU).reinterpret_as_int()] ^
-  crc32_s4[(w0 >> 24).reinterpret_as_int()] ^
-  crc32_s3[(w1 & 0xFFU).reinterpret_as_int()] ^
-  crc32_s2[((w1 >> 8) & 0xFFU).reinterpret_as_int()] ^
-  crc32_s1[((w1 >> 16) & 0xFFU).reinterpret_as_int()] ^
-  crc32_s0[(w1 >> 24).reinterpret_as_int()]
+  crc32_s7.unsafe_get((w0 & 0xFFU).reinterpret_as_int()) ^
+  crc32_s6.unsafe_get(((w0 >> 8) & 0xFFU).reinterpret_as_int()) ^
+  crc32_s5.unsafe_get(((w0 >> 16) & 0xFFU).reinterpret_as_int()) ^
+  crc32_s4.unsafe_get((w0 >> 24).reinterpret_as_int()) ^
+  crc32_s3.unsafe_get((w1 & 0xFFU).reinterpret_as_int()) ^
+  crc32_s2.unsafe_get(((w1 >> 8) & 0xFFU).reinterpret_as_int()) ^
+  crc32_s1.unsafe_get(((w1 >> 16) & 0xFFU).reinterpret_as_int()) ^
+  crc32_s0.unsafe_get((w1 >> 24).reinterpret_as_int())
 }
 
 ///|
-/// Process all complete 1024-byte blocks across four independent CRC-32
-/// streams using static `.rodata` slice tables. Always consumes `len & -1024`
-/// bytes.
-#cfg(target="native")
-fn crc32_native_blocks_4way(
-  initial : UInt32,
-  bytes : Bytes,
-  start : Int32,
-  len : Int32,
-) -> UInt32 {
-  let mut crc = initial
-  let mut position = 0
-  while len - position >= 4096 {
-    let base = start + position
-    let mut c0 = crc
-    let mut c1 = 0U
-    let mut c2 = 0U
-    let mut c3 = 0U
-    let mut i = 0
-    while i < 1024 {
-      let o0 = base + i
-      c0 = crc32_native_slice8_step(c0, bytes, o0)
-      c1 = crc32_native_slice8_step(c1, bytes, o0 + 1024)
-      c2 = crc32_native_slice8_step(c2, bytes, o0 + 2048)
-      c3 = crc32_native_slice8_step(c3, bytes, o0 + 3072)
-      i += 8
-    }
-    crc = crc32_native_shift_1024(
-        crc32_native_shift_1024(crc32_native_shift_1024(c0) ^ c1) ^ c2,
-      ) ^
-      c3
-    position += 4096
-  }
-  while len - position >= 1024 {
-    let base = start + position
-    let mut c0 = crc
-    let mut c1 = 0U
-    let mut c2 = 0U
-    let mut c3 = 0U
-    let mut i = 0
-    while i < 256 {
-      let o0 = base + i
-      c0 = crc32_native_slice8_step(c0, bytes, o0)
-      c1 = crc32_native_slice8_step(c1, bytes, o0 + 256)
-      c2 = crc32_native_slice8_step(c2, bytes, o0 + 512)
-      c3 = crc32_native_slice8_step(c3, bytes, o0 + 768)
-      i += 8
-    }
-    crc = crc32_native_shift_256(
-        crc32_native_shift_256(crc32_native_shift_256(c0) ^ c1) ^ c2,
-      ) ^
-      c3
-    position += 1024
-  }
-  crc
-}
-
-///|
-#cfg(target="native")
-fn crc32_native_blocks16(
+/// Slicing-by-16 kernel for medium inputs (`16..1023` bytes) on native, LLVM,
+/// and linear-memory Wasm.
+#cfg(any(target="native", target="wasm"))
+fn crc32_ro_blocks16(
   initial : UInt32,
   bytes : Bytes,
   start : Int32,
@@ -163,256 +102,169 @@ fn crc32_native_blocks16(
     let w1 = (q0 >> 32).to_uint()
     let w2 = q1.to_uint()
     let w3 = (q1 >> 32).to_uint()
-    crc = crc32_s15[(w0 & 0xFFU).reinterpret_as_int()] ^
-      crc32_s14[((w0 >> 8) & 0xFFU).reinterpret_as_int()] ^
-      crc32_s13[((w0 >> 16) & 0xFFU).reinterpret_as_int()] ^
-      crc32_s12[(w0 >> 24).reinterpret_as_int()] ^
-      crc32_s11[(w1 & 0xFFU).reinterpret_as_int()] ^
-      crc32_s10[((w1 >> 8) & 0xFFU).reinterpret_as_int()] ^
-      crc32_s9[((w1 >> 16) & 0xFFU).reinterpret_as_int()] ^
-      crc32_s8[(w1 >> 24).reinterpret_as_int()] ^
-      crc32_s7[(w2 & 0xFFU).reinterpret_as_int()] ^
-      crc32_s6[((w2 >> 8) & 0xFFU).reinterpret_as_int()] ^
-      crc32_s5[((w2 >> 16) & 0xFFU).reinterpret_as_int()] ^
-      crc32_s4[(w2 >> 24).reinterpret_as_int()] ^
-      crc32_s3[(w3 & 0xFFU).reinterpret_as_int()] ^
-      crc32_s2[((w3 >> 8) & 0xFFU).reinterpret_as_int()] ^
-      crc32_s1[((w3 >> 16) & 0xFFU).reinterpret_as_int()] ^
-      crc32_s0[(w3 >> 24).reinterpret_as_int()]
+    crc = crc32_s15.unsafe_get((w0 & 0xFFU).reinterpret_as_int()) ^
+      crc32_s14.unsafe_get(((w0 >> 8) & 0xFFU).reinterpret_as_int()) ^
+      crc32_s13.unsafe_get(((w0 >> 16) & 0xFFU).reinterpret_as_int()) ^
+      crc32_s12.unsafe_get((w0 >> 24).reinterpret_as_int()) ^
+      crc32_s11.unsafe_get((w1 & 0xFFU).reinterpret_as_int()) ^
+      crc32_s10.unsafe_get(((w1 >> 8) & 0xFFU).reinterpret_as_int()) ^
+      crc32_s9.unsafe_get(((w1 >> 16) & 0xFFU).reinterpret_as_int()) ^
+      crc32_s8.unsafe_get((w1 >> 24).reinterpret_as_int()) ^
+      crc32_s7.unsafe_get((w2 & 0xFFU).reinterpret_as_int()) ^
+      crc32_s6.unsafe_get(((w2 >> 8) & 0xFFU).reinterpret_as_int()) ^
+      crc32_s5.unsafe_get(((w2 >> 16) & 0xFFU).reinterpret_as_int()) ^
+      crc32_s4.unsafe_get((w2 >> 24).reinterpret_as_int()) ^
+      crc32_s3.unsafe_get((w3 & 0xFFU).reinterpret_as_int()) ^
+      crc32_s2.unsafe_get(((w3 >> 8) & 0xFFU).reinterpret_as_int()) ^
+      crc32_s1.unsafe_get(((w3 >> 16) & 0xFFU).reinterpret_as_int()) ^
+      crc32_s0.unsafe_get((w3 >> 24).reinterpret_as_int())
     position += 16
   }
   crc
 }
 
 ///|
-/// Fold bytes using 4-way striped slicing-by-8 on static `ReadOnlyArray`
-/// tables for large inputs, 16-byte slicing for medium inputs, an 8-byte
-/// block, and a scalar tail.
+/// Process all complete 1024-byte blocks on native/LLVM across four
+/// independent CRC-32 streams (slicing-by-8). Always consumes `len & -1024`
+/// bytes.
 #cfg(target="native")
-pub fn Crc32::update(self : Crc32, data : BytesView) -> Unit {
-  let mut crc = self.state
-  let len = data.length()
-  guard len >= 8 else {
-    for byte in data {
-      crc = crc32_s0[((crc ^ byte.to_uint()) & 0xFFU).reinterpret_as_int()] ^
-        (crc >> 8)
-    }
-    self.state = crc
-    return
-  }
-  let mut position = 0
-  let bytes = data.data()
-  let start = data.start_offset()
-  if len >= 1024 {
-    crc = crc32_native_blocks_4way(crc, bytes, start, len)
-    position = len & 0xfffffc00
-  }
-  let rem = len - position
-  if rem >= 16 {
-    crc = crc32_native_blocks16(crc, bytes, start + position, rem)
-    position += rem & 0xfffffff0
-  }
-  if len - position >= 8 {
-    // SAFETY: the condition proves eight bytes remain inside the view.
-    crc = crc32_native_slice8_step(crc, bytes, start + position)
-    position += 8
-  }
-  for i in position..<len {
-    crc = crc32_s0[((crc ^ data[i].to_uint()) & 0xFFU).reinterpret_as_int()] ^
-      (crc >> 8)
-  }
-  self.state = crc
-}
-
-///|
-/// Fold a single byte into the running checksum. Lets a caller checksum bytes
-/// it can only reach one at a time (e.g. read back from a `MutArrayView`
-/// output) without materializing a `Bytes`.
-#cfg(target="native")
-pub fn Crc32::update_byte(self : Crc32, b : Byte) -> Unit {
-  self.state = crc32_s0[((self.state ^ b.to_uint()) & 0xFFU).reinterpret_as_int()] ^
-    (self.state >> 8)
-}
-
-// ============================================================================
-// Linear-memory Wasm backend: 4x256-entry slicing-by-4 tables (4 KiB total)
-// with 8-way (8x1024B / 8x256B) and 4-way (4x256B) striped parallelism.
-// ============================================================================
-
-///|
-#cfg(target="wasm")
-fn build_wasm_slice0() -> FixedArray[UInt32] {
-  let t = FixedArray::make(256, 0U)
-  for n in 0..<256 {
-    let mut c = n.reinterpret_as_uint()
-    for _k in 0..<8 {
-      c = if (c & 1U) != 0U { 0xEDB88320U ^ (c >> 1) } else { c >> 1 }
-    }
-    t[n] = c
-  }
-  t
-}
-
-///|
-#cfg(target="wasm")
-fn build_wasm_next_slice(
-  s0 : FixedArray[UInt32],
-  prev : FixedArray[UInt32],
-) -> FixedArray[UInt32] {
-  let t = FixedArray::make(256, 0U)
-  for n in 0..<256 {
-    let p = prev[n]
-    t[n] = s0[(p & 0xFFU).reinterpret_as_int()] ^ (p >> 8)
-  }
-  t
-}
-
-///|
-#cfg(target="wasm")
-let crc32_w0 : FixedArray[UInt32] = build_wasm_slice0()
-
-///|
-#cfg(target="wasm")
-let crc32_w1 : FixedArray[UInt32] = build_wasm_next_slice(crc32_w0, crc32_w0)
-
-///|
-#cfg(target="wasm")
-let crc32_w2 : FixedArray[UInt32] = build_wasm_next_slice(crc32_w0, crc32_w1)
-
-///|
-#cfg(target="wasm")
-let crc32_w3 : FixedArray[UInt32] = build_wasm_next_slice(crc32_w0, crc32_w2)
-
-///|
-#cfg(target="wasm")
-let crc32_w4 : FixedArray[UInt32] = build_wasm_next_slice(crc32_w0, crc32_w3)
-
-///|
-#cfg(target="wasm")
-let crc32_w5 : FixedArray[UInt32] = build_wasm_next_slice(crc32_w0, crc32_w4)
-
-///|
-#cfg(target="wasm")
-let crc32_w6 : FixedArray[UInt32] = build_wasm_next_slice(crc32_w0, crc32_w5)
-
-///|
-#cfg(target="wasm")
-let crc32_w7 : FixedArray[UInt32] = build_wasm_next_slice(crc32_w0, crc32_w6)
-
-///|
-#cfg(target="wasm")
-fn gf2_matrix_times(mat : FixedArray[UInt32], vec : UInt32) -> UInt32 {
-  let mut sum = 0U
-  let mut v = vec
-  let mut i = 0
-  while v != 0U {
-    if (v & 1U) != 0U {
-      sum = sum ^ mat.unsafe_get(i)
-    }
-    v = v >> 1
-    i += 1
-  }
-  sum
-}
-
-///|
-#cfg(target="wasm")
-fn gf2_matrix_square(mat : FixedArray[UInt32]) -> FixedArray[UInt32] {
-  let out = FixedArray::make(32, 0U)
-  for i in 0..<32 {
-    out[i] = gf2_matrix_times(mat, mat[i])
-  }
-  out
-}
-
-///|
-#cfg(target="wasm")
-fn build_shift_256_table() -> FixedArray[UInt32] {
-  let mut mat = FixedArray::make(32, 0U)
-  mat[0] = 0xEDB88320U
-  for i in 1..<32 {
-    mat[i] = 1U << (i - 1)
-  }
-  for _ in 0..<11 {
-    mat = gf2_matrix_square(mat)
-  }
-  let table = FixedArray::make(4 * 256, 0U)
-  for k in 0..<4 {
-    let base = k * 256
-    for bit in 0..<8 {
-      let step = 1 << bit
-      let m = mat[k * 8 + bit]
-      for j in 0..<step {
-        table[base + step + j] = table[base + j] ^ m
-      }
-    }
-  }
-  table
-}
-
-///|
-#cfg(target="wasm")
-priv struct ShiftTableCache {
-  mut table : FixedArray[UInt32]?
-}
-
-///|
-#cfg(target="wasm")
-let crc32_shift_256_cache : ShiftTableCache = { table: None, }
-
-///|
-#cfg(target="wasm")
-fn get_shift_256_table() -> FixedArray[UInt32] {
-  match crc32_shift_256_cache.table {
-    Some(t) => t
-    None => {
-      let t = build_shift_256_table()
-      crc32_shift_256_cache.table = Some(t)
-      t
-    }
-  }
-}
-
-///|
-#cfg(target="wasm")
-#inline
-fn crc32_wasm_shift_256(table : FixedArray[UInt32], crc : UInt32) -> UInt32 {
-  table.unsafe_get((crc & 0xFFU).reinterpret_as_int()) ^
-  table.unsafe_get(256 + ((crc >> 8) & 0xFFU).reinterpret_as_int()) ^
-  table.unsafe_get(512 + ((crc >> 16) & 0xFFU).reinterpret_as_int()) ^
-  table.unsafe_get(768 + (crc >> 24).reinterpret_as_int())
-}
-
-///|
-#cfg(target="wasm")
-#inline
-fn crc32_wasm_shift_1024(table : FixedArray[UInt32], crc : UInt32) -> UInt32 {
-  crc32_wasm_shift_256(
-    table,
-    crc32_wasm_shift_256(
-      table,
-      crc32_wasm_shift_256(table, crc32_wasm_shift_256(table, crc)),
-    ),
-  )
-}
-
-///|
-#cfg(target="wasm")
-#inline
-fn crc32_wasm_slice4_step(
-  crc : UInt32,
+fn crc32_blocks_striped(
+  initial : UInt32,
   bytes : Bytes,
-  offset : Int32,
-  t0 : FixedArray[UInt32],
-  t1 : FixedArray[UInt32],
-  t2 : FixedArray[UInt32],
-  t3 : FixedArray[UInt32],
+  start : Int32,
+  len : Int32,
 ) -> UInt32 {
+  let mut crc = initial
+  let mut position = 0
+  while len - position >= 4096 {
+    let base = start + position
+    let mut c0 = crc
+    let mut c1 = 0U
+    let mut c2 = 0U
+    let mut c3 = 0U
+    let mut i = 0
+    while i < 1024 {
+      let o0 = base + i
+      let q0 = bytes.unsafe_read_uint64_le(o0) ^ c0.to_uint64()
+      let w0a = q0.to_uint()
+      let w0b = (q0 >> 32).to_uint()
+      c0 = crc32_s7.unsafe_get((w0a & 0xFFU).reinterpret_as_int()) ^
+        crc32_s6.unsafe_get(((w0a >> 8) & 0xFFU).reinterpret_as_int()) ^
+        crc32_s5.unsafe_get(((w0a >> 16) & 0xFFU).reinterpret_as_int()) ^
+        crc32_s4.unsafe_get((w0a >> 24).reinterpret_as_int()) ^
+        crc32_s3.unsafe_get((w0b & 0xFFU).reinterpret_as_int()) ^
+        crc32_s2.unsafe_get(((w0b >> 8) & 0xFFU).reinterpret_as_int()) ^
+        crc32_s1.unsafe_get(((w0b >> 16) & 0xFFU).reinterpret_as_int()) ^
+        crc32_s0.unsafe_get((w0b >> 24).reinterpret_as_int())
+      let q1 = bytes.unsafe_read_uint64_le(o0 + 1024) ^ c1.to_uint64()
+      let w1a = q1.to_uint()
+      let w1b = (q1 >> 32).to_uint()
+      c1 = crc32_s7.unsafe_get((w1a & 0xFFU).reinterpret_as_int()) ^
+        crc32_s6.unsafe_get(((w1a >> 8) & 0xFFU).reinterpret_as_int()) ^
+        crc32_s5.unsafe_get(((w1a >> 16) & 0xFFU).reinterpret_as_int()) ^
+        crc32_s4.unsafe_get((w1a >> 24).reinterpret_as_int()) ^
+        crc32_s3.unsafe_get((w1b & 0xFFU).reinterpret_as_int()) ^
+        crc32_s2.unsafe_get(((w1b >> 8) & 0xFFU).reinterpret_as_int()) ^
+        crc32_s1.unsafe_get(((w1b >> 16) & 0xFFU).reinterpret_as_int()) ^
+        crc32_s0.unsafe_get((w1b >> 24).reinterpret_as_int())
+      let q2 = bytes.unsafe_read_uint64_le(o0 + 2048) ^ c2.to_uint64()
+      let w2a = q2.to_uint()
+      let w2b = (q2 >> 32).to_uint()
+      c2 = crc32_s7.unsafe_get((w2a & 0xFFU).reinterpret_as_int()) ^
+        crc32_s6.unsafe_get(((w2a >> 8) & 0xFFU).reinterpret_as_int()) ^
+        crc32_s5.unsafe_get(((w2a >> 16) & 0xFFU).reinterpret_as_int()) ^
+        crc32_s4.unsafe_get((w2a >> 24).reinterpret_as_int()) ^
+        crc32_s3.unsafe_get((w2b & 0xFFU).reinterpret_as_int()) ^
+        crc32_s2.unsafe_get(((w2b >> 8) & 0xFFU).reinterpret_as_int()) ^
+        crc32_s1.unsafe_get(((w2b >> 16) & 0xFFU).reinterpret_as_int()) ^
+        crc32_s0.unsafe_get((w2b >> 24).reinterpret_as_int())
+      let q3 = bytes.unsafe_read_uint64_le(o0 + 3072) ^ c3.to_uint64()
+      let w3a = q3.to_uint()
+      let w3b = (q3 >> 32).to_uint()
+      c3 = crc32_s7.unsafe_get((w3a & 0xFFU).reinterpret_as_int()) ^
+        crc32_s6.unsafe_get(((w3a >> 8) & 0xFFU).reinterpret_as_int()) ^
+        crc32_s5.unsafe_get(((w3a >> 16) & 0xFFU).reinterpret_as_int()) ^
+        crc32_s4.unsafe_get((w3a >> 24).reinterpret_as_int()) ^
+        crc32_s3.unsafe_get((w3b & 0xFFU).reinterpret_as_int()) ^
+        crc32_s2.unsafe_get(((w3b >> 8) & 0xFFU).reinterpret_as_int()) ^
+        crc32_s1.unsafe_get(((w3b >> 16) & 0xFFU).reinterpret_as_int()) ^
+        crc32_s0.unsafe_get((w3b >> 24).reinterpret_as_int())
+      i += 8
+    }
+    crc = crc32_shift_1024(crc32_shift_1024(crc32_shift_1024(c0) ^ c1) ^ c2) ^
+      c3
+    position += 4096
+  }
+  while len - position >= 1024 {
+    let base = start + position
+    let mut c0 = crc
+    let mut c1 = 0U
+    let mut c2 = 0U
+    let mut c3 = 0U
+    let mut i = 0
+    while i < 256 {
+      let o0 = base + i
+      let q0 = bytes.unsafe_read_uint64_le(o0) ^ c0.to_uint64()
+      let w0a = q0.to_uint()
+      let w0b = (q0 >> 32).to_uint()
+      c0 = crc32_s7.unsafe_get((w0a & 0xFFU).reinterpret_as_int()) ^
+        crc32_s6.unsafe_get(((w0a >> 8) & 0xFFU).reinterpret_as_int()) ^
+        crc32_s5.unsafe_get(((w0a >> 16) & 0xFFU).reinterpret_as_int()) ^
+        crc32_s4.unsafe_get((w0a >> 24).reinterpret_as_int()) ^
+        crc32_s3.unsafe_get((w0b & 0xFFU).reinterpret_as_int()) ^
+        crc32_s2.unsafe_get(((w0b >> 8) & 0xFFU).reinterpret_as_int()) ^
+        crc32_s1.unsafe_get(((w0b >> 16) & 0xFFU).reinterpret_as_int()) ^
+        crc32_s0.unsafe_get((w0b >> 24).reinterpret_as_int())
+      let q1 = bytes.unsafe_read_uint64_le(o0 + 256) ^ c1.to_uint64()
+      let w1a = q1.to_uint()
+      let w1b = (q1 >> 32).to_uint()
+      c1 = crc32_s7.unsafe_get((w1a & 0xFFU).reinterpret_as_int()) ^
+        crc32_s6.unsafe_get(((w1a >> 8) & 0xFFU).reinterpret_as_int()) ^
+        crc32_s5.unsafe_get(((w1a >> 16) & 0xFFU).reinterpret_as_int()) ^
+        crc32_s4.unsafe_get((w1a >> 24).reinterpret_as_int()) ^
+        crc32_s3.unsafe_get((w1b & 0xFFU).reinterpret_as_int()) ^
+        crc32_s2.unsafe_get(((w1b >> 8) & 0xFFU).reinterpret_as_int()) ^
+        crc32_s1.unsafe_get(((w1b >> 16) & 0xFFU).reinterpret_as_int()) ^
+        crc32_s0.unsafe_get((w1b >> 24).reinterpret_as_int())
+      let q2 = bytes.unsafe_read_uint64_le(o0 + 512) ^ c2.to_uint64()
+      let w2a = q2.to_uint()
+      let w2b = (q2 >> 32).to_uint()
+      c2 = crc32_s7.unsafe_get((w2a & 0xFFU).reinterpret_as_int()) ^
+        crc32_s6.unsafe_get(((w2a >> 8) & 0xFFU).reinterpret_as_int()) ^
+        crc32_s5.unsafe_get(((w2a >> 16) & 0xFFU).reinterpret_as_int()) ^
+        crc32_s4.unsafe_get((w2a >> 24).reinterpret_as_int()) ^
+        crc32_s3.unsafe_get((w2b & 0xFFU).reinterpret_as_int()) ^
+        crc32_s2.unsafe_get(((w2b >> 8) & 0xFFU).reinterpret_as_int()) ^
+        crc32_s1.unsafe_get(((w2b >> 16) & 0xFFU).reinterpret_as_int()) ^
+        crc32_s0.unsafe_get((w2b >> 24).reinterpret_as_int())
+      let q3 = bytes.unsafe_read_uint64_le(o0 + 768) ^ c3.to_uint64()
+      let w3a = q3.to_uint()
+      let w3b = (q3 >> 32).to_uint()
+      c3 = crc32_s7.unsafe_get((w3a & 0xFFU).reinterpret_as_int()) ^
+        crc32_s6.unsafe_get(((w3a >> 8) & 0xFFU).reinterpret_as_int()) ^
+        crc32_s5.unsafe_get(((w3a >> 16) & 0xFFU).reinterpret_as_int()) ^
+        crc32_s4.unsafe_get((w3a >> 24).reinterpret_as_int()) ^
+        crc32_s3.unsafe_get((w3b & 0xFFU).reinterpret_as_int()) ^
+        crc32_s2.unsafe_get(((w3b >> 8) & 0xFFU).reinterpret_as_int()) ^
+        crc32_s1.unsafe_get(((w3b >> 16) & 0xFFU).reinterpret_as_int()) ^
+        crc32_s0.unsafe_get((w3b >> 24).reinterpret_as_int())
+      i += 8
+    }
+    crc = crc32_shift_256(crc32_shift_256(crc32_shift_256(c0) ^ c1) ^ c2) ^ c3
+    position += 1024
+  }
+  crc
+}
+
+///|
+#cfg(target="wasm")
+#inline
+fn crc32_slice4_step(crc : UInt32, bytes : Bytes, offset : Int32) -> UInt32 {
   let w = bytes.unsafe_read_uint32_le(offset) ^ crc
-  t3.unsafe_get((w & 0xFFU).reinterpret_as_int()) ^
-  t2.unsafe_get(((w >> 8) & 0xFFU).reinterpret_as_int()) ^
-  t1.unsafe_get(((w >> 16) & 0xFFU).reinterpret_as_int()) ^
-  t0.unsafe_get((w >> 24).reinterpret_as_int())
+  crc32_s3.unsafe_get((w & 0xFFU).reinterpret_as_int()) ^
+  crc32_s2.unsafe_get(((w >> 8) & 0xFFU).reinterpret_as_int()) ^
+  crc32_s1.unsafe_get(((w >> 16) & 0xFFU).reinterpret_as_int()) ^
+  crc32_s0.unsafe_get((w >> 24).reinterpret_as_int())
 }
 
 ///|
@@ -420,17 +272,12 @@ fn crc32_wasm_slice4_step(
 /// slicing-by-4 (8x1024B and 8x256B stripes) and 4-way slicing-by-4 (4x256B
 /// stripes). Always consumes `len & -1024` bytes.
 #cfg(target="wasm")
-fn crc32_wasm_blocks_striped(
+fn crc32_blocks_striped(
   initial : UInt32,
   bytes : Bytes,
   start : Int32,
   len : Int32,
 ) -> UInt32 {
-  let t0 = crc32_w0
-  let t1 = crc32_w1
-  let t2 = crc32_w2
-  let t3 = crc32_w3
-  let shift_table = get_shift_256_table()
   let mut crc = initial
   let mut position = 0
   while len - position >= 8192 {
@@ -446,23 +293,23 @@ fn crc32_wasm_blocks_striped(
     let mut i = 0
     while i < 1024 {
       let o = base + i
-      c0 = crc32_wasm_slice4_step(c0, bytes, o, t0, t1, t2, t3)
-      c1 = crc32_wasm_slice4_step(c1, bytes, o + 1024, t0, t1, t2, t3)
-      c2 = crc32_wasm_slice4_step(c2, bytes, o + 2048, t0, t1, t2, t3)
-      c3 = crc32_wasm_slice4_step(c3, bytes, o + 3072, t0, t1, t2, t3)
-      c4 = crc32_wasm_slice4_step(c4, bytes, o + 4096, t0, t1, t2, t3)
-      c5 = crc32_wasm_slice4_step(c5, bytes, o + 5120, t0, t1, t2, t3)
-      c6 = crc32_wasm_slice4_step(c6, bytes, o + 6144, t0, t1, t2, t3)
-      c7 = crc32_wasm_slice4_step(c7, bytes, o + 7168, t0, t1, t2, t3)
+      c0 = crc32_slice4_step(c0, bytes, o)
+      c1 = crc32_slice4_step(c1, bytes, o + 1024)
+      c2 = crc32_slice4_step(c2, bytes, o + 2048)
+      c3 = crc32_slice4_step(c3, bytes, o + 3072)
+      c4 = crc32_slice4_step(c4, bytes, o + 4096)
+      c5 = crc32_slice4_step(c5, bytes, o + 5120)
+      c6 = crc32_slice4_step(c6, bytes, o + 6144)
+      c7 = crc32_slice4_step(c7, bytes, o + 7168)
       i += 4
     }
-    let mut acc = crc32_wasm_shift_1024(shift_table, c0) ^ c1
-    acc = crc32_wasm_shift_1024(shift_table, acc) ^ c2
-    acc = crc32_wasm_shift_1024(shift_table, acc) ^ c3
-    acc = crc32_wasm_shift_1024(shift_table, acc) ^ c4
-    acc = crc32_wasm_shift_1024(shift_table, acc) ^ c5
-    acc = crc32_wasm_shift_1024(shift_table, acc) ^ c6
-    acc = crc32_wasm_shift_1024(shift_table, acc) ^ c7
+    let mut acc = crc32_shift_1024(c0) ^ c1
+    acc = crc32_shift_1024(acc) ^ c2
+    acc = crc32_shift_1024(acc) ^ c3
+    acc = crc32_shift_1024(acc) ^ c4
+    acc = crc32_shift_1024(acc) ^ c5
+    acc = crc32_shift_1024(acc) ^ c6
+    acc = crc32_shift_1024(acc) ^ c7
     crc = acc
     position += 8192
   }
@@ -479,23 +326,23 @@ fn crc32_wasm_blocks_striped(
     let mut i = 0
     while i < 256 {
       let o = base + i
-      c0 = crc32_wasm_slice4_step(c0, bytes, o, t0, t1, t2, t3)
-      c1 = crc32_wasm_slice4_step(c1, bytes, o + 256, t0, t1, t2, t3)
-      c2 = crc32_wasm_slice4_step(c2, bytes, o + 512, t0, t1, t2, t3)
-      c3 = crc32_wasm_slice4_step(c3, bytes, o + 768, t0, t1, t2, t3)
-      c4 = crc32_wasm_slice4_step(c4, bytes, o + 1024, t0, t1, t2, t3)
-      c5 = crc32_wasm_slice4_step(c5, bytes, o + 1280, t0, t1, t2, t3)
-      c6 = crc32_wasm_slice4_step(c6, bytes, o + 1536, t0, t1, t2, t3)
-      c7 = crc32_wasm_slice4_step(c7, bytes, o + 1792, t0, t1, t2, t3)
+      c0 = crc32_slice4_step(c0, bytes, o)
+      c1 = crc32_slice4_step(c1, bytes, o + 256)
+      c2 = crc32_slice4_step(c2, bytes, o + 512)
+      c3 = crc32_slice4_step(c3, bytes, o + 768)
+      c4 = crc32_slice4_step(c4, bytes, o + 1024)
+      c5 = crc32_slice4_step(c5, bytes, o + 1280)
+      c6 = crc32_slice4_step(c6, bytes, o + 1536)
+      c7 = crc32_slice4_step(c7, bytes, o + 1792)
       i += 4
     }
-    let mut acc = crc32_wasm_shift_256(shift_table, c0) ^ c1
-    acc = crc32_wasm_shift_256(shift_table, acc) ^ c2
-    acc = crc32_wasm_shift_256(shift_table, acc) ^ c3
-    acc = crc32_wasm_shift_256(shift_table, acc) ^ c4
-    acc = crc32_wasm_shift_256(shift_table, acc) ^ c5
-    acc = crc32_wasm_shift_256(shift_table, acc) ^ c6
-    acc = crc32_wasm_shift_256(shift_table, acc) ^ c7
+    let mut acc = crc32_shift_256(c0) ^ c1
+    acc = crc32_shift_256(acc) ^ c2
+    acc = crc32_shift_256(acc) ^ c3
+    acc = crc32_shift_256(acc) ^ c4
+    acc = crc32_shift_256(acc) ^ c5
+    acc = crc32_shift_256(acc) ^ c6
+    acc = crc32_shift_256(acc) ^ c7
     crc = acc
     position += 2048
   }
@@ -508,37 +355,31 @@ fn crc32_wasm_blocks_striped(
     let mut i = 0
     while i < 256 {
       let o = base + i
-      c0 = crc32_wasm_slice4_step(c0, bytes, o, t0, t1, t2, t3)
-      c1 = crc32_wasm_slice4_step(c1, bytes, o + 256, t0, t1, t2, t3)
-      c2 = crc32_wasm_slice4_step(c2, bytes, o + 512, t0, t1, t2, t3)
-      c3 = crc32_wasm_slice4_step(c3, bytes, o + 768, t0, t1, t2, t3)
+      c0 = crc32_slice4_step(c0, bytes, o)
+      c1 = crc32_slice4_step(c1, bytes, o + 256)
+      c2 = crc32_slice4_step(c2, bytes, o + 512)
+      c3 = crc32_slice4_step(c3, bytes, o + 768)
       i += 4
     }
-    crc = crc32_wasm_shift_256(
-        shift_table,
-        crc32_wasm_shift_256(
-          shift_table,
-          crc32_wasm_shift_256(shift_table, c0) ^ c1,
-        ) ^
-        c2,
-      ) ^
-      c3
+    crc = crc32_shift_256(crc32_shift_256(crc32_shift_256(c0) ^ c1) ^ c2) ^ c3
     position += 1024
   }
   crc
 }
 
 ///|
-/// Fold bytes using 8-way and 4-way striped slicing-by-4 for large inputs,
-/// 8-byte and 4-byte slicing for medium inputs, and a scalar tail.
-#cfg(target="wasm")
+/// Fold bytes using striped parallel slicing for large inputs (`>= 1024`
+/// bytes), 16-byte slicing for medium inputs, an 8-byte block, and a scalar
+/// tail on static `ReadOnlyArray` tables.
+#cfg(any(target="native", target="wasm"))
 pub fn Crc32::update(self : Crc32, data : BytesView) -> Unit {
   let mut crc = self.state
   let len = data.length()
-  let t0 = crc32_w0
-  guard len >= 4 else {
+  guard len >= 8 else {
     for byte in data {
-      crc = t0.unsafe_get(((crc ^ byte.to_uint()) & 0xFFU).reinterpret_as_int()) ^
+      crc = crc32_s0.unsafe_get(
+          ((crc ^ byte.to_uint()) & 0xFFU).reinterpret_as_int(),
+        ) ^
         (crc >> 8)
     }
     self.state = crc
@@ -548,38 +389,21 @@ pub fn Crc32::update(self : Crc32, data : BytesView) -> Unit {
   let bytes = data.data()
   let start = data.start_offset()
   if len >= 1024 {
-    crc = crc32_wasm_blocks_striped(crc, bytes, start, len)
+    crc = crc32_blocks_striped(crc, bytes, start, len)
     position = len & 0xfffffc00
   }
-  let t1 = crc32_w1
-  let t2 = crc32_w2
-  let t3 = crc32_w3
-  if len - position >= 8 {
-    let t4 = crc32_w4
-    let t5 = crc32_w5
-    let t6 = crc32_w6
-    let t7 = crc32_w7
-    while len - position >= 8 {
-      let q = bytes.unsafe_read_uint64_le(start + position) ^ crc.to_uint64()
-      let w0 = q.to_uint()
-      let w1 = (q >> 32).to_uint()
-      crc = t7.unsafe_get((w0 & 0xFFU).reinterpret_as_int()) ^
-        t6.unsafe_get(((w0 >> 8) & 0xFFU).reinterpret_as_int()) ^
-        t5.unsafe_get(((w0 >> 16) & 0xFFU).reinterpret_as_int()) ^
-        t4.unsafe_get((w0 >> 24).reinterpret_as_int()) ^
-        t3.unsafe_get((w1 & 0xFFU).reinterpret_as_int()) ^
-        t2.unsafe_get(((w1 >> 8) & 0xFFU).reinterpret_as_int()) ^
-        t1.unsafe_get(((w1 >> 16) & 0xFFU).reinterpret_as_int()) ^
-        t0.unsafe_get((w1 >> 24).reinterpret_as_int())
-      position += 8
-    }
+  let rem = len - position
+  if rem >= 16 {
+    crc = crc32_ro_blocks16(crc, bytes, start + position, rem)
+    position += rem & 0xfffffff0
   }
-  if len - position >= 4 {
-    crc = crc32_wasm_slice4_step(crc, bytes, start + position, t0, t1, t2, t3)
-    position += 4
+  if len - position >= 8 {
+    // SAFETY: the condition proves eight bytes remain inside the view.
+    crc = crc32_slice8_step(crc, bytes, start + position)
+    position += 8
   }
   for i in position..<len {
-    crc = t0.unsafe_get(
+    crc = crc32_s0.unsafe_get(
         ((crc ^ data[i].to_uint()) & 0xFFU).reinterpret_as_int(),
       ) ^
       (crc >> 8)
@@ -591,9 +415,9 @@ pub fn Crc32::update(self : Crc32, data : BytesView) -> Unit {
 /// Fold a single byte into the running checksum. Lets a caller checksum bytes
 /// it can only reach one at a time (e.g. read back from a `MutArrayView`
 /// output) without materializing a `Bytes`.
-#cfg(target="wasm")
+#cfg(any(target="native", target="wasm"))
 pub fn Crc32::update_byte(self : Crc32, b : Byte) -> Unit {
-  self.state = crc32_w0.unsafe_get(
+  self.state = crc32_s0.unsafe_get(
       ((self.state ^ b.to_uint()) & 0xFFU).reinterpret_as_int(),
     ) ^
     (self.state >> 8)
