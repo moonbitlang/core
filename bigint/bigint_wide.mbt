@@ -47,6 +47,9 @@ const KARATSUBA_THRESHOLD = 64
 const RADIX_BIT_LEN = 64
 
 ///|
+/// The canonical zero: `len == 1`, `limbs[0] == 0`, and `sign == Positive`.
+/// Every returned `BigInt` preserves this form, so an observable zero value
+/// never carries a negative sign.
 let zero : BigInt = { limbs: FixedArray::make(1, 0UL), sign: Positive, len: 1, }
 
 ///|
@@ -150,18 +153,8 @@ fn BigInt::cmp_mag(self : BigInt, other : BigInt) -> Int32 {
 ///|
 pub impl Compare for BigInt with fn compare(self : BigInt, other : BigInt) -> Int32 {
   match (self.sign, other.sign) {
-    (Positive, Negative) =>
-      if self.is_zero() && other.is_zero() {
-        0
-      } else {
-        1
-      }
-    (Negative, Positive) =>
-      if self.is_zero() && other.is_zero() {
-        0
-      } else {
-        -1
-      }
+    (Positive, Negative) => 1
+    (Negative, Positive) => -1
     (Positive, Positive) => self.cmp_mag(other)
     (Negative, Negative) => -self.cmp_mag(other)
   }
@@ -735,7 +728,7 @@ fn BigInt::to_string_radix(self : BigInt, radix : Int32) -> String {
     None => {
       let is_negative = self.sign == Negative
       let base = BigInt::from_int(radix)
-      let mut value = if is_negative { -self } else { self }
+      let mut value = self.abs()
       let digits = []
       while !value.is_zero() {
         let (q, r) = value.div_mod(base)
@@ -759,7 +752,7 @@ fn BigInt::to_string_radix(self : BigInt, radix : Int32) -> String {
 ///|
 fn BigInt::to_string_radix_pow2(self : BigInt, shift : Int32) -> String {
   let is_negative = self.sign == Negative
-  let value = if is_negative { -self } else { self }
+  let value = self.abs()
   let bit_len = value.bit_length()
   let digit_len = (bit_len + shift - 1) / shift
   let builder = StringBuilder(
@@ -945,7 +938,7 @@ pub fn BigInt::to_octets(self : BigInt, length? : Int32) -> Bytes {
     Some(value) => if value <= 0 { abort("negative length") } else { value }
   }
   if self.is_zero() {
-    return Bytes::make(maximum_int(1, minimum_length), b'\x00')
+    return Bytes::make(minimum_length, b'\x00')
   }
   if self.sign == Negative {
     abort("negative BigInt")
