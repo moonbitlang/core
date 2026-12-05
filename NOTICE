@@ -75,6 +75,12 @@ File `encoding/csv/csv_test.mbt` includes test vectors adapted from Go's
 `encoding/csv` package (`src/encoding/csv/reader_test.go` and
 `src/encoding/csv/writer_test.go`, Copyright 2011 The Go Authors).
 
+Files `net/netip/addr.mbt`, `net/netip/addr_port.mbt`, `net/netip/prefix.mbt`,
+`net/netip/netip_test.mbt`, and `net/netip/netip_bench_wbtest.mbt` are adapted
+from Go's `net/netip` package (`src/net/netip/netip.go`,
+`src/net/netip/netip_test.go`, and `src/net/netip/netip_pkg_test.go`,
+Copyright 2020 The Go Authors).
+
 License from Golang:
 Copyright 2009 The Go Authors.
 
