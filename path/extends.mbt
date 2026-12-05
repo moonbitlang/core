@@ -24,6 +24,9 @@ pub extend Path with Eq::{equal}
 pub extend Path with Show::{to_string}
 
 ///|
+pub extend BadPatternError with Show::{to_string}
+
+///|
 #deprecated("Use `!=` instead", skip_current_package=true)
 #doc(hidden)
 pub extend Path with Eq::{not_equal}
