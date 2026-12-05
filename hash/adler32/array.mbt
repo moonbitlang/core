@@ -22,7 +22,7 @@ pub fn Adler32::update_array(
 ) -> Unit {
   let mut position = 0
   while position < data.length() {
-    let end = position + (data.length() - position).min(4096)
+    let end = position + (data.length() - position).min(ADLER_BLOCK_SIZE)
     checksum.update(Bytes::from_array(data[position:end]))
     position = end
   }
@@ -37,30 +37,30 @@ pub fn Adler32::update_array(self : Adler32, data : ArrayView[Byte]) -> Unit {
   let mut start = 0
   while start < data.length() {
     let end = start + (data.length() - start).min(ADLER_BLOCK_SIZE)
-    let mut a_sum = 0
-    let mut weighted_sum = 0
+    let mut a_sum = 0U
+    let mut weighted_sum = 0U
     let mut i = start
     let groups_end = adler_groups_end(start, end)
     while i < groups_end {
       // SAFETY: i is below the end of the whole eight-byte groups.
       let packed = adler_group_sums(
-        data.unsafe_get(i).to_int(),
-        data.unsafe_get(i + 1).to_int(),
-        data.unsafe_get(i + 2).to_int(),
-        data.unsafe_get(i + 3).to_int(),
-        data.unsafe_get(i + 4).to_int(),
-        data.unsafe_get(i + 5).to_int(),
-        data.unsafe_get(i + 6).to_int(),
-        data.unsafe_get(i + 7).to_int(),
+        data.unsafe_get(i).to_uint(),
+        data.unsafe_get(i + 1).to_uint(),
+        data.unsafe_get(i + 2).to_uint(),
+        data.unsafe_get(i + 3).to_uint(),
+        data.unsafe_get(i + 4).to_uint(),
+        data.unsafe_get(i + 5).to_uint(),
+        data.unsafe_get(i + 6).to_uint(),
+        data.unsafe_get(i + 7).to_uint(),
       )
       a_sum += a
       weighted_sum += packed >> 16
-      a += packed & 0xFFFF
+      a += packed & 0xFFFFU
       i += 8
     }
     b += (a_sum << 3) + weighted_sum
     while i < end {
-      a += data.unsafe_get(i).to_int()
+      a += data.unsafe_get(i).to_uint()
       b += a
       i += 1
     }

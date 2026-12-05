@@ -13,27 +13,27 @@
 // limitations under the License.
 
 ///|
-/// Largest modulus.
-const ADLER_MODULUS : Int32 = 65521
+/// Largest prime below 2^16.
+const ADLER_MODULUS : UInt32 = 65521U
 
 ///|
-/// With reduced a,b <= 65520 and bytes <= 255, after n bytes:
-/// b <= 65520 + n*65520 + 255*n*(n+1)/2.
-/// At n=3800 this is 2090626020, below signed Int's 2147483647 limit.
-const ADLER_BLOCK_SIZE : Int32 = 3800
+/// Largest block length `n` (zlib's NMAX) for which unsigned 32-bit `b` cannot
+/// overflow when starting from reduced `a, b <= 65520` and all-0xFF bytes:
+/// 65520 + 5552 * 65520 + 255 * 5552 * 5553 / 2 = 4294836225 <= 2^32 - 1.
+const ADLER_BLOCK_SIZE : Int32 = 5552
 
 ///|
 /// Incremental Adler-32 accumulator (RFC 1950 §9), the streaming counterpart to
 /// `checksum`. Feed bytes with `update`, read with `finish`.
 struct Adler32 {
-  mut a : Int32
-  mut b : Int32
+  mut a : UInt32
+  mut b : UInt32
 }
 
 ///|
 /// Create a fresh Adler-32 accumulator.
 pub fn Adler32::Adler32() -> Adler32 {
-  { a: 1, b: 0, }
+  { a: 1U, b: 0U, }
 }
 
 ///|
@@ -41,16 +41,16 @@ pub fn Adler32::Adler32() -> Adler32 {
 /// (bits 16 and up) of the eight bytes at `i`; both fit their fields.
 #cfg(not(any(target="native", target="wasm")))
 #inline
-fn adler_group8(data : BytesView, i : Int32) -> Int32 {
+fn adler_group8(data : BytesView, i : Int32) -> UInt32 {
   // SAFETY: callers prove `data.length() - i >= 8`.
-  let d0 = data.unsafe_get(i).to_int()
-  let d1 = data.unsafe_get(i + 1).to_int()
-  let d2 = data.unsafe_get(i + 2).to_int()
-  let d3 = data.unsafe_get(i + 3).to_int()
-  let d4 = data.unsafe_get(i + 4).to_int()
-  let d5 = data.unsafe_get(i + 5).to_int()
-  let d6 = data.unsafe_get(i + 6).to_int()
-  let d7 = data.unsafe_get(i + 7).to_int()
+  let d0 = data.unsafe_get(i).to_uint()
+  let d1 = data.unsafe_get(i + 1).to_uint()
+  let d2 = data.unsafe_get(i + 2).to_uint()
+  let d3 = data.unsafe_get(i + 3).to_uint()
+  let d4 = data.unsafe_get(i + 4).to_uint()
+  let d5 = data.unsafe_get(i + 5).to_uint()
+  let d6 = data.unsafe_get(i + 6).to_uint()
+  let d7 = data.unsafe_get(i + 7).to_uint()
   adler_group_sums(d0, d1, d2, d3, d4, d5, d6, d7)
 }
 
@@ -59,15 +59,15 @@ fn adler_group8(data : BytesView, i : Int32) -> Int32 {
 #cfg(not(any(target="native", target="wasm")))
 #inline
 fn adler_group_sums(
-  d0 : Int32,
-  d1 : Int32,
-  d2 : Int32,
-  d3 : Int32,
-  d4 : Int32,
-  d5 : Int32,
-  d6 : Int32,
-  d7 : Int32,
-) -> Int32 {
+  d0 : UInt32,
+  d1 : UInt32,
+  d2 : UInt32,
+  d3 : UInt32,
+  d4 : UInt32,
+  d5 : UInt32,
+  d6 : UInt32,
+  d7 : UInt32,
+) -> UInt32 {
   let s01 = d0 + d1
   let s0123 = s01 + (d2 + d3)
   let s45 = d4 + d5
@@ -84,7 +84,7 @@ fn adler_group_sums(
 /// Lane sums stay below 2^16, so no carry crosses into the gathered lane.
 #cfg(any(target="native", target="wasm"))
 #inline
-fn adler_group8(data : BytesView, i : Int32) -> Int32 {
+fn adler_group8(data : BytesView, i : Int32) -> UInt32 {
   // SAFETY: callers prove `data.length() - i >= 8`.
   let x = data.unsafe_read_uint64_le(i)
   let even = x & 0x00FF00FF00FF00FFUL // d0, d2, d4, d6
@@ -93,7 +93,7 @@ fn adler_group8(data : BytesView, i : Int32) -> Int32 {
   // 0*d0 + 1*d1 + ... + 7*d7, gathered in the top lane.
   let indexed = ((even * 0x0000000200040006UL) >> 48) +
     ((odd * 0x0001000300050007UL) >> 48)
-  (sum | (((sum << 3) - indexed) << 16)).to_int()
+  (sum | (((sum << 3) - indexed) << 16)).to_uint()
 }
 
 ///|
@@ -113,23 +113,32 @@ fn adler_bytes_as_fixedarray(data : Bytes) -> FixedArray[Byte] = "%identity"
 ///|
 #cfg(any(target="native", target="wasm"))
 #inline
-fn adler_lane_sum(lanes : V128) -> Int32 {
-  (@simd.i32x4_extract_lane(lanes, 0) +
+fn adler_lane_sum(lanes : V128) -> UInt32 {
+  @simd.i32x4_extract_lane(lanes, 0) +
   @simd.i32x4_extract_lane(lanes, 1) +
   @simd.i32x4_extract_lane(lanes, 2) +
-  @simd.i32x4_extract_lane(lanes, 3)).reinterpret_as_int()
+  @simd.i32x4_extract_lane(lanes, 3)
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+#inline
+fn adler_weighted_u16x8(col : V128, weights : V128) -> V128 {
+  @simd.i32x4_add(
+    @simd.i32x4_extmul_low_i16x8_u(col, weights),
+    @simd.i32x4_extmul_high_i16x8_u(col, weights),
+  )
 }
 
 ///|
 /// Fold the whole 16-byte chunks of `data[start:end)` into the unreduced sums
-/// and return the position behind them, as zlib-rs's NEON kernel does: for a
-/// chunk `d0..d15`, `a` gains the plain sum and `b` gains `16 * a` (with `a`
-/// from before the chunk) plus the weighted sum `16*d0 + 15*d1 + ... + d15`.
-/// The lanes collect, over all chunks, the plain sums (`sums`), the plain
-/// sums of the chunks before each chunk (`before`) and the weighted sums
-/// (`weighted`). Every lane and every partial sum is at most the serial
-/// loop's `b` after the same bytes, so the caller's block bound holds and the
-/// reduced result is the same.
+/// and return the position behind them.
+///
+/// The hot loop processes 32 bytes per iteration and factors the position
+/// weights `32..1` completely out of the loop: four `u16x8` column accumulators
+/// collect the vertical sums of bytes `0..31` across all 32-byte chunks (at
+/// most `173 * 255 = 44115 <= 65535` per lane for `end - start <= 5552`), and
+/// are multiplied by the weights once at the end of the block.
 ///
 /// The caller passes `0 <= start <= end <= data.length()` with `a` and `b`
 /// reduced and at most `ADLER_BLOCK_SIZE` bytes in between.
@@ -140,51 +149,82 @@ fn Adler32::fold_chunks16(
   start : Int32,
   end : Int32,
 ) -> Int32 {
-  let chunks = (end - start) / 16
-  guard chunks > 0 else { return start }
+  let remaining = end - start
+  guard remaining >= 16 else { return start }
   let bytes = adler_bytes_as_fixedarray(data.data())
-  let offset = data.start_offset() + start
-  let weights_low = @simd.i16x8_const(16, 15, 14, 13, 12, 11, 10, 9)
-  let weights_high = @simd.i16x8_const(8, 7, 6, 5, 4, 3, 2, 1)
-  let mut sums = @simd.i32x4_splat(0)
-  let mut before = @simd.i32x4_splat(0)
-  let mut weighted = @simd.i32x4_splat(0)
-  for chunk in 0..<chunks {
-    // SAFETY: `chunk < chunks` gives `start + 16 * chunk + 16 <= end`, and
-    // `end <= data.length()`: the sixteen bytes lie inside the view, hence
-    // inside its backing bytes.
-    let block = @simd.v128_load(bytes, offset + chunk * 16)
-    before = @simd.i32x4_add(before, sums)
-    sums = @simd.i32x4_add(
-      sums,
-      @simd.i32x4_extadd_pairwise_i16x8_u(
-        @simd.i16x8_extadd_pairwise_i8x16_u(block),
+  let mut pos = start
+  let base = data.start_offset()
+  let chunks32 = remaining / 32
+  if chunks32 > 0 {
+    let mut sums = @simd.i32x4_splat(0)
+    let mut before = @simd.i32x4_splat(0)
+    let mut col0 = @simd.i16x8_splat(0)
+    let mut col1 = @simd.i16x8_splat(0)
+    let mut col2 = @simd.i16x8_splat(0)
+    let mut col3 = @simd.i16x8_splat(0)
+    let mut offset = base + pos
+    for _ in 0..<chunks32 {
+      // SAFETY: each iteration consumes 32 bytes and `chunks32 * 32 <= remaining`,
+      // so `offset + 32 <= base + end <= backing.length()`.
+      let b0 = @simd.v128_load(bytes, offset)
+      let b1 = @simd.v128_load(bytes, offset + 16)
+      before = @simd.i32x4_add(before, sums)
+      col0 = @simd.i16x8_add(col0, @simd.i16x8_extend_low_i8x16_u(b0))
+      col1 = @simd.i16x8_add(col1, @simd.i16x8_extend_high_i8x16_u(b0))
+      col2 = @simd.i16x8_add(col2, @simd.i16x8_extend_low_i8x16_u(b1))
+      col3 = @simd.i16x8_add(col3, @simd.i16x8_extend_high_i8x16_u(b1))
+      let pair = @simd.i16x8_add(
+        @simd.i16x8_extadd_pairwise_i8x16_u(b0),
+        @simd.i16x8_extadd_pairwise_i8x16_u(b1),
+      )
+      sums = @simd.i32x4_add(sums, @simd.i32x4_extadd_pairwise_i16x8_u(pair))
+      offset += 32
+    }
+    let w0 = @simd.i16x8_const(32, 31, 30, 29, 28, 27, 26, 25)
+    let w1 = @simd.i16x8_const(24, 23, 22, 21, 20, 19, 18, 17)
+    let w2 = @simd.i16x8_const(16, 15, 14, 13, 12, 11, 10, 9)
+    let w3 = @simd.i16x8_const(8, 7, 6, 5, 4, 3, 2, 1)
+    let weighted = @simd.i32x4_add(
+      @simd.i32x4_add(
+        adler_weighted_u16x8(col0, w0),
+        adler_weighted_u16x8(col1, w1),
+      ),
+      @simd.i32x4_add(
+        adler_weighted_u16x8(col2, w2),
+        adler_weighted_u16x8(col3, w3),
       ),
     )
-    // Zero-extended bytes times weights of at most 16: the signed 16-bit
-    // products of the dot product are exact.
-    weighted = @simd.i32x4_add(
-      weighted,
+    let length = chunks32 * 32
+    self.b = self.b +
+      length.reinterpret_as_uint() * self.a +
+      (adler_lane_sum(before) << 5) +
+      adler_lane_sum(weighted)
+    self.a = self.a + adler_lane_sum(sums)
+    pos += length
+  }
+  if end - pos >= 16 {
+    // SAFETY: `end - pos >= 16`, so 16 bytes lie inside the view.
+    let block = @simd.v128_load(bytes, base + pos)
+    let sums = @simd.i32x4_extadd_pairwise_i16x8_u(
+      @simd.i16x8_extadd_pairwise_i8x16_u(block),
+    )
+    let weights_low = @simd.i16x8_const(16, 15, 14, 13, 12, 11, 10, 9)
+    let weights_high = @simd.i16x8_const(8, 7, 6, 5, 4, 3, 2, 1)
+    let weighted = @simd.i32x4_add(
       @simd.i32x4_dot_i16x8_s(
         @simd.i16x8_extend_low_i8x16_u(block),
         weights_low,
       ),
-    )
-    weighted = @simd.i32x4_add(
-      weighted,
       @simd.i32x4_dot_i16x8_s(
         @simd.i16x8_extend_high_i8x16_u(block),
         weights_high,
       ),
     )
+    self.b = self.b + 16U * self.a + adler_lane_sum(weighted)
+    self.a = self.a + adler_lane_sum(sums)
+    pos += 16
   }
-  let length = chunks * 16
-  self.b = self.b +
-    length * self.a +
-    (adler_lane_sum(before) << 4) +
-    adler_lane_sum(weighted)
-  self.a = self.a + adler_lane_sum(sums)
-  start + length
+  pos
 }
 
 ///|
@@ -214,8 +254,8 @@ pub fn Adler32::update(self : Adler32, data : BytesView) -> Unit {
     // chain runs through `b`. Every partial sum is at most the serial loop's
     // `b` after the same bytes, so the block bound still holds, and the
     // reduced result is the same.
-    let mut a_sum = 0
-    let mut weighted_sum = 0
+    let mut a_sum = 0U
+    let mut weighted_sum = 0U
     // Whole 16-byte chunks go through vector lanes where those are real;
     // the groups below then fold what is left of the block.
     self.a = a
@@ -229,12 +269,12 @@ pub fn Adler32::update(self : Adler32, data : BytesView) -> Unit {
       let weighted = packed >> 16
       a_sum = a_sum + a
       weighted_sum = weighted_sum + weighted
-      a = a + (packed & 0xFFFF)
+      a = a + (packed & 0xFFFFU)
       i = i + 8
     }
     b = b + (a_sum << 3) + weighted_sum
     while i < end {
-      a = a + data.unsafe_get(i).to_int()
+      a = a + data.unsafe_get(i).to_uint()
       b = b + a
       i = i + 1
     }
@@ -251,14 +291,14 @@ pub fn Adler32::update(self : Adler32, data : BytesView) -> Unit {
 /// it can only reach one at a time (e.g. read back from a `MutArrayView`
 /// output) without materializing a `Bytes`.
 pub fn Adler32::update_byte(self : Adler32, byte : Byte) -> Unit {
-  self.a = (self.a + byte.to_int()) % ADLER_MODULUS
+  self.a = (self.a + byte.to_uint()) % ADLER_MODULUS
   self.b = (self.b + self.a) % ADLER_MODULUS
 }
 
 ///|
 /// The Adler-32 of everything fed so far. Non-destructive.
 pub fn Adler32::finish(self : Adler32) -> UInt32 {
-  (self.b.reinterpret_as_uint() << 16) | self.a.reinterpret_as_uint()
+  (self.b << 16) | self.a
 }
 
 ///|
