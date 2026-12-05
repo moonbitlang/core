@@ -1,0 +1,21 @@
+import {
+  "moonbitlang/core/builtin",
+  "moonbitlang/core/crypto/sha1",
+  "moonbitlang/core/crypto/sha256",
+  "moonbitlang/core/crypto/sha512",
+  "moonbitlang/core/debug",
+}
+
+// HMAC-based Extract-and-Expand Key Derivation Function (HKDF) as defined in RFC 5869.
+
+import {
+  "moonbitlang/core/bench",
+  "moonbitlang/core/crypto/sha256",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/encoding/hex",
+  "moonbitlang/core/test",
+} for "test"
+
+import {
+  "moonbitlang/core/test",
+} for "wbtest"
