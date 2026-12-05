@@ -19,7 +19,7 @@ const ADLER_MODULUS : UInt32 = 65521U
 ///|
 /// Largest block length `n` (zlib's NMAX) for which unsigned 32-bit `b` cannot
 /// overflow when starting from reduced `a, b <= 65520` and all-0xFF bytes:
-/// 65520 + 5552 * 65520 + 255 * 5552 * 5553 / 2 = 4294836225 <= 2^32 - 1.
+/// 65520 + 5552 * 65520 + 255 * 5552 * 5553 / 2 = 4294690200 <= 2^32 - 1.
 const ADLER_BLOCK_SIZE : Int32 = 5552
 
 ///|
@@ -155,7 +155,7 @@ fn Adler32::fold_chunks16(
   let mut pos = start
   let base = data.start_offset()
   let chunks32 = remaining / 32
-  if chunks32 > 0 {
+  if chunks32 >= 3 {
     let mut sums = @simd.i32x4_splat(0)
     let mut before = @simd.i32x4_splat(0)
     let mut col0 = @simd.i16x8_splat(0)
@@ -202,27 +202,47 @@ fn Adler32::fold_chunks16(
     self.a = self.a + adler_lane_sum(sums)
     pos += length
   }
-  if end - pos >= 16 {
-    // SAFETY: `end - pos >= 16`, so 16 bytes lie inside the view.
-    let block = @simd.v128_load(bytes, base + pos)
-    let sums = @simd.i32x4_extadd_pairwise_i16x8_u(
-      @simd.i16x8_extadd_pairwise_i8x16_u(block),
-    )
+  let chunks16 = (end - pos) / 16
+  if chunks16 > 0 {
     let weights_low = @simd.i16x8_const(16, 15, 14, 13, 12, 11, 10, 9)
     let weights_high = @simd.i16x8_const(8, 7, 6, 5, 4, 3, 2, 1)
-    let weighted = @simd.i32x4_add(
-      @simd.i32x4_dot_i16x8_s(
-        @simd.i16x8_extend_low_i8x16_u(block),
-        weights_low,
-      ),
-      @simd.i32x4_dot_i16x8_s(
-        @simd.i16x8_extend_high_i8x16_u(block),
-        weights_high,
-      ),
-    )
-    self.b = self.b + 16U * self.a + adler_lane_sum(weighted)
+    let mut sums = @simd.i32x4_splat(0)
+    let mut before = @simd.i32x4_splat(0)
+    let mut weighted = @simd.i32x4_splat(0)
+    let mut offset = base + pos
+    for _ in 0..<chunks16 {
+      // SAFETY: `chunks16 * 16 <= end - pos`, so each 16-byte load lies in view.
+      let block = @simd.v128_load(bytes, offset)
+      before = @simd.i32x4_add(before, sums)
+      sums = @simd.i32x4_add(
+        sums,
+        @simd.i32x4_extadd_pairwise_i16x8_u(
+          @simd.i16x8_extadd_pairwise_i8x16_u(block),
+        ),
+      )
+      weighted = @simd.i32x4_add(
+        weighted,
+        @simd.i32x4_dot_i16x8_s(
+          @simd.i16x8_extend_low_i8x16_u(block),
+          weights_low,
+        ),
+      )
+      weighted = @simd.i32x4_add(
+        weighted,
+        @simd.i32x4_dot_i16x8_s(
+          @simd.i16x8_extend_high_i8x16_u(block),
+          weights_high,
+        ),
+      )
+      offset += 16
+    }
+    let length = chunks16 * 16
+    self.b = self.b +
+      length.reinterpret_as_uint() * self.a +
+      (adler_lane_sum(before) << 4) +
+      adler_lane_sum(weighted)
     self.a = self.a + adler_lane_sum(sums)
-    pos += 16
+    pos += length
   }
   pos
 }
