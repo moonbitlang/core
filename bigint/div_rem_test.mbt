@@ -21,15 +21,45 @@ test "div_rem signed quotient and remainder" {
     (0N, -5N, 0N, 0N),
     (3N, 5N, 0N, 3N),
     (-3N, 5N, 0N, -3N),
+    (3N, -5N, 0N, 3N),
+    (-3N, -5N, 0N, -3N),
+    (5N, 5N, 1N, 0N),
+    (-5N, 5N, -1N, 0N),
+    (5N, -5N, -1N, 0N),
+    (-5N, -5N, 1N, 0N),
+    (42N, 1N, 42N, 0N),
+    (-42N, 1N, -42N, 0N),
+    (42N, -1N, -42N, 0N),
+    (-42N, -1N, 42N, 0N),
     (7N, 3N, 2N, 1N),
     (-7N, 3N, -2N, -1N),
     (7N, -3N, -2N, 1N),
     (-7N, -3N, 2N, -1N),
+    (9N, 3N, 3N, 0N),
+    (-9N, 3N, -3N, 0N),
     (9N, -3N, -3N, 0N),
     (-9N, -3N, 3N, 0N),
     (
       123456789012345678901234567890123456789N, 9876543210987654321N, 12499999886093750001N,
       5420524680542052468N,
+    ),
+    (
+      -123456789012345678901234567890123456789N,
+      9876543210987654321N,
+      -12499999886093750001N,
+      -5420524680542052468N,
+    ),
+    (
+      123456789012345678901234567890123456789N,
+      -9876543210987654321N,
+      -12499999886093750001N,
+      5420524680542052468N,
+    ),
+    (
+      -123456789012345678901234567890123456789N,
+      -9876543210987654321N,
+      12499999886093750001N,
+      -5420524680542052468N,
     ),
   ]
   for row in cases {
@@ -46,25 +76,42 @@ test "div_rem signed quotient and remainder" {
 
 ///|
 test "div_rem with divisors exceeding 64 and 128 bits" {
-  let p64 = @bigint.parse_bigint("18446744073709551616") // 2^64
-  let b64p = @bigint.parse_bigint("18446744073709551617") // 2^64 + 1
+  let p64 = 1N << 64
+  let b64p = p64 + 1N
   // (2^64 + 1) * 2^64 = 2^128 + 2^64, so the quotient is exactly 2^64.
   let exact = p64 * b64p
-  let (q, r) = exact.div_rem(b64p)
-  assert_eq(q, p64)
-  assert_eq(r, 0N)
-  let (q2, r2) = (exact + 1N).div_rem(b64p)
-  assert_eq(q2, p64)
-  assert_eq(r2, 1N)
+  @debug.debug_inspect(exact.div_rem(b64p), content="(18446744073709551616, 0)")
+  @debug.debug_inspect(
+    (exact + 1N).div_rem(b64p),
+    content="(18446744073709551616, 1)",
+  )
+  @debug.debug_inspect(
+    (-(exact + 1N)).div_rem(b64p),
+    content="(-18446744073709551616, -1)",
+  )
+  @debug.debug_inspect(
+    (exact + 1N).div_rem(-b64p),
+    content="(-18446744073709551616, 1)",
+  )
+  @debug.debug_inspect(
+    (-(exact + 1N)).div_rem(-b64p),
+    content="(18446744073709551616, -1)",
+  )
 
   // Divisor exceeding 128 bits: 2^128 + 1.
-  let p128 = @bigint.parse_bigint("340282366920938463463374607431768211456") // 2^128
+  let p128 = 1N << 128
   let b128p = p128 + 1N
   let square = b128p * b128p
-  let (q3, r3) = square.div_rem(b128p)
-  assert_eq(q3, b128p)
-  assert_eq(r3, 0N)
-  let (q4, r4) = (square + 1N).div_rem(b128p)
-  assert_eq(q4, b128p)
-  assert_eq(r4, 1N)
+  @debug.debug_inspect(
+    square.div_rem(b128p),
+    content="(340282366920938463463374607431768211457, 0)",
+  )
+  @debug.debug_inspect(
+    (square + 1N).div_rem(b128p),
+    content="(340282366920938463463374607431768211457, 1)",
+  )
+  @debug.debug_inspect(
+    (-(square + 1N)).div_rem(-b128p),
+    content="(340282366920938463463374607431768211457, -1)",
+  )
 }

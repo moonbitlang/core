@@ -583,9 +583,23 @@ pub impl Mod for BigInt with fn mod(self : BigInt, other : BigInt) -> BigInt {
 }
 
 ///|
-/// Returns the truncating quotient and remainder of self divided by other.
-/// The remainder has the sign of self unless it is zero.
-/// Aborts if other is zero.
+/// Returns the truncating quotient and remainder of `self` divided by `other`.
+///
+/// The quotient rounds toward zero and the remainder has the sign of `self`
+/// unless it is zero, matching `(self / other, self % other)`.
+///
+/// Throws a panic if `other` is zero.
+///
+/// Example:
+///
+/// ```mbt check
+/// test {
+///   @debug.debug_inspect(7N.div_rem(3N), content="(2, 1)")
+///   @debug.debug_inspect((-7N).div_rem(3N), content="(-2, -1)")
+///   @debug.debug_inspect(7N.div_rem(-3N), content="(-2, 1)")
+///   @debug.debug_inspect((-7N).div_rem(-3N), content="(2, -1)")
+/// }
+/// ```
 pub fn BigInt::div_rem(self : BigInt, other : BigInt) -> (BigInt, BigInt) {
   if other.is_zero() {
     abort("division by zero")

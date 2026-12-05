@@ -185,8 +185,8 @@ test "quickcheck: truncated division law across mixed size classes" {
       let b0 = mag_of_limbs(seed + 424242UL, lb)
       let a = if na { -a0 } else { a0 }
       let b = if nb { -b0 } else { b0 }
-      let q = a / b
-      let r = a % b
+      let (q, r) = a.div_rem(b)
+      guard q == a / b && r == a % b else { return false }
       guard q * b + r == a else { return false }
       let abs_r = if r < 0N { -r } else { r }
       let abs_b = if b < 0N { -b } else { b }
