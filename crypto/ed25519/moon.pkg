@@ -1,0 +1,24 @@
+import {
+  "moonbitlang/core/builtin",
+  "moonbitlang/core/crypto/sha512",
+  "moonbitlang/core/crypto/subtle",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/env",
+}
+
+// RFC 8032 Ed25519 digital signatures over Edwards25519.
+
+import {
+  "moonbitlang/core/bench",
+  "moonbitlang/core/encoding/hex",
+  "moonbitlang/core/test",
+} for "test"
+
+import {
+  "moonbitlang/core/encoding/hex",
+  "moonbitlang/core/test",
+} for "wbtest"
+
+options(
+  targets: { "fe_js.mbt": [ "js" ], "fe_nonjs.mbt": [ "not", "js" ] },
+)
