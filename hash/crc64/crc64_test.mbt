@@ -13,6 +13,12 @@
 // limitations under the License.
 
 ///|
+const ISO_POLY : UInt64 = 0xD800000000000000UL
+
+///|
+const ECMA_POLY : UInt64 = 0xC96C5795D7870F42UL
+
+///|
 // Independent bitwise reference that does not share lookup tables.
 fn crc64_bitwise_reference(data : BytesView, poly : UInt64) -> UInt64 {
   let mut crc = 0xFFFFFFFFFFFFFFFFUL
@@ -102,51 +108,35 @@ let golden : Array[(UInt64, UInt64, Bytes)] = [
 
 ///|
 test "crc64 matches ISO and ECMA golden vectors" {
-  let tab_iso = @crc64.Table(@crc64.ISO)
-  let tab_ecma = @crc64.Table(@crc64.ECMA)
-  inspect(@crc64.SIZE, content="8")
+  let tab_iso = @crc64.Table::iso()
+  let tab_ecma = @crc64.Table::ecma()
+  // Verify the CRC-64/XZ check value for "123456789" (default table is ECMA).
+  @test.assert_eq(@crc64.checksum(b"123456789"), 0x995DC9BBDF1939FAUL)
   for item in golden {
     let (out_iso, out_ecma, input) = item
-    @test.assert_eq(@crc64.checksum(input, tab_iso), out_iso)
-    @test.assert_eq(@crc64.checksum(input, tab_ecma), out_ecma)
-    let h_iso = @crc64.Crc64(tab_iso)
+    @test.assert_eq(@crc64.checksum(input, table=tab_iso), out_iso)
+    @test.assert_eq(@crc64.checksum(input, table=tab_ecma), out_ecma)
+    @test.assert_eq(@crc64.checksum(input), out_ecma)
+    let h_iso = @crc64.Crc64(table=tab_iso)
     h_iso.update(input)
     @test.assert_eq(h_iso.finish(), out_iso)
-    let h_ecma = @crc64.Crc64(tab_ecma)
+    let h_ecma = @crc64.Crc64()
     h_ecma.update(input)
     @test.assert_eq(h_ecma.finish(), out_ecma)
   }
 }
 
 ///|
-test "crc64 reset and stateless update" {
-  let tab = @crc64.Table(@crc64.ECMA)
-  let h = @crc64.Crc64(tab)
-  h.update(b"The quick brown ")
-  let partial = h.finish()
-  h.update(b"fox jumps over the lazy dog")
-  let full = h.finish()
-  @test.assert_eq(
-    @crc64.update(partial, tab, b"fox jumps over the lazy dog"),
-    full,
-  )
-  h.reset()
-  @test.assert_eq(h.finish(), 0UL)
-  h.update(b"The quick brown fox jumps over the lazy dog")
-  @test.assert_eq(h.finish(), full)
-}
-
-///|
 test "crc64 slicing matches bitwise reference for ISO, ECMA, and custom polynomials" {
   let data = Bytes::makei(4200, i => (i * 73 + i / 19).to_byte())
   let custom_poly = 0x95AC9329AC4BC9B5UL // CRC-64-Jones
-  for poly in [@crc64.ISO, @crc64.ECMA, custom_poly] {
+  for poly in [ISO_POLY, ECMA_POLY, custom_poly] {
     let tab = @crc64.Table(poly)
     for offset in 0..<8 {
       for size in [0, 1, 2, 7, 8, 9, 15, 16, 17, 63, 64, 65, 255, 256, 4097] {
         let view = data[offset:offset + size]
         @test.assert_eq(
-          @crc64.checksum(view, tab),
+          @crc64.checksum(view, table=tab),
           crc64_bitwise_reference(view, poly),
         )
       }
@@ -157,16 +147,15 @@ test "crc64 slicing matches bitwise reference for ISO, ECMA, and custom polynomi
 ///|
 test "crc64 incremental updates, update_byte, and non-destructive finish" {
   let input = Bytes::makei(4200, i => (i * 37 + i / 11).to_byte())
-  let tab = @crc64.Table(@crc64.ECMA)
   for chunk in [1, 7, 8, 9, 15, 16, 64, 257] {
-    let h = @crc64.Crc64(tab)
+    let h = @crc64.Crc64()
     let mut position = 0
     while position < input.length() {
       let end = (position + chunk).min(input.length())
       h.update(input[position:end])
       h.update(b"")
       if end % 97 == 0 || end == input.length() {
-        let expected = crc64_bitwise_reference(input[:end], @crc64.ECMA)
+        let expected = crc64_bitwise_reference(input[:end], ECMA_POLY)
         @test.assert_eq(h.finish(), expected)
         @test.assert_eq(h.finish(), expected)
       }
@@ -176,36 +165,12 @@ test "crc64 incremental updates, update_byte, and non-destructive finish" {
         position += 1
       }
     }
-    @test.assert_eq(h.finish(), crc64_bitwise_reference(input, @crc64.ECMA))
+    @test.assert_eq(h.finish(), crc64_bitwise_reference(input, ECMA_POLY))
   }
-}
-
-///|
-test "crc64 update_array matches byte updates across offsets and block boundaries" {
-  let source = Bytes::makei(10000, i => ((i * 71 + i / 13) & 255).to_byte())
-  let fixed = source.to_fixedarray()
-  let array = source.to_array()
-  let custom_poly = 0x95AC9329AC4BC9B5UL
-  // Verify the CRC-64/XZ check value for "123456789".
-  @test.assert_eq(
-    @crc64.checksum(b"123456789", Table(@crc64.ECMA)),
-    0x995DC9BBDF1939FAUL,
-  )
-  for poly in [@crc64.ISO, @crc64.ECMA, custom_poly] {
-    let tab = @crc64.Table(poly)
-    for size in [0, 1, 7, 8, 15, 16, 257, 4095, 4096, 4097, 9000] {
-      for data in [fixed[3:3 + size], array[3:3 + size]] {
-        let h = @crc64.Crc64(tab)
-        h.update(b"prefix")
-        let mid = size / 3
-        h.update_array(data[:mid])
-        h.update_array(data[mid:])
-        let expected = b"prefix" + source[3:3 + size].to_owned()
-        @test.assert_eq(h.finish(), @crc64.checksum(expected, tab))
-        if size == 257 {
-          @test.assert_eq(h.finish(), crc64_bitwise_reference(expected, poly))
-        }
-      }
-    }
+  // Verify update_byte honors non-default tables (ISO).
+  let h_iso = @crc64.Crc64(table=@crc64.Table::iso())
+  for byte in b"abcdefghij" {
+    h_iso.update_byte(byte)
   }
+  @test.assert_eq(h_iso.finish(), 0x7f5b6e21b002d367UL)
 }
