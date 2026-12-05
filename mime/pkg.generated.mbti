@@ -1,0 +1,23 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbitlang/core/mime"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn format_media_type(StringView, params? : Map[String, String]) -> String raise MimeError
+
+pub fn parse_media_type(StringView) -> (String, Map[String, String]) raise MimeError
+
+// Errors
+#derive(@debug.Debug)
+type MimeError
+pub fn MimeError::to_string(Self) -> String
+pub impl Show for MimeError
+
+// Types and methods
+
+// Type aliases
+
+// Traits

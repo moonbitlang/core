@@ -81,6 +81,13 @@ adapted from Go's `html` package (`src/html/entity.go`, `src/html/escape.go`,
 Copyright 2010 The Go Authors; `src/html/escape_test.go`, Copyright 2013 The Go
 Authors).
 
+Files `mime/mime_test.mbt` and `mime/mime_wbtest.mbt` include test vectors
+adapted from Go's `mime` package (`src/mime/mediatype_test.go`, Copyright
+2010 The Go Authors), and the `mime` package follows the semantics of Go's
+`mime` package (`src/mime/mediatype.go` and `src/mime/grammar.go`, Copyright
+2010 The Go Authors; `src/mime/encodedword.go`, Copyright 2015 The Go
+Authors).
+
 License from Golang:
 Copyright 2009 The Go Authors.
 
