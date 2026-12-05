@@ -22,12 +22,6 @@ const SHA512_SIZE : Int32 = 64
 const SHA384_SIZE : Int32 = 48
 
 ///|
-const SHA512_256_SIZE : Int32 = 32
-
-///|
-const SHA512_224_SIZE : Int32 = 28
-
-///|
 /// SHA-512 initial hash values (FIPS 180-4 section 5.3.5).
 const IV512_0 : UInt64 = 0x6a09e667f3bcc908UL
 
@@ -78,57 +72,7 @@ const IV384_6 : UInt64 = 0xdb0c2e0d64f98fa7UL
 const IV384_7 : UInt64 = 0x47b5481dbefa4fa4UL
 
 ///|
-/// SHA-512/256 initial hash values (FIPS 180-4 section 5.3.6.2).
-const IV512_256_0 : UInt64 = 0x22312194fc2bf72cUL
-
-///|
-const IV512_256_1 : UInt64 = 0x9f555fa3c84c64c2UL
-
-///|
-const IV512_256_2 : UInt64 = 0x2393b86b6f53b151UL
-
-///|
-const IV512_256_3 : UInt64 = 0x963877195940eabdUL
-
-///|
-const IV512_256_4 : UInt64 = 0x96283ee2a88effe3UL
-
-///|
-const IV512_256_5 : UInt64 = 0xbe5e1e2553863992UL
-
-///|
-const IV512_256_6 : UInt64 = 0x2b0199fc2c85b8aaUL
-
-///|
-const IV512_256_7 : UInt64 = 0x0eb72ddc81c52ca2UL
-
-///|
-/// SHA-512/224 initial hash values (FIPS 180-4 section 5.3.6.1).
-const IV512_224_0 : UInt64 = 0x8c3d37c819544da2UL
-
-///|
-const IV512_224_1 : UInt64 = 0x73e1996689dcd4d6UL
-
-///|
-const IV512_224_2 : UInt64 = 0x1dfab7ae32ff9c82UL
-
-///|
-const IV512_224_3 : UInt64 = 0x679dd514582f9fcfUL
-
-///|
-const IV512_224_4 : UInt64 = 0x0f6d2b697bd44da8UL
-
-///|
-const IV512_224_5 : UInt64 = 0x77e36f7304c48942UL
-
-///|
-const IV512_224_6 : UInt64 = 0x3f9d85a86a1d36c8UL
-
-///|
-const IV512_224_7 : UInt64 = 0x1112e6ad91d692a1UL
-
-///|
-/// SHA-512 family round constants (FIPS 180-4 section 4.2.3).
+/// SHA-512 / SHA-384 round constants (FIPS 180-4 section 4.2.3).
 #cfg(not(any(target="native", target="wasm")))
 let k : ReadOnlyArray[UInt64] = [
   0x428a2f98d728ae22UL, 0x7137449123ef65cdUL, 0xb5c0fbcfec4d3b2fUL, 0xe9b5dba58189dbbcUL,
@@ -157,8 +101,6 @@ let k : ReadOnlyArray[UInt64] = [
 priv enum Variant {
   Sha512
   Sha384
-  Sha512_256
-  Sha512_224
 }
 
 ///|
@@ -197,28 +139,6 @@ fn State::new(variant : Variant) -> State {
         h5: IV384_5,
         h6: IV384_6,
         h7: IV384_7,
-      }
-    Sha512_256 =>
-      {
-        h0: IV512_256_0,
-        h1: IV512_256_1,
-        h2: IV512_256_2,
-        h3: IV512_256_3,
-        h4: IV512_256_4,
-        h5: IV512_256_5,
-        h6: IV512_256_6,
-        h7: IV512_256_7,
-      }
-    Sha512_224 =>
-      {
-        h0: IV512_224_0,
-        h1: IV512_224_1,
-        h2: IV512_224_2,
-        h3: IV512_224_3,
-        h4: IV512_224_4,
-        h5: IV512_224_5,
-        h6: IV512_224_6,
-        h7: IV512_224_7,
       }
   }
 }
@@ -653,24 +573,6 @@ fn State::finalize_block(
       out.unsafe_write_uint64_be(40, self.h5)
       out.unsafe_reinterpret_as_bytes()
     }
-    Sha512_256 => {
-      let out = FixedArray::make(SHA512_256_SIZE, b'\x00')
-      // SAFETY: `out.length() == 32`; 4 uint64 words fill bytes `0..<32`.
-      out.unsafe_write_uint64_be(0, self.h0)
-      out.unsafe_write_uint64_be(8, self.h1)
-      out.unsafe_write_uint64_be(16, self.h2)
-      out.unsafe_write_uint64_be(24, self.h3)
-      out.unsafe_reinterpret_as_bytes()
-    }
-    Sha512_224 => {
-      let out = FixedArray::make(SHA512_224_SIZE, b'\x00')
-      // SAFETY: `out.length() == 28`; 3 uint64 words and 1 uint32 word fill bytes `0..<28`.
-      out.unsafe_write_uint64_be(0, self.h0)
-      out.unsafe_write_uint64_be(8, self.h1)
-      out.unsafe_write_uint64_be(16, self.h2)
-      out.unsafe_write_uint32_be(24, (self.h3 >> 32).to_uint())
-      out.unsafe_reinterpret_as_bytes()
-    }
   }
 }
 
@@ -856,78 +758,4 @@ pub fn Sha384::finish(self : Sha384) -> Bytes {
 /// Compute the 48-byte SHA-384 digest of `data` in one shot.
 pub fn sum384(data : BytesView) -> Bytes {
   sum_bytes(data, Sha384)
-}
-
-///|
-/// Incremental SHA-512/256 hash accumulator.
-struct Sha512_256 {
-  engine : Engine
-}
-
-///|
-/// Create a fresh SHA-512/256 accumulator.
-pub fn Sha512_256::Sha512_256() -> Sha512_256 {
-  { engine: Engine::new(Sha512_256), }
-}
-
-///|
-/// Fold `data` into the running SHA-512/256 digest.
-pub fn Sha512_256::update(self : Sha512_256, data : BytesView) -> Unit {
-  self.engine.update(data)
-}
-
-///|
-/// Fold a single byte into the running SHA-512/256 digest.
-pub fn Sha512_256::update_byte(self : Sha512_256, byte : Byte) -> Unit {
-  self.engine.update_byte(byte)
-}
-
-///|
-/// Return the 32-byte SHA-512/256 digest of everything fed so far.
-/// Non-destructive: subsequent `update` calls continue the same hash.
-pub fn Sha512_256::finish(self : Sha512_256) -> Bytes {
-  self.engine.finish(Sha512_256)
-}
-
-///|
-/// Compute the 32-byte SHA-512/256 digest of `data` in one shot.
-pub fn sum512_256(data : BytesView) -> Bytes {
-  sum_bytes(data, Sha512_256)
-}
-
-///|
-/// Incremental SHA-512/224 hash accumulator.
-struct Sha512_224 {
-  engine : Engine
-}
-
-///|
-/// Create a fresh SHA-512/224 accumulator.
-pub fn Sha512_224::Sha512_224() -> Sha512_224 {
-  { engine: Engine::new(Sha512_224), }
-}
-
-///|
-/// Fold `data` into the running SHA-512/224 digest.
-pub fn Sha512_224::update(self : Sha512_224, data : BytesView) -> Unit {
-  self.engine.update(data)
-}
-
-///|
-/// Fold a single byte into the running SHA-512/224 digest.
-pub fn Sha512_224::update_byte(self : Sha512_224, byte : Byte) -> Unit {
-  self.engine.update_byte(byte)
-}
-
-///|
-/// Return the 28-byte SHA-512/224 digest of everything fed so far.
-/// Non-destructive: subsequent `update` calls continue the same hash.
-pub fn Sha512_224::finish(self : Sha512_224) -> Bytes {
-  self.engine.finish(Sha512_224)
-}
-
-///|
-/// Compute the 28-byte SHA-512/224 digest of `data` in one shot.
-pub fn sum512_224(data : BytesView) -> Bytes {
-  sum_bytes(data, Sha512_224)
 }
