@@ -1,0 +1,25 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbitlang/core/crypto/subtle"
+
+// Values
+pub fn constant_time_byte_eq(Byte, Byte) -> Int32
+
+pub fn constant_time_compare(BytesView, BytesView) -> Int32
+
+pub fn constant_time_copy(Int32, MutArrayView[Byte], ArrayView[Byte]) -> Unit
+
+pub fn constant_time_eq(Int32, Int32) -> Int32
+
+pub fn constant_time_less_or_eq(Int32, Int32) -> Int32
+
+pub fn constant_time_select(Int32, Int32, Int32) -> Int32
+
+pub fn xor_bytes(MutArrayView[Byte], ArrayView[Byte], ArrayView[Byte]) -> Int32
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits
