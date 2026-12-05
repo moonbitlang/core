@@ -26,7 +26,11 @@ fn adler_reference(data : BytesView) -> UInt32 {
 
 ///|
 test "Adler block reduction agrees with bytewise reference at boundaries" {
-  for size in [0, 1, 3799, 3800, 3801, 7599, 7600, 7601, 65536, 1048576] {
+  for
+    size in [
+      0, 1, 3799, 3800, 3801, 5551, 5552, 5553, 7599, 7600, 7601, 11103, 11104, 11105,
+      65536, 1048576,
+    ] {
     for byte in [b'\x00', b'\xFF'] {
       let input = Bytes::make(size, byte)
       @test.assert_eq(@adler32.checksum(input), adler_reference(input))
@@ -39,7 +43,7 @@ test "Adler mixed updates and finish preserve prefix state across blocks" {
   let input = Bytes::from_array(
     Array::makei(32000, i => (i * 73 + i / 19).to_byte()),
   )
-  for chunk in [1, 3799, 3800, 3801, 7601] {
+  for chunk in [1, 3799, 3800, 3801, 5551, 5552, 5553, 7601, 11105] {
     let checksum = @adler32.Adler32()
     let mut position = 0
     while position < input.length() {

@@ -33,7 +33,8 @@ test "array view adler32 matches byte updates across offsets and block boundarie
   let source = Bytes::makei(12000, i => ((i * 71 + i / 13) & 255).to_byte())
   let fixed = source.to_fixedarray()
   let array = source.to_array()
-  for size in [0, 1, 7, 8, 15, 16, 257, 3799, 3800, 3801, 11000] {
+  for
+    size in [0, 1, 7, 8, 15, 16, 257, 3799, 3800, 3801, 5551, 5552, 5553, 11000] {
     for data in [fixed[3:3 + size], array[3:3 + size]] {
       let adler = @adler32.Adler32()
       // A preceding update and two unequal array pieces exercise accumulation.
