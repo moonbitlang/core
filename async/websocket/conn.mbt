@@ -251,11 +251,10 @@ async fn Conn::flush_frame_unprotected(
   }
   let frame_end = self.payload_start + self.write_len
   let fin : Byte = if fin { 0x80 } else { 0 }
+  let masked : Byte = if self.write_mask is None { 0 } else { 0x80 }
   self.write_buf[frame_start] = fin | op_code.to_byte()
-  self.write_buf[frame_start + 1] = frame_second_byte(
-    self.write_len,
-    self.write_mask is Some(_),
-  )
+  self.write_buf[frame_start + 1] = masked |
+    @cmp.minimum(self.write_len, 126).to_byte()
 
   // actually send the frame
   let data = self.write_buf.unsafe_reinterpret_as_bytes()[frame_start:frame_end]
@@ -379,19 +378,65 @@ async fn Conn::recv_frame_header(self : Conn) -> FrameHeader {
 }
 
 ///|
-/// The second header byte: the MASK bit plus the payload-length field. For
-/// lengths above 125 the length field is 126 and the real length follows in
-/// the extended field; control-frame payloads never exceed 125.
-fn frame_second_byte(len : Int32, masked : Bool) -> Byte {
-  (if masked { 0x80 } else { 0 }) | @cmp.minimum(len, 126).to_byte()
+fn Conn::control_frame_payload_start(self : Conn) -> Int32 {
+  if self.write_mask is Some(_) {
+    2 + MASK_SIZE
+  } else {
+    2
+  }
 }
 
 ///|
-/// The fixed header layout of a control frame: the payload offset and the
-/// second byte (payload length plus the MASK bit). Control-frame payloads are
-/// at most 125 bytes, so no extended length encoding is needed.
-fn control_frame_layout(len : Int32, masked : Bool) -> (Int32, Byte) {
-  (if masked { 2 + MASK_SIZE } else { 2 }, frame_second_byte(len, masked))
+fn Conn::new_control_frame(
+  self : Conn,
+  opcode : OpCode,
+  len : Int32,
+) -> FixedArray[Byte] {
+  let payload_start = self.control_frame_payload_start()
+  let frame = FixedArray::make(payload_start + len, b'\x00')
+  frame[0] = 0x80 | opcode.to_byte()
+  frame[1] = if self.write_mask is Some(_) {
+    0x80 | len.to_byte()
+  } else {
+    len.to_byte()
+  }
+  frame
+}
+
+///|
+async fn Conn::read_control_payload(
+  self : Conn,
+  buf : FixedArray[Byte],
+  offset~ : Int32,
+  len~ : Int32,
+) -> Unit {
+  for received = 0; received < len; {
+    let n = self.transport.read_into(
+      buf.mut_view(start=offset + received, end=offset + len),
+    )
+    guard n > 0 else { self.protocol_error("Unexpected EOF") }
+    continue received + n
+  }
+  if self.read_mask is Some(mask) {
+    mask_payload(buf, mask, offset~, len~)
+  }
+}
+
+///|
+async fn Conn::send_control_frame(
+  self : Conn,
+  frame : FixedArray[Byte],
+) -> Unit {
+  if self.write_mask is Some(rand) {
+    let payload_start = 2 + MASK_SIZE
+    let len = frame.length() - payload_start
+    frame.unsafe_write_uint32_be(2, rand.uint())
+    let mask = frame.unsafe_reinterpret_as_bytes()[2:payload_start]
+    mask_payload(frame, mask, offset=payload_start, len~)
+  }
+  self.write_lock.acquire()
+  defer self.write_lock.release()
+  self.transport.write(frame.unsafe_reinterpret_as_bytes())
 }
 
 ///|
@@ -399,34 +444,10 @@ fn control_frame_layout(len : Int32, masked : Bool) -> (Int32, Byte) {
 async fn Conn::handle_ping(self : Conn, frame : FrameHeader) -> Unit {
   // the protocol requires `payload_len <= 125`
   let len = frame.payload_len.to_int()
-  let (payload_start, second_byte) = control_frame_layout(
-    len,
-    self.write_mask is Some(_),
-  )
-  let pong_message = FixedArray::make(payload_start + len, b'\x00')
-  pong_message[0] = 0x8a
-  pong_message[1] = second_byte
-  for received = 0; received < len; {
-    let n = self.transport.read_into(
-      pong_message.mut_view(
-        start=payload_start + received,
-        end=payload_start + len,
-      ),
-    )
-    guard n > 0 else { self.protocol_error("Unexpected EOF") }
-    continue received + n
-  }
-  if self.read_mask is Some(mask) {
-    mask_payload(pong_message, mask, offset=payload_start, len~)
-  }
-  if self.write_mask is Some(rand) {
-    pong_message.unsafe_write_uint32_be(2, rand.uint())
-    let mask = pong_message.unsafe_reinterpret_as_bytes()[2:2 + MASK_SIZE]
-    mask_payload(pong_message, mask, offset=payload_start, len~)
-  }
-  self.write_lock.acquire()
-  defer self.write_lock.release()
-  self.transport.write(pong_message.unsafe_reinterpret_as_bytes())
+  let payload_start = self.control_frame_payload_start()
+  let pong_message = self.new_control_frame(Pong, len)
+  self.read_control_payload(pong_message, offset=payload_start, len~)
+  self.send_control_frame(pong_message)
 }
 
 ///|
@@ -434,14 +455,7 @@ async fn Conn::handle_pong(self : Conn, frame : FrameHeader) -> Unit {
   // the protocol requires `payload_len <= 125`
   let len = frame.payload_len.to_int()
   let msg = FixedArray::make(len, b'\x00')
-  for received = 0; received < len; {
-    let n = self.transport.read_into(msg.mut_view(start=received, end=len))
-    guard n > 0 else { self.protocol_error("Unexpected EOF") }
-    continue received + n
-  }
-  if self.read_mask is Some(mask) {
-    mask_payload(msg, mask, offset=0, len~)
-  }
+  self.read_control_payload(msg, offset=0, len~)
   let msg = msg.unsafe_reinterpret_as_bytes()
   if self.pings.get(msg) is Some(coro) {
     coro.wake()
@@ -455,23 +469,9 @@ async fn Conn::handle_close(self : Conn, frame : FrameHeader) -> Unit {
     ()
   }
   let len = frame.payload_len.to_int()
-  let (payload_start, second_byte) = control_frame_layout(
-    len,
-    self.write_mask is Some(_),
-  )
-  let reply = FixedArray::make(payload_start + len, b'\x00')
-  reply[0] = 0x88
-  reply[1] = second_byte
-  for received = 0; received < len; {
-    let n = self.transport.read_into(
-      reply.mut_view(start=payload_start + received, end=payload_start + len),
-    )
-    guard n > 0 else { self.protocol_error("Unexpected EOF") }
-    continue received + n
-  }
-  if self.read_mask is Some(mask) {
-    mask_payload(reply, mask, offset=payload_start, len~)
-  }
+  let payload_start = self.control_frame_payload_start()
+  let reply = self.new_control_frame(Close, len)
+  self.read_control_payload(reply, offset=payload_start, len~)
   let payload = reply.unsafe_reinterpret_as_bytes()[payload_start:]
   let (close_code, reason) = if payload is [u16be(code), .. reason] {
     let reason = @utf8.decode(reason) catch {
@@ -488,14 +488,7 @@ async fn Conn::handle_close(self : Conn, frame : FrameHeader) -> Unit {
     (Normal, None)
   }
   self.closed = Some(ConnectionClosed(close_code, reason))
-  if self.write_mask is Some(rand) {
-    reply.unsafe_write_uint32_be(2, rand.uint())
-    let mask = reply.unsafe_reinterpret_as_bytes()[2:2 + MASK_SIZE]
-    mask_payload(reply, mask, offset=payload_start, len~)
-  }
-  self.write_lock.acquire()
-  defer self.write_lock.release()
-  self.transport.write(reply.unsafe_reinterpret_as_bytes())
+  self.send_control_frame(reply)
 }
 
 ///|
@@ -830,24 +823,10 @@ pub async fn Conn::ping(self : Conn, msg? : BytesView) -> Unit {
   }
   let len = msg.length()
   guard! len <= 125
-  let (payload_start, second_byte) = control_frame_layout(
-    len,
-    self.write_mask is Some(_),
-  )
-  let frame = FixedArray::make(payload_start + len, b'\x00')
-  frame[0] = 0x89
-  frame[1] = second_byte
+  let payload_start = self.control_frame_payload_start()
+  let frame = self.new_control_frame(Ping, len)
   frame.blit_from_bytesview(payload_start, msg)
-  if self.write_mask is Some(rand) {
-    frame.unsafe_write_uint32_be(2, rand.uint())
-    let mask = frame.unsafe_reinterpret_as_bytes()[2:2 + MASK_SIZE]
-    mask_payload(frame, mask, offset=payload_start, len~)
-  }
-  {
-    self.write_lock.acquire()
-    defer self.write_lock.release()
-    self.transport.write(frame.unsafe_reinterpret_as_bytes())
-  }
+  self.send_control_frame(frame)
   let msg = msg.to_owned()
   guard !self.pings.contains(msg) else {
     raise Failure::Failure(
