@@ -1,0 +1,31 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbitlang/core/mime/multipart"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn parse(BytesView, boundary~ : StringView, max_parts? : Int32) -> Array[Part] raise MultipartError
+
+pub fn write(ArrayView[Part], boundary~ : StringView) -> Bytes raise MultipartError
+
+// Errors
+#derive(@debug.Debug)
+type MultipartError
+pub fn MultipartError::to_string(Self) -> String
+pub impl Show for MultipartError
+
+// Types and methods
+type Part
+pub fn Part::Part(headers? : Map[String, String], body~ : BytesView) -> Self
+pub fn Part::body(Self) -> BytesView
+pub fn Part::file_name(Self) -> String
+pub fn Part::form_field(name~ : StringView, value~ : StringView) -> Self
+pub fn Part::form_file(name~ : StringView, filename~ : StringView, content_type? : StringView, body~ : BytesView) -> Self
+pub fn Part::form_name(Self) -> String
+pub fn Part::headers(Self) -> Map[String, String]
+
+// Type aliases
+
+// Traits
