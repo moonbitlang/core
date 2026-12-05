@@ -1,15 +1,17 @@
 import {
   "moonbitlang/core/builtin",
+  "moonbitlang/core/crypto",
   "moonbitlang/core/crypto/sha1",
   "moonbitlang/core/crypto/sha256",
   "moonbitlang/core/crypto/sha512",
-  "moonbitlang/core/debug",
+  "moonbitlang/core/crypto/subtle",
 }
 
 // Keyed-Hash Message Authentication Code (HMAC) as defined in RFC 2104 and FIPS 198-1.
 
 import {
   "moonbitlang/core/bench",
+  "moonbitlang/core/debug",
   "moonbitlang/core/encoding/hex",
   "moonbitlang/core/test",
 } for "test"

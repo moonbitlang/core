@@ -2,33 +2,24 @@
 package "moonbitlang/core/crypto/hmac"
 
 import {
-  "moonbitlang/core/debug",
+  "moonbitlang/core/crypto",
 }
 
 // Values
 pub fn equal(BytesView, BytesView) -> Bool
 
-pub fn sum(Hash, key~ : BytesView, BytesView) -> Bytes
+pub fn sum(@crypto.Hash, key~ : BytesView, BytesView) -> Bytes
 
 // Errors
 
 // Types and methods
-#non_exhaustive
-#derive(Eq, @debug.Debug)
-pub(all) enum Hash {
-  Sha1
-  Sha256
-  Sha384
-  Sha512
-}
-pub fn Hash::equal(Self, Self) -> Bool
-
 type Hmac
-pub fn Hmac::Hmac(Hash, BytesView) -> Self
+pub fn Hmac::Hmac(@crypto.Hash, BytesView) -> Self
 pub fn Hmac::finish(Self) -> Bytes
 pub fn Hmac::update(Self, BytesView) -> Unit
 pub fn Hmac::update_byte(Self, Byte) -> Unit
 
 // Type aliases
+pub using @crypto {type Hash}
 
 // Traits

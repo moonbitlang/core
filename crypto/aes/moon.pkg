@@ -1,5 +1,6 @@
 import {
   "moonbitlang/core/builtin",
+  "moonbitlang/core/crypto/cipher",
   "moonbitlang/core/debug",
   "moonbitlang/core/simd",
 }
@@ -11,6 +12,7 @@ import {
 warnings = "-alert_experimental-unused_package"
 
 import {
+  "moonbitlang/core/crypto/cipher",
   "moonbitlang/core/encoding/hex",
   "moonbitlang/core/test",
 } for "test"
