@@ -428,6 +428,26 @@ test "panic negative limit in int64" {
 }
 
 ///|
+test "Rand::bigint zero bits returns zero without advancing source" {
+  let source : ArithmeticSource = { value: 0, step: 1, }
+  let r = @random.Rand(generator=source as &@random.Source)
+  inspect(r.bigint(0), content="0")
+  inspect(source.value, content="0")
+}
+
+///|
+test "panic negative bits in bigint (-1)" {
+  let r = @random.Rand()
+  ignore(r.bigint(-1))
+}
+
+///|
+test "panic negative bits in bigint (-8)" {
+  let r = @random.Rand()
+  ignore(r.bigint(-8))
+}
+
+///|
 test "uint64 modulo bias handling with large limit" {
   let r = @random.Rand()
   let limit = 12345678901234567890UL // Large non-power-of-2 number

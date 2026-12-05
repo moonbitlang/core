@@ -420,6 +420,7 @@ pub fn Rand::boolean(self : Rand) -> Bool {
 ///|
 /// Generates a random non-negative `BigInt` with at most `bits` bits.
 /// Leading zero bits are allowed; `bits = 0` returns zero.
+/// Aborts if `bits` is negative.
 ///
 /// Parameters:
 ///
@@ -436,6 +437,7 @@ pub fn Rand::boolean(self : Rand) -> Bool {
 /// }
 /// ```
 pub fn Rand::bigint(self : Rand, bits : Int32) -> @bigint.BigInt {
+  guard bits >= 0 else { abort("Rand::bigint: bits must be non-negative") }
   let mod = bits % 8
   let len = if mod == 0 { bits / 8 } else { bits / 8 + 1 }
   let bytes = Bytes::makei(len, i => {
