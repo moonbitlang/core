@@ -2,29 +2,21 @@
 package "moonbitlang/core/hash/crc64"
 
 // Values
-pub const ECMA : UInt64 = 0xC96C5795D7870F42
-
-pub const ISO : UInt64 = 0xD800000000000000
-
-pub const SIZE : Int32 = 8
-
-pub fn checksum(BytesView, Table) -> UInt64
-
-pub fn update(UInt64, Table, BytesView) -> UInt64
+pub fn checksum(BytesView, table? : Table) -> UInt64
 
 // Errors
 
 // Types and methods
 type Crc64
-pub fn Crc64::Crc64(Table) -> Self
+pub fn Crc64::Crc64(table? : Table) -> Self
 pub fn Crc64::finish(Self) -> UInt64
-pub fn Crc64::reset(Self) -> Unit
 pub fn Crc64::update(Self, BytesView) -> Unit
-pub fn Crc64::update_array(Self, ArrayView[Byte]) -> Unit
 pub fn Crc64::update_byte(Self, Byte) -> Unit
 
 type Table
 pub fn Table::Table(UInt64) -> Self
+pub fn Table::ecma() -> Self
+pub fn Table::iso() -> Self
 
 // Type aliases
 
