@@ -314,28 +314,35 @@ fn slice_mag(x : FixedArray[UInt64], off : Int32, n : Int32) -> BigInt {
 
 ///|
 pub impl Div for BigInt with fn div(self : BigInt, other : BigInt) -> BigInt {
-  let (q, _) = self.div_mod(other)
+  let (q, _) = self.div_rem(other)
   q
 }
 
 ///|
 pub impl Mod for BigInt with fn mod(self : BigInt, other : BigInt) -> BigInt {
-  let (_, r) = self.div_mod(other)
+  let (_, r) = self.div_rem(other)
   r
 }
 
 ///|
-/// Returns the truncating quotient and remainder of self divided by other.
-/// The remainder has the sign of self unless it is zero.
-/// Aborts if other is zero.
+/// Returns the truncating quotient and remainder of `self` divided by `other`.
+///
+/// The quotient rounds toward zero and the remainder has the sign of `self`
+/// unless it is zero, matching `(self / other, self % other)`.
+///
+/// Throws a panic if `other` is zero.
+///
+/// Example:
+///
+/// ```mbt check
+/// test {
+///   @debug.debug_inspect(7N.div_rem(3N), content="(2, 1)")
+///   @debug.debug_inspect((-7N).div_rem(3N), content="(-2, -1)")
+///   @debug.debug_inspect(7N.div_rem(-3N), content="(-2, 1)")
+///   @debug.debug_inspect((-7N).div_rem(-3N), content="(2, -1)")
+/// }
+/// ```
 pub fn BigInt::div_rem(self : BigInt, other : BigInt) -> (BigInt, BigInt) {
-  self.div_mod(other)
-}
-
-///|
-/// Truncating division: the quotient rounds toward zero and the remainder takes
-/// the sign of the dividend, matching core's `Div`/`Mod`.
-fn BigInt::div_mod(self : BigInt, other : BigInt) -> (BigInt, BigInt) {
   if other.is_zero() {
     abort("division by zero")
   }
@@ -739,7 +746,7 @@ fn BigInt::to_string_radix(self : BigInt, radix : Int32) -> String {
       let mut value = self.abs()
       let digits = []
       while !value.is_zero() {
-        let (q, r) = value.div_mod(base)
+        let (q, r) = value.div_rem(base)
         digits.push(char_from_digit(r.to_int()))
         value = q
       }
