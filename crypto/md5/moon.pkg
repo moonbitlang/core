@@ -1,0 +1,16 @@
+import {
+  "moonbitlang/core/builtin",
+}
+
+// MD5 hash function as defined in RFC 1321.
+// MD5 is cryptographically broken and should not be used for security applications.
+
+import {
+  "moonbitlang/core/encoding/hex",
+  "moonbitlang/core/test",
+} for "test"
+
+import {
+  "moonbitlang/core/encoding/hex",
+  "moonbitlang/core/test",
+} for "wbtest"
