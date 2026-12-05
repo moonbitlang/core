@@ -1,0 +1,18 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbitlang/core/crypto/md5"
+
+// Values
+pub fn sum(BytesView) -> Bytes
+
+// Errors
+
+// Types and methods
+type Md5
+pub fn Md5::Md5() -> Self
+pub fn Md5::finish(Self) -> Bytes
+pub fn Md5::update(Self, BytesView) -> Unit
+pub fn Md5::update_byte(Self, Byte) -> Unit
+
+// Type aliases
+
+// Traits
