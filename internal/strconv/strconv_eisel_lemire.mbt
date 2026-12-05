@@ -21,15 +21,7 @@ priv struct EiselProduct {
 
 ///|
 fn eisel_umul128(a : UInt64, b : UInt64) -> EiselProduct {
-  let a_lo = a & 0xffffffffUL
-  let a_hi = a >> 32
-  let b_lo = b & 0xffffffffUL
-  let b_hi = b >> 32
-  let x = a_lo * b_lo
-  let y = a_hi * b_lo + (x >> 32)
-  let z = a_lo * b_hi + (y & 0xffffffffUL)
-  let hi = a_hi * b_hi + (y >> 32) + (z >> 32)
-  { lo: a * b, hi, }
+  { lo: a * b, hi: a.mul_hi(b), }
 }
 
 ///|

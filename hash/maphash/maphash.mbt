@@ -41,18 +41,7 @@ let hash_key3 : UInt64 = @random.uint64() | 1UL
 /// Exact 64x64 -> 128-bit unsigned multiplication, returning `hi ^ lo`.
 #inline
 fn mix(a : UInt64, b : UInt64) -> UInt64 {
-  let a_lo = a & 0xFFFFFFFFUL
-  let a_hi = a >> 32
-  let b_lo = b & 0xFFFFFFFFUL
-  let b_hi = b >> 32
-  let p0 = a_lo * b_lo
-  let p1 = a_lo * b_hi
-  let p2 = a_hi * b_lo
-  let p3 = a_hi * b_hi
-  let mid = (p0 >> 32) + (p1 & 0xFFFFFFFFUL) + (p2 & 0xFFFFFFFFUL)
-  let hi = p3 + (p1 >> 32) + (p2 >> 32) + (mid >> 32)
-  let lo = (p0 & 0xFFFFFFFFUL) | (mid << 32)
-  hi ^ lo
+  a.mul_hi(b) ^ (a * b)
 }
 
 ///|
