@@ -2,15 +2,16 @@
 package "moonbitlang/core/crypto/hkdf"
 
 import {
+  "moonbitlang/core/crypto",
   "moonbitlang/core/debug",
 }
 
 // Values
-pub fn expand(Hash, pseudorandom_key~ : BytesView, info? : BytesView, key_len~ : Int32) -> Bytes raise HkdfError
+pub fn expand(@crypto.Hash, pseudorandom_key~ : BytesView, info? : BytesView, key_len~ : Int32) -> Bytes raise HkdfError
 
-pub fn extract(Hash, secret~ : BytesView, salt? : BytesView) -> Bytes
+pub fn extract(@crypto.Hash, secret~ : BytesView, salt? : BytesView) -> Bytes
 
-pub fn key(Hash, secret~ : BytesView, salt? : BytesView, info? : BytesView, key_len~ : Int32) -> Bytes raise HkdfError
+pub fn key(@crypto.Hash, secret~ : BytesView, salt? : BytesView, info? : BytesView, key_len~ : Int32) -> Bytes raise HkdfError
 
 // Errors
 #derive(@debug.Debug)
@@ -19,16 +20,8 @@ pub fn HkdfError::to_string(Self) -> String
 pub impl Show for HkdfError
 
 // Types and methods
-#non_exhaustive
-#derive(Eq, @debug.Debug)
-pub(all) enum Hash {
-  Sha1
-  Sha256
-  Sha384
-  Sha512
-}
-pub fn Hash::equal(Self, Self) -> Bool
 
 // Type aliases
+pub using @crypto {type Hash}
 
 // Traits

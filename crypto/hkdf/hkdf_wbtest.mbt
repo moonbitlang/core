@@ -45,12 +45,13 @@ fn streaming_hmac(hash : Hash, key : BytesView, msg : BytesView) -> Bytes {
       h.update(msg)
       h.finish()
     }
+    Hash::.. => panic()
   }
   hmac.outer_hash(inner)
 }
 
 ///|
-test "fast one-shot path matches streaming path across SMALL_INPUT_LIMIT and block boundaries" {
+test "extract matches streaming HMAC across block and one-shot cutoff boundaries" {
   let msg_lens : ReadOnlyArray[Int32] = [
     0,
     1,
@@ -63,10 +64,13 @@ test "fast one-shot path matches streaming path across SMALL_INPUT_LIMIT and blo
     SMALL_INPUT_LIMIT - 1,
     SMALL_INPUT_LIMIT,
     SMALL_INPUT_LIMIT + 1,
+    1023,
+    1024,
+    1025,
   ]
   let hashes : ReadOnlyArray[Hash] = [Sha1, Sha256, Sha384, Sha512]
   for hash in hashes {
-    let block_size = hash.block_size()
+    let block_size = block_size(hash)
     let key_lens : ReadOnlyArray[Int32] = [
       0,
       1,
@@ -76,10 +80,12 @@ test "fast one-shot path matches streaming path across SMALL_INPUT_LIMIT and blo
     ]
     for key_len in key_lens {
       let k = wb_pattern(key_len, 17)
-      let hmac = HmacKey::new(hash, k)
       for msg_len in msg_lens {
         let msg = wb_pattern(msg_len, 29)
-        @test.assert_eq(hmac.mac(msg), streaming_hmac(hash, k, msg))
+        @test.assert_eq(
+          extract(hash, secret=msg, salt=k),
+          streaming_hmac(hash, k, msg),
+        )
       }
     }
   }
@@ -96,8 +102,8 @@ test "mac_expand_block fast and streaming paths agree across SMALL_INPUT_LIMIT" 
   ]
   let hashes : ReadOnlyArray[Hash] = [Sha1, Sha256, Sha384, Sha512]
   for hash in hashes {
-    let prk = wb_pattern(hash.digest_len(), 13)
-    let prev = wb_pattern(hash.digest_len(), 31)
+    let prk = wb_pattern(digest_len(hash), 13)
+    let prev = wb_pattern(digest_len(hash), 31)
     let hmac = HmacKey::new(hash, prk)
     for info_len in info_lens {
       let info = wb_pattern(info_len, 43)

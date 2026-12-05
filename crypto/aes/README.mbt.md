@@ -48,7 +48,8 @@ test "aes128 block roundtrip" {
 ```
 
 `Cipher` accepts 16-, 24-, or 32-byte keys and raises `KeySizeError` for any
-other length. `encrypt_block` and `decrypt_block` operate on a single 16-byte
-`MutArrayView[Byte]` in place; use an authenticated mode of operation (such as
-GCM or CTR with a MAC) rather than encrypting multi-block messages directly in
-ECB mode.
+other length. `Cipher` implements `@cipher.Block`, so it can be passed directly
+to `@cipher.Gcm` and `@cipher.Ctr`. `encrypt_block` and `decrypt_block` operate
+on a single 16-byte `MutArrayView[Byte]` in place; use an authenticated mode of
+operation (such as `@cipher.Gcm` or `@cipher.Ctr` with a MAC) rather than
+encrypting multi-block messages directly in ECB mode.
