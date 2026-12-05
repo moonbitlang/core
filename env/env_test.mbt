@@ -80,32 +80,53 @@ test "js rand chunks large requests" {
 
 ///|
 /// Calls `f` while `globalThis.crypto` is `null`, then restores it.
+/// Returns `false` without calling `f` if `globalThis.crypto` is an existing
+/// non-configurable property that is not a writable data property, or if
+/// `Reflect.defineProperty` returns `false`; on such hosts, `env_js_wbtest.mbt`
+/// still exercises the underlying `get_random_values_js` helper in a fresh
+/// Node VM realm.
 #cfg(target="js")
-extern "js" fn with_null_crypto(f : () -> Unit) -> Unit =
+extern "js" fn with_null_crypto(f : () -> Unit) -> Bool =
   #|(f) => {
   #|  const saved = Object.getOwnPropertyDescriptor(globalThis, "crypto");
-  #|  Object.defineProperty(globalThis, "crypto", {
+  #|  if (saved !== undefined && !saved.configurable) {
+  #|    if ("value" in saved && saved.writable) {
+  #|      globalThis.crypto = null;
+  #|      try {
+  #|        f();
+  #|      } finally {
+  #|        globalThis.crypto = saved.value;
+  #|      }
+  #|      return true;
+  #|    }
+  #|    return false;
+  #|  }
+  #|  if (!Reflect.defineProperty(globalThis, "crypto", {
   #|    value: null,
   #|    configurable: true,
   #|    writable: true,
-  #|  });
+  #|  })) {
+  #|    return false;
+  #|  }
   #|  try {
   #|    f();
   #|  } finally {
   #|    if (saved === undefined) {
   #|      delete globalThis.crypto;
   #|    } else {
-  #|      Object.defineProperty(globalThis, "crypto", saved);
+  #|      Reflect.defineProperty(globalThis, "crypto", saved);
   #|    }
   #|  }
+  #|  return true;
   #|}
 
 ///|
 #cfg(target="js")
 test "js rand reports unsupported when crypto is null" {
   let mut results = []
-  with_null_crypto(() => results = [@env.rand(0), @env.rand(32)])
-  @test.assert_eq(results, [None, None])
+  if with_null_crypto(() => results = [@env.rand(0), @env.rand(32)]) {
+    @test.assert_eq(results, [None, None])
+  }
 }
 
 ///|

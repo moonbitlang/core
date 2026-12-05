@@ -157,11 +157,11 @@ fn rand_internal(to_be_filled : FixedArray[Byte]) -> Bool {
 ///|
 extern "js" fn get_random_values_js(to_be_filled : FixedArray[Byte]) -> Bool =
   #| function(toBeFilled) {
-  #|   const cryptoObj = globalThis.crypto;
-  #|   if (cryptoObj == null || typeof cryptoObj.getRandomValues !== "function") {
-  #|     return false;
-  #|   }
   #|   try {
+  #|     const cryptoObj = globalThis.crypto;
+  #|     if (cryptoObj == null || typeof cryptoObj.getRandomValues !== "function") {
+  #|       return false;
+  #|     }
   #|     for (let offset = 0; offset < toBeFilled.length; offset += 65536) {
   #|       cryptoObj.getRandomValues(toBeFilled.subarray(offset, offset + 65536));
   #|     }
