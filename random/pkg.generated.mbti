@@ -25,6 +25,8 @@ pub fn int64(limit? : Int64) -> Int64
 #deprecated
 pub fn new(seed? : Bytes) -> Rand
 
+pub fn permutation(length~ : Int32) -> Array[Int32]
+
 pub fn shuffle(length~ : Int32, (Int32, Int32) -> Unit) -> Unit
 
 pub fn uint32(limit? : UInt32) -> UInt32
@@ -44,6 +46,7 @@ pub fn Rand::double(Self, min? : Double, max? : Double) -> Double
 pub fn Rand::float(Self, min? : Float, max? : Float) -> Float
 pub fn Rand::int(Self, limit? : Int32) -> Int32
 pub fn Rand::int64(Self, limit? : Int64) -> Int64
+pub fn Rand::permutation(Self, length~ : Int32) -> Array[Int32]
 pub fn Rand::shuffle(Self, Int32, (Int32, Int32) -> Unit) -> Unit
 pub fn Rand::uint(Self, limit? : UInt32) -> UInt32
 pub fn Rand::uint64(Self, limit? : UInt64) -> UInt64

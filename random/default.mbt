@@ -207,3 +207,20 @@ pub fn bigint(bits~ : Int32) -> @bigint.BigInt {
 pub fn shuffle(length~ : Int32, swap : (Int32, Int32) -> Unit) -> Unit {
   default_rand.shuffle(length, swap)
 }
+
+///|
+/// Returns a pseudo-random permutation of the integers in `0..<length` using
+/// the shared generator described in [int32]. Zero returns an empty array and
+/// one returns `[0]`. Aborts if `length` is negative.
+///
+/// # Example
+/// ```mbt check
+/// test {
+///   let p = @random.permutation(length=5)
+///   p.sort()
+///   debug_inspect(p, content="[0, 1, 2, 3, 4]")
+/// }
+/// ```
+pub fn permutation(length~ : Int32) -> Array[Int32] {
+  default_rand.permutation(length~)
+}
