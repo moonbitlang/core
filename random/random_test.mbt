@@ -416,6 +416,60 @@ test "panic negative limit in shuffle" {
 }
 
 ///|
+test "Rand::permutation produces deterministic valid permutations" {
+  let r = @random.Rand::chacha8(seed=fixed_test_seed)
+  let p = r.permutation(length=8)
+  @debug.debug_inspect(
+    p,
+    content=(
+      #|[6, 1, 4, 2, 5, 0, 7, 3]
+    ),
+  )
+  p.sort()
+  @debug.debug_inspect(p, content="[0, 1, 2, 3, 4, 5, 6, 7]")
+}
+
+///|
+test "Rand::permutation zero and one do not advance source" {
+  let source : ArithmeticSource = { value: 0, step: 1, }
+  let r = @random.Rand(generator=source as &@random.Source)
+  @debug.debug_inspect(r.permutation(length=0), content="[]")
+  inspect(source.value, content="0")
+  @debug.debug_inspect(r.permutation(length=1), content="[0]")
+  inspect(source.value, content="0")
+}
+
+///|
+test "Rand::permutation covers all permutations of 3 elements evenly" {
+  let r = @random.Rand::chacha8(seed=fixed_test_seed)
+  let counts = Array::make(6, 0)
+  let trials = 6000
+  for _ in 0..<trials {
+    let p = r.permutation(length=3)
+    let id = match (p[0], p[1], p[2]) {
+      (0, 1, 2) => 0
+      (0, 2, 1) => 1
+      (1, 0, 2) => 2
+      (1, 2, 0) => 3
+      (2, 0, 1) => 4
+      (2, 1, 0) => 5
+      _ => fail("invalid permutation")
+    }
+    counts[id] += 1
+  }
+  for count in counts {
+    // Expected 1000 per bucket (stddev ~29); accept generous [850, 1150].
+    assert_true(count >= 850 && count <= 1150)
+  }
+}
+
+///|
+test "panic negative length in Rand::permutation" {
+  let r = @random.Rand()
+  ignore(r.permutation(length=-1))
+}
+
+///|
 test "panic negative limit in int" {
   let r = @random.Rand()
   ignore(r.int(limit=-1))

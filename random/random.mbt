@@ -558,3 +558,35 @@ test "shuffle" {
   })
   @debug.debug_inspect(a, content="[3, 5, 2, 1, 4]")
 }
+
+///|
+/// Returns a pseudo-random permutation of the integers in `0..<length` as an
+/// `Array[Int32]`, using the inside-out Fisher-Yates algorithm.
+///
+/// Zero returns an empty array and one returns `[0]`, neither advancing the
+/// underlying source. Aborts if `length` is negative.
+///
+/// # Example
+/// ```mbt check
+/// test {
+///   let r = @random.Rand::chacha8()
+///   let p = r.permutation(length=5)
+///   p.sort()
+///   debug_inspect(p, content="[0, 1, 2, 3, 4]")
+/// }
+/// ```
+pub fn Rand::permutation(self : Rand, length~ : Int32) -> Array[Int32] {
+  if length < 0 {
+    abort("Rand::permutation: invalid argument length")
+  }
+  if length == 0 {
+    return []
+  }
+  let result = Array::make(length, 0)
+  for i in 1..<length {
+    let j = self.int(limit=i + 1)
+    result[i] = result[j]
+    result[j] = i
+  }
+  result
+}

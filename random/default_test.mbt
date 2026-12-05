@@ -180,3 +180,18 @@ test "shuffle preserves elements and supports random calls in callbacks" {
 test "panic shuffle rejects negative length" {
   @random.shuffle(length=-1, (_, _) => ())
 }
+
+///|
+test "permutation handles trivial and non-trivial lengths" {
+  @debug.debug_inspect(@random.permutation(length=0), content="[]")
+  @debug.debug_inspect(@random.permutation(length=1), content="[0]")
+  let p = @random.permutation(length=10)
+  inspect(p.length(), content="10")
+  p.sort()
+  @debug.debug_inspect(p, content="[0, 1, 2, 3, 4, 5, 6, 7, 8, 9]")
+}
+
+///|
+test "panic permutation rejects negative length" {
+  ignore(@random.permutation(length=-1))
+}

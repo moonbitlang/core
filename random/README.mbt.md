@@ -32,6 +32,7 @@ test {
 | `boolean()` | Equally likely `true` or `false` |
 | `bigint(bits=...)` | Non-negative `BigInt` with at most `bits` bits |
 | `shuffle(length=n, swap)` | In-place Fisher-Yates shuffle through a swap callback |
+| `permutation(length=n)` | Pseudo-random permutation of `0..<n` as `Array[Int32]` |
 
 For the four integer functions, an explicit `limit=n` must be positive and
 returns an unbiased integer in `[0, n)`. Omitting `limit` requests the range
@@ -162,6 +163,18 @@ test {
   })
   a.sort()
   @test.assert_eq(a, [1, 2, 3, 4, 5]) // same elements, just reordered
+}
+```
+
+Use `@random.permutation(length=n)` (or `r.permutation(length=n)`) to generate a
+fresh random permutation of `0..<n`:
+
+```mbt check
+///|
+test {
+  let p = @random.permutation(length=5)
+  p.sort()
+  debug_inspect(p, content="[0, 1, 2, 3, 4]")
 }
 ```
 
