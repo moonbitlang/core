@@ -30,15 +30,9 @@
 /// rows (rows 4-11) of the state are added back into the output, and the
 /// four blocks share a SIMD-friendly interleaved memory layout.
 struct ChaCha8 {
-  /// Generated keystream. Dual-purposed across the two phases of a
-  /// refill, with a length of `BUFFER_CHUNK_NUM * 2 = 64` 32-bit words:
-  ///
-  /// - During `chacha_block`: a 16-row by 4-lane interleaved ChaCha state
-  ///   matrix, with row `r` of lane `l` at `buffer[r * 4 + l]`.
-  /// - After `chacha_block` returns: 32 consecutive little-endian
-  ///   `UInt64` outputs, where output `k` lives at `buffer[k * 2]` (low)
-  ///   and `buffer[k * 2 + 1]` (high). The two layouts coincide because
-  ///   `16 rows * 4 lanes = 32 outputs * 2 halves = 64` words.
+  /// Generated keystream: `BUFFER_CHUNK_NUM * 2 = 64` 32-bit words representing
+  /// 32 consecutive little-endian `UInt64` outputs produced by four parallel
+  /// ChaCha8 lanes, with row `r` of lane `l` at `buffer[r * 4 + l]`.
   buffer : FixedArray[UInt32]
   /// The current ChaCha key (256 bits) as `SEED_CHUNK_NUM * 2 = 8`
   /// little-endian 32-bit words. On every reseed (every 4 refills) the
@@ -139,8 +133,6 @@ pub fn ChaCha8::next_uint64(self : ChaCha8) -> UInt64 {
 pub fn ChaCha8::refill(self : ChaCha8) -> Unit {
   self.counter += COUNTER_INC
   if self.counter == COUNTER_MAX {
-    // reseed
-    // 1 chunk = 64 bits = number of bits in UInt * 2
     self.buffer.blit_to(
       self.seed,
       len=SEED_CHUNK_NUM * 2,
@@ -169,17 +161,13 @@ priv struct Quadruple(UInt32, UInt32, UInt32, UInt32)
 /// and `(counter, counter + 1, counter + 2, counter + 3)` as the four
 /// block counters.
 ///
-/// State is laid out in interleaved SIMD form: row `r` of lane `l` lives
-/// at `buf[r * 4 + l]`. The outer `for i in 0..<4` loop walks the lanes;
-/// holding all 16 state words in locals `b0..b15` across the inner
-/// `for _ in 0..<4` double-round loop lets the backend keep them in
-/// registers for the entire permutation.
-///
-/// After 4 double-rounds (= 8 rounds) of column + diagonal quarter
-/// rounds, only the key rows (rows 4-11) are added back into the
-/// output; the constant and counter/nonce rows are written directly.
-/// This is intentional per the `chacha8rand` spec and is what makes the
-/// output differ from a plain ChaCha8 keystream.
+/// Each lane initializes its 16-word state directly in locals `b0..b15`
+/// from the standard ChaCha sigma constants (`"expand 32-byte k"` in
+/// little-endian), the 8 key words `s0..s7`, the lane counter, and zero
+/// nonce, avoiding an intermediate state-matrix write/read pass. After 4
+/// double-rounds (= 8 rounds), only the key rows (rows 4-11) are added
+/// back into the output per the `chacha8rand` spec, laid out as row `r`
+/// of lane `l` at `buf[r * 4 + l]`.
 fn chacha_block(
   seed : FixedArray[UInt32],
   buf : FixedArray[UInt32],
@@ -202,24 +190,31 @@ fn chacha_block(
     Quadruple(a, b, c, d)
   }
 
-  setup(seed, buf, counter)
+  let s0 = seed[0]
+  let s1 = seed[1]
+  let s2 = seed[2]
+  let s3 = seed[3]
+  let s4 = seed[4]
+  let s5 = seed[5]
+  let s6 = seed[6]
+  let s7 = seed[7]
   for i in 0..<4 {
-    let mut b0 = buf[0 * 4 + i]
-    let mut b1 = buf[1 * 4 + i]
-    let mut b2 = buf[2 * 4 + i]
-    let mut b3 = buf[3 * 4 + i]
-    let mut b4 = buf[4 * 4 + i]
-    let mut b5 = buf[5 * 4 + i]
-    let mut b6 = buf[6 * 4 + i]
-    let mut b7 = buf[7 * 4 + i]
-    let mut b8 = buf[8 * 4 + i]
-    let mut b9 = buf[9 * 4 + i]
-    let mut b10 = buf[10 * 4 + i]
-    let mut b11 = buf[11 * 4 + i]
-    let mut b12 = buf[12 * 4 + i]
-    let mut b13 = buf[13 * 4 + i]
-    let mut b14 = buf[14 * 4 + i]
-    let mut b15 = buf[15 * 4 + i]
+    let mut b0 = 0x61707865U
+    let mut b1 = 0x3320646eU
+    let mut b2 = 0x79622d32U
+    let mut b3 = 0x6b206574U
+    let mut b4 = s0
+    let mut b5 = s1
+    let mut b6 = s2
+    let mut b7 = s3
+    let mut b8 = s4
+    let mut b9 = s5
+    let mut b10 = s6
+    let mut b11 = s7
+    let mut b12 = counter + i.reinterpret_as_uint()
+    let mut b13 = 0U
+    let mut b14 = 0U
+    let mut b15 = 0U
     for _ in 0..<4 {
       let Quadruple(tb1_0, tb1_1, tb1_2, tb1_3) = qr(Quadruple(b0, b4, b8, b12))
       b0 = tb1_0
@@ -274,103 +269,19 @@ fn chacha_block(
     buf[1 * 4 + i] = b1
     buf[2 * 4 + i] = b2
     buf[3 * 4 + i] = b3
-    buf[4 * 4 + i] += b4
-    buf[5 * 4 + i] += b5
-    buf[6 * 4 + i] += b6
-    buf[7 * 4 + i] += b7
-    buf[8 * 4 + i] += b8
-    buf[9 * 4 + i] += b9
-    buf[10 * 4 + i] += b10
-    buf[11 * 4 + i] += b11
+    buf[4 * 4 + i] = b4 + s0
+    buf[5 * 4 + i] = b5 + s1
+    buf[6 * 4 + i] = b6 + s2
+    buf[7 * 4 + i] = b7 + s3
+    buf[8 * 4 + i] = b8 + s4
+    buf[9 * 4 + i] = b9 + s5
+    buf[10 * 4 + i] = b10 + s6
+    buf[11 * 4 + i] = b11 + s7
     buf[12 * 4 + i] = b12
     buf[13 * 4 + i] = b13
     buf[14 * 4 + i] = b14
     buf[15 * 4 + i] = b15
   }
-}
-
-///|
-/// Initializes the interleaved 16-by-4 state matrix in `b32` from the key
-/// and block counter, ready for `chacha_block` to permute.
-///
-/// All four lanes share the same constants (rows 0-3), the same key (rows
-/// 4-11), and zero nonce (rows 13-15); only the block counter in row 12
-/// differs across lanes, taking values `counter, counter + 1,
-/// counter + 2, counter + 3`.
-///
-/// Rows 0-3 hold the four 32-bit words of the ASCII string
-/// `"expand 32-byte k"` (`"expa" / "nd 3" / "2-by" / "te k"` in
-/// little-endian): the standard ChaCha sigma constants.
-fn setup(
-  seed : FixedArray[UInt32],
-  b32 : FixedArray[UInt32],
-  counter : UInt32,
-) -> Unit {
-  b32[0 * 4 + 0] = 0x61707865
-  b32[0 * 4 + 1] = 0x61707865
-  b32[0 * 4 + 2] = 0x61707865
-  b32[0 * 4 + 3] = 0x61707865
-  b32[1 * 4 + 0] = 0x3320646e
-  b32[1 * 4 + 1] = 0x3320646e
-  b32[1 * 4 + 2] = 0x3320646e
-  b32[1 * 4 + 3] = 0x3320646e
-  b32[2 * 4 + 0] = 0x79622d32
-  b32[2 * 4 + 1] = 0x79622d32
-  b32[2 * 4 + 2] = 0x79622d32
-  b32[2 * 4 + 3] = 0x79622d32
-  b32[3 * 4 + 0] = 0x6b206574
-  b32[3 * 4 + 1] = 0x6b206574
-  b32[3 * 4 + 2] = 0x6b206574
-  b32[3 * 4 + 3] = 0x6b206574
-  b32[4 * 4 + 0] = seed[0]
-  b32[4 * 4 + 1] = seed[0]
-  b32[4 * 4 + 2] = seed[0]
-  b32[4 * 4 + 3] = seed[0]
-  b32[5 * 4 + 0] = seed[1]
-  b32[5 * 4 + 1] = seed[1]
-  b32[5 * 4 + 2] = seed[1]
-  b32[5 * 4 + 3] = seed[1]
-  b32[6 * 4 + 0] = seed[2]
-  b32[6 * 4 + 1] = seed[2]
-  b32[6 * 4 + 2] = seed[2]
-  b32[6 * 4 + 3] = seed[2]
-  b32[7 * 4 + 0] = seed[3]
-  b32[7 * 4 + 1] = seed[3]
-  b32[7 * 4 + 2] = seed[3]
-  b32[7 * 4 + 3] = seed[3]
-  b32[8 * 4 + 0] = seed[4]
-  b32[8 * 4 + 1] = seed[4]
-  b32[8 * 4 + 2] = seed[4]
-  b32[8 * 4 + 3] = seed[4]
-  b32[9 * 4 + 0] = seed[5]
-  b32[9 * 4 + 1] = seed[5]
-  b32[9 * 4 + 2] = seed[5]
-  b32[9 * 4 + 3] = seed[5]
-  b32[10 * 4 + 0] = seed[6]
-  b32[10 * 4 + 1] = seed[6]
-  b32[10 * 4 + 2] = seed[6]
-  b32[10 * 4 + 3] = seed[6]
-  b32[11 * 4 + 0] = seed[7]
-  b32[11 * 4 + 1] = seed[7]
-  b32[11 * 4 + 2] = seed[7]
-  b32[11 * 4 + 3] = seed[7]
-  // from counter to counter + (COUNTER_INC - 1)
-  b32[12 * 4 + 0] = counter + 0
-  b32[12 * 4 + 1] = counter + 1
-  b32[12 * 4 + 2] = counter + 2
-  b32[12 * 4 + 3] = counter + 3
-  b32[13 * 4 + 0] = 0
-  b32[13 * 4 + 1] = 0
-  b32[13 * 4 + 2] = 0
-  b32[13 * 4 + 3] = 0
-  b32[14 * 4 + 0] = 0
-  b32[14 * 4 + 1] = 0
-  b32[14 * 4 + 2] = 0
-  b32[14 * 4 + 3] = 0
-  b32[15 * 4 + 0] = 0
-  b32[15 * 4 + 1] = 0
-  b32[15 * 4 + 2] = 0
-  b32[15 * 4 + 3] = 0
 }
 
 ///|
