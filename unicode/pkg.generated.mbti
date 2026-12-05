@@ -1,0 +1,45 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbitlang/core/unicode"
+
+// Values
+pub fn is_control(Char) -> Bool
+
+pub fn is_digit(Char) -> Bool
+
+pub fn is_graphic(Char) -> Bool
+
+pub fn is_letter(Char) -> Bool
+
+pub fn is_lower(Char) -> Bool
+
+pub fn is_mark(Char) -> Bool
+
+pub fn is_number(Char) -> Bool
+
+pub fn is_print(Char) -> Bool
+
+pub fn is_punct(Char) -> Bool
+
+pub fn is_space(Char) -> Bool
+
+pub fn is_symbol(Char) -> Bool
+
+pub fn is_title(Char) -> Bool
+
+pub fn is_upper(Char) -> Bool
+
+pub fn simple_fold(Char) -> Char
+
+pub fn to_lower(Char) -> Char
+
+pub fn to_title(Char) -> Char
+
+pub fn to_upper(Char) -> Char
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits
