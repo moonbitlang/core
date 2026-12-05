@@ -31,7 +31,7 @@ const BLOCK_SIZE : Int32 = 16
 ///|
 /// Error raised when an AES key length is not 16, 24, or 32 bytes.
 #derive(@debug.Debug)
-pub suberror KeySizeError {
+suberror KeySizeError {
   KeySizeError(Int32)
 }
 

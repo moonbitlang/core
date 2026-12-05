@@ -161,8 +161,7 @@ test "invalid key sizes raise KeySizeError" {
       ignore(@aes.Cipher(key))
       false
     } catch {
-      KeySizeError(n) as err => {
-        @test.assert_eq(n, size)
+      err => {
         @test.assert_eq(err.to_string(), "crypto/aes: invalid key size \{size}")
         true
       }

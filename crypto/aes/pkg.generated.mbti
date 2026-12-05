@@ -9,9 +9,7 @@ import {
 
 // Errors
 #derive(@debug.Debug)
-pub suberror KeySizeError {
-  KeySizeError(Int32)
-}
+type KeySizeError
 pub fn KeySizeError::to_string(Self) -> String
 pub impl Show for KeySizeError
 
