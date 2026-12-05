@@ -1,0 +1,19 @@
+import {
+  "moonbitlang/core/builtin",
+  "moonbitlang/core/simd",
+}
+
+// Constant-time cryptographic primitives modeled after Go's crypto/subtle.
+
+// simd is experimental; its import is used only by native/linear-wasm paths.
+
+warnings = "-alert_experimental-unused_package"
+
+import {
+  "moonbitlang/core/bench",
+  "moonbitlang/core/test",
+} for "test"
+
+options(
+  "allow-experimental-packages": [ "moonbitlang/core/simd" ],
+)
