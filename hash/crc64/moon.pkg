@@ -1,0 +1,10 @@
+import {
+  "moonbitlang/core/builtin",
+}
+
+// Non-cryptographic CRC-64 checksum over byte views (ISO 3309, ECMA-182, and
+// custom polynomials).
+
+import {
+  "moonbitlang/core/test",
+} for "test"
