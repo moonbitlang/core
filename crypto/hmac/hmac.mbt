@@ -22,36 +22,25 @@ const OPAD : Byte = b'\x5c'
 const ONESHOT_COPY_THRESHOLD : Int32 = 1024
 
 ///|
-/// Cryptographic hash function used to instantiate HMAC (RFC 2104 / FIPS 198-1).
-#derive(Eq, @debug.Debug)
-#non_exhaustive
-pub(all) enum Hash {
-  /// SHA-1 (20-byte digest, 64-byte block size). Prefer SHA-256 or stronger for
-  /// new applications; use SHA-1 only for legacy protocol compatibility.
-  Sha1
-  /// SHA-256 (32-byte digest, 64-byte block size).
-  Sha256
-  /// SHA-384 (48-byte digest, 128-byte block size).
-  Sha384
-  /// SHA-512 (64-byte digest, 128-byte block size).
-  Sha512
-}
+pub using @crypto {type Hash}
 
 ///|
-fn Hash::block_size(self : Hash) -> Int32 {
-  match self {
+fn block_size(hash : Hash) -> Int32 {
+  match hash {
     Sha1 | Sha256 => 64
     Sha384 | Sha512 => 128
+    Hash::.. => panic()
   }
 }
 
 ///|
-fn Hash::sum_bytes(self : Hash, data : BytesView) -> Bytes {
-  match self {
+fn sum_bytes(hash : Hash, data : BytesView) -> Bytes {
+  match hash {
     Sha1 => @sha1.sum(data)
     Sha256 => @sha256.sum256(data)
     Sha384 => @sha512.sum384(data)
     Sha512 => @sha512.sum512(data)
+    Hash::.. => panic()
   }
 }
 
@@ -86,6 +75,7 @@ fn Inner::new(hash : Hash, ipad : Bytes) -> Inner {
       h.update(ipad)
       Sha512(h)
     }
+    Hash::.. => panic()
   }
 }
 
@@ -146,9 +136,9 @@ struct Hmac {
 ///|
 /// Create a fresh HMAC accumulator for `hash` keyed with `key`.
 pub fn Hmac::Hmac(hash : Hash, key : BytesView) -> Hmac {
-  let block_size = hash.block_size()
+  let block_size = block_size(hash)
   let key_view : BytesView = if key.length() > block_size {
-    hash.sum_bytes(key)
+    sum_bytes(hash, key)
   } else {
     key
   }
@@ -194,15 +184,15 @@ pub fn Hmac::finish(self : Hmac) -> Bytes {
   outer_buf.blit_from_bytes(block_size, inner_digest, 0, digest_size)
   // SAFETY: `outer_buf` is freshly allocated and never mutated after
   // reinterpretation.
-  self.inner.hash().sum_bytes(outer_buf.unsafe_reinterpret_as_bytes())
+  sum_bytes(self.inner.hash(), outer_buf.unsafe_reinterpret_as_bytes())
 }
 
 ///|
 /// Compute the HMAC tag of `data` under `hash` and `key` in one shot.
 pub fn sum(hash : Hash, key~ : BytesView, data : BytesView) -> Bytes {
-  let block_size = hash.block_size()
+  let block_size = block_size(hash)
   let key_view : BytesView = if key.length() > block_size {
-    hash.sum_bytes(key)
+    sum_bytes(hash, key)
   } else {
     key
   }
@@ -227,7 +217,7 @@ pub fn sum(hash : Hash, key~ : BytesView, data : BytesView) -> Bytes {
     }
     // SAFETY: `inner_buf` is freshly allocated and never mutated after
     // reinterpretation.
-    hash.sum_bytes(inner_buf.unsafe_reinterpret_as_bytes())
+    sum_bytes(hash, inner_buf.unsafe_reinterpret_as_bytes())
   } else {
     let ipad = FixedArray::make(block_size, IPAD)
     for i in 0..<key_len {
@@ -251,34 +241,17 @@ pub fn sum(hash : Hash, key~ : BytesView, data : BytesView) -> Bytes {
   outer_buf.blit_from_bytes(block_size, inner_digest, 0, digest_size)
   // SAFETY: `outer_buf` is freshly allocated and never mutated after
   // reinterpretation.
-  hash.sum_bytes(outer_buf.unsafe_reinterpret_as_bytes())
+  sum_bytes(hash, outer_buf.unsafe_reinterpret_as_bytes())
 }
 
 ///|
 /// Compare two MAC tags for equality without a content-dependent early exit.
 ///
-/// If `a` and `b` have different lengths, this function returns `false`
-/// immediately. Otherwise it inspects every byte with XOR/OR accumulation
-/// before returning, avoiding short-circuit byte comparisons. Note that while
-/// the source avoids secret-dependent branches on equal-length inputs,
-/// optimizing compilers or JIT runtimes across backends are not formally
-/// verified to preserve hardware constant-time execution.
+/// Delegates to `@subtle.constant_time_compare`: if `a` and `b` have different
+/// lengths, this function returns `false` immediately; otherwise it scans every
+/// byte without secret-dependent branches or secret-indexed memory accesses.
+/// Actual execution timing still depends on the target compiler, runtime, and
+/// CPU microarchitecture.
 pub fn equal(a : BytesView, b : BytesView) -> Bool {
-  let len = a.length()
-  if len != b.length() {
-    return false
-  }
-  let a_bytes = a.data()
-  let b_bytes = b.data()
-  let a_off = a.start_offset()
-  let b_off = b.start_offset()
-  let mut diff : UInt32 = 0U
-  for i in 0..<len {
-    // SAFETY: `i` is in `0..<len`, and `a` and `b` both have length `len`, so
-    // `a_off + i` and `b_off + i` are within bounds of their backing `Bytes`.
-    let xa = a_bytes.unsafe_get(a_off + i).to_uint()
-    let xb = b_bytes.unsafe_get(b_off + i).to_uint()
-    diff = diff | (xa ^ xb)
-  }
-  diff == 0U
+  @subtle.constant_time_compare(a, b) == 1
 }

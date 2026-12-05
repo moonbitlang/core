@@ -13,7 +13,4 @@
 // limitations under the License.
 
 ///|
-pub extend Hash with Eq::{equal}
-
-///|
 pub extend Pbkdf2Error with Show::{to_string}
