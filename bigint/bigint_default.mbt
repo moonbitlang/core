@@ -551,22 +551,7 @@ fn BigInt::split(self : BigInt, half : Int32) -> (BigInt, BigInt) {
 /// }
 /// ```
 pub impl Div for BigInt with fn div(self : BigInt, other : BigInt) -> BigInt {
-  if other is 0 {
-    abort("division by zero")
-  }
-
-  // Handle negative numbers
-  if self.sign == Negative {
-    if other.sign == Negative {
-      BigInt::grade_school_div(-self, -other).0
-    } else {
-      -BigInt::grade_school_div(-self, other).0
-    }
-  } else if other.sign == Negative {
-    -BigInt::grade_school_div(self, -other).0
-  } else {
-    return BigInt::grade_school_div(self, other).0
-  }
+  self.div_rem(other).0
 }
 
 ///|
@@ -594,21 +579,46 @@ pub impl Div for BigInt with fn div(self : BigInt, other : BigInt) -> BigInt {
 /// }
 /// ```
 pub impl Mod for BigInt with fn mod(self : BigInt, other : BigInt) -> BigInt {
-  if other == zero {
+  self.div_rem(other).1
+}
+
+///|
+/// Returns the truncating quotient and remainder of `self` divided by `other`.
+///
+/// The quotient rounds toward zero and the remainder has the sign of `self`
+/// unless it is zero, matching `(self / other, self % other)`.
+///
+/// Throws a panic if `other` is zero.
+///
+/// Example:
+///
+/// ```mbt check
+/// test {
+///   @debug.debug_inspect(7N.div_rem(3N), content="(2, 1)")
+///   @debug.debug_inspect((-7N).div_rem(3N), content="(-2, -1)")
+///   @debug.debug_inspect(7N.div_rem(-3N), content="(-2, 1)")
+///   @debug.debug_inspect((-7N).div_rem(-3N), content="(2, -1)")
+/// }
+/// ```
+pub fn BigInt::div_rem(self : BigInt, other : BigInt) -> (BigInt, BigInt) {
+  if other.is_zero() {
     abort("division by zero")
   }
-  // Handle negative numbers
-  if self.sign == Negative {
-    if other.sign == Negative {
-      -BigInt::grade_school_div(-self, -other).1
+  let a = if self.sign == Negative { -self } else { self }
+  let b = if other.sign == Negative { -other } else { other }
+  let (q, r) = a.grade_school_div(b)
+  (
+    if self.sign == other.sign {
+      q
     } else {
-      -BigInt::grade_school_div(-self, other).1
-    }
-  } else if other.sign == Negative {
-    BigInt::grade_school_div(self, -other).1
-  } else {
-    BigInt::grade_school_div(self, other).1
-  }
+      -q
+    },
+    if self.sign == Negative {
+      -r
+    } else {
+      r
+    },
+  )
 }
 
 // Simplest way to divide two BigInts.
