@@ -1,0 +1,23 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbitlang/core/encoding/csv"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn encode(ArrayView[Array[String]], comma? : Char, use_crlf? : Bool) -> String raise CsvError
+
+pub fn parse(StringView, comma? : Char, comment? : Char, fields_per_record? : Int32, lazy_quotes? : Bool, trim_leading_space? : Bool) -> Array[Array[String]] raise CsvError
+
+// Errors
+#derive(@debug.Debug)
+type CsvError
+pub fn CsvError::to_string(Self) -> String
+pub impl Show for CsvError
+
+// Types and methods
+
+// Type aliases
+
+// Traits
