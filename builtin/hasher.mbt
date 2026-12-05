@@ -115,15 +115,15 @@ let seed : Int32 = random_seed()
 #cfg(target="js")
 extern "js" fn random_seed() -> Int32 =
   #|() => {
-  #|  const cryptoObj = globalThis.crypto;
-  #|  if (cryptoObj != null && typeof cryptoObj.getRandomValues === "function") {
-  #|    try {
+  #|  try {
+  #|    const cryptoObj = globalThis.crypto;
+  #|    if (cryptoObj != null && typeof cryptoObj.getRandomValues === "function") {
   #|      const array = new Uint32Array(1);
   #|      cryptoObj.getRandomValues(array);
   #|      return array[0] | 0; // Convert to signed 32
-  #|    } catch (_) {
-  #|      // The host refuses Web Crypto here, e.g. Workers at module load
   #|    }
+  #|  } catch (_) {
+  #|    // The host refuses Web Crypto here, e.g. Workers at module load
   #|  }
   #|  return Math.floor(Math.random() * 0x100000000) | 0; // Fallback to Math.random
   #|}

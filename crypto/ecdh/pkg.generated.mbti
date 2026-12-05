@@ -1,0 +1,37 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbitlang/core/crypto/ecdh"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+
+// Errors
+#derive(@debug.Debug)
+type EcdhError
+pub fn EcdhError::to_string(Self) -> String
+pub impl Show for EcdhError
+
+// Types and methods
+#non_exhaustive
+#derive(Eq, @debug.Debug)
+pub(all) enum Curve {
+  X25519
+}
+pub fn Curve::equal(Self, Self) -> Bool
+
+type PrivateKey
+pub fn PrivateKey::ecdh(Self, PublicKey) -> Bytes raise EcdhError
+pub fn PrivateKey::from_bytes(Curve, BytesView) -> Self raise EcdhError
+pub fn PrivateKey::generate(Curve) -> Self raise EcdhError
+pub fn PrivateKey::public_key(Self) -> PublicKey
+pub fn PrivateKey::to_bytes(Self) -> Bytes
+
+type PublicKey
+pub fn PublicKey::from_bytes(Curve, BytesView) -> Self raise EcdhError
+pub fn PublicKey::to_bytes(Self) -> Bytes
+
+// Type aliases
+
+// Traits

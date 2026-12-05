@@ -1,0 +1,29 @@
+import {
+  "moonbitlang/core/builtin",
+  "moonbitlang/core/crypto/subtle",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/env",
+}
+
+// Elliptic Curve Diffie-Hellman (ECDH) key exchange, starting with X25519
+// as defined in RFC 7748.
+
+import {
+  "moonbitlang/core/bench",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/encoding/hex",
+  "moonbitlang/core/test",
+} for "test"
+
+import {
+  "moonbitlang/core/encoding/hex",
+  "moonbitlang/core/test",
+} for "wbtest"
+
+options(
+  targets: {
+    "field_native.mbt": [ "native" ],
+    "field_wasm.mbt": [ "wasm", "wasm-gc" ],
+    "field_js.mbt": [ "js" ],
+  },
+)
