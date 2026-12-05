@@ -1,0 +1,26 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbitlang/core/hash/fnv"
+
+// Values
+pub fn fnv32a(BytesView) -> UInt32
+
+pub fn fnv64a(BytesView) -> UInt64
+
+// Errors
+
+// Types and methods
+type Fnv32a
+pub fn Fnv32a::Fnv32a() -> Self
+pub fn Fnv32a::finish(Self) -> UInt32
+pub fn Fnv32a::update(Self, BytesView) -> Unit
+pub fn Fnv32a::update_byte(Self, Byte) -> Unit
+
+type Fnv64a
+pub fn Fnv64a::Fnv64a() -> Self
+pub fn Fnv64a::finish(Self) -> UInt64
+pub fn Fnv64a::update(Self, BytesView) -> Unit
+pub fn Fnv64a::update_byte(Self, Byte) -> Unit
+
+// Type aliases
+
+// Traits

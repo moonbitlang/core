@@ -1,0 +1,9 @@
+import {
+  "moonbitlang/core/builtin",
+}
+
+// Non-cryptographic 32- and 64-bit FNV-1a hash functions.
+
+import {
+  "moonbitlang/core/test",
+} for "test"

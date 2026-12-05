@@ -57,6 +57,10 @@ Files `hash/crc64/crc64.mbt` and `hash/crc64/crc64_test.mbt` are adapted from
 Go's `hash/crc64` package (`src/hash/crc64/crc64.go` and
 `src/hash/crc64/crc64_test.go`).
 
+Files `hash/fnv/fnv.mbt` and `hash/fnv/fnv_test.mbt` are adapted from
+Go's `hash/fnv` package (`src/hash/fnv/fnv.go` and
+`src/hash/fnv/fnv_test.go`, Copyright 2011 The Go Authors).
+
 License from Golang:
 Copyright 2009 The Go Authors.
 
