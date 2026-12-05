@@ -64,7 +64,7 @@ test "incremental ZIP mixes whole files and known or unknown sized entries" {
   @test.assert_eq(archive.entries().length(), 8)
   @test.assert_eq(archive.comment().to_owned(), b"comment")
   for entry in archive.entries() {
-    @test.assert_eq(entry.crc32(), @checksum.crc32(entry.data()))
+    @test.assert_eq(entry.crc32(), @crc32.checksum(entry.data()))
   }
   @test.assert_eq(archive.get("stored").unwrap().to_owned(), b"abc")
   @test.assert_eq(archive.get("deflated").unwrap().to_owned(), b"abcabcabc")

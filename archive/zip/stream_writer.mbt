@@ -28,7 +28,7 @@ priv struct PendingEntry {
   offset : UInt64
   expected_size : UInt64?
   zip64 : Bool
-  crc : @checksum.Crc32
+  crc : @crc32.Crc32
   mut size : UInt64
   mut compressed_size : UInt64
 }
@@ -255,7 +255,7 @@ pub fn Writer::insert(
 ) -> Unit raise {
   self.require_ready()
   let name = stream_name(name)
-  let crc = @checksum.crc32(data)
+  let crc = @crc32.checksum(data)
   let compressed : BytesView = match compression {
     Store => data
     Deflate => {

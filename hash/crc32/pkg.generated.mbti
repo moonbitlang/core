@@ -1,0 +1,19 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbitlang/core/hash/crc32"
+
+// Values
+pub fn checksum(BytesView) -> UInt32
+
+// Errors
+
+// Types and methods
+type Crc32
+pub fn Crc32::Crc32() -> Self
+pub fn Crc32::finish(Self) -> UInt32
+pub fn Crc32::update(Self, BytesView) -> Unit
+pub fn Crc32::update_array(Self, ArrayView[Byte]) -> Unit
+pub fn Crc32::update_byte(Self, Byte) -> Unit
+
+// Type aliases
+
+// Traits

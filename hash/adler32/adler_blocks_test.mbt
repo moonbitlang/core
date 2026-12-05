@@ -29,7 +29,7 @@ test "Adler block reduction agrees with bytewise reference at boundaries" {
   for size in [0, 1, 3799, 3800, 3801, 7599, 7600, 7601, 65536, 1048576] {
     for byte in [b'\x00', b'\xFF'] {
       let input = Bytes::make(size, byte)
-      @test.assert_eq(@checksum.adler32(input), adler_reference(input))
+      @test.assert_eq(@adler32.checksum(input), adler_reference(input))
     }
   }
 }
@@ -40,7 +40,7 @@ test "Adler mixed updates and finish preserve prefix state across blocks" {
     Array::makei(32000, i => (i * 73 + i / 19).to_byte()),
   )
   for chunk in [1, 3799, 3800, 3801, 7601] {
-    let checksum = @checksum.Adler32()
+    let checksum = @adler32.Adler32()
     let mut position = 0
     while position < input.length() {
       let end = (position + chunk).min(input.length())
@@ -72,7 +72,7 @@ test "Adler eight-byte groups agree with bytewise reference for any view" {
   for offset in 0..<9 {
     for length in [0, 1, 7, 8, 9, 15, 16, 17, 63, 3799, 3800, 3807, 3808, 8000] {
       let view = input[offset:offset + length]
-      let checksum = @checksum.Adler32()
+      let checksum = @adler32.Adler32()
       checksum.update(view)
       @test.assert_eq(checksum.finish(), adler_reference(view))
     }

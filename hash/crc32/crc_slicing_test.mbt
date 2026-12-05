@@ -38,12 +38,12 @@ test "CRC slicing matches bitwise reference for unaligned views and tails" {
       ] {
       let view = data[offset:offset + size]
       let expected = crc_bitwise_reference(view)
-      @test.assert_eq(@checksum.crc32(view), expected)
+      @test.assert_eq(@crc32.checksum(view), expected)
     }
   }
   for byte in [b'\x00', b'\xFF'] {
     let input = Bytes::make(65537, byte)
-    @test.assert_eq(@checksum.crc32(input), crc_bitwise_reference(input))
+    @test.assert_eq(@crc32.checksum(input), crc_bitwise_reference(input))
   }
 }
 
@@ -53,7 +53,7 @@ test "CRC slicing preserves mixed incremental updates and non-destructive finish
     Array::makei(8200, i => (i * 37 + i / 11).to_byte()),
   )
   for chunk in [1, 7, 8, 9, 15, 16, 17, 4095, 4096, 4097] {
-    let crc = @checksum.Crc32()
+    let crc = @crc32.Crc32()
     let mut position = 0
     while position < input.length() {
       let end = (position + chunk).min(input.length())
@@ -84,9 +84,9 @@ test "CRC wide loads respect backing ends and every short split" {
       })
       let view = input[offset:]
       let expected = crc_bitwise_reference(view)
-      @test.assert_eq(@checksum.crc32(view), expected)
+      @test.assert_eq(@crc32.checksum(view), expected)
       for split in 0..<(size + 1) {
-        let crc = @checksum.Crc32()
+        let crc = @crc32.Crc32()
         crc.update(view[:split])
         @test.assert_eq(crc.finish(), crc_bitwise_reference(view[:split]))
         crc.update(view[split:])

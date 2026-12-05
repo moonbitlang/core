@@ -313,7 +313,7 @@ test "streaming gzip Decoder validates optional header fields" {
   }
   arr.push(b'\x00')
   // FHCRC: low sixteen bits of CRC-32 over all preceding header bytes.
-  let header_crc = @checksum.crc32(Bytes::from_array(arr))
+  let header_crc = @crc32.checksum(Bytes::from_array(arr))
   arr.push((header_crc & 0xff).to_byte())
   arr.push(((header_crc >> 8) & 0xff).to_byte())
   // DEFLATE body + trailer, reused from the canonical stream.

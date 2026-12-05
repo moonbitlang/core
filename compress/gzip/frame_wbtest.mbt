@@ -24,7 +24,7 @@ fn reference_compress(
   let out = @buffer.Buffer()
   out.write_bytesview(b"\x1f\x8b\x08\x00\x00\x00\x00\x00\x00\xff")
   out.write_bytesview(deflated)
-  out.write_uint_le(@checksum.crc32(input))
+  out.write_uint_le(@crc32.checksum(input))
   out.write_uint_le(input.length().reinterpret_as_uint())
   out.to_bytes()
 }
@@ -91,7 +91,7 @@ test "compress output matches the original framing byte for byte" {
     }
     let standard = compress(input)
     summary.write_string(
-      "\{name}: \{standard.length()} \{@checksum.crc32(standard)}\n",
+      "\{name}: \{standard.length()} \{@crc32.checksum(standard)}\n",
     )
   }
   inspect(

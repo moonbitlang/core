@@ -48,10 +48,10 @@ priv enum DecMode {
 /// I/O trait.
 struct Decoder {
   inf : @flate.IncrementalDecoder
-  mut crc : @checksum.Crc32 // of the current member's decompressed output
+  mut crc : @crc32.Crc32 // of the current member's decompressed output
   checksum_buffer : FixedArray[Byte] // owned batch storage; empty on direct-view backends
   mut checksum_pending : Int32
-  mut header_crc : @checksum.Crc32
+  mut header_crc : @crc32.Crc32
   mut osize : UInt32 // current member's decompressed length, mod 2^32
   mut pending : BytesView // incomplete fixed-size field, at most 10 bytes
   mut borrowed_input : Bool // only borrowed during the active step

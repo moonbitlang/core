@@ -3,8 +3,8 @@ import {
   "moonbitlang/core/simd",
 }
 
-// Non-cryptographic checksums over byte views. Independent of compression
-// formats, I/O, and cancellation policies.
+// Non-cryptographic Adler-32 (RFC 1950) checksum over byte views.
+// Independent of compression formats, I/O, and cancellation policies.
 
 // simd is experimental; its import is used only by native/linear-wasm paths.
 
