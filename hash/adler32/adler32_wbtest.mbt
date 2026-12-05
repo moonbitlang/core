@@ -40,13 +40,13 @@ test "Adler group bound never forms an index past the end" {
 #cfg(any(target="native", target="wasm"))
 test "Adler 16-byte chunks agree with the serial sums and stay inside the view" {
   let mut state = 0x2545F491U
-  let noise = Bytes::makei(4200, _ => {
+  let noise = Bytes::makei(5800, _ => {
     state = state * 1103515245U + 12345U
     (state >> 24).reinterpret_as_int().to_byte()
   })
-  let high = Bytes::make(4200, b'\xFF')
+  let high = Bytes::make(5800, b'\xFF')
   for input in [noise, high] {
-    for seed in [(1, 0), (65520, 65520)] {
+    for seed in [(1U, 0U), (65520U, 65520U)] {
       for start in 0..<18 {
         for
           length in [
@@ -57,6 +57,9 @@ test "Adler 16-byte chunks agree with the serial sums and stay inside the view" 
             3783,
             3784,
             3785,
+            5535,
+            5536,
+            5537,
             ADLER_BLOCK_SIZE,
           ] {
           let end = start + length
@@ -73,7 +76,7 @@ test "Adler 16-byte chunks agree with the serial sums and stay inside the view" 
             let mut a = seed.0
             let mut b = seed.1
             for i in start..<position {
-              a = a + view[i].to_int()
+              a = a + view[i].to_uint()
               b = b + a
             }
             @test.assert_eq(checksum.a, a)
