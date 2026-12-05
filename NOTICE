@@ -75,6 +75,12 @@ File `encoding/csv/csv_test.mbt` includes test vectors adapted from Go's
 `encoding/csv` package (`src/encoding/csv/reader_test.go` and
 `src/encoding/csv/writer_test.go`, Copyright 2011 The Go Authors).
 
+Files `compress/lzw/compress.mbt`, `compress/lzw/decompress.mbt`, and
+`compress/lzw/lzw_test.mbt` are adapted from Go's `compress/lzw` package
+(`src/compress/lzw/writer.go`, `src/compress/lzw/reader.go`,
+`src/compress/lzw/reader_test.go`, and `src/compress/lzw/writer_test.go`,
+Copyright 2011 The Go Authors).
+
 License from Golang:
 Copyright 2009 The Go Authors.
 
