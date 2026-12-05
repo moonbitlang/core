@@ -1,0 +1,27 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbitlang/core/encoding/varint"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn decode_uvarint(BytesView) -> (UInt64, BytesView) raise VarintError
+
+pub fn decode_varint(BytesView) -> (Int64, BytesView) raise VarintError
+
+pub fn encode_uvarint(UInt64) -> Bytes
+
+pub fn encode_varint(Int64) -> Bytes
+
+// Errors
+#derive(@debug.Debug)
+type VarintError
+pub fn VarintError::to_string(Self) -> String
+pub impl Show for VarintError
+
+// Types and methods
+
+// Type aliases
+
+// Traits
