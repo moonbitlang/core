@@ -55,21 +55,7 @@ pub impl Show for Pbkdf2Error with fn output(self, logger) {
 }
 
 ///|
-/// Cryptographic hash function used with HMAC as the pseudorandom function
-/// (PRF) in PBKDF2.
-#derive(Eq, @debug.Debug)
-#non_exhaustive
-pub(all) enum Hash {
-  /// HMAC-SHA-1 (legacy compatibility; prefer SHA-256 or SHA-512 for new
-  /// applications).
-  Sha1
-  /// HMAC-SHA-256.
-  Sha256
-  /// HMAC-SHA-384.
-  Sha384
-  /// HMAC-SHA-512.
-  Sha512
-}
+pub using @crypto {type Hash}
 
 ///|
 fn build_hmac_pads(
@@ -235,5 +221,6 @@ pub fn key(
         )
       })
     }
+    Hash::.. => panic()
   }
 }

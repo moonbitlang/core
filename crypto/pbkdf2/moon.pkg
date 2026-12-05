@@ -1,5 +1,6 @@
 import {
   "moonbitlang/core/builtin",
+  "moonbitlang/core/crypto",
   "moonbitlang/core/crypto/sha1",
   "moonbitlang/core/crypto/sha256",
   "moonbitlang/core/crypto/sha512",

@@ -2,11 +2,12 @@
 package "moonbitlang/core/crypto/pbkdf2"
 
 import {
+  "moonbitlang/core/crypto",
   "moonbitlang/core/debug",
 }
 
 // Values
-pub fn key(Hash, password~ : BytesView, salt~ : BytesView, iter~ : Int32, key_len~ : Int32) -> Bytes raise Pbkdf2Error
+pub fn key(@crypto.Hash, password~ : BytesView, salt~ : BytesView, iter~ : Int32, key_len~ : Int32) -> Bytes raise Pbkdf2Error
 
 // Errors
 #derive(@debug.Debug)
@@ -15,16 +16,8 @@ pub fn Pbkdf2Error::to_string(Self) -> String
 pub impl Show for Pbkdf2Error
 
 // Types and methods
-#non_exhaustive
-#derive(Eq, @debug.Debug)
-pub(all) enum Hash {
-  Sha1
-  Sha256
-  Sha384
-  Sha512
-}
-pub fn Hash::equal(Self, Self) -> Bool
 
 // Type aliases
+pub using @crypto {type Hash}
 
 // Traits
