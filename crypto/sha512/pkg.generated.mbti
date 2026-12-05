@@ -1,0 +1,42 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbitlang/core/crypto/sha512"
+
+// Values
+pub fn sum384(BytesView) -> Bytes
+
+pub fn sum512(BytesView) -> Bytes
+
+pub fn sum512_224(BytesView) -> Bytes
+
+pub fn sum512_256(BytesView) -> Bytes
+
+// Errors
+
+// Types and methods
+type Sha384
+pub fn Sha384::Sha384() -> Self
+pub fn Sha384::finish(Self) -> Bytes
+pub fn Sha384::update(Self, BytesView) -> Unit
+pub fn Sha384::update_byte(Self, Byte) -> Unit
+
+type Sha512
+pub fn Sha512::Sha512() -> Self
+pub fn Sha512::finish(Self) -> Bytes
+pub fn Sha512::update(Self, BytesView) -> Unit
+pub fn Sha512::update_byte(Self, Byte) -> Unit
+
+type Sha512_224
+pub fn Sha512_224::Sha512_224() -> Self
+pub fn Sha512_224::finish(Self) -> Bytes
+pub fn Sha512_224::update(Self, BytesView) -> Unit
+pub fn Sha512_224::update_byte(Self, Byte) -> Unit
+
+type Sha512_256
+pub fn Sha512_256::Sha512_256() -> Self
+pub fn Sha512_256::finish(Self) -> Bytes
+pub fn Sha512_256::update(Self, BytesView) -> Unit
+pub fn Sha512_256::update_byte(Self, Byte) -> Unit
+
+// Type aliases
+
+// Traits
