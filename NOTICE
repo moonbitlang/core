@@ -75,6 +75,12 @@ File `encoding/csv/csv_test.mbt` includes test vectors adapted from Go's
 `encoding/csv` package (`src/encoding/csv/reader_test.go` and
 `src/encoding/csv/writer_test.go`, Copyright 2011 The Go Authors).
 
+Files `encoding/html/entity_table_gen.mbt`, `encoding/html/html.mbt`,
+`encoding/html/html_test.mbt`, and `encoding/html/html_bench_test.mbt` are
+adapted from Go's `html` package (`src/html/entity.go`, `src/html/escape.go`,
+Copyright 2010 The Go Authors; `src/html/escape_test.go`, Copyright 2013 The Go
+Authors).
+
 License from Golang:
 Copyright 2009 The Go Authors.
 
