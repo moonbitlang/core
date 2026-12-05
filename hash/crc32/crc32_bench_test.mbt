@@ -24,6 +24,12 @@ test "bench crc32 64B" (it : @bench.T) {
 }
 
 ///|
+test "bench crc32 256B" (it : @bench.T) {
+  let data = make_crc_bench_bytes(256)
+  it.bench(fn() { it.keep(@crc32.checksum(data)) })
+}
+
+///|
 test "bench crc32 1KiB" (it : @bench.T) {
   let data = make_crc_bench_bytes(1024)
   it.bench(fn() { it.keep(@crc32.checksum(data)) })
