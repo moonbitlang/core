@@ -42,7 +42,10 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-File random/random.mbt is adapted from Golang's [`math/rand/v2`](https://pkg.go.dev/math/rand/v2) package.
+Files `random/random.mbt`, `random/pcg.mbt`, and `random/pcg_test.mbt` are
+adapted from Golang's [`math/rand/v2`](https://pkg.go.dev/math/rand/v2) package
+(including `src/math/rand/v2/pcg.go` and `src/math/rand/v2/pcg_test.go`,
+Copyright 2023 The Go Authors. All rights reserved.).
 
 Files `internal/strconv/strconv_eisel_lemire.mbt` and
 `internal/strconv/strconv_eisel_lemire_table.mbt` are adapted from Go 1.26.2's
