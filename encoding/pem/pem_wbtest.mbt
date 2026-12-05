@@ -1,0 +1,112 @@
+// Copyright 2026 International Digital Economy Academy
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+///|
+test "get_line matches Go encoding/pem TestGetLine" {
+  let cases : Array[(Bytes, Bytes, Bytes)] = [
+    (b"abc", b"abc", b""),
+    (b"abc\r", b"abc\r", b""),
+    (b"abc\n", b"abc", b""),
+    (b"abc\r\n", b"abc", b""),
+    (b"abc\nd", b"abc", b"d"),
+    (b"abc\r\nd", b"abc", b"d"),
+    (b"\nabc", b"", b"abc"),
+    (b"\r\nabc", b"", b"abc"),
+    (b"abc\t \nd", b"abc", b"d"),
+    (b"\t abc\nd", b"\t abc", b"d"),
+    (b"abc\n\t d", b"abc", b"\t d"),
+    (b"abc\nd\t ", b"abc", b"d\t "),
+  ]
+  for tc in cases {
+    let (input, want_line, want_rest) = tc
+    let (line, rest, consumed) = get_line(input)
+    @test.assert_eq(line, want_line)
+    @test.assert_eq(rest, want_rest)
+    @test.assert_eq(consumed, input.length() - rest.length())
+  }
+}
+
+///|
+test "RFC 7468 §3 label validation matches across bytes and string" {
+  let valid : Array[(Bytes, String)] = [
+    (b"", ""),
+    (b"CERTIFICATE", "CERTIFICATE"),
+    (b"RSA PRIVATE KEY", "RSA PRIVATE KEY"),
+    (b"X.509 CERTIFICATE", "X.509 CERTIFICATE"),
+    (b"A-B", "A-B"),
+    (b"A-B C-D", "A-B C-D"),
+    (b"!~", "!~"),
+  ]
+  for tc in valid {
+    let (bs, s) = tc
+    @test.assert_eq(is_valid_label_bytes(bs), true)
+    @test.assert_eq(is_valid_label_str(s), true)
+  }
+  let invalid : Array[(Bytes, String)] = [
+    (b" ", " "),
+    (b"-", "-"),
+    (b" A", " A"),
+    (b"A ", "A "),
+    (b"-A", "-A"),
+    (b"A-", "A-"),
+    (b"A--B", "A--B"),
+    (b"A  B", "A  B"),
+    (b"A -B", "A -B"),
+    (b"A- B", "A- B"),
+    (b"A\tB", "A\tB"),
+    (b"A\nB", "A\nB"),
+    (b"A\rB", "A\rB"),
+    (b"\x1bEVIL", "\u{001B}EVIL"),
+    (b"\x7f", "\u{007F}"),
+  ]
+  for tc in invalid {
+    let (bs, s) = tc
+    @test.assert_eq(is_valid_label_bytes(bs), false)
+    @test.assert_eq(is_valid_label_str(s), false)
+  }
+}
+
+///|
+test "checked_encoded_length accepts valid large sizes" {
+  // 768 MiB payload with 4-byte label fits in Int32 (1,090,519,080 bytes)
+  inspect(checked_encoded_length(4L, 0x3000_0000L), content="1090519080")
+  inspect(checked_encoded_length(4L, 48L), content="105")
+}
+
+///|
+test "panic checked_encoded_length aborts on payload Int32 overflow" {
+  ignore(checked_encoded_length(4L, 0x6000_0000L))
+}
+
+///|
+test "panic checked_encoded_length aborts on label Int32 overflow" {
+  ignore(checked_encoded_length(0x4000_0000L, 0L))
+}
+
+///|
+test "decode_base64_body rejects malformed padding and invalid alphabet" {
+  let bad_bodies : Array[Bytes] = [
+    b"!!!!", b"====", b"A===", b"AB==", b"AAB=", b"AA=", b"AA====", b"AA=A", b"AAA==",
+    b"aGVsbG8", b"aGVs=aGVs",
+  ]
+  for body in bad_bodies {
+    @test.assert_eq(decode_base64_body(body), None)
+  }
+  inspect(
+    decode_base64_body(b"   \t\r\n\x0b\x0c  ") == Some(b""),
+    content="true",
+  )
+  inspect(decode_base64_body(b"AA==") == Some(b"\x00"), content="true")
+  inspect(decode_base64_body(b"AAA=") == Some(b"\x00\x00"), content="true")
+}

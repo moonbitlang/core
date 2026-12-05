@@ -88,6 +88,11 @@ adapted from Go's `mime` package (`src/mime/mediatype_test.go`, Copyright
 2010 The Go Authors; `src/mime/encodedword.go`, Copyright 2015 The Go
 Authors).
 
+Files `encoding/pem/pem.mbt`, `encoding/pem/pem_test.mbt`, and
+`encoding/pem/pem_wbtest.mbt` are adapted from Go's `encoding/pem` package
+(`src/encoding/pem/pem.go` and `src/encoding/pem/pem_test.go`, Copyright 2009
+The Go Authors).
+
 License from Golang:
 Copyright 2009 The Go Authors.
 
