@@ -71,6 +71,10 @@ Files `hash/maphash/maphash.mbt`, `hash/maphash/maphash_test.mbt`, and
 `src/hash/maphash/maphash_purego.go`, Copyright 2023 The Go Authors;
 `src/runtime/hash64.go`, Copyright 2014 The Go Authors).
 
+File `encoding/csv/csv_test.mbt` includes test vectors adapted from Go's
+`encoding/csv` package (`src/encoding/csv/reader_test.go` and
+`src/encoding/csv/writer_test.go`, Copyright 2011 The Go Authors).
+
 License from Golang:
 Copyright 2009 The Go Authors.
 
