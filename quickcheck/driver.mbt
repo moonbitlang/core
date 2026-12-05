@@ -163,11 +163,6 @@ pub impl[A : @debug.Debug] @debug.Debug for QuickCheckReport[A] with fn to_repr(
 }
 
 ///|
-#deprecated("Use `@debug.Debug::to_repr` instead")
-#doc(hidden)
-pub extend QuickCheckReport with @debug.Debug::{to_repr}
-
-///|
 fn[A] evaluate_case(
   property : (A) -> Bool raise?,
   filter : (A) -> Bool,

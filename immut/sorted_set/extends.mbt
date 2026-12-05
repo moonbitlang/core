@@ -29,11 +29,6 @@ pub extend SortedSet with Sub::{sub}
 // --- deprecated: hidden from the generated interface ---
 
 ///|
-#deprecated("Use `Debug::to_repr` instead", skip_current_package=true)
-#doc(hidden)
-pub extend SortedSet with @debug.Debug::{to_repr}
-
-///|
 #deprecated("Use `Default::default` instead", skip_current_package=true)
 #doc(hidden)
 pub extend SortedSet with Default::{default}

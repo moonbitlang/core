@@ -64,11 +64,6 @@ pub impl Show for Observation with fn output(self, logger) {
 }
 
 ///|
-#deprecated("Use `@debug.Debug::to_repr` instead")
-#doc(hidden)
-pub extend Observation with @debug.Debug::{to_repr}
-
-///|
 /// Attaches `value` as a label to a generated test case.
 pub fn label(value : String) -> Observation {
   Label(value)

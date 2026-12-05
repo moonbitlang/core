@@ -26,11 +26,6 @@ pub extend Queue with Hash::{hash}
 // --- deprecated: hidden from the generated interface ---
 
 ///|
-#deprecated("Use `Debug::to_repr` instead", skip_current_package=true)
-#doc(hidden)
-pub extend Queue with @debug.Debug::{to_repr}
-
-///|
 #deprecated("Use `@debug.Debug` instead of `Show` for debugging purposes. See https://github.com/moonbitlang/core/blob/main/debug/README.mbt.md", skip_current_package=true)
 #doc(hidden)
 pub extend Queue with Show::{to_string}
