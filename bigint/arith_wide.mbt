@@ -419,7 +419,7 @@ fn karatsuba(
   yi : Int32,
   n : Int32,
 ) -> Unit {
-  if n % 2 != 0 || n < KARATSUBA_THRESHOLD || n < 2 {
+  if n % 2 != 0 || n < KARATSUBA_THRESHOLD {
     basic_mul(z, zi, x, xi, n, y, yi, n)
     return
   }

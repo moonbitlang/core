@@ -113,9 +113,17 @@ const BITS_PER_DECIMAL_DIGIT : Double = 3.322
 /// When to switch to Karatsuba multiplication
 const KARATSUBA_THRESHOLD = 50
 
-// Useful bigints
+// Useful bigints.
+//
+// `zero`/`one` are shared leaf values. BigInt limbs are never mutated in place
+// after construction — every operation writes to a freshly allocated array — so
+// returning these shared constants from conversions such as `from_uint64` and
+// `shr` cannot introduce mutable limb aliasing.
 
 ///|
+/// The canonical zero: `len == 1`, `limbs[0] == 0`, and `sign == Positive`.
+/// Every returned `BigInt` preserves this form, so an observable zero value
+/// never carries a negative sign.
 let zero : BigInt = { limbs: FixedArray::make(1, 0U), sign: Positive, len: 1, }
 
 ///|
@@ -218,7 +226,7 @@ pub fn BigInt::from_int64(n : Int64) -> BigInt {
 /// ```
 pub fn BigInt::from_uint64(n : UInt64) -> BigInt {
   if n == 0UL {
-    return { limbs: FixedArray::make(1, 0), sign: Positive, len: 1, }
+    return zero
   }
   let limbs = FixedArray::make(64 / RADIX_BIT_LEN, 0U)
   let i = for m = n, i = 0; m > 0; {
@@ -837,8 +845,7 @@ pub impl Shr for BigInt with fn shr(self : BigInt, n : Int32) -> BigInt {
   if lz >= self.len {
     match self.sign {
       Positive => return zero
-      Negative =>
-        return { limbs: FixedArray::make(1, 1), sign: Negative, len: 1, }
+      Negative => return -one
     }
   }
   let mut new_len = self.len - lz

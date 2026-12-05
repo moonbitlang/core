@@ -462,7 +462,7 @@ pub fn BigInt::to_double(self : BigInt) -> Double {
     return 0.0
   }
   let negative = is_neg(self)
-  let mag = if negative { -self } else { self }
+  let mag = self.abs()
   let bits = mag.bit_length()
   let magnitude = if bits <= 53 {
     // Fits in the 53-bit significand, so the conversion is exact.
