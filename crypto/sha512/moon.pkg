@@ -3,8 +3,7 @@ import {
   "moonbitlang/core/simd",
 }
 
-// Cryptographic SHA-512, SHA-384, SHA-512/256, and SHA-512/224 hash functions
-// as defined in FIPS 180-4.
+// Cryptographic SHA-512 and SHA-384 hash functions as defined in FIPS 180-4.
 
 // simd is experimental; its import is used only by native/linear-wasm paths.
 
