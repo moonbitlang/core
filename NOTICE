@@ -93,6 +93,15 @@ Files `encoding/pem/pem.mbt`, `encoding/pem/pem_test.mbt`, and
 (`src/encoding/pem/pem.go` and `src/encoding/pem/pem_test.go`, Copyright 2009
 The Go Authors).
 
+Files `math/complex/complex.mbt`, `math/complex/elem.mbt`,
+`math/complex/trig.mbt`, `math/complex/invtrig.mbt`, and
+`math/complex/complex_test.mbt` include algorithms and test vectors adapted from
+Go's `math/cmplx` and `runtime` packages (`src/math/cmplx/*.go` and
+`src/runtime/complex.go`, Copyright 2010 The Go Authors; with complex
+elementary function formulas originally from the Cephes Math Library Release
+2.8, Copyright 1984, 1987, 1989, 1992, 2000 by Stephen L. Moshier, freely
+redistributable without warranty).
+
 License from Golang:
 Copyright 2009 The Go Authors.
 
