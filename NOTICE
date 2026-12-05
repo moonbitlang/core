@@ -75,6 +75,13 @@ File `encoding/csv/csv_test.mbt` includes test vectors adapted from Go's
 `encoding/csv` package (`src/encoding/csv/reader_test.go` and
 `src/encoding/csv/writer_test.go`, Copyright 2011 The Go Authors).
 
+Files `mime/mime_test.mbt` and `mime/mime_wbtest.mbt` include test vectors
+adapted from Go's `mime` package (`src/mime/mediatype_test.go`, Copyright
+2010 The Go Authors), and the `mime` package follows the semantics of Go's
+`mime` package (`src/mime/mediatype.go` and `src/mime/grammar.go`, Copyright
+2010 The Go Authors; `src/mime/encodedword.go`, Copyright 2015 The Go
+Authors).
+
 License from Golang:
 Copyright 2009 The Go Authors.
 
