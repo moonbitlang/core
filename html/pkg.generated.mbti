@@ -1,0 +1,15 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbitlang/core/html"
+
+// Values
+pub fn escape_string(StringView) -> String
+
+pub fn unescape_string(StringView) -> String
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits
