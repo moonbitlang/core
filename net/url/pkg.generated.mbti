@@ -1,0 +1,52 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbitlang/core/net/url"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn parse_query(StringView) -> Values raise UrlError
+
+// Errors
+#derive(@debug.Debug)
+type UrlError
+pub fn UrlError::to_string(Self) -> String
+pub impl Show for UrlError
+
+// Types and methods
+#derive(Eq)
+type Url
+pub fn Url::Url(scheme? : String, username? : String, password? : String, host? : String, path? : String, raw_query? : String, fragment? : String) -> Self raise UrlError
+pub fn Url::equal(Self, Self) -> Bool
+pub fn Url::fragment(Self) -> String
+pub fn Url::host(Self) -> String
+pub fn Url::hostname(Self) -> String
+pub fn Url::parse(StringView) -> Self raise UrlError
+pub fn Url::password(Self) -> String?
+pub fn Url::path(Self) -> String
+pub fn Url::port(Self) -> String
+pub fn Url::query(Self) -> Values raise UrlError
+pub fn Url::raw_query(Self) -> String
+pub fn Url::resolve(Self, Self) -> Self
+pub fn Url::scheme(Self) -> String
+pub fn Url::to_string(Self) -> String
+pub fn Url::username(Self) -> String
+pub impl Show for Url
+pub impl @debug.Debug for Url
+
+#derive(Eq, @debug.Debug)
+type Values
+pub fn Values::Values() -> Self
+pub fn Values::add(Self, String, String) -> Unit
+pub fn Values::encode(Self) -> String
+pub fn Values::equal(Self, Self) -> Bool
+pub fn Values::get(Self, String) -> String?
+pub fn Values::get_all(Self, String) -> ArrayView[String]
+pub fn Values::has(Self, String) -> Bool
+pub fn Values::remove(Self, String) -> Unit
+pub fn Values::set(Self, String, String) -> Unit
+
+// Type aliases
+
+// Traits

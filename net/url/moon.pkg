@@ -1,0 +1,9 @@
+import {
+  "moonbitlang/core/builtin",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/encoding/percent",
+}
+
+import {
+  "moonbitlang/core/bench",
+} for "wbtest"
