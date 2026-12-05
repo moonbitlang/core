@@ -75,6 +75,12 @@ File `encoding/csv/csv_test.mbt` includes test vectors adapted from Go's
 `encoding/csv` package (`src/encoding/csv/reader_test.go` and
 `src/encoding/csv/writer_test.go`, Copyright 2011 The Go Authors).
 
+Files `path/glob.mbt`, `path/glob_test.mbt`, and `path/glob_bench_wbtest.mbt`
+are adapted from Go's `path` and `path/filepath` packages (`src/path/match.go`
+and `src/path/filepath/match.go`, Copyright 2010 The Go Authors;
+`src/path/match_test.go` and `src/path/filepath/match_test.go`, Copyright 2009
+The Go Authors).
+
 License from Golang:
 Copyright 2009 The Go Authors.
 

@@ -9,9 +9,15 @@ import {
 // Values
 pub let delimiter : Char
 
+pub fn match_glob(pattern~ : StringView, StringView) -> Bool raise BadPatternError
+
 pub let sep : Char
 
 // Errors
+#derive(@debug.Debug)
+type BadPatternError
+pub fn BadPatternError::to_string(Self) -> String
+pub impl Show for BadPatternError
 
 // Types and methods
 #derive(Eq, @debug.Debug)
