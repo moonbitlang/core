@@ -71,6 +71,11 @@ Files `hash/maphash/maphash.mbt`, `hash/maphash/maphash_test.mbt`, and
 `src/hash/maphash/maphash_purego.go`, Copyright 2023 The Go Authors;
 `src/runtime/hash64.go`, Copyright 2014 The Go Authors).
 
+Files `encoding/pem/pem.mbt`, `encoding/pem/pem_test.mbt`, and
+`encoding/pem/pem_wbtest.mbt` are adapted from Go's `encoding/pem` package
+(`src/encoding/pem/pem.go` and `src/encoding/pem/pem_test.go`, Copyright 2009
+The Go Authors).
+
 License from Golang:
 Copyright 2009 The Go Authors.
 

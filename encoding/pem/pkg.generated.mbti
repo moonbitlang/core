@@ -1,0 +1,30 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbitlang/core/encoding/pem"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn decode(BytesView) -> (Block, BytesView)?
+
+pub fn encode(Block) -> Bytes raise PemError
+
+// Errors
+#derive(@debug.Debug)
+type PemError
+pub fn PemError::to_string(Self) -> String
+pub impl Show for PemError
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct Block {
+  block_type : String
+  headers : Map[String, String]
+  bytes : Bytes
+}
+pub fn Block::equal(Self, Self) -> Bool
+
+// Type aliases
+
+// Traits
