@@ -1,0 +1,14 @@
+import {
+  "moonbitlang/core/builtin",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/encoding/base64",
+}
+
+import {
+  "moonbitlang/core/test",
+} for "test"
+
+import {
+  "moonbitlang/core/bench",
+  "moonbitlang/core/test",
+} for "wbtest"
