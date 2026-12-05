@@ -1,0 +1,26 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbitlang/core/crypto/aes"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+
+// Errors
+#derive(@debug.Debug)
+pub suberror KeySizeError {
+  KeySizeError(Int32)
+}
+pub fn KeySizeError::to_string(Self) -> String
+pub impl Show for KeySizeError
+
+// Types and methods
+type Cipher
+pub fn Cipher::Cipher(BytesView) -> Self raise KeySizeError
+pub fn Cipher::decrypt_block(Self, MutArrayView[Byte]) -> Unit
+pub fn Cipher::encrypt_block(Self, MutArrayView[Byte]) -> Unit
+
+// Type aliases
+
+// Traits
