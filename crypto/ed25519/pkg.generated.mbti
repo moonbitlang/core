@@ -1,0 +1,36 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbitlang/core/crypto/ed25519"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+
+// Errors
+#derive(@debug.Debug)
+type Ed25519Error
+pub fn Ed25519Error::to_string(Self) -> String
+pub impl Show for Ed25519Error
+
+// Types and methods
+type PrivateKey
+pub fn PrivateKey::from_seed(BytesView) -> Self raise Ed25519Error
+pub fn PrivateKey::generate() -> Self raise Ed25519Error
+pub fn PrivateKey::public_key(Self) -> PublicKey
+pub fn PrivateKey::seed(Self) -> Bytes
+pub fn PrivateKey::sign(Self, BytesView) -> Bytes
+
+type PublicKey
+pub fn PublicKey::equal(Self, Self) -> Bool
+pub fn PublicKey::from_bytes(BytesView) -> Self raise Ed25519Error
+pub fn PublicKey::hash(Self) -> Int32
+pub fn PublicKey::to_bytes(Self) -> Bytes
+pub fn PublicKey::verify(Self, BytesView, signature~ : BytesView) -> Bool
+pub impl Eq for PublicKey
+pub impl Hash for PublicKey
+pub impl @debug.Debug for PublicKey
+
+// Type aliases
+
+// Traits
