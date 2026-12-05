@@ -1,0 +1,38 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbitlang/core/crypto/sha3"
+
+// Values
+pub fn sum224(BytesView) -> Bytes
+
+pub fn sum256(BytesView) -> Bytes
+
+pub fn sum384(BytesView) -> Bytes
+
+pub fn sum512(BytesView) -> Bytes
+
+pub fn sum_shake128(BytesView, Int32) -> Bytes
+
+pub fn sum_shake256(BytesView, Int32) -> Bytes
+
+// Errors
+
+// Types and methods
+type Sha3
+pub fn Sha3::finish(Self) -> Bytes
+pub fn Sha3::new224() -> Self
+pub fn Sha3::new256() -> Self
+pub fn Sha3::new384() -> Self
+pub fn Sha3::new512() -> Self
+pub fn Sha3::update(Self, BytesView) -> Unit
+pub fn Sha3::update_byte(Self, Byte) -> Unit
+
+type Shake
+pub fn Shake::new128() -> Self
+pub fn Shake::new256() -> Self
+pub fn Shake::read(Self, Int32) -> Bytes
+pub fn Shake::update(Self, BytesView) -> Unit
+pub fn Shake::update_byte(Self, Byte) -> Unit
+
+// Type aliases
+
+// Traits

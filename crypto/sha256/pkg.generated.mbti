@@ -1,0 +1,26 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbitlang/core/crypto/sha256"
+
+// Values
+pub fn sum224(BytesView) -> Bytes
+
+pub fn sum256(BytesView) -> Bytes
+
+// Errors
+
+// Types and methods
+type Sha224
+pub fn Sha224::Sha224() -> Self
+pub fn Sha224::finish(Self) -> Bytes
+pub fn Sha224::update(Self, BytesView) -> Unit
+pub fn Sha224::update_byte(Self, Byte) -> Unit
+
+type Sha256
+pub fn Sha256::Sha256() -> Self
+pub fn Sha256::finish(Self) -> Bytes
+pub fn Sha256::update(Self, BytesView) -> Unit
+pub fn Sha256::update_byte(Self, Byte) -> Unit
+
+// Type aliases
+
+// Traits
