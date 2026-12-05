@@ -61,6 +61,13 @@ Files `hash/fnv/fnv.mbt` and `hash/fnv/fnv_test.mbt` are adapted from
 Go's `hash/fnv` package (`src/hash/fnv/fnv.go` and
 `src/hash/fnv/fnv_test.go`, Copyright 2011 The Go Authors).
 
+Files `hash/maphash/maphash.mbt`, `hash/maphash/maphash_test.mbt`, and
+`hash/maphash/maphash_wbtest.mbt` are adapted from Go's `hash/maphash` and
+`runtime` packages (`src/hash/maphash/maphash.go`,
+`src/hash/maphash/maphash_test.go`, Copyright 2019 The Go Authors;
+`src/hash/maphash/maphash_purego.go`, Copyright 2023 The Go Authors;
+`src/runtime/hash64.go`, Copyright 2014 The Go Authors).
+
 License from Golang:
 Copyright 2009 The Go Authors.
 

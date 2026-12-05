@@ -1,0 +1,29 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbitlang/core/hash/maphash"
+
+// Values
+pub fn bytes(Seed, BytesView) -> UInt64
+
+pub fn string(Seed, StringView) -> UInt64
+
+// Errors
+
+// Types and methods
+type Hash
+pub fn Hash::Hash(seed? : Seed) -> Self
+pub fn Hash::finish(Self) -> UInt64
+pub fn Hash::reset(Self) -> Unit
+pub fn Hash::seed(Self) -> Seed
+pub fn Hash::set_seed(Self, Seed) -> Unit
+pub fn Hash::update(Self, BytesView) -> Unit
+pub fn Hash::update_byte(Self, Byte) -> Unit
+pub fn Hash::update_string(Self, StringView) -> Unit
+
+#derive(Eq)
+type Seed
+pub fn Seed::Seed() -> Self
+pub fn Seed::equal(Self, Self) -> Bool
+
+// Type aliases
+
+// Traits
