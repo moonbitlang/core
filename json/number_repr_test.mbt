@@ -78,6 +78,18 @@ test "preserving number repr does not accept malformed numbers" {
 }
 
 ///|
+test "stringify falls back to the Double for invalid number repr" {
+  for
+    repr in [
+      "", "garbage", "null", "true", "01", "-01", "1.", "1e", "1e+", "--1", "+1",
+      "1 2", "1\n", "NaN", "Infinity",
+    ] {
+    inspect(Json::number(1.0, repr~).stringify(), content="1")
+  }
+  inspect(Json::number(1.0, repr="1.000").stringify(), content="1.000")
+}
+
+///|
 test "number preservation composes with duplicate key rejection" {
   let err = expect_error(
     () => {
