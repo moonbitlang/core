@@ -262,13 +262,6 @@ fn Sponge::new(rate : Int32, dsbyte : Byte) -> Sponge {
 }
 
 ///|
-fn Sponge::reset(self : Sponge) -> Unit {
-  self.state.fill(0UL)
-  self.pos = 0
-  self.squeezing = false
-}
-
-///|
 fn Sponge::absorb_byte(self : Sponge, byte : Byte) -> Unit {
   let lane = self.pos >> 3
   let shift = (self.pos & 7) << 3
@@ -613,17 +606,11 @@ pub fn Sha3::finish(self : Sha3) -> Bytes {
 }
 
 ///|
-/// Clear the internal sponge state and reset the accumulator for reuse.
-pub fn Sha3::reset(self : Sha3) -> Unit {
-  self.sponge.reset()
-}
-
-///|
 /// Incremental SHAKE extendable-output function (XOF) accumulator (FIPS 202).
 ///
 /// Absorb input bytes with `update` and `update_byte`, then squeeze arbitrary
 /// output lengths with one or more `read` calls. Calling `update` or
-/// `update_byte` after `read` aborts until `reset` is called.
+/// `update_byte` after the first `read` (including `read(0)`) aborts.
 struct Shake {
   sponge : Sponge
 }
@@ -642,7 +629,7 @@ pub fn Shake::new256() -> Shake {
 
 ///|
 /// Absorb `data` into the SHAKE sponge.
-/// Aborts after the first `read`, including `read(0)`, until `reset` is called.
+/// Aborts after the first `read`, including `read(0)`.
 pub fn Shake::update(self : Shake, data : BytesView) -> Unit {
   if self.sponge.squeezing {
     abort("sha3: update after read")
@@ -652,7 +639,7 @@ pub fn Shake::update(self : Shake, data : BytesView) -> Unit {
 
 ///|
 /// Absorb a single byte into the SHAKE sponge.
-/// Aborts after the first `read`, including `read(0)`, until `reset` is called.
+/// Aborts after the first `read`, including `read(0)`.
 pub fn Shake::update_byte(self : Shake, byte : Byte) -> Unit {
   if self.sponge.squeezing {
     abort("sha3: update after read")
@@ -666,10 +653,4 @@ pub fn Shake::update_byte(self : Shake, byte : Byte) -> Unit {
 /// switches the sponge to squeezing mode. Aborts if `len < 0`.
 pub fn Shake::read(self : Shake, len : Int32) -> Bytes {
   self.sponge.squeeze(len)
-}
-
-///|
-/// Clear the internal sponge state and return to absorbing mode for reuse.
-pub fn Shake::reset(self : Shake) -> Unit {
-  self.sponge.reset()
 }

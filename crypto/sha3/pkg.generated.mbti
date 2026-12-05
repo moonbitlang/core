@@ -23,7 +23,6 @@ pub fn Sha3::new224() -> Self
 pub fn Sha3::new256() -> Self
 pub fn Sha3::new384() -> Self
 pub fn Sha3::new512() -> Self
-pub fn Sha3::reset(Self) -> Unit
 pub fn Sha3::update(Self, BytesView) -> Unit
 pub fn Sha3::update_byte(Self, Byte) -> Unit
 
@@ -31,7 +30,6 @@ type Shake
 pub fn Shake::new128() -> Self
 pub fn Shake::new256() -> Self
 pub fn Shake::read(Self, Int32) -> Bytes
-pub fn Shake::reset(Self) -> Unit
 pub fn Shake::update(Self, BytesView) -> Unit
 pub fn Shake::update_byte(Self, Byte) -> Unit
 

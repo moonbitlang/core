@@ -13,41 +13,6 @@
 // limitations under the License.
 
 ///|
-test "Sha3::reset zeroes all 25 internal Keccak lanes and restores invariants" {
-  let h = Sha3::new256()
-  h.update(b"secret key material that should not linger in Keccak state")
-  @test.assert_eq(h.sponge.pos, 58)
-  @test.assert_eq(h.sponge.squeezing, false)
-  let mut nonzero = 0
-  for i in 0..<STATE_LANES {
-    if h.sponge.state[i] != 0UL {
-      nonzero += 1
-    }
-  }
-  @test.assert_eq(nonzero > 0, true)
-  h.reset()
-  @test.assert_eq(h.sponge.pos, 0)
-  @test.assert_eq(h.sponge.squeezing, false)
-  for i in 0..<STATE_LANES {
-    @test.assert_eq(h.sponge.state[i], 0UL)
-  }
-}
-
-///|
-test "Shake::reset zeroes all 25 internal lanes after squeezing" {
-  let x = Shake::new256()
-  x.update(b"secret input")
-  ignore(x.read(200))
-  @test.assert_eq(x.sponge.squeezing, true)
-  x.reset()
-  @test.assert_eq(x.sponge.pos, 0)
-  @test.assert_eq(x.sponge.squeezing, false)
-  for i in 0..<STATE_LANES {
-    @test.assert_eq(x.sponge.state[i], 0UL)
-  }
-}
-
-///|
 test "Sha3::finish does not mutate internal sponge state" {
   let h = Sha3::new512()
   h.update(Bytes::make(71, b'z'))
