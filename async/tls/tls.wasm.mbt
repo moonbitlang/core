@@ -330,7 +330,7 @@ pub async fn[R : @io.BinaryReader, W : @io.BinaryWriter] Tls::client_from_pair(
   )
   errdefer self.close()
   if trust is CustomPemFile(path) {
-    let pem = @fs.read_text(path)
+    let pem = @fs.read_binary(path)
     for cert in decode_pem_certificates(pem) {
       let status = conn.add_root_certificate(cert)
       if status != 0 {
