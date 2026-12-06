@@ -10,6 +10,7 @@ Core types available in every MoonBit program:
 - `Map` — ordered map
 - `Set` — ordered set
 - `BigInt` — arbitrary-precision integers
+- `Complex` — double-precision complex numbers
 - `Iter`, `Iter2` — iterators
 - `Json` — JSON values
 - `StringBuilder` — efficient string building
@@ -36,6 +37,16 @@ test "Set constructor from prelude" {
   let set = Set([1, 2, 3, 4])
   inspect(set.length(), content="4")
   inspect(set.contains(3), content="true")
+}
+
+///|
+test "Complex constructor from prelude" {
+  let z = Complex(3.0, 4.0)
+  inspect(z.abs(), content="5")
+  let (r, theta) = z.to_polar()
+  let rebuilt = Complex::from_polar(r~, theta~)
+  assert_true((rebuilt.re - z.re).abs() < 1.0e-12)
+  assert_true((rebuilt.im - z.im).abs() < 1.0e-12)
 }
 ```
 
