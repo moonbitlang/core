@@ -14,9 +14,9 @@ pub fn Crc64::update(Self, BytesView) -> Unit
 pub fn Crc64::update_byte(Self, Byte) -> Unit
 
 type Table
-pub fn Table::Table(UInt64) -> Self
-pub fn Table::ecma() -> Self
-pub fn Table::iso() -> Self
+pub fn Table::Table(reflected_poly~ : UInt64) -> Self
+pub fn Table::go_iso() -> Self
+pub fn Table::xz() -> Self
 
 // Type aliases
 

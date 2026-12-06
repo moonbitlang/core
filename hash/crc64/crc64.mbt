@@ -13,16 +13,16 @@
 // limitations under the License.
 
 ///|
-/// The reflected ISO polynomial (`0xD800000000000000`), matching Go's
+/// The reflected ISO 3309 polynomial (`0xD800000000000000`), matching Go's
 /// `hash/crc64.ISO`. With reflected bit order and `0xFFFFFFFFFFFFFFFF`
-/// initial/final XOR, `Table::iso()` computes CRC-64/GO-ISO.
-const ISO : UInt64 = 0xD800000000000000UL
+/// initial/final XOR, `Table::go_iso()` computes CRC-64/GO-ISO.
+const GO_ISO : UInt64 = 0xD800000000000000UL
 
 ///|
 /// The reflected ECMA-182 polynomial (`0xC96C5795D7870F42`), matching Go's
 /// `hash/crc64.ECMA`. With reflected bit order and `0xFFFFFFFFFFFFFFFF`
-/// initial/final XOR, `Table::ecma()` computes CRC-64/XZ.
-const ECMA : UInt64 = 0xC96C5795D7870F42UL
+/// initial/final XOR, `Table::xz()` computes CRC-64/XZ.
+const XZ : UInt64 = 0xC96C5795D7870F42UL
 
 ///|
 /// Build an 8-slice (16 KiB) lookup table for a reflected 64-bit CRC
@@ -54,33 +54,61 @@ struct Table {
 }
 
 ///|
-let iso_table : Table = { slices: build_slicing8_table(ISO), }
-
-///|
-let ecma_table : Table = { slices: build_slicing8_table(ECMA), }
-
-///|
-/// Return the shared precomputed lookup table for CRC-64/XZ (reflected
-/// ECMA-182 polynomial `0xC96C5795D7870F42`).
-pub fn Table::ecma() -> Table {
-  ecma_table
+priv struct LazyTable {
+  mut cached : Table?
 }
 
 ///|
-/// Return the shared precomputed lookup table for CRC-64/GO-ISO (reflected
-/// ISO polynomial `0xD800000000000000`).
-pub fn Table::iso() -> Table {
-  iso_table
+let go_iso_table : LazyTable = { cached: None, }
+
+///|
+let xz_table : LazyTable = { cached: None, }
+
+///|
+/// Return the shared lazily-initialized lookup table for CRC-64/XZ (reflected
+/// ECMA-182 polynomial `0xC96C5795D7870F42` with `0xFFFFFFFFFFFFFFFF` initial
+/// state and final XOR).
+pub fn Table::xz() -> Table {
+  match xz_table.cached {
+    Some(table) => table
+    None => {
+      let table : Table = { slices: build_slicing8_table(XZ), }
+      xz_table.cached = Some(table)
+      table
+    }
+  }
 }
 
 ///|
-/// Construct a CRC-64 lookup table for the reflected polynomial `poly`.
-/// Returns a shared precomputed table for the ECMA and ISO polynomials.
-pub fn Table::Table(poly : UInt64) -> Table {
-  match poly {
-    ISO => iso_table
-    ECMA => ecma_table
-    _ => { slices: build_slicing8_table(poly), }
+/// Return the shared lazily-initialized lookup table for CRC-64/GO-ISO
+/// (reflected ISO 3309 polynomial `0xD800000000000000` with
+/// `0xFFFFFFFFFFFFFFFF` initial state and final XOR).
+pub fn Table::go_iso() -> Table {
+  match go_iso_table.cached {
+    Some(table) => table
+    None => {
+      let table : Table = { slices: build_slicing8_table(GO_ISO), }
+      go_iso_table.cached = Some(table)
+      table
+    }
+  }
+}
+
+///|
+/// Construct a CRC-64 lookup table for the reflected 64-bit polynomial
+/// `reflected_poly`.
+///
+/// This covers reflected (LSB-first) 64-bit CRC variants whose initial state
+/// and final XOR are both `0xFFFFFFFFFFFFFFFF` (matching Go's `hash/crc64`).
+/// Non-reflected CRCs or variants with different initial/final XOR values
+/// (such as raw CRC-64/ECMA-182 with zero init/xorout) are not covered.
+/// Returns the shared lazily-initialized table for the CRC-64/XZ and
+/// CRC-64/GO-ISO polynomials.
+pub fn Table::Table(reflected_poly~ : UInt64) -> Table {
+  match reflected_poly {
+    GO_ISO => Table::go_iso()
+    XZ => Table::xz()
+    _ => { slices: build_slicing8_table(reflected_poly), }
   }
 }
 
@@ -94,8 +122,8 @@ struct Crc64 {
 
 ///|
 /// Create a fresh CRC-64 accumulator using `table` (defaults to
-/// `Table::ecma()`, computing CRC-64/XZ).
-pub fn Crc64::Crc64(table~ : Table = ecma_table) -> Crc64 {
+/// `Table::xz()`, computing CRC-64/XZ).
+pub fn Crc64::Crc64(table~ : Table = Table::xz()) -> Crc64 {
   { table, state: 0xFFFFFFFFFFFFFFFFUL, }
 }
 
@@ -181,8 +209,8 @@ pub fn Crc64::finish(self : Crc64) -> UInt64 {
 
 ///|
 /// Compute the CRC-64 checksum of `data` in one shot using `table` (defaults
-/// to `Table::ecma()`, computing CRC-64/XZ).
-pub fn checksum(data : BytesView, table~ : Table = ecma_table) -> UInt64 {
+/// to `Table::xz()`, computing CRC-64/XZ).
+pub fn checksum(data : BytesView, table~ : Table = Table::xz()) -> UInt64 {
   crc64_update_state(0xFFFFFFFFFFFFFFFFUL, table.slices, data) ^
   0xFFFFFFFFFFFFFFFFUL
 }
