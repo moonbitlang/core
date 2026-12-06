@@ -18,7 +18,11 @@ fn wb_pattern(len : Int32, mul : Int32) -> Bytes {
 }
 
 ///|
-fn streaming_hmac(hash : Hash, key : BytesView, msg : BytesView) -> Bytes {
+fn streaming_hmac(
+  hash : @crypto.Hash,
+  key : BytesView,
+  msg : BytesView,
+) -> Bytes {
   let hmac = HmacKey::new(hash, key)
   let inner = match hash {
     Sha1 => {
@@ -45,7 +49,7 @@ fn streaming_hmac(hash : Hash, key : BytesView, msg : BytesView) -> Bytes {
       h.update(msg)
       h.finish()
     }
-    Hash::.. => panic()
+    @crypto.Hash::.. => panic()
   }
   hmac.outer_hash(inner)
 }
@@ -68,7 +72,7 @@ test "extract matches streaming HMAC across block and one-shot cutoff boundaries
     1024,
     1025,
   ]
-  let hashes : ReadOnlyArray[Hash] = [Sha1, Sha256, Sha384, Sha512]
+  let hashes : ReadOnlyArray[@crypto.Hash] = [Sha1, Sha256, Sha384, Sha512]
   for hash in hashes {
     let block_size = block_size(hash)
     let key_lens : ReadOnlyArray[Int32] = [
@@ -100,7 +104,7 @@ test "mac_expand_block fast and streaming paths agree across SMALL_INPUT_LIMIT" 
     SMALL_INPUT_LIMIT,
     SMALL_INPUT_LIMIT + 1,
   ]
-  let hashes : ReadOnlyArray[Hash] = [Sha1, Sha256, Sha384, Sha512]
+  let hashes : ReadOnlyArray[@crypto.Hash] = [Sha1, Sha256, Sha384, Sha512]
   for hash in hashes {
     let prk = wb_pattern(digest_len(hash), 13)
     let prev = wb_pattern(digest_len(hash), 31)

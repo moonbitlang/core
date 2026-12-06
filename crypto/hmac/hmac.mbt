@@ -22,25 +22,22 @@ const OPAD : Byte = b'\x5c'
 const ONESHOT_COPY_THRESHOLD : Int32 = 1024
 
 ///|
-pub using @crypto {type Hash}
-
-///|
-fn block_size(hash : Hash) -> Int32 {
+fn block_size(hash : @crypto.Hash) -> Int32 {
   match hash {
     Sha1 | Sha256 => 64
     Sha384 | Sha512 => 128
-    Hash::.. => panic()
+    @crypto.Hash::.. => panic()
   }
 }
 
 ///|
-fn sum_bytes(hash : Hash, data : BytesView) -> Bytes {
+fn sum_bytes(hash : @crypto.Hash, data : BytesView) -> Bytes {
   match hash {
     Sha1 => @sha1.sum(data)
     Sha256 => @sha256.sum256(data)
     Sha384 => @sha512.sum384(data)
     Sha512 => @sha512.sum512(data)
-    Hash::.. => panic()
+    @crypto.Hash::.. => panic()
   }
 }
 
@@ -53,7 +50,7 @@ priv enum Inner {
 }
 
 ///|
-fn Inner::new(hash : Hash, ipad : Bytes) -> Inner {
+fn Inner::new(hash : @crypto.Hash, ipad : Bytes) -> Inner {
   match hash {
     Sha1 => {
       let h = @sha1.Sha1()
@@ -75,12 +72,12 @@ fn Inner::new(hash : Hash, ipad : Bytes) -> Inner {
       h.update(ipad)
       Sha512(h)
     }
-    Hash::.. => panic()
+    @crypto.Hash::.. => panic()
   }
 }
 
 ///|
-fn Inner::hash(self : Inner) -> Hash {
+fn Inner::hash(self : Inner) -> @crypto.Hash {
   match self {
     Sha1(_) => Sha1
     Sha256(_) => Sha256
@@ -135,7 +132,7 @@ struct Hmac {
 
 ///|
 /// Create a fresh HMAC accumulator for `hash` keyed with `key`.
-pub fn Hmac::Hmac(hash : Hash, key : BytesView) -> Hmac {
+pub fn Hmac::Hmac(hash : @crypto.Hash, key : BytesView) -> Hmac {
   let block_size = block_size(hash)
   let key_view : BytesView = if key.length() > block_size {
     sum_bytes(hash, key)
@@ -189,7 +186,7 @@ pub fn Hmac::finish(self : Hmac) -> Bytes {
 
 ///|
 /// Compute the HMAC tag of `data` under `hash` and `key` in one shot.
-pub fn sum(hash : Hash, key~ : BytesView, data : BytesView) -> Bytes {
+pub fn sum(hash : @crypto.Hash, key~ : BytesView, data : BytesView) -> Bytes {
   let block_size = block_size(hash)
   let key_view : BytesView = if key.length() > block_size {
     sum_bytes(hash, key)

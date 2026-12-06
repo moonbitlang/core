@@ -18,18 +18,18 @@ fn pattern_bytes(len : Int32) -> Bytes {
 }
 
 ///|
-fn all_hashes() -> ReadOnlyArray[@hmac.Hash] {
+fn all_hashes() -> ReadOnlyArray[@crypto.Hash] {
   [Sha1, Sha256, Sha384, Sha512]
 }
 
 ///|
-fn expected_tag_len(hash : @hmac.Hash) -> Int32 {
+fn expected_tag_len(hash : @crypto.Hash) -> Int32 {
   match hash {
     Sha1 => 20
     Sha256 => 32
     Sha384 => 48
     Sha512 => 64
-    @hmac.Hash::.. => panic()
+    @crypto.Hash::.. => panic()
   }
 }
 
@@ -262,7 +262,7 @@ test "key lengths around block boundaries verified against Go 1.26.5" {
   for entry in cases {
     let (key_len, exp1, exp256, exp384, exp512) = entry
     let key = pattern_bytes(key_len)
-    let checks : ReadOnlyArray[(@hmac.Hash, String)] = [
+    let checks : ReadOnlyArray[(@crypto.Hash, String)] = [
       (Sha1, exp1),
       (Sha256, exp256),
       (Sha384, exp384),
@@ -350,7 +350,7 @@ test "message lengths across block and oneshot thresholds verified against Go 1.
   for entry in cases {
     let (msg_len, exp1, exp256, exp384, exp512) = entry
     let msg = pattern_bytes(msg_len)
-    let checks : ReadOnlyArray[(@hmac.Hash, String)] = [
+    let checks : ReadOnlyArray[(@crypto.Hash, String)] = [
       (Sha1, exp1),
       (Sha256, exp256),
       (Sha384, exp384),
@@ -513,10 +513,10 @@ test "equal MAC tag comparison" {
 
 ///|
 test "Hash Eq and Debug" {
-  let sha1 : @hmac.Hash = Sha1
-  let sha256 : @hmac.Hash = Sha256
-  let sha384 : @hmac.Hash = Sha384
-  let sha512 : @hmac.Hash = Sha512
+  let sha1 : @crypto.Hash = Sha1
+  let sha256 : @crypto.Hash = Sha256
+  let sha384 : @crypto.Hash = Sha384
+  let sha512 : @crypto.Hash = Sha512
   inspect(sha1 == Sha1, content="true")
   inspect(sha256.equal(Sha256), content="true")
   inspect(sha256 == sha384, content="false")

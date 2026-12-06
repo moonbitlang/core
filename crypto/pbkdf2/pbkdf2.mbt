@@ -55,9 +55,6 @@ pub impl Show for Pbkdf2Error with fn output(self, logger) {
 }
 
 ///|
-pub using @crypto {type Hash}
-
-///|
 fn build_hmac_pads(
   password : BytesView,
   block_size : Int32,
@@ -116,7 +113,7 @@ fn derive_blocks(
 ///
 /// Raises `Pbkdf2Error` if `iter <= 0` or `key_len <= 0`.
 pub fn key(
-  hash : Hash,
+  hash : @crypto.Hash,
   password~ : BytesView,
   salt~ : BytesView,
   iter~ : Int32,
@@ -221,6 +218,6 @@ pub fn key(
         )
       })
     }
-    Hash::.. => panic()
+    @crypto.Hash::.. => panic()
   }
 }

@@ -35,49 +35,46 @@ pub impl Show for HkdfError with fn to_string(self) {
 }
 
 ///|
-pub using @crypto {type Hash}
-
-///|
-fn digest_len(hash : Hash) -> Int32 {
+fn digest_len(hash : @crypto.Hash) -> Int32 {
   match hash {
     Sha1 => 20
     Sha256 => 32
     Sha384 => 48
     Sha512 => 64
-    Hash::.. => panic()
+    @crypto.Hash::.. => panic()
   }
 }
 
 ///|
-fn block_size(hash : Hash) -> Int32 {
+fn block_size(hash : @crypto.Hash) -> Int32 {
   match hash {
     Sha1 | Sha256 => 64
     Sha384 | Sha512 => 128
-    Hash::.. => panic()
+    @crypto.Hash::.. => panic()
   }
 }
 
 ///|
-fn sum_hash(hash : Hash, data : BytesView) -> Bytes {
+fn sum_hash(hash : @crypto.Hash, data : BytesView) -> Bytes {
   match hash {
     Sha1 => @sha1.sum(data)
     Sha256 => @sha256.sum256(data)
     Sha384 => @sha512.sum384(data)
     Sha512 => @sha512.sum512(data)
-    Hash::.. => panic()
+    @crypto.Hash::.. => panic()
   }
 }
 
 ///|
 /// Precomputed RFC 2104 HMAC key pads (`K' ^ ipad` and `K' ^ opad`).
 priv struct HmacKey {
-  hash : Hash
+  hash : @crypto.Hash
   ipad : Bytes
   opad : Bytes
 }
 
 ///|
-fn HmacKey::new(hash : Hash, key : BytesView) -> HmacKey {
+fn HmacKey::new(hash : @crypto.Hash, key : BytesView) -> HmacKey {
   let block_size = block_size(hash)
   let key_bytes : BytesView = if key.length() > block_size {
     sum_hash(hash, key)
@@ -161,14 +158,17 @@ fn HmacKey::mac_expand_block(
         h.update_byte(counter)
         h.finish()
       }
-      Hash::.. => panic()
+      @crypto.Hash::.. => panic()
     }
   }
   self.outer_hash(inner_digest)
 }
 
 ///|
-fn validate_key_len(hash : Hash, key_len : Int32) -> Unit raise HkdfError {
+fn validate_key_len(
+  hash : @crypto.Hash,
+  key_len : Int32,
+) -> Unit raise HkdfError {
   if key_len < 0 {
     raise HkdfError("hkdf: key length must be non-negative: \{key_len}")
   }
@@ -192,7 +192,11 @@ fn validate_key_len(hash : Hash, key_len : Int32) -> Unit raise HkdfError {
 ///
 /// Use `extract` when you need to reuse the same `PRK` across multiple `expand`
 /// calls with distinct `info` values; otherwise prefer `key`.
-pub fn extract(hash : Hash, secret~ : BytesView, salt? : BytesView) -> Bytes {
+pub fn extract(
+  hash : @crypto.Hash,
+  secret~ : BytesView,
+  salt? : BytesView,
+) -> Bytes {
   let salt_view : BytesView = match salt {
     Some(s) => s
     None => b""
@@ -212,7 +216,7 @@ pub fn extract(hash : Hash, secret~ : BytesView, salt? : BytesView) -> Bytes {
 /// (5100 for `Sha1`, 8160 for `Sha256`, 12240 for `Sha384`, 16320 for `Sha512`).
 /// A `key_len` of `0` is valid and returns `b""`.
 pub fn expand(
-  hash : Hash,
+  hash : @crypto.Hash,
   pseudorandom_key~ : BytesView,
   info? : BytesView,
   key_len~ : Int32,
@@ -249,7 +253,7 @@ pub fn expand(
 /// Raises `HkdfError` if `key_len < 0` or `key_len > 255 * HashLen`.
 /// A `key_len` of `0` is valid and returns `b""`.
 pub fn key(
-  hash : Hash,
+  hash : @crypto.Hash,
   secret~ : BytesView,
   salt? : BytesView,
   info? : BytesView,

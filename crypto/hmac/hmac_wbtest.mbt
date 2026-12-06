@@ -15,7 +15,7 @@
 ///|
 test "oneshot threshold boundary matches incremental Hmac" {
   let key = Bytes::makei(70, i => (i * 13 + 7).to_byte())
-  let hashes : ReadOnlyArray[Hash] = [Sha1, Sha256, Sha384, Sha512]
+  let hashes : ReadOnlyArray[@crypto.Hash] = [Sha1, Sha256, Sha384, Sha512]
   let lengths : ReadOnlyArray[Int32] = [
     ONESHOT_COPY_THRESHOLD - 1,
     ONESHOT_COPY_THRESHOLD,

@@ -190,13 +190,3 @@ pub fn Cipher::decrypt_block(self : Cipher, block : MutArrayView[Byte]) -> Unit 
   }
   decrypt_block_unchecked(self, block)
 }
-
-///|
-pub impl @cipher.Block for Cipher with fn block_size(_self) {
-  BLOCK_SIZE
-}
-
-///|
-pub impl @cipher.Block for Cipher with fn encrypt_block(self, block) {
-  self.encrypt_block(block)
-}

@@ -2,7 +2,6 @@
 package "moonbitlang/core/crypto/aes"
 
 import {
-  "moonbitlang/core/crypto/cipher",
   "moonbitlang/core/debug",
 }
 
@@ -19,7 +18,6 @@ type Cipher
 pub fn Cipher::Cipher(BytesView) -> Self raise KeySizeError
 pub fn Cipher::decrypt_block(Self, MutArrayView[Byte]) -> Unit
 pub fn Cipher::encrypt_block(Self, MutArrayView[Byte]) -> Unit
-pub impl @cipher.Block for Cipher
 
 // Type aliases
 

@@ -20,6 +20,5 @@ pub fn Hmac::update(Self, BytesView) -> Unit
 pub fn Hmac::update_byte(Self, Byte) -> Unit
 
 // Type aliases
-pub using @crypto {type Hash}
 
 // Traits

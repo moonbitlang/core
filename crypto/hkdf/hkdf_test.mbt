@@ -308,7 +308,7 @@ test "Go 1.26.5 cross-check: SHA-1, SHA-256, SHA-384, SHA-512 boundaries and max
 ///|
 test "omitted, empty, and zero-filled salt equivalence across all hashes" {
   let ikm = pattern_bytes(40, 31, 17)
-  let cases : ReadOnlyArray[(@hkdf.Hash, Int32, String)] = [
+  let cases : ReadOnlyArray[(@crypto.Hash, Int32, String)] = [
     (Sha1, 20, "870a5f8d35b815be6c337e23323412deb4034ccf"),
     (
       Sha256,
@@ -346,7 +346,7 @@ test "long salt, long secret, long info, empty PRK, and overlong PRK match Go 1.
   let long_secret = pattern_bytes(300, 37, 11)
   let long_info = pattern_bytes(310, 41, 13)
   let cases : ReadOnlyArray[
-    (@hkdf.Hash, Int32, Int32, String, String, String, String),
+    (@crypto.Hash, Int32, Int32, String, String, String, String),
   ] = [
     (
       Sha1,
@@ -439,7 +439,7 @@ test "non-zero BytesView offsets for secret, salt, info, and pseudorandom_key" {
   let info = pattern_bytes(29, 13, 3)
   let long_secret = pattern_bytes(300, 37, 11)
   let long_info = pattern_bytes(310, 41, 13)
-  let hashes : ReadOnlyArray[@hkdf.Hash] = [Sha1, Sha256, Sha384, Sha512]
+  let hashes : ReadOnlyArray[@crypto.Hash] = [Sha1, Sha256, Sha384, Sha512]
   for hash in hashes {
     let prk_plain = @hkdf.extract(hash, secret~, salt~)
     let prk_sliced = @hkdf.extract(
@@ -495,7 +495,7 @@ test "non-zero BytesView offsets for secret, salt, info, and pseudorandom_key" {
 ///|
 test "invalid key_len errors and HkdfError Show/Debug" {
   let prk = Bytes::make(32, b'\x42')
-  let limits : ReadOnlyArray[(@hkdf.Hash, Int32)] = [
+  let limits : ReadOnlyArray[(@crypto.Hash, Int32)] = [
     (Sha1, 5100),
     (Sha256, 8160),
     (Sha384, 12240),
@@ -557,7 +557,7 @@ test "exact block-size salt, empty secret, and short nonempty PRK match Go 1.26.
   // Independent Go 1.26.5 vectors pinning exact block-size HMAC keys (must NOT
   // be pre-hashed) vs block_size + 1 keys (MUST be pre-hashed), empty secrets,
   // and nonempty PRKs shorter than HashLen.
-  let cases : ReadOnlyArray[(@hkdf.Hash, Int32, String, String, String)] = [
+  let cases : ReadOnlyArray[(@crypto.Hash, Int32, String, String, String)] = [
     (
       Sha1,
       64,
@@ -610,10 +610,10 @@ test "exact block-size salt, empty secret, and short nonempty PRK match Go 1.26.
 
 ///|
 test "Hash Eq and Debug" {
-  let sha256 : @hkdf.Hash = Sha256
-  let sha512 : @hkdf.Hash = Sha512
-  let sha1 : @hkdf.Hash = Sha1
-  let sha384 : @hkdf.Hash = Sha384
+  let sha256 : @crypto.Hash = Sha256
+  let sha512 : @crypto.Hash = Sha512
+  let sha1 : @crypto.Hash = Sha1
+  let sha384 : @crypto.Hash = Sha384
   inspect(sha256 == Sha256, content="true")
   inspect(sha256.equal(Sha256), content="true")
   inspect(sha256 == sha512, content="false")
