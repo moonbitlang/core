@@ -136,8 +136,8 @@ test "FIPS 202 one million 'a' vector" {
   let h256 = @sha3.Sha3::new256()
   let h384 = @sha3.Sha3::new384()
   let h512 = @sha3.Sha3::new512()
-  let x128 = @sha3.Shake128()
-  let x256 = @sha3.Shake256()
+  let x128 = @sha3.Shake::new128()
+  let x256 = @sha3.Shake::new256()
   for _ in 0..<1000 {
     h224.update(chunk)
     h256.update(chunk)
@@ -343,8 +343,8 @@ test "multi-block SHAKE squeezing and arbitrary chunk sizes" {
   let chunks : ReadOnlyArray[Int32] = [
     0, 1, 3, 7, 8, 13, 16, 135, 1, 5, 168, 2, 153,
   ]
-  let x128 = @sha3.Shake128()
-  let x256 = @sha3.Shake256()
+  let x128 = @sha3.Shake::new128()
+  let x256 = @sha3.Shake::new256()
   x128.update(data[0:17])
   x128.update_byte(data[17])
   x128.update(data[18:])
@@ -375,7 +375,7 @@ test "SHAKE exact rate-boundary reads (pos == rate between calls)" {
 
   // SHAKE128 (rate = 168): read(168), read(0), read(1), read(168)
   let expected128 = @sha3.shake128(data, len=168 + 1 + 168)
-  let x128 = @sha3.Shake128()
+  let x128 = @sha3.Shake::new128()
   x128.update(data)
   let a128 = x128.read(168)
   let z128 = x128.read(0)
@@ -386,7 +386,7 @@ test "SHAKE exact rate-boundary reads (pos == rate between calls)" {
 
   // SHAKE256 (rate = 136): read(136), read(0), read(1), read(136)
   let expected256 = @sha3.shake256(data, len=136 + 1 + 136)
-  let x256 = @sha3.Shake256()
+  let x256 = @sha3.Shake::new256()
   x256.update(data)
   let a256 = x256.read(136)
   let z256 = x256.read(0)
@@ -440,8 +440,8 @@ test "streaming chunking matches one-shot for all variants" {
     let h256 = @sha3.Sha3::new256()
     let h384 = @sha3.Sha3::new384()
     let h512 = @sha3.Sha3::new512()
-    let x128 = @sha3.Shake128()
-    let x256 = @sha3.Shake256()
+    let x128 = @sha3.Shake::new128()
+    let x256 = @sha3.Shake::new256()
     let mut i = 0
     while i < data.length() {
       let end = if i + step < data.length() { i + step } else { data.length() }
@@ -501,54 +501,54 @@ test "panic shake256 negative length" {
 }
 
 ///|
-test "panic Shake128::read negative length" {
-  let x = @sha3.Shake128()
+test "panic Shake::read negative length (128)" {
+  let x = @sha3.Shake::new128()
   x.update(b"abc")
   ignore(x.read(-1))
 }
 
 ///|
-test "panic Shake256::read negative length" {
-  let x = @sha3.Shake256()
+test "panic Shake::read negative length (256)" {
+  let x = @sha3.Shake::new256()
   x.update(b"abc")
   ignore(x.read(-1))
 }
 
 ///|
-test "panic Shake128::update after read" {
-  let x = @sha3.Shake128()
+test "panic Shake::update after read" {
+  let x = @sha3.Shake::new128()
   x.update(b"abc")
   ignore(x.read(16))
   x.update(b"more")
 }
 
 ///|
-test "panic Shake128::update_byte after read" {
-  let x = @sha3.Shake128()
+test "panic Shake::update_byte after read (128)" {
+  let x = @sha3.Shake::new128()
   x.update(b"abc")
   ignore(x.read(16))
   x.update_byte(b'x')
 }
 
 ///|
-test "panic Shake256::update_byte after read" {
-  let x = @sha3.Shake256()
+test "panic Shake::update_byte after read (256)" {
+  let x = @sha3.Shake::new256()
   x.update(b"abc")
   ignore(x.read(16))
   x.update_byte(b'x')
 }
 
 ///|
-test "panic Shake128::update after zero-length read" {
-  let x = @sha3.Shake128()
+test "panic Shake::update after zero-length read" {
+  let x = @sha3.Shake::new128()
   x.update(b"abc")
   ignore(x.read(0))
   x.update(b"more")
 }
 
 ///|
-test "panic Shake256::update empty after read" {
-  let x = @sha3.Shake256()
+test "panic Shake::update empty after read" {
+  let x = @sha3.Shake::new256()
   x.update(b"abc")
   ignore(x.read(16))
   x.update(b"")

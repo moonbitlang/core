@@ -606,93 +606,51 @@ pub fn Sha3::finish(self : Sha3) -> Bytes {
 }
 
 ///|
-fn Sponge::absorb_xof(self : Sponge, data : BytesView) -> Unit {
-  if self.squeezing {
-    abort("sha3: update after read")
-  }
-  self.absorb(data)
-}
-
-///|
-fn Sponge::absorb_byte_xof(self : Sponge, byte : Byte) -> Unit {
-  if self.squeezing {
-    abort("sha3: update after read")
-  }
-  self.absorb_byte(byte)
-}
-
-///|
-/// Incremental SHAKE128 extendable-output function (XOF) accumulator (FIPS 202).
+/// Incremental SHAKE extendable-output function (XOF) accumulator (FIPS 202).
 ///
 /// Absorb input bytes with `update` and `update_byte`, then squeeze arbitrary
 /// output lengths with one or more `read` calls. Calling `update` or
 /// `update_byte` after the first `read` (including `read(0)`) aborts.
-struct Shake128 {
+struct Shake {
   sponge : Sponge
 }
 
 ///|
 /// Create a fresh SHAKE128 extendable-output function accumulator.
-pub fn Shake128::Shake128() -> Shake128 {
+pub fn Shake::new128() -> Shake {
   { sponge: Sponge::new(RATE_SHAKE128, DSBYTE_SHAKE), }
 }
 
 ///|
-/// Absorb `data` into the SHAKE128 sponge.
-/// Aborts after the first `read`, including `read(0)`.
-pub fn Shake128::update(self : Shake128, data : BytesView) -> Unit {
-  self.sponge.absorb_xof(data)
-}
-
-///|
-/// Absorb a single byte into the SHAKE128 sponge.
-/// Aborts after the first `read`, including `read(0)`.
-pub fn Shake128::update_byte(self : Shake128, byte : Byte) -> Unit {
-  self.sponge.absorb_byte_xof(byte)
-}
-
-///|
-/// Squeeze `len` bytes of output from the SHAKE128 sponge.
-/// The first `read` call (including `len == 0`) finalizes absorption and
-/// switches the sponge to squeezing mode. Aborts if `len < 0`.
-pub fn Shake128::read(self : Shake128, len : Int32) -> Bytes {
-  self.sponge.squeeze(len)
-}
-
-///|
-/// Incremental SHAKE256 extendable-output function (XOF) accumulator (FIPS 202).
-///
-/// Absorb input bytes with `update` and `update_byte`, then squeeze arbitrary
-/// output lengths with one or more `read` calls. Calling `update` or
-/// `update_byte` after the first `read` (including `read(0)`) aborts.
-struct Shake256 {
-  sponge : Sponge
-}
-
-///|
 /// Create a fresh SHAKE256 extendable-output function accumulator.
-pub fn Shake256::Shake256() -> Shake256 {
+pub fn Shake::new256() -> Shake {
   { sponge: Sponge::new(RATE_SHAKE256, DSBYTE_SHAKE), }
 }
 
 ///|
-/// Absorb `data` into the SHAKE256 sponge.
+/// Absorb `data` into the SHAKE sponge.
 /// Aborts after the first `read`, including `read(0)`.
-pub fn Shake256::update(self : Shake256, data : BytesView) -> Unit {
-  self.sponge.absorb_xof(data)
+pub fn Shake::update(self : Shake, data : BytesView) -> Unit {
+  if self.sponge.squeezing {
+    abort("sha3: update after read")
+  }
+  self.sponge.absorb(data)
 }
 
 ///|
-/// Absorb a single byte into the SHAKE256 sponge.
+/// Absorb a single byte into the SHAKE sponge.
 /// Aborts after the first `read`, including `read(0)`.
-pub fn Shake256::update_byte(self : Shake256, byte : Byte) -> Unit {
-  self.sponge.absorb_byte_xof(byte)
+pub fn Shake::update_byte(self : Shake, byte : Byte) -> Unit {
+  if self.sponge.squeezing {
+    abort("sha3: update after read")
+  }
+  self.sponge.absorb_byte(byte)
 }
 
 ///|
-/// Squeeze `len` bytes of output from the SHAKE256 sponge.
+/// Squeeze `len` bytes of output from the SHAKE sponge.
 /// The first `read` call (including `len == 0`) finalizes absorption and
 /// switches the sponge to squeezing mode. Aborts if `len < 0`.
-pub fn Shake256::read(self : Shake256, len : Int32) -> Bytes {
+pub fn Shake::read(self : Shake, len : Int32) -> Bytes {
   self.sponge.squeeze(len)
 }
