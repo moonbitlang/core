@@ -13,9 +13,10 @@
 // limitations under the License.
 
 ///|
-/// Decodes a flat `Bytes` stream into arbitrary CSV records with independent
-/// row widths (1..=5) and field lengths (0..=15) across every column, including
-/// non-empty first fields and single-field rows.
+/// Decodes a flat `Bytes` stream into arbitrary non-empty CSV records with
+/// independent row widths (1..=5) and field lengths (0..=15) across every
+/// column, including single-empty-field rows `[""]`, bare `\r`, `\n`, `\r\n`,
+/// quotes, whitespace, and non-BMP characters.
 fn bytes_to_records(stream : Bytes) -> Array[Array[String]] {
   let alphabet : ReadOnlyArray[Char] = [
     'a', 'b', ',', '"', '\n', '\r', ' ', '\t', ';', '|', '\\', '.', '#', '£', '€',
@@ -45,73 +46,15 @@ fn bytes_to_records(stream : Bytes) -> Array[Array[String]] {
       }
       row.push(sb.to_string())
     }
-    // Go's `encoding/csv` encodes `[""]` as a blank line `"\n"` which `parse`
-    // skips; exclude single-empty-field rows from round-trip equality.
-    if row.length() == 1 && row[0] == "" {
-      continue
-    }
     records.push(row)
   }
   records
 }
 
 ///|
-/// Normalizes `\r\n` to `\n`, matching `parse` on LF-encoded records.
-fn normalize_crlf(s : String) -> String {
-  let sb = StringBuilder(capacity=s.length())
-  let len = s.length()
-  let mut i = 0
-  while i < len {
-    let cu = s.unsafe_get(i)
-    if cu == 0x000D && i + 1 < len && s.unsafe_get(i + 1) == 0x000A {
-      sb.write_char('\n')
-      i += 2
-    } else if cu >= 0xD800 &&
-      cu <= 0xDBFF &&
-      i + 1 < len &&
-      s.unsafe_get(i + 1) >= 0xDC00 &&
-      s.unsafe_get(i + 1) <= 0xDFFF {
-      sb.write_view(s.unsafe_view(start=i, end=i + 2))
-      i += 2
-    } else {
-      sb.write_view(s.unsafe_view(start=i, end=i + 1))
-      i += 1
-    }
-  }
-  sb.to_string()
-}
-
-///|
-/// Strips all `\r` code units, matching `parse(encode(..., use_crlf=true))`
-/// where `encode` drops bare `\r` and turns `\n` into `\r\n`, and `parse`
-/// normalizes `\r\n` back to `\n`.
-fn strip_cr(s : String) -> String {
-  let sb = StringBuilder(capacity=s.length())
-  let len = s.length()
-  let mut i = 0
-  while i < len {
-    let cu = s.unsafe_get(i)
-    if cu == 0x000D {
-      i += 1
-    } else if cu >= 0xD800 &&
-      cu <= 0xDBFF &&
-      i + 1 < len &&
-      s.unsafe_get(i + 1) >= 0xDC00 &&
-      s.unsafe_get(i + 1) <= 0xDFFF {
-      sb.write_view(s.unsafe_view(start=i, end=i + 2))
-      i += 2
-    } else {
-      sb.write_view(s.unsafe_view(start=i, end=i + 1))
-      i += 1
-    }
-  }
-  sb.to_string()
-}
-
-///|
-test "quickcheck: parse(encode(records)) round-trips with LF" {
+test "quickcheck: decode(encode(records)) round-trips losslessly with LF" {
   let mut saw_nonempty_first = false
-  let mut saw_single_field = false
+  let mut saw_single_empty = false
   @quickcheck.check(
     (stream : Bytes) => {
       let records = bytes_to_records(stream)
@@ -119,47 +62,44 @@ test "quickcheck: parse(encode(records)) round-trips with LF" {
         if row[0].length() > 0 {
           saw_nonempty_first = true
         }
-        if row.length() == 1 {
-          saw_single_field = true
+        if row.length() == 1 && row[0].length() == 0 {
+          saw_single_empty = true
         }
       }
       let encoded = @csv.encode(records)
-      let decoded = @csv.parse(encoded, fields_per_record=-1)
-      let expected = records.map(row => row.map(normalize_crlf))
-      decoded == expected
+      let decoded = @csv.decode(encoded, fields_per_record=Variable)
+      decoded == records
     },
     count=300,
   )
   @test.assert_eq(saw_nonempty_first, true)
-  @test.assert_eq(saw_single_field, true)
+  @test.assert_eq(saw_single_empty, true)
 }
 
 ///|
-test "quickcheck: parse(encode(records)) round-trips with CRLF" {
+test "quickcheck: decode(encode(records)) round-trips losslessly with CRLF" {
   @quickcheck.check(
     (stream : Bytes) => {
       let records = bytes_to_records(stream)
       let encoded = @csv.encode(records, use_crlf=true)
-      let decoded = @csv.parse(encoded, fields_per_record=-1)
-      let expected = records.map(row => row.map(strip_cr))
-      decoded == expected
+      let decoded = @csv.decode(encoded, fields_per_record=Variable)
+      decoded == records
     },
     count=300,
   )
 }
 
 ///|
-test "quickcheck: parse(encode(records)) round-trips with custom delimiters" {
+test "quickcheck: decode(encode(records)) round-trips losslessly with custom delimiters" {
   let delimiters : ReadOnlyArray[Char] = [';', '\t', '|', '£', '€', '😀']
   @quickcheck.check(
     (input : (Int32, Bytes)) => {
       let (idx, stream) = input
-      let comma = delimiters[(idx & 0x7FFFFFFF) % delimiters.length()]
+      let delimiter = delimiters[(idx & 0x7FFFFFFF) % delimiters.length()]
       let records = bytes_to_records(stream)
-      let encoded = @csv.encode(records, comma~)
-      let decoded = @csv.parse(encoded, comma~, fields_per_record=-1)
-      let expected = records.map(row => row.map(normalize_crlf))
-      decoded == expected
+      let encoded = @csv.encode(records, delimiter~)
+      let decoded = @csv.decode(encoded, delimiter~, fields_per_record=Variable)
+      decoded == records
     },
     count=300,
   )

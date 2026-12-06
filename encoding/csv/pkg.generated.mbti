@@ -6,17 +6,38 @@ import {
 }
 
 // Values
-pub fn encode(ArrayView[Array[String]], comma? : Char, use_crlf? : Bool) -> String raise CsvError
+pub fn decode(StringView, delimiter? : Char, comment? : Char, fields_per_record? : FieldCount, lazy_quotes? : Bool, trim_leading_space? : Bool) -> Array[Array[String]] raise CsvError
 
-pub fn parse(StringView, comma? : Char, comment? : Char, fields_per_record? : Int32, lazy_quotes? : Bool, trim_leading_space? : Bool) -> Array[Array[String]] raise CsvError
+pub fn encode(ArrayView[Array[String]], delimiter? : Char, use_crlf? : Bool) -> String raise CsvError
 
 // Errors
 #derive(@debug.Debug)
 type CsvError
+pub fn CsvError::column(Self) -> Int32
+pub fn CsvError::kind(Self) -> CsvErrorKind
+pub fn CsvError::line(Self) -> Int32
+pub fn CsvError::start_line(Self) -> Int32
 pub fn CsvError::to_string(Self) -> String
 pub impl Show for CsvError
 
 // Types and methods
+#non_exhaustive
+#derive(Eq, @debug.Debug)
+pub(all) enum CsvErrorKind {
+  InvalidDelimiter
+  BareQuote
+  Quote
+  FieldCount
+}
+pub fn CsvErrorKind::equal(Self, Self) -> Bool
+
+#derive(Eq, @debug.Debug)
+pub(all) enum FieldCount {
+  Consistent
+  Exact(Int32)
+  Variable
+}
+pub fn FieldCount::equal(Self, Self) -> Bool
 
 // Type aliases
 

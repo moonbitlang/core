@@ -13,13 +13,9 @@
 // limitations under the License.
 
 ///|
-test "estimate_encode_capacity caps CRLF preallocation" {
-  let cr_field = String::make(65536, '\r')
-  let rows : Array[Array[String]] = Array(capacity=1024)
-  for _ in 0..<1024 {
-    rows.push([cr_field])
-  }
-  inspect(estimate_encode_capacity(rows, 1L, true), content="8192")
+test "estimate_encode_capacity" {
   inspect(estimate_encode_capacity([["abc", "de"]], 1L, false), content="7")
   inspect(estimate_encode_capacity([["abc", "de"]], 2L, true), content="9")
+  inspect(estimate_encode_capacity([[""]], 1L, false), content="3")
+  inspect(estimate_encode_capacity([[""]], 1L, true), content="4")
 }

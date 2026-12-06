@@ -1,7 +1,8 @@
 # CSV
 
-RFC 4180 comma-separated values (CSV) parser and encoder, following Go's
-`encoding/csv` semantics.
+RFC 4180 comma-separated values (CSV) decoder and encoder with lossless
+round-trip semantics (`decode(encode(records)) == records` for all non-empty
+records).
 
 Import the package in `moon.pkg`:
 
@@ -11,17 +12,17 @@ import {
 }
 ```
 
-Parse CSV text into records and encode records back to CSV:
+Decode CSV text into records and encode records back to CSV:
 
 ```mbt check
 ///|
-test "parse and encode csv" {
+test "decode and encode csv" {
   let input =
     #|name,age,note
     #|Alice,30,"hello, ""world"""
     #|Bob,25,"multi
     #|line"
-  let records = @csv.parse(input)
+  let records = @csv.decode(input)
   debug_inspect(
     records,
     content=(
@@ -51,13 +52,13 @@ record widths are configured via optional parameters:
 
 ```mbt check
 ///|
-test "parse options and crlf encoding" {
+test "decode options and crlf encoding" {
   let input = "# header comment\n a; \"b\"; c\n d; e\n"
-  let records = @csv.parse(
+  let records = @csv.decode(
     input,
-    comma=';',
+    delimiter=';',
     comment='#',
-    fields_per_record=-1,
+    fields_per_record=Variable,
     trim_leading_space=true,
   )
   debug_inspect(
@@ -67,7 +68,7 @@ test "parse options and crlf encoding" {
     ),
   )
   inspect(
-    @csv.encode(records, comma=';', use_crlf=true),
+    @csv.encode(records, delimiter=';', use_crlf=true),
     content="a;b;c\r\nd;e\r\n",
   )
 }
@@ -75,26 +76,24 @@ test "parse options and crlf encoding" {
 
 ## Notes and Edge Cases
 
-- **Line endings:** `encode` uses LF (`\n`) by default (pass `use_crlf=true`
-  for RFC 4180 CRLF `\r\n` record terminators). When `use_crlf=true`, embedded
-  `\n` inside quoted fields is written as `\r\n` and bare `\r` characters are
-  dropped (matching Go's `encoding/csv.Writer`). `parse` normalizes all `\r\n`
-  sequences to `\n`, including inside multi-line quoted fields, and drops a
-  single trailing `\r` at EOF.
-- **Blank lines and single-empty-field records:** Empty fields are not quoted
-  by `encode`, so a single-empty-field record `[""]` (or empty record `[]`)
-  encodes as `"\n"` (or `"\r\n"`), which `parse` skips as a blank line
-  (`parse(encode([[""]])) == []`).
+- **Line endings and lossless round-tripping:** `encode` terminates records with
+  LF (`\n`) by default (pass `use_crlf=true` for RFC 4180 CRLF `\r\n` record
+  terminators). `decode` accepts both `\r\n` and `\n` record terminators and
+  skips blank lines. Inside quoted fields, `\r`, `\n`, and `\r\n` are preserved
+  verbatim by both `encode` and `decode`.
+- **Single-empty-field records:** `encode` quotes a single-empty-field record
+  `[""]` as `"\"\""` (followed by the record terminator) so it round-trips
+  through `decode` as `[[""]]` instead of being skipped as a blank line.
 - **Whitespace delimiters and `trim_leading_space`:** When
-  `trim_leading_space=true`, leading Unicode whitespace is trimmed before
-  delimiter matching even if `comma` is itself whitespace (for example, with
-  `comma='\t'`, `"\tx\n"` parses as `[["x"]]`, matching Go's `encoding/csv`).
+  `trim_leading_space=true`, leading Unicode whitespace (excluding record
+  terminators `\n` and `\r\n`) is trimmed before delimiter matching even if
+  `delimiter` is itself whitespace (for example, with `delimiter='\t'`,
+  `"\tx\n"` decodes as `[["x"]]`).
 - **Comments:** Omit `comment` to disable comments; passing `comment='\u{0}'`
   raises `CsvError`. Note that `encode` does not know a reader's `comment`
   character, so a first field such as `"#note"` is emitted unquoted and will be
-  skipped if reparsed with `comment='#'`.
-- **Validation and diagnostics:** `parse` validates `comma` and `comment`
-  upfront, and `encode` validates `comma` upfront, even on empty inputs. Quote
-  errors report 1-based line numbers and 1-based Unicode character columns
-  (plus the starting line for multi-line records); field-count errors report
-  the 1-based record line; invalid delimiter errors report no position.
+  skipped if re-decoded with `comment='#'`.
+- **Validation and diagnostics:** `decode` validates `delimiter` and `comment`
+  upfront, and `encode` validates `delimiter` upfront, even on empty inputs.
+  `CsvError` exposes `kind() -> CsvErrorKind`, `start_line()`, `line()`, and
+  `column()` (1-based positions, or `0` for `InvalidDelimiter`).
