@@ -38,5 +38,5 @@ test "bench sha3-256 64KiB" (it : @bench.T) {
 ///|
 test "bench shake128 64KiB" (it : @bench.T) {
   let data = make_sha3_bench_bytes(65536)
-  it.bench(fn() { it.keep(@sha3.sum_shake128(data, 32)) })
+  it.bench(fn() { it.keep(@sha3.shake128(data, len=32)) })
 }

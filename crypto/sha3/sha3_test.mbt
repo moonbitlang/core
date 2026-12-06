@@ -42,11 +42,11 @@ test "FIPS 202 standard vectors" {
     content="a69f73cca23a9ac5c8b567dc185a756e97c982164fe25859e0d1dcc1475c80a615b2123af1f5f94c11e3e9402c3ac558f500199d95b6d3e301758586281dcd26",
   )
   inspect(
-    @hex.encode(@sha3.sum_shake128(empty, 32)),
+    @hex.encode(@sha3.shake128(empty, len=32)),
     content="7f9c2ba4e88f827d616045507605853ed73b8093f6efbc88eb1a6eacfa66ef26",
   )
   inspect(
-    @hex.encode(@sha3.sum_shake256(empty, 64)),
+    @hex.encode(@sha3.shake256(empty, len=64)),
     content="46b9dd2b0ba88d13233b3feb743eeb243fcd52ea62b81b82b50c27646ed5762fd75dc4ddd8c0f200cb05019d67b592f6fc821c49479ab48640292eacb3b7c4be",
   )
 
@@ -68,11 +68,11 @@ test "FIPS 202 standard vectors" {
     content="b751850b1a57168a5693cd924b6b096e08f621827444f70d884f5d0240d2712e10e116e9192af3c91a7ec57647e3934057340b4cf408d5a56592f8274eec53f0",
   )
   inspect(
-    @hex.encode(@sha3.sum_shake128(abc, 32)),
+    @hex.encode(@sha3.shake128(abc, len=32)),
     content="5881092dd818bf5cf8a3ddb793fbcba74097d5c526a6d35f97b83351940f2cc8",
   )
   inspect(
-    @hex.encode(@sha3.sum_shake256(abc, 64)),
+    @hex.encode(@sha3.shake256(abc, len=64)),
     content="483366601360a8771c6863080cc4114d8db44530f8f1e1ee4f94ea37e78b5739d5a15bef186a5386c75744c0527e1faa9f8726e462a12a4feb06bd8801e751e4",
   )
 
@@ -94,11 +94,11 @@ test "FIPS 202 standard vectors" {
     content="04a371e84ecfb5b8b77cb48610fca8182dd457ce6f326a0fd3d7ec2f1e91636dee691fbe0c985302ba1b0d8dc78c086346b533b49c030d99a27daf1139d6e75e",
   )
   inspect(
-    @hex.encode(@sha3.sum_shake128(msg56, 32)),
+    @hex.encode(@sha3.shake128(msg56, len=32)),
     content="1a96182b50fb8c7e74e0a707788f55e98209b8d91fade8f32f8dd5cff7bf21f5",
   )
   inspect(
-    @hex.encode(@sha3.sum_shake256(msg56, 64)),
+    @hex.encode(@sha3.shake256(msg56, len=64)),
     content="4d8c2dd2435a0128eefbb8c36f6f87133a7911e18d979ee1ae6be5d4fd2e332940d8688a4e6a59aa8060f1f9bc996c05aca3c696a8b66279dc672c740bb224ec",
   )
 
@@ -120,11 +120,11 @@ test "FIPS 202 standard vectors" {
     content="afebb2ef542e6579c50cad06d2e578f9f8dd6881d7dc824d26360feebf18a4fa73e3261122948efcfd492e74e82e2189ed0fb440d187f382270cb455f21dd185",
   )
   inspect(
-    @hex.encode(@sha3.sum_shake128(msg112, 32)),
+    @hex.encode(@sha3.shake128(msg112, len=32)),
     content="7b6df6ff181173b6d7898d7ff63fb07b7c237daf471a5ae5602adbccef9ccf4b",
   )
   inspect(
-    @hex.encode(@sha3.sum_shake256(msg112, 64)),
+    @hex.encode(@sha3.shake256(msg112, len=64)),
     content="98be04516c04cc73593fef3ed0352ea9f6443942d6950e29a372a681c3deaf4535423709b02843948684e029010badcc0acd8303fc85fdad3eabf4f78cae1656",
   )
 }
@@ -132,12 +132,12 @@ test "FIPS 202 standard vectors" {
 ///|
 test "FIPS 202 one million 'a' vector" {
   let chunk = Bytes::make(1000, b'a')
-  let h224 = @sha3.Sha3::new224()
-  let h256 = @sha3.Sha3::new256()
-  let h384 = @sha3.Sha3::new384()
-  let h512 = @sha3.Sha3::new512()
-  let x128 = @sha3.Shake::new128()
-  let x256 = @sha3.Shake::new256()
+  let h224 = @sha3.Sha3_224()
+  let h256 = @sha3.Sha3_256()
+  let h384 = @sha3.Sha3_384()
+  let h512 = @sha3.Sha3_512()
+  let x128 = @sha3.Shake128()
+  let x256 = @sha3.Shake256()
   for _ in 0..<1000 {
     h224.update(chunk)
     h256.update(chunk)
@@ -275,7 +275,7 @@ test "rate boundaries for every variant" {
   for pair in v128 {
     let (n, expected) = pair
     @test.assert_eq(
-      @hex.encode(@sha3.sum_shake128(make_pattern(n), 32)),
+      @hex.encode(@sha3.shake128(make_pattern(n), len=32)),
       expected,
     )
   }
@@ -293,7 +293,7 @@ test "rate boundaries for every variant" {
   for pair in vs256 {
     let (n, expected) = pair
     @test.assert_eq(
-      @hex.encode(@sha3.sum_shake256(make_pattern(n), 32)),
+      @hex.encode(@sha3.shake256(make_pattern(n), len=32)),
       expected,
     )
   }
@@ -302,8 +302,8 @@ test "rate boundaries for every variant" {
 ///|
 test "multi-block SHAKE squeezing and arbitrary chunk sizes" {
   let data = make_pattern(200)
-  let s128 = @sha3.sum_shake128(data, 512)
-  let s256 = @sha3.sum_shake256(data, 512)
+  let s128 = @sha3.shake128(data, len=512)
+  let s256 = @sha3.shake256(data, len=512)
   inspect(s128.length(), content="512")
   inspect(s256.length(), content="512")
   inspect(
@@ -343,8 +343,8 @@ test "multi-block SHAKE squeezing and arbitrary chunk sizes" {
   let chunks : ReadOnlyArray[Int32] = [
     0, 1, 3, 7, 8, 13, 16, 135, 1, 5, 168, 2, 153,
   ]
-  let x128 = @sha3.Shake::new128()
-  let x256 = @sha3.Shake::new256()
+  let x128 = @sha3.Shake128()
+  let x256 = @sha3.Shake256()
   x128.update(data[0:17])
   x128.update_byte(data[17])
   x128.update(data[18:])
@@ -365,8 +365,8 @@ test "multi-block SHAKE squeezing and arbitrary chunk sizes" {
   @test.assert_eq(off, 512)
 
   // Zero-length one-shot SHAKE output
-  @test.assert_eq(@sha3.sum_shake128(data, 0), b"")
-  @test.assert_eq(@sha3.sum_shake256(data, 0), b"")
+  @test.assert_eq(@sha3.shake128(data, len=0), b"")
+  @test.assert_eq(@sha3.shake256(data, len=0), b"")
 }
 
 ///|
@@ -374,8 +374,8 @@ test "SHAKE exact rate-boundary reads (pos == rate between calls)" {
   let data = make_pattern(200)
 
   // SHAKE128 (rate = 168): read(168), read(0), read(1), read(168)
-  let expected128 = @sha3.sum_shake128(data, 168 + 1 + 168)
-  let x128 = @sha3.Shake::new128()
+  let expected128 = @sha3.shake128(data, len=168 + 1 + 168)
+  let x128 = @sha3.Shake128()
   x128.update(data)
   let a128 = x128.read(168)
   let z128 = x128.read(0)
@@ -385,8 +385,8 @@ test "SHAKE exact rate-boundary reads (pos == rate between calls)" {
   @test.assert_eq(a128 + b128 + c128, expected128)
 
   // SHAKE256 (rate = 136): read(136), read(0), read(1), read(136)
-  let expected256 = @sha3.sum_shake256(data, 136 + 1 + 136)
-  let x256 = @sha3.Shake::new256()
+  let expected256 = @sha3.shake256(data, len=136 + 1 + 136)
+  let x256 = @sha3.Shake256()
   x256.update(data)
   let a256 = x256.read(136)
   let z256 = x256.read(0)
@@ -407,16 +407,16 @@ test "non-zero view offsets (aligned and unaligned)" {
     @test.assert_eq(@sha3.sum384(view), @sha3.sum384(owned))
     @test.assert_eq(@sha3.sum512(view), @sha3.sum512(owned))
     @test.assert_eq(
-      @sha3.sum_shake128(view, 200),
-      @sha3.sum_shake128(owned, 200),
+      @sha3.shake128(view, len=200),
+      @sha3.shake128(owned, len=200),
     )
     @test.assert_eq(
-      @sha3.sum_shake256(view, 200),
-      @sha3.sum_shake256(owned, 200),
+      @sha3.shake256(view, len=200),
+      @sha3.shake256(owned, len=200),
     )
 
     // Also test partial-block streaming starting at unaligned sponge positions.
-    let h = @sha3.Sha3::new256()
+    let h = @sha3.Sha3_256()
     h.update(view[0:3])
     h.update(view[3:19])
     h.update(view[19:150])
@@ -432,16 +432,16 @@ test "streaming chunking matches one-shot for all variants" {
   let e256 = @sha3.sum256(data)
   let e384 = @sha3.sum384(data)
   let e512 = @sha3.sum512(data)
-  let es128 = @sha3.sum_shake128(data, 96)
-  let es256 = @sha3.sum_shake256(data, 96)
+  let es128 = @sha3.shake128(data, len=96)
+  let es256 = @sha3.shake256(data, len=96)
 
   for step in ([1, 3, 7, 8, 17, 71, 72, 73, 136] : ReadOnlyArray[Int32]) {
-    let h224 = @sha3.Sha3::new224()
-    let h256 = @sha3.Sha3::new256()
-    let h384 = @sha3.Sha3::new384()
-    let h512 = @sha3.Sha3::new512()
-    let x128 = @sha3.Shake::new128()
-    let x256 = @sha3.Shake::new256()
+    let h224 = @sha3.Sha3_224()
+    let h256 = @sha3.Sha3_256()
+    let h384 = @sha3.Sha3_384()
+    let h512 = @sha3.Sha3_512()
+    let x128 = @sha3.Shake128()
+    let x256 = @sha3.Shake256()
     let mut i = 0
     while i < data.length() {
       let end = if i + step < data.length() { i + step } else { data.length() }
@@ -474,8 +474,8 @@ test "streaming chunking matches one-shot for all variants" {
 }
 
 ///|
-test "Sha3::finish is non-destructive" {
-  let h = @sha3.Sha3::new256()
+test "Sha3_256::finish is non-destructive" {
+  let h = @sha3.Sha3_256()
   @test.assert_eq(h.finish(), @sha3.sum256(b""))
   h.update(b"")
   h.update(b"a")
@@ -491,49 +491,64 @@ test "Sha3::finish is non-destructive" {
 }
 
 ///|
-test "panic sum_shake128 negative length" {
-  ignore(@sha3.sum_shake128(b"abc", -1))
+test "panic shake128 negative length" {
+  ignore(@sha3.shake128(b"abc", len=-1))
 }
 
 ///|
-test "panic sum_shake256 negative length" {
-  ignore(@sha3.sum_shake256(b"abc", -1))
+test "panic shake256 negative length" {
+  ignore(@sha3.shake256(b"abc", len=-1))
 }
 
 ///|
-test "panic Shake::read negative length" {
-  let x = @sha3.Shake::new128()
+test "panic Shake128::read negative length" {
+  let x = @sha3.Shake128()
   x.update(b"abc")
   ignore(x.read(-1))
 }
 
 ///|
-test "panic Shake::update after read" {
-  let x = @sha3.Shake::new128()
+test "panic Shake256::read negative length" {
+  let x = @sha3.Shake256()
+  x.update(b"abc")
+  ignore(x.read(-1))
+}
+
+///|
+test "panic Shake128::update after read" {
+  let x = @sha3.Shake128()
   x.update(b"abc")
   ignore(x.read(16))
   x.update(b"more")
 }
 
 ///|
-test "panic Shake::update_byte after read" {
-  let x = @sha3.Shake::new256()
+test "panic Shake128::update_byte after read" {
+  let x = @sha3.Shake128()
   x.update(b"abc")
   ignore(x.read(16))
   x.update_byte(b'x')
 }
 
 ///|
-test "panic Shake::update after zero-length read" {
-  let x = @sha3.Shake::new128()
+test "panic Shake256::update_byte after read" {
+  let x = @sha3.Shake256()
+  x.update(b"abc")
+  ignore(x.read(16))
+  x.update_byte(b'x')
+}
+
+///|
+test "panic Shake128::update after zero-length read" {
+  let x = @sha3.Shake128()
   x.update(b"abc")
   ignore(x.read(0))
   x.update(b"more")
 }
 
 ///|
-test "panic Shake::update empty after read" {
-  let x = @sha3.Shake::new256()
+test "panic Shake256::update empty after read" {
+  let x = @sha3.Shake256()
   x.update(b"abc")
   ignore(x.read(16))
   x.update(b"")

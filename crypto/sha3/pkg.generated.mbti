@@ -2,6 +2,10 @@
 package "moonbitlang/core/crypto/sha3"
 
 // Values
+pub fn shake128(BytesView, len~ : Int32) -> Bytes
+
+pub fn shake256(BytesView, len~ : Int32) -> Bytes
+
 pub fn sum224(BytesView) -> Bytes
 
 pub fn sum256(BytesView) -> Bytes
@@ -10,28 +14,44 @@ pub fn sum384(BytesView) -> Bytes
 
 pub fn sum512(BytesView) -> Bytes
 
-pub fn sum_shake128(BytesView, Int32) -> Bytes
-
-pub fn sum_shake256(BytesView, Int32) -> Bytes
-
 // Errors
 
 // Types and methods
-type Sha3
-pub fn Sha3::finish(Self) -> Bytes
-pub fn Sha3::new224() -> Self
-pub fn Sha3::new256() -> Self
-pub fn Sha3::new384() -> Self
-pub fn Sha3::new512() -> Self
-pub fn Sha3::update(Self, BytesView) -> Unit
-pub fn Sha3::update_byte(Self, Byte) -> Unit
+type Sha3_224
+pub fn Sha3_224::Sha3_224() -> Self
+pub fn Sha3_224::finish(Self) -> Bytes
+pub fn Sha3_224::update(Self, BytesView) -> Unit
+pub fn Sha3_224::update_byte(Self, Byte) -> Unit
 
-type Shake
-pub fn Shake::new128() -> Self
-pub fn Shake::new256() -> Self
-pub fn Shake::read(Self, Int32) -> Bytes
-pub fn Shake::update(Self, BytesView) -> Unit
-pub fn Shake::update_byte(Self, Byte) -> Unit
+type Sha3_256
+pub fn Sha3_256::Sha3_256() -> Self
+pub fn Sha3_256::finish(Self) -> Bytes
+pub fn Sha3_256::update(Self, BytesView) -> Unit
+pub fn Sha3_256::update_byte(Self, Byte) -> Unit
+
+type Sha3_384
+pub fn Sha3_384::Sha3_384() -> Self
+pub fn Sha3_384::finish(Self) -> Bytes
+pub fn Sha3_384::update(Self, BytesView) -> Unit
+pub fn Sha3_384::update_byte(Self, Byte) -> Unit
+
+type Sha3_512
+pub fn Sha3_512::Sha3_512() -> Self
+pub fn Sha3_512::finish(Self) -> Bytes
+pub fn Sha3_512::update(Self, BytesView) -> Unit
+pub fn Sha3_512::update_byte(Self, Byte) -> Unit
+
+type Shake128
+pub fn Shake128::Shake128() -> Self
+pub fn Shake128::read(Self, Int32) -> Bytes
+pub fn Shake128::update(Self, BytesView) -> Unit
+pub fn Shake128::update_byte(Self, Byte) -> Unit
+
+type Shake256
+pub fn Shake256::Shake256() -> Self
+pub fn Shake256::read(Self, Int32) -> Bytes
+pub fn Shake256::update(Self, BytesView) -> Unit
+pub fn Shake256::update_byte(Self, Byte) -> Unit
 
 // Type aliases
 

@@ -25,7 +25,7 @@ test "one-shot sha3 and shake" {
     @hex.encode(d256),
     content="3a985da74fe225b2045c172d6bd390bd855f086e3e9d525b46bfe24511431532",
   )
-  let x128 = @sha3.sum_shake128(b"abc", 32)
+  let x128 = @sha3.shake128(b"abc", len=32)
   inspect(
     @hex.encode(x128),
     content="5881092dd818bf5cf8a3ddb793fbcba74097d5c526a6d35f97b83351940f2cc8",
@@ -38,7 +38,7 @@ For incremental SHA-3 hashing (`finish` is non-destructive):
 ```mbt check
 ///|
 test "incremental sha3" {
-  let h = @sha3.Sha3::new256()
+  let h = @sha3.Sha3_256()
   h.update(b"ab")
   h.update_byte(b'c')
   inspect(
@@ -55,7 +55,7 @@ absorption, and subsequent `update` calls abort):
 ```mbt check
 ///|
 test "incremental shake" {
-  let xof = @sha3.Shake::new256()
+  let xof = @sha3.Shake256()
   xof.update(b"abc")
   let part1 = xof.read(32)
   let part2 = xof.read(32)
