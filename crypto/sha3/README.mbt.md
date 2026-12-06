@@ -38,7 +38,7 @@ For incremental SHA-3 hashing (`finish` is non-destructive):
 ```mbt check
 ///|
 test "incremental sha3" {
-  let h = @sha3.Sha3_256()
+  let h = @sha3.Sha3::new256()
   h.update(b"ab")
   h.update_byte(b'c')
   inspect(

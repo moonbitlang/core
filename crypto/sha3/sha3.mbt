@@ -556,127 +556,53 @@ pub fn shake256(data : BytesView, len~ : Int32) -> Bytes {
 }
 
 ///|
-/// Incremental SHA3-224 cryptographic hash accumulator (FIPS 202, 28-byte digest).
-struct Sha3_224 {
+/// Incremental SHA-3 cryptographic hash accumulator (FIPS 202).
+struct Sha3 {
   sponge : Sponge
+  output_len : Int32
 }
 
 ///|
 /// Create a fresh SHA3-224 hash accumulator (28-byte digest).
-pub fn Sha3_224::Sha3_224() -> Sha3_224 {
-  { sponge: Sponge::new(RATE_224, DSBYTE_SHA3), }
-}
-
-///|
-/// Absorb `data` into the running SHA3-224 hash.
-pub fn Sha3_224::update(self : Sha3_224, data : BytesView) -> Unit {
-  self.sponge.absorb(data)
-}
-
-///|
-/// Absorb a single byte into the running SHA3-224 hash.
-pub fn Sha3_224::update_byte(self : Sha3_224, byte : Byte) -> Unit {
-  self.sponge.absorb_byte(byte)
-}
-
-///|
-/// Return the 28-byte SHA3-224 digest of all bytes absorbed so far.
-/// Non-destructive: subsequent `update` calls continue the same hash.
-pub fn Sha3_224::finish(self : Sha3_224) -> Bytes {
-  self.sponge.finish_copy(SIZE_224)
-}
-
-///|
-/// Incremental SHA3-256 cryptographic hash accumulator (FIPS 202, 32-byte digest).
-struct Sha3_256 {
-  sponge : Sponge
+pub fn Sha3::new224() -> Sha3 {
+  { sponge: Sponge::new(RATE_224, DSBYTE_SHA3), output_len: SIZE_224, }
 }
 
 ///|
 /// Create a fresh SHA3-256 hash accumulator (32-byte digest).
-pub fn Sha3_256::Sha3_256() -> Sha3_256 {
-  { sponge: Sponge::new(RATE_256, DSBYTE_SHA3), }
-}
-
-///|
-/// Absorb `data` into the running SHA3-256 hash.
-pub fn Sha3_256::update(self : Sha3_256, data : BytesView) -> Unit {
-  self.sponge.absorb(data)
-}
-
-///|
-/// Absorb a single byte into the running SHA3-256 hash.
-pub fn Sha3_256::update_byte(self : Sha3_256, byte : Byte) -> Unit {
-  self.sponge.absorb_byte(byte)
-}
-
-///|
-/// Return the 32-byte SHA3-256 digest of all bytes absorbed so far.
-/// Non-destructive: subsequent `update` calls continue the same hash.
-pub fn Sha3_256::finish(self : Sha3_256) -> Bytes {
-  self.sponge.finish_copy(SIZE_256)
-}
-
-///|
-/// Incremental SHA3-384 cryptographic hash accumulator (FIPS 202, 48-byte digest).
-struct Sha3_384 {
-  sponge : Sponge
+pub fn Sha3::new256() -> Sha3 {
+  { sponge: Sponge::new(RATE_256, DSBYTE_SHA3), output_len: SIZE_256, }
 }
 
 ///|
 /// Create a fresh SHA3-384 hash accumulator (48-byte digest).
-pub fn Sha3_384::Sha3_384() -> Sha3_384 {
-  { sponge: Sponge::new(RATE_384, DSBYTE_SHA3), }
-}
-
-///|
-/// Absorb `data` into the running SHA3-384 hash.
-pub fn Sha3_384::update(self : Sha3_384, data : BytesView) -> Unit {
-  self.sponge.absorb(data)
-}
-
-///|
-/// Absorb a single byte into the running SHA3-384 hash.
-pub fn Sha3_384::update_byte(self : Sha3_384, byte : Byte) -> Unit {
-  self.sponge.absorb_byte(byte)
-}
-
-///|
-/// Return the 48-byte SHA3-384 digest of all bytes absorbed so far.
-/// Non-destructive: subsequent `update` calls continue the same hash.
-pub fn Sha3_384::finish(self : Sha3_384) -> Bytes {
-  self.sponge.finish_copy(SIZE_384)
-}
-
-///|
-/// Incremental SHA3-512 cryptographic hash accumulator (FIPS 202, 64-byte digest).
-struct Sha3_512 {
-  sponge : Sponge
+pub fn Sha3::new384() -> Sha3 {
+  { sponge: Sponge::new(RATE_384, DSBYTE_SHA3), output_len: SIZE_384, }
 }
 
 ///|
 /// Create a fresh SHA3-512 hash accumulator (64-byte digest).
-pub fn Sha3_512::Sha3_512() -> Sha3_512 {
-  { sponge: Sponge::new(RATE_512, DSBYTE_SHA3), }
+pub fn Sha3::new512() -> Sha3 {
+  { sponge: Sponge::new(RATE_512, DSBYTE_SHA3), output_len: SIZE_512, }
 }
 
 ///|
-/// Absorb `data` into the running SHA3-512 hash.
-pub fn Sha3_512::update(self : Sha3_512, data : BytesView) -> Unit {
+/// Absorb `data` into the running SHA-3 hash.
+pub fn Sha3::update(self : Sha3, data : BytesView) -> Unit {
   self.sponge.absorb(data)
 }
 
 ///|
-/// Absorb a single byte into the running SHA3-512 hash.
-pub fn Sha3_512::update_byte(self : Sha3_512, byte : Byte) -> Unit {
+/// Absorb a single byte into the running SHA-3 hash.
+pub fn Sha3::update_byte(self : Sha3, byte : Byte) -> Unit {
   self.sponge.absorb_byte(byte)
 }
 
 ///|
-/// Return the 64-byte SHA3-512 digest of all bytes absorbed so far.
-/// Non-destructive: subsequent `update` calls continue the same hash.
-pub fn Sha3_512::finish(self : Sha3_512) -> Bytes {
-  self.sponge.finish_copy(SIZE_512)
+/// Return the SHA-3 digest of all bytes absorbed so far. Non-destructive:
+/// subsequent `update` calls continue the same hash.
+pub fn Sha3::finish(self : Sha3) -> Bytes {
+  self.sponge.finish_copy(self.output_len)
 }
 
 ///|

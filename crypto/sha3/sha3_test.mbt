@@ -132,10 +132,10 @@ test "FIPS 202 standard vectors" {
 ///|
 test "FIPS 202 one million 'a' vector" {
   let chunk = Bytes::make(1000, b'a')
-  let h224 = @sha3.Sha3_224()
-  let h256 = @sha3.Sha3_256()
-  let h384 = @sha3.Sha3_384()
-  let h512 = @sha3.Sha3_512()
+  let h224 = @sha3.Sha3::new224()
+  let h256 = @sha3.Sha3::new256()
+  let h384 = @sha3.Sha3::new384()
+  let h512 = @sha3.Sha3::new512()
   let x128 = @sha3.Shake128()
   let x256 = @sha3.Shake256()
   for _ in 0..<1000 {
@@ -416,7 +416,7 @@ test "non-zero view offsets (aligned and unaligned)" {
     )
 
     // Also test partial-block streaming starting at unaligned sponge positions.
-    let h = @sha3.Sha3_256()
+    let h = @sha3.Sha3::new256()
     h.update(view[0:3])
     h.update(view[3:19])
     h.update(view[19:150])
@@ -436,10 +436,10 @@ test "streaming chunking matches one-shot for all variants" {
   let es256 = @sha3.shake256(data, len=96)
 
   for step in ([1, 3, 7, 8, 17, 71, 72, 73, 136] : ReadOnlyArray[Int32]) {
-    let h224 = @sha3.Sha3_224()
-    let h256 = @sha3.Sha3_256()
-    let h384 = @sha3.Sha3_384()
-    let h512 = @sha3.Sha3_512()
+    let h224 = @sha3.Sha3::new224()
+    let h256 = @sha3.Sha3::new256()
+    let h384 = @sha3.Sha3::new384()
+    let h512 = @sha3.Sha3::new512()
     let x128 = @sha3.Shake128()
     let x256 = @sha3.Shake256()
     let mut i = 0
@@ -474,8 +474,8 @@ test "streaming chunking matches one-shot for all variants" {
 }
 
 ///|
-test "Sha3_256::finish is non-destructive" {
-  let h = @sha3.Sha3_256()
+test "Sha3::finish is non-destructive" {
+  let h = @sha3.Sha3::new256()
   @test.assert_eq(h.finish(), @sha3.sum256(b""))
   h.update(b"")
   h.update(b"a")
