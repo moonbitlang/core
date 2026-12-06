@@ -17,7 +17,7 @@ fn decode_err_msg(
   input : StringView,
   delimiter? : Char,
   comment? : Char,
-  fields_per_record? : @csv.FieldCount,
+  fields_per_record? : @csv.FieldsPerRecord,
   lazy_quotes? : Bool,
   trim_leading_space? : Bool,
 ) -> String raise {

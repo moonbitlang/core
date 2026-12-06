@@ -6,7 +6,7 @@ import {
 }
 
 // Values
-pub fn decode(StringView, delimiter? : Char, comment? : Char, fields_per_record? : FieldCount, lazy_quotes? : Bool, trim_leading_space? : Bool) -> Array[Array[String]] raise CsvError
+pub fn decode(StringView, delimiter? : Char, comment? : Char, fields_per_record? : FieldsPerRecord, lazy_quotes? : Bool, trim_leading_space? : Bool) -> Array[Array[String]] raise CsvError
 
 pub fn encode(ArrayView[Array[String]], delimiter? : Char, use_crlf? : Bool) -> String raise CsvError
 
@@ -18,12 +18,12 @@ pub impl Show for CsvError
 
 // Types and methods
 #derive(Eq, @debug.Debug)
-pub(all) enum FieldCount {
+pub(all) enum FieldsPerRecord {
   Consistent
   Exact(Int32)
   Variable
 }
-pub fn FieldCount::equal(Self, Self) -> Bool
+pub fn FieldsPerRecord::equal(Self, Self) -> Bool
 
 // Type aliases
 
