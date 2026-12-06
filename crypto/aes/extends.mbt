@@ -13,4 +13,4 @@
 // limitations under the License.
 
 ///|
-pub extend KeySizeError with Show::{to_string}
+pub extend AesError with Show::{to_string}

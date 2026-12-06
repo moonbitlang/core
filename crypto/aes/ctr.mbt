@@ -13,14 +13,13 @@
 // limitations under the License.
 
 ///|
-/// Counter (CTR) mode stream cipher, as defined in NIST SP 800-38A.
+/// AES-CTR (Counter Mode) stream cipher, as defined in NIST SP 800-38A.
 ///
-/// CTR turns a block cipher into a stream cipher by encrypting successive
-/// full-width big-endian counter blocks and XORing the resulting keystream
-/// with the input. Encryption and decryption are identical operations.
-struct Ctr[B] {
-  block : B
-  block_size : Int32
+/// CTR encrypts successive 128-bit big-endian counter blocks and XORs the
+/// resulting keystream with the input. Encryption and decryption are identical
+/// operations.
+struct Ctr {
+  cipher : Cipher
   ctr : FixedArray[Byte]
   buf : FixedArray[Byte]
   mut out_used : Int32
@@ -42,33 +41,26 @@ fn increment_counter(ctr : FixedArray[Byte]) -> Unit {
 }
 
 ///|
-/// Create a CTR stream cipher from `block` and initial counter value `iv`.
+/// Creates an AES-CTR stream cipher from a 16-, 24-, or 32-byte `key` and a
+/// 16-byte initial counter value `iv`.
 ///
-/// Raises `CipherError` if `block.block_size() <= 0` or
-/// `iv.length() != block.block_size()`.
+/// Raises `AesError` if `key.length()` is not 16, 24, or 32, or if
+/// `iv.length() != 16`.
 ///
 /// Security: per NIST SP 800-38A Appendix B, callers MUST ensure that every
 /// counter block encrypted under a given key is unique across all messages
-/// (using disjoint counter ranges, not merely distinct IVs), stay within the
-/// cipher's `2^(8 * block_size)`-block counter period for any single stream,
-/// and use a cryptographically strong block size (typically 16 bytes, as in
-/// AES). CTR does not provide authentication; use `Gcm` when integrity is
-/// required.
-pub fn[B : Block] Ctr::Ctr(
-  block : B,
-  iv~ : BytesView,
-) -> Ctr[B] raise CipherError {
-  let block_size = block.block_size()
-  if block_size <= 0 {
-    raise CipherError("crypto/cipher: block size must be positive")
+/// (using disjoint counter ranges, not merely distinct IVs) and stay within
+/// the 2^128-block counter period for any single stream. CTR does not provide
+/// authentication; use `Gcm` when integrity is required.
+pub fn Ctr::Ctr(key : BytesView, iv~ : BytesView) -> Ctr raise AesError {
+  let cipher = Cipher(key)
+  if iv.length() != BLOCK_SIZE {
+    raise AesError("crypto/aes: CTR requires a 16-byte IV")
   }
-  if iv.length() != block_size {
-    raise CipherError("crypto/cipher: IV length must equal block size")
-  }
-  let ctr = FixedArray::make(block_size, b'\x00')
+  let ctr = FixedArray::make(BLOCK_SIZE, b'\x00')
   ctr.blit_from_bytesview(0, iv)
-  let buf = FixedArray::make(block_size, b'\x00')
-  { block, block_size, ctr, buf, out_used: block_size, }
+  let buf = FixedArray::make(BLOCK_SIZE, b'\x00')
+  { cipher, ctr, buf, out_used: BLOCK_SIZE, }
 }
 
 ///|
@@ -77,19 +69,15 @@ pub fn[B : Block] Ctr::Ctr(
 ///
 /// Multiple calls preserve the keystream position, producing the same output
 /// as concatenating the buffers into a single call.
-pub fn[B : Block] Ctr::xor_key_stream(
-  self : Ctr[B],
-  data : MutArrayView[Byte],
-) -> Unit {
+pub fn Ctr::xor_key_stream(self : Ctr, data : MutArrayView[Byte]) -> Unit {
   let len = data.length()
   if len == 0 {
     return
   }
-  let bs = self.block_size
   let buf = self.buf
   let ctr = self.ctr
   let mut offset = 0
-  while offset < len && self.out_used < bs {
+  while offset < len && self.out_used < BLOCK_SIZE {
     data.unsafe_set(
       offset,
       data.unsafe_get(offset) ^ buf.unsafe_get(self.out_used),
@@ -101,26 +89,26 @@ pub fn[B : Block] Ctr::xor_key_stream(
     return
   }
   let buf_view = buf.mut_view()
-  while len - offset >= bs {
-    for i = 0; i < bs; i = i + 1 {
+  while len - offset >= BLOCK_SIZE {
+    for i = 0; i < BLOCK_SIZE; i = i + 1 {
       buf.unsafe_set(i, ctr.unsafe_get(i))
     }
     increment_counter(ctr)
-    self.block.encrypt_block(buf_view)
-    for i = 0; i < bs; i = i + 1 {
+    encrypt_block_unchecked(self.cipher, buf_view)
+    for i = 0; i < BLOCK_SIZE; i = i + 1 {
       data.unsafe_set(
         offset + i,
         data.unsafe_get(offset + i) ^ buf.unsafe_get(i),
       )
     }
-    offset += bs
+    offset += BLOCK_SIZE
   }
   if offset < len {
-    for i = 0; i < bs; i = i + 1 {
+    for i = 0; i < BLOCK_SIZE; i = i + 1 {
       buf.unsafe_set(i, ctr.unsafe_get(i))
     }
     increment_counter(ctr)
-    self.block.encrypt_block(buf_view)
+    encrypt_block_unchecked(self.cipher, buf_view)
     let rem = len - offset
     for i = 0; i < rem; i = i + 1 {
       data.unsafe_set(

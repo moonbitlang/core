@@ -1,21 +1,8 @@
 # AES
 
-AES-128, AES-192, and AES-256 block cipher as defined in FIPS 197. It depends
-only on MoonBit core.
-
-At the source level, both implementations avoid secret-dependent memory lookups
-and secret-dependent branches across key expansion, encryption, and decryption:
-
-- **V128 vector-permute (`wasm`)**: evaluates the S-box in `GF((2^4)^2)` using
-  `i8x16_swizzle`. Register-only constant-time execution on `wasm` requires a
-  runtime that lowers `i8x16.swizzle` to hardware SIMD rather than a branching
-  interpreter.
-- **Bitsliced scalar (`native`, `wasm-gc`, `js`)**: evaluates the S-box with
-  pure bitwise arithmetic in `GF(((2^2)^2)^2)`. On `native`, this avoids
-  depending on optional ISA extensions or C stub flag consistency across
-  toolchains. On managed runtimes such as JavaScript engines, runtime-level
-  value representation transitions (for example V8 SMI-to-double array
-  transitions) and JIT optimizations remain outside this package's control.
+AES-128, AES-192, and AES-256 (FIPS 197) with authenticated encryption
+(`Gcm`, NIST SP 800-38D), stream encryption (`Ctr`, NIST SP 800-38A), and
+low-level 16-byte block encryption (`Cipher`). It depends only on MoonBit core.
 
 Import the package in `moon.pkg`:
 
@@ -26,7 +13,43 @@ import {
 }
 ```
 
-Encrypt and decrypt a 16-byte block in place:
+## AES-GCM (Authenticated Encryption)
+
+Prefer `Gcm` for general encryption — it provides both confidentiality and
+integrity using a 12-byte nonce and 16-byte authentication tag:
+
+```mbt check
+///|
+test "aes128-gcm seal and open" {
+  let key = @hex.decode("feffe9928665731c6d6a8f9467308308")
+  let nonce = @hex.decode("cafebabefacedbaddecaf888")
+  let gcm = @aes.Gcm(key)
+  let ct = gcm.seal(nonce~, b"hello moonbit", aad=b"header")
+  let pt = gcm.open(nonce~, ct, aad=b"header")
+  inspect(pt, content="b\"hello moonbit\"")
+}
+```
+
+## AES-CTR (Stream Mode)
+
+`Ctr` encrypts or decrypts arbitrary-length data in place across one or more
+streaming calls:
+
+```mbt check
+///|
+test "aes128-ctr stream roundtrip" {
+  let key = @hex.decode("2b7e151628aed2a6abf7158809cf4f3c")
+  let iv = @hex.decode("f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff")
+  let buf = b"streaming counter mode".to_fixedarray()
+  let enc = @aes.Ctr(key, iv~)
+  enc.xor_key_stream(buf.mut_view(start=0, end=10))
+  enc.xor_key_stream(buf.mut_view(start=10, end=buf.length()))
+  @aes.Ctr(key, iv~).xor_key_stream(buf.mut_view())
+  inspect(Bytes::from_array(buf), content="b\"streaming counter mode\"")
+}
+```
+
+## Low-Level Block Cipher
 
 ```mbt check
 ///|
@@ -47,8 +70,21 @@ test "aes128 block roundtrip" {
 }
 ```
 
-`Cipher` accepts 16-, 24-, or 32-byte keys and raises `KeySizeError` for any
-other length. `encrypt_block` and `decrypt_block` operate on a single 16-byte
-`MutArrayView[Byte]` in place; use an authenticated mode of operation (such as
-GCM or CTR with a MAC) rather than encrypting multi-block messages directly in
-ECB mode.
+## Security & Platform Notes
+
+- **Key, nonce, and IV sizes:** `Cipher`, `Gcm`, and `Ctr` accept 16-, 24-, or
+  32-byte keys and raise `AesError` otherwise. `Gcm` requires 12-byte nonces
+  and `Ctr` requires 16-byte IVs (raising `AesError` otherwise).
+  `Cipher::encrypt_block` and `Cipher::decrypt_block` abort if `block.length() != 16`.
+- **Nonce / IV hygiene:** Never reuse a `(key, nonce)` pair in `Gcm`, stay
+  below NIST SP 800-38D §8.3's `2^32` encryption limit for random 96-bit
+  nonces under a single key, never reuse a key across modes (`Gcm`, `Ctr`,
+  `Cipher`), and ensure every CTR counter block under a given key is unique.
+  `Ctr` is unauthenticated; use `Gcm` when integrity is required.
+- **Timing posture:** On `native`, `wasm`, and `wasm-gc`, AES (`V128`
+  vector-permute on `wasm`, bitsliced scalar on `native`/`wasm-gc`), table-free
+  carryless GHASH, and tag verification (`@subtle.constant_time_compare`) avoid
+  secret-dependent memory lookups and secret-dependent branches. The `js`
+  target is best-effort and not strictly constant-time (`UInt64` lowers to JS
+  `BigInt`, and JS engine JIT/representation behavior is outside this package's
+  control).
