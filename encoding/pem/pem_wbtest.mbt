@@ -109,4 +109,55 @@ test "decode_base64_body rejects malformed padding and invalid alphabet" {
   )
   inspect(decode_base64_body(b"AA==") == Some(b"\x00"), content="true")
   inspect(decode_base64_body(b"AAA=") == Some(b"\x00\x00"), content="true")
+  // Whitespace between '=' padding characters and trailing whitespace after padding
+  inspect(
+    decode_base64_body(b"A\nA = \r\n = \t ") == Some(b"\x00"),
+    content="true",
+  )
+  inspect(
+    decode_base64_body(b"A A A = \n\t") == Some(b"\x00\x00"),
+    content="true",
+  )
+  // Short bodies (< 4 bytes) and exact-fit (no whitespace) bodies
+  inspect(decode_base64_body(b"") == Some(b""), content="true")
+  inspect(decode_base64_body(b"   ") == Some(b""), content="true")
+  inspect(decode_base64_body(b"A") == None, content="true")
+  inspect(decode_base64_body(b"AA") == None, content="true")
+  inspect(decode_base64_body(b"AAA") == None, content="true")
+  inspect(decode_base64_body(b"AAAA") == Some(b"\x00\x00\x00"), content="true")
+  // Non-whitespace after valid padding must be rejected
+  inspect(decode_base64_body(b"AA==!") == None, content="true")
+  inspect(decode_base64_body(b"AA==\nA") == None, content="true")
+  inspect(decode_base64_body(b"AAA===") == None, content="true")
+  inspect(decode_base64_body(b"AA=A") == None, content="true")
+}
+
+///|
+test "BASE64_DECODE_LUT matches RFC 4648 alphabet and RFC 7468 lax whitespace" {
+  @test.assert_eq(BASE64_DECODE_LUT.length(), 256)
+  for b in 0..<256 {
+    let expected : Byte = if b >= b'A'.to_int() && b <= b'Z'.to_int() {
+      (b - b'A'.to_int()).to_byte()
+    } else if b >= b'a'.to_int() && b <= b'z'.to_int() {
+      (b - b'a'.to_int() + 26).to_byte()
+    } else if b >= b'0'.to_int() && b <= b'9'.to_int() {
+      (b - b'0'.to_int() + 52).to_byte()
+    } else if b == b'+'.to_int() {
+      b'\x3e'
+    } else if b == b'/'.to_int() {
+      b'\x3f'
+    } else if b == b' '.to_int() ||
+      b == b'\t'.to_int() ||
+      b == b'\r'.to_int() ||
+      b == b'\n'.to_int() ||
+      b == 0x0B ||
+      b == 0x0C {
+      b'\x40'
+    } else if b == b'='.to_int() {
+      b'\x41'
+    } else {
+      b'\xff'
+    }
+    @test.assert_eq(BASE64_DECODE_LUT[b], expected)
+  }
 }
