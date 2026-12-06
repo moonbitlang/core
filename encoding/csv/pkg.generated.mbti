@@ -13,24 +13,10 @@ pub fn encode(ArrayView[Array[String]], delimiter? : Char, use_crlf? : Bool) -> 
 // Errors
 #derive(@debug.Debug)
 type CsvError
-pub fn CsvError::column(Self) -> Int32
-pub fn CsvError::kind(Self) -> CsvErrorKind
-pub fn CsvError::line(Self) -> Int32
-pub fn CsvError::start_line(Self) -> Int32
 pub fn CsvError::to_string(Self) -> String
 pub impl Show for CsvError
 
 // Types and methods
-#non_exhaustive
-#derive(Eq, @debug.Debug)
-pub(all) enum CsvErrorKind {
-  InvalidDelimiter
-  BareQuote
-  Quote
-  FieldCount
-}
-pub fn CsvErrorKind::equal(Self, Self) -> Bool
-
 #derive(Eq, @debug.Debug)
 pub(all) enum FieldCount {
   Consistent

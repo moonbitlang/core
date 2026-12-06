@@ -95,5 +95,6 @@ test "decode options and crlf encoding" {
   skipped if re-decoded with `comment='#'`.
 - **Validation and diagnostics:** `decode` validates `delimiter` and `comment`
   upfront, and `encode` validates `delimiter` upfront, even on empty inputs.
-  `CsvError` exposes `kind() -> CsvErrorKind`, `start_line()`, `line()`, and
-  `column()` (1-based positions, or `0` for `InvalidDelimiter`).
+  Quote errors report 1-based line numbers and 1-based Unicode scalar columns
+  (plus the starting line for multi-line records); field-count errors report
+  the 1-based record line; invalid delimiter errors report no position.

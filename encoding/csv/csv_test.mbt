@@ -13,14 +13,14 @@
 // limitations under the License.
 
 ///|
-fn decode_err(
+fn decode_err_msg(
   input : StringView,
   delimiter? : Char,
   comment? : Char,
   fields_per_record? : @csv.FieldCount,
   lazy_quotes? : Bool,
   trim_leading_space? : Bool,
-) -> @csv.CsvError raise {
+) -> String raise {
   ignore(
     @csv.decode(
       input,
@@ -31,38 +31,19 @@ fn decode_err(
       trim_leading_space?,
     ),
   ) catch {
-    err => return err
+    err => return err.to_string()
   }
   fail("expected CsvError")
 }
 
 ///|
-fn decode_err_msg(
-  input : StringView,
-  delimiter? : Char,
-  comment? : Char,
-  fields_per_record? : @csv.FieldCount,
-  lazy_quotes? : Bool,
-  trim_leading_space? : Bool,
-) -> String raise {
-  decode_err(
-    input,
-    delimiter?,
-    comment?,
-    fields_per_record?,
-    lazy_quotes?,
-    trim_leading_space?,
-  ).to_string()
-}
-
-///|
-fn encode_err(
+fn encode_err_msg(
   records : ArrayView[Array[String]],
   delimiter? : Char,
   use_crlf? : Bool,
-) -> @csv.CsvError raise {
+) -> String raise {
   ignore(@csv.encode(records, delimiter?, use_crlf?)) catch {
-    err => return err
+    err => return err.to_string()
   }
   fail("expected CsvError")
 }
@@ -344,15 +325,10 @@ test "decode fields_per_record modes" {
     @csv.decode("a,b\nc,d\n"),
     content="[[\"a\", \"b\"], [\"c\", \"d\"]]",
   )
-  let fc_err = decode_err("a,b,c\nd,e")
   inspect(
-    fc_err.to_string(),
+    decode_err_msg("a,b,c\nd,e"),
     content="record on line 2: wrong number of fields",
   )
-  inspect(fc_err.kind() == FieldCount, content="true")
-  inspect(fc_err.start_line(), content="2")
-  inspect(fc_err.line(), content="2")
-  inspect(fc_err.column(), content="1")
   // Variable: variable widths allowed.
   debug_inspect(
     @csv.decode("a,b,c\nd,e\nf", fields_per_record=Variable),
@@ -380,17 +356,11 @@ test "decode fields_per_record modes" {
 }
 
 ///|
-test "decode error diagnostics, accessors, and positions" {
-  let e1 = decode_err("a\"\"b,c")
+test "decode error diagnostics and positions" {
   inspect(
-    e1.to_string(),
+    decode_err_msg("a\"\"b,c"),
     content="parse error on line 1, column 2: bare \" in non-quoted-field",
   )
-  inspect(e1.kind() == BareQuote, content="true")
-  inspect(e1.start_line(), content="1")
-  inspect(e1.line(), content="1")
-  inspect(e1.column(), content="2")
-
   inspect(
     decode_err_msg("a \"word\",\"b\""),
     content="parse error on line 1, column 3: bare \" in non-quoted-field",
@@ -403,16 +373,10 @@ test "decode error diagnostics, accessors, and positions" {
     decode_err_msg("\"a \"word\",\"b\""),
     content="parse error on line 1, column 4: extraneous or missing \" in quoted-field",
   )
-
-  let e_multi = decode_err("a,\"b\nc\"d,e")
   inspect(
-    e_multi.to_string(),
+    decode_err_msg("a,\"b\nc\"d,e"),
     content="record on line 1; parse error on line 2, column 2: extraneous or missing \" in quoted-field",
   )
-  inspect(e_multi.kind() == Quote, content="true")
-  inspect(e_multi.start_line(), content="1")
-  inspect(e_multi.line(), content="2")
-  inspect(e_multi.column(), content="2")
 
   inspect(
     decode_err_msg("a,b\n\"d\n\n,e"),
@@ -454,13 +418,8 @@ test "invalid delimiter errors for decode and encode" {
     '\u{0000}', '"', '\r', '\n', '\u{FFFD}',
   ]
   for ch in bad_chars {
-    let e_dec = decode_err("a,b", delimiter=ch)
-    @test.assert_eq(e_dec.kind(), InvalidDelimiter)
-    @test.assert_eq(e_dec.start_line(), 0)
-    @test.assert_eq(e_dec.line(), 0)
-    @test.assert_eq(e_dec.column(), 0)
     @test.assert_eq(
-      e_dec.to_string(),
+      decode_err_msg("a,b", delimiter=ch),
       "csv: invalid field or comment delimiter",
     )
     @test.assert_eq(
@@ -471,14 +430,12 @@ test "invalid delimiter errors for decode and encode" {
       decode_err_msg("a,b", comment=ch),
       "csv: invalid field or comment delimiter",
     )
-    let e_enc = encode_err([["a"]], delimiter=ch)
-    @test.assert_eq(e_enc.kind(), InvalidDelimiter)
     @test.assert_eq(
-      e_enc.to_string(),
+      encode_err_msg([["a"]], delimiter=ch),
       "csv: invalid field or comment delimiter",
     )
     @test.assert_eq(
-      encode_err([], delimiter=ch).to_string(),
+      encode_err_msg([], delimiter=ch),
       "csv: invalid field or comment delimiter",
     )
   }

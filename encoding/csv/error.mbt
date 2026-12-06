@@ -25,17 +25,12 @@ pub(all) enum FieldCount {
 }
 
 ///|
-/// Classification of a CSV decode or encode failure.
-#non_exhaustive
-#derive(Eq, @debug.Debug)
-pub(all) enum CsvErrorKind {
-  /// Invalid field or comment delimiter (or `comment == delimiter`).
+/// Internal classification of a CSV decode or encode failure.
+#derive(@debug.Debug)
+priv enum ErrorKind {
   InvalidDelimiter
-  /// Unquoted `"` character inside a non-quoted field.
   BareQuote
-  /// Extraneous, unescaped, or unclosed `"` in a quoted field.
   Quote
-  /// Record field count does not match the configured `FieldCount`.
   FieldCount
 }
 
@@ -47,41 +42,8 @@ suberror CsvError {
     start_line~ : Int32,
     line~ : Int32,
     column~ : Int32,
-    kind~ : CsvErrorKind,
+    kind~ : ErrorKind,
   )
-}
-
-///|
-/// Returns the error classification.
-pub fn CsvError::kind(self : CsvError) -> CsvErrorKind {
-  let CsvError(kind~, ..) = self
-  kind
-}
-
-///|
-/// Returns the 1-based starting line number of the record containing the error,
-/// or `0` when the error is not tied to an input position (such as
-/// `InvalidDelimiter`).
-pub fn CsvError::start_line(self : CsvError) -> Int32 {
-  let CsvError(start_line~, ..) = self
-  start_line
-}
-
-///|
-/// Returns the 1-based line number where the error occurred, or `0` when the
-/// error is not tied to an input position (such as `InvalidDelimiter`).
-pub fn CsvError::line(self : CsvError) -> Int32 {
-  let CsvError(line~, ..) = self
-  line
-}
-
-///|
-/// Returns the 1-based Unicode scalar column where the error occurred, or `0`
-/// when the error is not tied to an input position (such as
-/// `InvalidDelimiter`).
-pub fn CsvError::column(self : CsvError) -> Int32 {
-  let CsvError(column~, ..) = self
-  column
 }
 
 ///|
