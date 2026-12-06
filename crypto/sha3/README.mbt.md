@@ -55,7 +55,7 @@ absorption, and subsequent `update` calls abort):
 ```mbt check
 ///|
 test "incremental shake" {
-  let xof = @sha3.Shake256()
+  let xof = @sha3.Shake::new256()
   xof.update(b"abc")
   let part1 = xof.read(32)
   let part2 = xof.read(32)

@@ -26,8 +26,8 @@ test "Sha3::finish does not mutate internal sponge state" {
 }
 
 ///|
-test "Shake128 exact rate-boundary squeezing maintains pos == rate invariant" {
-  let x = Shake128()
+test "Shake exact rate-boundary squeezing maintains pos == rate invariant" {
+  let x = Shake::new128()
   x.update(b"abc")
   let _ = x.read(RATE_SHAKE128)
   @test.assert_eq(x.sponge.squeezing, true)

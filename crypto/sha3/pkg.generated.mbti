@@ -26,17 +26,12 @@ pub fn Sha3::new512() -> Self
 pub fn Sha3::update(Self, BytesView) -> Unit
 pub fn Sha3::update_byte(Self, Byte) -> Unit
 
-type Shake128
-pub fn Shake128::Shake128() -> Self
-pub fn Shake128::read(Self, Int32) -> Bytes
-pub fn Shake128::update(Self, BytesView) -> Unit
-pub fn Shake128::update_byte(Self, Byte) -> Unit
-
-type Shake256
-pub fn Shake256::Shake256() -> Self
-pub fn Shake256::read(Self, Int32) -> Bytes
-pub fn Shake256::update(Self, BytesView) -> Unit
-pub fn Shake256::update_byte(Self, Byte) -> Unit
+type Shake
+pub fn Shake::new128() -> Self
+pub fn Shake::new256() -> Self
+pub fn Shake::read(Self, Int32) -> Bytes
+pub fn Shake::update(Self, BytesView) -> Unit
+pub fn Shake::update_byte(Self, Byte) -> Unit
 
 // Type aliases
 
