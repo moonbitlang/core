@@ -215,6 +215,13 @@ test "decode malformed boundaries raise Malformed" {
     (
       b"-----BEGIN T-----\naGVs\n-----BEGIN T-----\nbG8=\n-----END T-----\n", "encoding/pem: unexpected BEGIN boundary before END",
     ),
+    // Nested BEGIN with mismatched or invalid END still reports unexpected BEGIN
+    (
+      b"-----BEGIN A-----\n-----BEGIN B-----\naGVsbG8=\n-----END B-----\n", "encoding/pem: unexpected BEGIN boundary before END",
+    ),
+    (
+      b"-----BEGIN A-----\n-----BEGIN A-----\naGVsbG8=\n-----END A----\n", "encoding/pem: unexpected BEGIN boundary before END",
+    ),
     // Missing closing dashes on BEGIN (Go TestMissingEndTrailer regression)
     (
       b"-----BEGIN                                                                                     \n-----END ",

@@ -161,117 +161,122 @@ fn ascii_bytes_to_string(data : BytesView) -> String {
 }
 
 ///|
-/// RFC 7468 §3 lax Base64 whitespace (`W = SP / HTAB / CR / LF / VT / FF`).
-fn is_base64_ws(b : Byte) -> Bool {
-  b == b'\n' ||
-  b == b'\r' ||
-  b == b' ' ||
-  b == b'\t' ||
-  b == b'\x0B' ||
-  b == b'\x0C'
-}
+/// 256-byte lookup table for standard Base64 decoding with RFC 7468 §3 lax
+/// whitespace:
+/// - `0x00..0x3F`: Base64 sextet value
+/// - `0x40`: RFC 7468 §3 lax whitespace (`' '`, `'\t'`, `'\r'`, `'\n'`, `'\x0B'`, `'\x0C'`)
+/// - `0x41`: padding `'='`
+/// - `0xFF`: invalid byte
+const BASE64_DECODE_LUT : Bytes = b"\xff\xff\xff\xff\xff\xff\xff\xff\xff\x40\x40\x40\x40\x40\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\x40\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\x3e\xff\xff\xff\x3f\x34\x35\x36\x37\x38\x39\x3a\x3b\x3c\x3d\xff\xff\xff\x41\xff\xff\xff\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\x0a\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\xff\xff\xff\xff\xff\xff\x1a\x1b\x1c\x1d\x1e\x1f\x20\x21\x22\x23\x24\x25\x26\x27\x28\x29\x2a\x2b\x2c\x2d\x2e\x2f\x30\x31\x32\x33\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff"
 
 ///|
-fn base64_sextet(b : Byte) -> Int32 {
-  if b >= b'A' && b <= b'Z' {
-    b.to_int() - b'A'.to_int()
-  } else if b >= b'a' && b <= b'z' {
-    b.to_int() - b'a'.to_int() + 26
-  } else if b >= b'0' && b <= b'9' {
-    b.to_int() - b'0'.to_int() + 52
-  } else if b == b'+' {
-    62
-  } else if b == b'/' {
-    63
+const LUT_WS : Int32 = 0x40
+
+///|
+const LUT_PAD : Int32 = 0x41
+
+///|
+fn finish_decoded_bytes(
+  out : FixedArray[Byte],
+  len : Int32,
+  max_out : Int32,
+) -> Bytes {
+  if len == 0 {
+    b""
+  } else if len == max_out {
+    out.unsafe_reinterpret_as_bytes()
   } else {
-    -1
+    out.unsafe_reinterpret_as_bytes()[:len].to_owned()
   }
 }
 
 ///|
 /// Decodes a canonical padded standard Base64 payload (RFC 4648 §3.5, rejecting
-/// non-zero unused pad bits), ignoring RFC 7468 §3 lax whitespace
+/// non-zero unused pad bits) in a single pass using a 256-byte lookup table and
+/// a 4-byte fast path, ignoring RFC 7468 §3 lax whitespace
 /// (`' '`, `'\t'`, `'\r'`, `'\n'`, `'\x0B'`, `'\x0C'`).
 fn decode_base64_body(body : BytesView) -> Bytes? {
   let len = body.length()
-  let mut char_count = 0
-  let mut pad_count = 0
-  let mut last_sextet = 0
-  for i in 0..<len {
-    let b = body[i]
-    if is_base64_ws(b) {
-      continue
+  if len == 0 {
+    return Some(b"")
+  }
+  let max_out = len / 4 * 3
+  let out = FixedArray::make(max_out, b'\x00')
+  let lut = BASE64_DECODE_LUT
+  let mut o = 0
+  let mut i = 0
+  let mut acc = 0
+  let mut n = 0
+  while i < len {
+    if n == 0 && i <= len - 4 {
+      let a = lut[body[i].to_int()].to_int()
+      let b = lut[body[i + 1].to_int()].to_int()
+      let c = lut[body[i + 2].to_int()].to_int()
+      let d = lut[body[i + 3].to_int()].to_int()
+      if (a | b | c | d) < 64 {
+        let v = (a << 18) | (b << 12) | (c << 6) | d
+        out[o] = (v >> 16).to_byte()
+        out[o + 1] = ((v >> 8) & 0xFF).to_byte()
+        out[o + 2] = (v & 0xFF).to_byte()
+        o += 3
+        i += 4
+        continue
+      }
     }
-    if b == b'=' {
-      let pos_in_quartet = char_count & 3
-      if pad_count == 0 {
-        if pos_in_quartet < 2 {
+    let v = lut[body[i].to_int()].to_int()
+    i += 1
+    if v < 64 {
+      acc = (acc << 6) | v
+      n += 1
+      if n == 4 {
+        out[o] = (acc >> 16).to_byte()
+        out[o + 1] = ((acc >> 8) & 0xFF).to_byte()
+        out[o + 2] = (acc & 0xFF).to_byte()
+        o += 3
+        acc = 0
+        n = 0
+      }
+    } else if v == LUT_WS {
+      continue
+    } else if v == LUT_PAD {
+      if n == 2 {
+        if (acc & 0x0F) != 0 {
           return None
         }
-        if pos_in_quartet == 2 && (last_sextet & 0x0F) != 0 {
+        while i < len && lut[body[i].to_int()].to_int() == LUT_WS {
+          i += 1
+        }
+        if i >= len || lut[body[i].to_int()].to_int() != LUT_PAD {
           return None
         }
-        if pos_in_quartet == 3 && (last_sextet & 0x03) != 0 {
+        i += 1
+        out[o] = (acc >> 4).to_byte()
+        o += 1
+      } else if n == 3 {
+        if (acc & 0x03) != 0 {
           return None
         }
-      } else if pad_count == 1 {
-        if pos_in_quartet != 3 {
-          return None
-        }
+        out[o] = (acc >> 10).to_byte()
+        out[o + 1] = ((acc >> 2) & 0xFF).to_byte()
+        o += 2
       } else {
         return None
       }
-      pad_count += 1
-      char_count += 1
+      while i < len {
+        if lut[body[i].to_int()].to_int() != LUT_WS {
+          return None
+        }
+        i += 1
+      }
+      return Some(finish_decoded_bytes(out, o, max_out))
     } else {
-      if pad_count > 0 {
-        return None
-      }
-      let v = base64_sextet(b)
-      if v < 0 {
-        return None
-      }
-      last_sextet = v
-      char_count += 1
+      return None
     }
   }
-  if char_count == 0 {
-    return Some(b"")
-  }
-  if (char_count & 3) != 0 {
+  if n != 0 {
     return None
   }
-  let out_len = char_count / 4 * 3 - pad_count
-  let out = FixedArray::make(out_len, b'\x00')
-  let mut out_pos = 0
-  let mut acc = 0
-  let mut n = 0
-  for i in 0..<len {
-    let b = body[i]
-    if is_base64_ws(b) {
-      continue
-    }
-    if b == b'=' {
-      break
-    }
-    acc = (acc << 6) | base64_sextet(b)
-    n += 1
-    if n == 4 {
-      out[out_pos] = (acc >> 16).to_byte()
-      out[out_pos + 1] = ((acc >> 8) & 0xFF).to_byte()
-      out[out_pos + 2] = (acc & 0xFF).to_byte()
-      out_pos += 3
-      acc = 0
-      n = 0
-    }
-  }
-  if n == 2 {
-    out[out_pos] = (acc >> 4).to_byte()
-  } else if n == 3 {
-    out[out_pos] = (acc >> 10).to_byte()
-    out[out_pos + 1] = ((acc >> 2) & 0xFF).to_byte()
-  }
-  Some(out.unsafe_reinterpret_as_bytes())
+  Some(finish_decoded_bytes(out, o, max_out))
 }
 
 ///|
@@ -343,19 +348,25 @@ pub fn decode(data : BytesView) -> Array[Block] raise Malformed {
       raise Malformed("encoding/pem: missing END boundary")
     }
     let body = rest[:end_idx]
-    if find_line_prefix(body, PEM_START_NO_NL, PEM_START) is Some(_) {
-      raise Malformed("encoding/pem: unexpected BEGIN boundary before END")
-    }
     let after_end_prefix = rest[end_idx + PEM_END_NO_NL.length():]
     let (end_line_raw, after_end, _) = get_line(after_end_prefix)
     guard end_line_raw.strip_suffix(PEM_END_OF_LINE) is Some(end_label) else {
+      if find_line_prefix(body, PEM_START_NO_NL, PEM_START) is Some(_) {
+        raise Malformed("encoding/pem: unexpected BEGIN boundary before END")
+      }
       raise Malformed("encoding/pem: invalid END boundary")
     }
     if end_label != label_bytes {
+      if find_line_prefix(body, PEM_START_NO_NL, PEM_START) is Some(_) {
+        raise Malformed("encoding/pem: unexpected BEGIN boundary before END")
+      }
       raise Malformed("encoding/pem: mismatched END boundary")
     }
     let bytes = if end_idx > 0 {
       guard decode_base64_body(body) is Some(decoded) else {
+        if find_line_prefix(body, PEM_START_NO_NL, PEM_START) is Some(_) {
+          raise Malformed("encoding/pem: unexpected BEGIN boundary before END")
+        }
         if has_legacy_header(body) {
           raise Malformed(
             "encoding/pem: PEM headers (RFC 1421) are not supported",
