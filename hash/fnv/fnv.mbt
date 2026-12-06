@@ -69,7 +69,7 @@ pub fn Fnv32a::finish(self : Fnv32a) -> UInt32 {
 
 ///|
 /// Compute the 32-bit FNV-1a hash of `data` in one shot.
-pub fn fnv32a(data : BytesView) -> UInt32 {
+pub fn sum32a(data : BytesView) -> UInt32 {
   fnv32a_update_bytes(OFFSET32, data)
 }
 
@@ -118,6 +118,6 @@ pub fn Fnv64a::finish(self : Fnv64a) -> UInt64 {
 
 ///|
 /// Compute the 64-bit FNV-1a hash of `data` in one shot.
-pub fn fnv64a(data : BytesView) -> UInt64 {
+pub fn sum64a(data : BytesView) -> UInt64 {
   fnv64a_update_bytes(OFFSET64, data)
 }

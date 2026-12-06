@@ -2,9 +2,9 @@
 package "moonbitlang/core/hash/fnv"
 
 // Values
-pub fn fnv32a(BytesView) -> UInt32
+pub fn sum32a(BytesView) -> UInt32
 
-pub fn fnv64a(BytesView) -> UInt64
+pub fn sum64a(BytesView) -> UInt64
 
 // Errors
 
