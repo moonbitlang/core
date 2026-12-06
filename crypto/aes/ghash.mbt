@@ -14,8 +14,9 @@
 
 ///|
 /// Precomputed 64-bit GHASH key `H = E_K(0^128)` and its bit-reversed forms
-/// for constant-time carryless multiplication on 64-bit-capable targets
-/// (`native`, `wasm`, `wasm-gc`).
+/// for table-free carryless multiplication (constant-time on 64-bit targets
+/// `native`, `wasm`, `wasm-gc`; best-effort on `js` where `UInt64` lowers to
+/// `BigInt`).
 priv struct GhashKey {
   h_hi : UInt64
   h_lo : UInt64
@@ -169,17 +170,17 @@ fn GhashKey::update_view(
   let end = offset + data.length()
   let mut hi = y_hi
   let mut lo = y_lo
-  while end - offset >= GCM_BLOCK_SIZE {
+  while end - offset >= BLOCK_SIZE {
     hi = hi ^ read_u64_be_bytes(src, offset)
     lo = lo ^ read_u64_be_bytes(src, offset + 8)
     let (next_hi, next_lo) = self.mul(hi, lo)
     hi = next_hi
     lo = next_lo
-    offset += GCM_BLOCK_SIZE
+    offset += BLOCK_SIZE
   }
   let rem = end - offset
   if rem > 0 {
-    let tail = FixedArray::make(GCM_BLOCK_SIZE, b'\x00')
+    let tail = FixedArray::make(BLOCK_SIZE, b'\x00')
     tail.blit_from_bytes(0, src, offset, rem)
     hi = hi ^ read_u64_be_fixed(tail, 0)
     lo = lo ^ read_u64_be_fixed(tail, 8)
@@ -201,17 +202,17 @@ fn GhashKey::update_fixed(
   let mut offset = 0
   let mut hi = y_hi
   let mut lo = y_lo
-  while len - offset >= GCM_BLOCK_SIZE {
+  while len - offset >= BLOCK_SIZE {
     hi = hi ^ read_u64_be_fixed(src, offset)
     lo = lo ^ read_u64_be_fixed(src, offset + 8)
     let (next_hi, next_lo) = self.mul(hi, lo)
     hi = next_hi
     lo = next_lo
-    offset += GCM_BLOCK_SIZE
+    offset += BLOCK_SIZE
   }
   let rem = len - offset
   if rem > 0 {
-    let tail = FixedArray::make(GCM_BLOCK_SIZE, b'\x00')
+    let tail = FixedArray::make(BLOCK_SIZE, b'\x00')
     src.blit_to(tail, len=rem, src_offset=offset, dst_offset=0)
     hi = hi ^ read_u64_be_fixed(tail, 0)
     lo = lo ^ read_u64_be_fixed(tail, 8)

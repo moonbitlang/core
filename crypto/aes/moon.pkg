@@ -1,10 +1,12 @@
 import {
   "moonbitlang/core/builtin",
+  "moonbitlang/core/crypto/subtle",
   "moonbitlang/core/debug",
   "moonbitlang/core/simd",
 }
 
-// AES (FIPS 197) 128-, 192-, and 256-bit block cipher.
+// AES (FIPS 197) 128-, 192-, and 256-bit block cipher with GCM (NIST SP 800-38D)
+// and CTR (NIST SP 800-38A) modes.
 
 // simd is experimental; its import is used only by the linear-wasm V128 path.
 

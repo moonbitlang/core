@@ -9,15 +9,24 @@ import {
 
 // Errors
 #derive(@debug.Debug)
-type KeySizeError
-pub fn KeySizeError::to_string(Self) -> String
-pub impl Show for KeySizeError
+type AesError
+pub fn AesError::to_string(Self) -> String
+pub impl Show for AesError
 
 // Types and methods
 type Cipher
-pub fn Cipher::Cipher(BytesView) -> Self raise KeySizeError
+pub fn Cipher::Cipher(BytesView) -> Self raise AesError
 pub fn Cipher::decrypt_block(Self, MutArrayView[Byte]) -> Unit
 pub fn Cipher::encrypt_block(Self, MutArrayView[Byte]) -> Unit
+
+type Ctr
+pub fn Ctr::Ctr(BytesView, iv~ : BytesView) -> Self raise AesError
+pub fn Ctr::xor_key_stream(Self, MutArrayView[Byte]) -> Unit
+
+type Gcm
+pub fn Gcm::Gcm(BytesView) -> Self raise AesError
+pub fn Gcm::open(Self, nonce~ : BytesView, BytesView, aad? : BytesView) -> Bytes raise AesError
+pub fn Gcm::seal(Self, nonce~ : BytesView, BytesView, aad? : BytesView) -> Bytes raise AesError
 
 // Type aliases
 

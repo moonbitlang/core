@@ -29,16 +29,17 @@
 const BLOCK_SIZE : Int32 = 16
 
 ///|
-/// Error raised when an AES key length is not 16, 24, or 32 bytes.
+/// Error raised when an AES key, IV, nonce, input length, or GCM
+/// authentication tag is invalid.
 #derive(@debug.Debug)
-suberror KeySizeError {
-  KeySizeError(Int32)
+suberror AesError {
+  AesError(String)
 }
 
 ///|
-pub impl Show for KeySizeError with fn output(self, logger) {
-  let KeySizeError(size) = self
-  logger.write_string("crypto/aes: invalid key size \{size}")
+pub impl Show for AesError with fn to_string(self) {
+  let AesError(msg) = self
+  msg
 }
 
 ///|
@@ -60,13 +61,13 @@ struct Cipher {
 
 ///|
 /// Returns the number of AES rounds for `key_len` (16 -> 10, 24 -> 12,
-/// 32 -> 14), or raises `KeySizeError`.
-fn rounds_for_key_len(key_len : Int32) -> Int32 raise KeySizeError {
+/// 32 -> 14), or raises `AesError`.
+fn rounds_for_key_len(key_len : Int32) -> Int32 raise AesError {
   match key_len {
     16 => 10
     24 => 12
     32 => 14
-    _ => raise KeySizeError(key_len)
+    _ => raise AesError("crypto/aes: invalid key size \{key_len}")
   }
 }
 
@@ -163,8 +164,8 @@ fn decrypt_block_unchecked(cipher : Cipher, block : MutArrayView[Byte]) -> Unit 
 /// Creates a new AES `Cipher` from a 16-, 24-, or 32-byte `key` (selecting
 /// AES-128, AES-192, or AES-256 respectively).
 ///
-/// Raises `KeySizeError` if `key.length()` is not 16, 24, or 32.
-pub fn Cipher::Cipher(key : BytesView) -> Cipher raise KeySizeError {
+/// Raises `AesError` if `key.length()` is not 16, 24, or 32.
+pub fn Cipher::Cipher(key : BytesView) -> Cipher raise AesError {
   let rounds = rounds_for_key_len(key.length())
   make_cipher(key, rounds)
 }
