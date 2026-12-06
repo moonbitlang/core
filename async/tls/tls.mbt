@@ -29,26 +29,19 @@ pub impl Show for TlsError with fn to_string(self) {
 pub extend TlsError with Show::{to_string}
 
 ///|
-const PEM_BEGIN = "-----BEGIN CERTIFICATE-----"
-
-///|
-const PEM_END = "-----END CERTIFICATE-----"
-
-///|
-fn decode_pem_certificates(pem : String) -> Array[Bytes] raise TlsError {
+fn decode_pem_certificates(pem : BytesView) -> Array[Bytes] raise TlsError {
+  let blocks = @pem.decode(pem) catch {
+    err => raise TlsError("invalid PEM in custom root certificate file: \{err}")
+  }
   let certs = []
-  for chunk in pem.split(PEM_BEGIN) {
-    match chunk.split_once(PEM_END) {
-      None => ()
-      Some((base64_body, _)) => {
-        let cert = @base64.decode(base64_body.trim(), ignore_whitespace=true) catch {
-          _ =>
-            raise TlsError(
-              "invalid PEM certificate in custom root certificate file",
-            )
-        }
-        certs.push(cert)
+  for block in blocks {
+    if block.label == "CERTIFICATE" {
+      if block.bytes.is_empty() {
+        raise TlsError(
+          "empty PEM certificate block in custom root certificate file",
+        )
       }
+      certs.push(block.bytes)
     }
   }
   guard !certs.is_empty() else {

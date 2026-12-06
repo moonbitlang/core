@@ -345,7 +345,7 @@ async fn SSL_CTX::client_with_custom_root(root_cert : String) -> SSL_CTX {
     return ctx
   }
   errdefer ctx.free()
-  let pem = @fs.read_text(root_cert)
+  let pem = @fs.read_binary(root_cert)
   for cert in decode_pem_certificates(pem) {
     if ctx.add_root_certificate(cert) != 1 {
       raise TlsError(@tls_util.get_tls_error())

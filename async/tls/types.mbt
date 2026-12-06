@@ -22,6 +22,9 @@
 ///
 /// - `CustomPemFile(name)`: use the certificates in the PEM file `name` exclusively as trusted root.
 ///   Useful for connecting to services whose certificates are issued by a private or self-signed root.
+///   The file is decoded as strict RFC 7468 PEM (line-aligned `-----BEGIN CERTIFICATE-----` /
+///   `-----END CERTIFICATE-----` blocks); any malformed PEM block or legacy RFC 1421 header block
+///   causes loading to fail with `TlsError`.
 pub(all) enum TrustedRoot {
   NoVerification
   SystemRoot

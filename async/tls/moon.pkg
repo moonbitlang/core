@@ -6,7 +6,7 @@ import {
 import {
   "moonbitlang/core/json",
   "moonbitlang/core/debug",
-  "moonbitlang/core/encoding/base64",
+  "moonbitlang/core/encoding/pem",
   "moonbitlang/core/async/io",
   "moonbitlang/core/async/semaphore",
   "moonbitlang/core/async/internal/c_buffer",
