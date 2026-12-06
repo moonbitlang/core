@@ -16,8 +16,8 @@ For a complete byte sequence or a view into one:
 ```mbt check
 ///|
 test "one-shot fnv" {
-  inspect(@fnv.fnv32a(b"abc"), content="440920331")
-  inspect(@fnv.fnv64a(b"abc"), content="16654208175385433931")
+  inspect(@fnv.sum32a(b"abc"), content="440920331")
+  inspect(@fnv.sum64a(b"abc"), content="16654208175385433931")
 }
 ```
 

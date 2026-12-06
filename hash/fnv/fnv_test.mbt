@@ -23,7 +23,7 @@ test "fnv32a matches golden vectors" {
   ]
   for item in golden32a {
     let (input, expected) = item
-    @test.assert_eq(@fnv.fnv32a(input), expected)
+    @test.assert_eq(@fnv.sum32a(input), expected)
     let h = @fnv.Fnv32a()
     h.update(input)
     @test.assert_eq(h.finish(), expected)
@@ -41,7 +41,7 @@ test "fnv64a matches golden vectors" {
   ]
   for item in golden64a {
     let (input, expected) = item
-    @test.assert_eq(@fnv.fnv64a(input), expected)
+    @test.assert_eq(@fnv.sum64a(input), expected)
     let h = @fnv.Fnv64a()
     h.update(input)
     @test.assert_eq(h.finish(), expected)
@@ -57,18 +57,18 @@ test "fnv incremental updates and update_byte match one-shot" {
   let h32a = @fnv.Fnv32a()
   h32a.update(slice[:30])
   h32a.update(b"")
-  @test.assert_eq(h32a.finish(), @fnv.fnv32a(slice[:30]))
+  @test.assert_eq(h32a.finish(), @fnv.sum32a(slice[:30]))
   h32a.update(slice[30:70])
   h32a.update_byte(slice[70])
   h32a.update(slice[71:])
-  @test.assert_eq(h32a.finish(), @fnv.fnv32a(slice))
+  @test.assert_eq(h32a.finish(), @fnv.sum32a(slice))
 
   let h64a = @fnv.Fnv64a()
   h64a.update(slice[:30])
   h64a.update(b"")
-  @test.assert_eq(h64a.finish(), @fnv.fnv64a(slice[:30]))
+  @test.assert_eq(h64a.finish(), @fnv.sum64a(slice[:30]))
   h64a.update(slice[30:70])
   h64a.update_byte(slice[70])
   h64a.update(slice[71:])
-  @test.assert_eq(h64a.finish(), @fnv.fnv64a(slice))
+  @test.assert_eq(h64a.finish(), @fnv.sum64a(slice))
 }
