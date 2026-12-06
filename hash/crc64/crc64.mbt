@@ -54,44 +54,25 @@ struct Table {
 }
 
 ///|
-priv struct LazyTable {
-  mut cached : Table?
-}
+let go_iso_table : Table = { slices: build_slicing8_table(GO_ISO), }
 
 ///|
-let go_iso_table : LazyTable = { cached: None, }
+let xz_table : Table = { slices: build_slicing8_table(XZ), }
 
 ///|
-let xz_table : LazyTable = { cached: None, }
-
-///|
-/// Return the shared lazily-initialized lookup table for CRC-64/XZ (reflected
+/// Return the shared precomputed lookup table for CRC-64/XZ (reflected
 /// ECMA-182 polynomial `0xC96C5795D7870F42` with `0xFFFFFFFFFFFFFFFF` initial
 /// state and final XOR).
 pub fn Table::xz() -> Table {
-  match xz_table.cached {
-    Some(table) => table
-    None => {
-      let table : Table = { slices: build_slicing8_table(XZ), }
-      xz_table.cached = Some(table)
-      table
-    }
-  }
+  xz_table
 }
 
 ///|
-/// Return the shared lazily-initialized lookup table for CRC-64/GO-ISO
-/// (reflected ISO 3309 polynomial `0xD800000000000000` with
-/// `0xFFFFFFFFFFFFFFFF` initial state and final XOR).
+/// Return the shared precomputed lookup table for CRC-64/GO-ISO (reflected
+/// ISO 3309 polynomial `0xD800000000000000` with `0xFFFFFFFFFFFFFFFF` initial
+/// state and final XOR).
 pub fn Table::go_iso() -> Table {
-  match go_iso_table.cached {
-    Some(table) => table
-    None => {
-      let table : Table = { slices: build_slicing8_table(GO_ISO), }
-      go_iso_table.cached = Some(table)
-      table
-    }
-  }
+  go_iso_table
 }
 
 ///|
@@ -102,12 +83,12 @@ pub fn Table::go_iso() -> Table {
 /// and final XOR are both `0xFFFFFFFFFFFFFFFF` (matching Go's `hash/crc64`).
 /// Non-reflected CRCs or variants with different initial/final XOR values
 /// (such as raw CRC-64/ECMA-182 with zero init/xorout) are not covered.
-/// Returns the shared lazily-initialized table for the CRC-64/XZ and
-/// CRC-64/GO-ISO polynomials.
+/// Returns a shared precomputed table for the CRC-64/XZ and CRC-64/GO-ISO
+/// polynomials.
 pub fn Table::Table(reflected_poly~ : UInt64) -> Table {
   match reflected_poly {
-    GO_ISO => Table::go_iso()
-    XZ => Table::xz()
+    GO_ISO => go_iso_table
+    XZ => xz_table
     _ => { slices: build_slicing8_table(reflected_poly), }
   }
 }
@@ -123,7 +104,7 @@ struct Crc64 {
 ///|
 /// Create a fresh CRC-64 accumulator using `table` (defaults to
 /// `Table::xz()`, computing CRC-64/XZ).
-pub fn Crc64::Crc64(table~ : Table = Table::xz()) -> Crc64 {
+pub fn Crc64::Crc64(table~ : Table = xz_table) -> Crc64 {
   { table, state: 0xFFFFFFFFFFFFFFFFUL, }
 }
 
@@ -210,7 +191,7 @@ pub fn Crc64::finish(self : Crc64) -> UInt64 {
 ///|
 /// Compute the CRC-64 checksum of `data` in one shot using `table` (defaults
 /// to `Table::xz()`, computing CRC-64/XZ).
-pub fn checksum(data : BytesView, table~ : Table = Table::xz()) -> UInt64 {
+pub fn checksum(data : BytesView, table~ : Table = xz_table) -> UInt64 {
   crc64_update_state(0xFFFFFFFFFFFFFFFFUL, table.slices, data) ^
   0xFFFFFFFFFFFFFFFFUL
 }
