@@ -13,8 +13,8 @@
 // limitations under the License.
 
 ///|
-test "Sha3_512::finish does not mutate internal sponge state" {
-  let h = Sha3_512()
+test "Sha3::finish does not mutate internal sponge state" {
+  let h = Sha3::new512()
   h.update(Bytes::make(71, b'z'))
   let snapshot = h.sponge.state.copy()
   let _ = h.finish()

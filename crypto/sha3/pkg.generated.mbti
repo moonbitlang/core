@@ -17,29 +17,14 @@ pub fn sum512(BytesView) -> Bytes
 // Errors
 
 // Types and methods
-type Sha3_224
-pub fn Sha3_224::Sha3_224() -> Self
-pub fn Sha3_224::finish(Self) -> Bytes
-pub fn Sha3_224::update(Self, BytesView) -> Unit
-pub fn Sha3_224::update_byte(Self, Byte) -> Unit
-
-type Sha3_256
-pub fn Sha3_256::Sha3_256() -> Self
-pub fn Sha3_256::finish(Self) -> Bytes
-pub fn Sha3_256::update(Self, BytesView) -> Unit
-pub fn Sha3_256::update_byte(Self, Byte) -> Unit
-
-type Sha3_384
-pub fn Sha3_384::Sha3_384() -> Self
-pub fn Sha3_384::finish(Self) -> Bytes
-pub fn Sha3_384::update(Self, BytesView) -> Unit
-pub fn Sha3_384::update_byte(Self, Byte) -> Unit
-
-type Sha3_512
-pub fn Sha3_512::Sha3_512() -> Self
-pub fn Sha3_512::finish(Self) -> Bytes
-pub fn Sha3_512::update(Self, BytesView) -> Unit
-pub fn Sha3_512::update_byte(Self, Byte) -> Unit
+type Sha3
+pub fn Sha3::finish(Self) -> Bytes
+pub fn Sha3::new224() -> Self
+pub fn Sha3::new256() -> Self
+pub fn Sha3::new384() -> Self
+pub fn Sha3::new512() -> Self
+pub fn Sha3::update(Self, BytesView) -> Unit
+pub fn Sha3::update_byte(Self, Byte) -> Unit
 
 type Shake128
 pub fn Shake128::Shake128() -> Self
