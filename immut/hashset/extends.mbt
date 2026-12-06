@@ -23,11 +23,6 @@ pub extend HashSet with Hash::{hash}
 // --- deprecated: hidden from the generated interface ---
 
 ///|
-#deprecated("Use `Debug::to_repr` instead", skip_current_package=true)
-#doc(hidden)
-pub extend HashSet with @debug.Debug::{to_repr}
-
-///|
 #deprecated("Use `!=` instead", skip_current_package=true)
 #doc(hidden)
 pub extend HashSet with Eq::{not_equal}

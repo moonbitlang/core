@@ -34,11 +34,6 @@ pub extend Vector with Hash::{hash}
 pub extend Vector with Default::{default}
 
 ///|
-#deprecated("Use `Debug::to_repr` instead", skip_current_package=true)
-#doc(hidden)
-pub extend Vector with @debug.Debug::{to_repr}
-
-///|
 #deprecated("Use `@json.from_json` instead", skip_current_package=true)
 #doc(hidden)
 pub extend Vector with @json.FromJson::{from_json}

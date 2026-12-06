@@ -41,39 +41,9 @@ pub extend ValueSource with Show::{to_string}
 // --- deprecated: hidden from the generated interface ---
 
 ///|
-#deprecated("Use `Debug::to_repr` instead", skip_current_package=true)
-#doc(hidden)
-pub extend ArgGroup with @debug.Debug::{to_repr}
-
-///|
-#deprecated("Use `Debug::to_repr` instead", skip_current_package=true)
-#doc(hidden)
-pub extend Command with @debug.Debug::{to_repr}
-
-///|
-#deprecated("Use `Debug::to_repr` instead", skip_current_package=true)
-#doc(hidden)
-pub extend FlagAction with @debug.Debug::{to_repr}
-
-///|
 #deprecated("Use `!=` instead", skip_current_package=true)
 #doc(hidden)
 pub extend FlagAction with Eq::{not_equal}
-
-///|
-#deprecated("Use `Debug::to_repr` instead", skip_current_package=true)
-#doc(hidden)
-pub extend FlagArg with @debug.Debug::{to_repr}
-
-///|
-#deprecated("Use `Debug::to_repr` instead", skip_current_package=true)
-#doc(hidden)
-pub extend Matches with @debug.Debug::{to_repr}
-
-///|
-#deprecated("Use `Debug::to_repr` instead", skip_current_package=true)
-#doc(hidden)
-pub extend OptionAction with @debug.Debug::{to_repr}
 
 ///|
 #deprecated("Use `!=` instead", skip_current_package=true)
@@ -81,29 +51,9 @@ pub extend OptionAction with @debug.Debug::{to_repr}
 pub extend OptionAction with Eq::{not_equal}
 
 ///|
-#deprecated("Use `Debug::to_repr` instead", skip_current_package=true)
-#doc(hidden)
-pub extend OptionArg with @debug.Debug::{to_repr}
-
-///|
-#deprecated("Use `Debug::to_repr` instead", skip_current_package=true)
-#doc(hidden)
-pub extend PositionArg with @debug.Debug::{to_repr}
-
-///|
-#deprecated("Use `Debug::to_repr` instead", skip_current_package=true)
-#doc(hidden)
-pub extend ValueRange with @debug.Debug::{to_repr}
-
-///|
 #deprecated("Use `!=` instead", skip_current_package=true)
 #doc(hidden)
 pub extend ValueRange with Eq::{not_equal}
-
-///|
-#deprecated("Use `Debug::to_repr` instead", skip_current_package=true)
-#doc(hidden)
-pub extend ValueSource with @debug.Debug::{to_repr}
 
 ///|
 #deprecated("Use `!=` instead", skip_current_package=true)

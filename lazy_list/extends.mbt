@@ -20,8 +20,3 @@
 #deprecated("Use `Default::default` instead", skip_current_package=true)
 #doc(hidden)
 pub extend LazyList with Default::{default}
-
-///|
-#deprecated("Use `Debug::to_repr` instead", skip_current_package=true)
-#doc(hidden)
-pub extend LazyList with @debug.Debug::{to_repr}

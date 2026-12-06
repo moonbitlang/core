@@ -64,11 +64,6 @@ pub extend BigInt with Sub::{sub}
 pub extend BigInt with @json.ToJson::{to_json}
 
 ///|
-#deprecated("Use `Debug::to_repr` instead", skip_current_package=true)
-#doc(hidden)
-pub extend BigInt with @debug.Debug::{to_repr}
-
-///|
 #deprecated("Use `@json.from_json` instead", skip_current_package=true)
 #doc(hidden)
 pub extend BigInt with @json.FromJson::{from_json}
