@@ -13,10 +13,10 @@
 // limitations under the License.
 
 ///|
-const ISO_POLY : UInt64 = 0xD800000000000000UL
+const GO_ISO_POLY : UInt64 = 0xD800000000000000UL
 
 ///|
-const ECMA_POLY : UInt64 = 0xC96C5795D7870F42UL
+const XZ_POLY : UInt64 = 0xC96C5795D7870F42UL
 
 ///|
 // Independent bitwise reference that does not share lookup tables.
@@ -107,31 +107,31 @@ let golden : Array[(UInt64, UInt64, Bytes)] = [
 ]
 
 ///|
-test "crc64 matches ISO and ECMA golden vectors" {
-  let tab_iso = @crc64.Table::iso()
-  let tab_ecma = @crc64.Table::ecma()
-  // Verify the CRC-64/XZ check value for "123456789" (default table is ECMA).
+test "crc64 matches GO-ISO and XZ golden vectors" {
+  let tab_go_iso = @crc64.Table::go_iso()
+  let tab_xz = @crc64.Table::xz()
+  // Verify the CRC-64/XZ check value for "123456789" (default table is XZ).
   @test.assert_eq(@crc64.checksum(b"123456789"), 0x995DC9BBDF1939FAUL)
   for item in golden {
-    let (out_iso, out_ecma, input) = item
-    @test.assert_eq(@crc64.checksum(input, table=tab_iso), out_iso)
-    @test.assert_eq(@crc64.checksum(input, table=tab_ecma), out_ecma)
-    @test.assert_eq(@crc64.checksum(input), out_ecma)
-    let h_iso = @crc64.Crc64(table=tab_iso)
-    h_iso.update(input)
-    @test.assert_eq(h_iso.finish(), out_iso)
-    let h_ecma = @crc64.Crc64()
-    h_ecma.update(input)
-    @test.assert_eq(h_ecma.finish(), out_ecma)
+    let (out_go_iso, out_xz, input) = item
+    @test.assert_eq(@crc64.checksum(input, table=tab_go_iso), out_go_iso)
+    @test.assert_eq(@crc64.checksum(input, table=tab_xz), out_xz)
+    @test.assert_eq(@crc64.checksum(input), out_xz)
+    let h_go_iso = @crc64.Crc64(table=tab_go_iso)
+    h_go_iso.update(input)
+    @test.assert_eq(h_go_iso.finish(), out_go_iso)
+    let h_xz = @crc64.Crc64()
+    h_xz.update(input)
+    @test.assert_eq(h_xz.finish(), out_xz)
   }
 }
 
 ///|
-test "crc64 slicing matches bitwise reference for ISO, ECMA, and custom polynomials" {
+test "crc64 slicing matches bitwise reference for GO-ISO, XZ, and custom polynomials" {
   let data = Bytes::makei(4200, i => (i * 73 + i / 19).to_byte())
   let custom_poly = 0x95AC9329AC4BC9B5UL // CRC-64-Jones
-  for poly in [ISO_POLY, ECMA_POLY, custom_poly] {
-    let tab = @crc64.Table(poly)
+  for poly in [GO_ISO_POLY, XZ_POLY, custom_poly] {
+    let tab = @crc64.Table(reflected_poly=poly)
     for offset in 0..<8 {
       for size in [0, 1, 2, 7, 8, 9, 15, 16, 17, 63, 64, 65, 255, 256, 4097] {
         let view = data[offset:offset + size]
@@ -155,7 +155,7 @@ test "crc64 incremental updates, update_byte, and non-destructive finish" {
       h.update(input[position:end])
       h.update(b"")
       if end % 97 == 0 || end == input.length() {
-        let expected = crc64_bitwise_reference(input[:end], ECMA_POLY)
+        let expected = crc64_bitwise_reference(input[:end], XZ_POLY)
         @test.assert_eq(h.finish(), expected)
         @test.assert_eq(h.finish(), expected)
       }
@@ -165,12 +165,12 @@ test "crc64 incremental updates, update_byte, and non-destructive finish" {
         position += 1
       }
     }
-    @test.assert_eq(h.finish(), crc64_bitwise_reference(input, ECMA_POLY))
+    @test.assert_eq(h.finish(), crc64_bitwise_reference(input, XZ_POLY))
   }
-  // Verify update_byte honors non-default tables (ISO).
-  let h_iso = @crc64.Crc64(table=@crc64.Table::iso())
+  // Verify update_byte honors non-default tables (GO-ISO).
+  let h_go_iso = @crc64.Crc64(table=@crc64.Table::go_iso())
   for byte in b"abcdefghij" {
-    h_iso.update_byte(byte)
+    h_go_iso.update_byte(byte)
   }
-  @test.assert_eq(h_iso.finish(), 0x7f5b6e21b002d367UL)
+  @test.assert_eq(h_go_iso.finish(), 0x7f5b6e21b002d367UL)
 }
