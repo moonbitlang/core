@@ -12,6 +12,7 @@ import {
 
 import {
   "moonbitlang/core/bench",
+  "moonbitlang/core/crypto",
   "moonbitlang/core/crypto/sha256",
   "moonbitlang/core/debug",
   "moonbitlang/core/encoding/hex",

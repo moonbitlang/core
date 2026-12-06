@@ -18,6 +18,5 @@ pub impl Show for Pbkdf2Error
 // Types and methods
 
 // Type aliases
-pub using @crypto {type Hash}
 
 // Traits

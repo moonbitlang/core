@@ -33,11 +33,6 @@ test "Hash Eq and Debug" {
 test "Hash is shared across hmac, hkdf, and pbkdf2" {
   let hashes : ReadOnlyArray[@crypto.Hash] = [Sha1, Sha256, Sha384, Sha512]
   for h in hashes {
-    let as_hmac : @hmac.Hash = h
-    let as_hkdf : @hkdf.Hash = h
-    let as_pbkdf2 : @pbkdf2.Hash = h
-    @test.assert_eq(as_hmac, as_hkdf)
-    @test.assert_eq(as_hkdf, as_pbkdf2)
     let tag = @hmac.sum(h, key=b"k", b"msg")
     let prk = @hkdf.extract(h, secret=b"msg", salt=b"k")
     @test.assert_eq(prk, tag)
@@ -50,14 +45,16 @@ test "Hash is shared across hmac, hkdf, and pbkdf2" {
     )
     @test.assert_eq(dk.length(), tag.length())
   }
-  // Verify re-exported type-qualified constructors and canonical `@crypto.*`
-  // constructors unify as the same `@crypto.Hash` type.
-  let from_hmac = @hmac.Hash::Sha1
-  let from_hkdf = @hkdf.Hash::Sha256
-  let from_pbkdf2 = @pbkdf2.Hash::Sha384
-  let from_root = @crypto.Sha512
-  @test.assert_eq(from_hmac, Sha1)
-  @test.assert_eq(from_hkdf, Sha256)
-  @test.assert_eq(from_pbkdf2, Sha384)
-  @test.assert_eq(from_root, Sha512)
+  // Bare constructors resolve from the expected `@crypto.Hash` parameter type,
+  // and canonical `@crypto.*` bindings unify with `@crypto.Hash`.
+  let sha256 = @crypto.Sha256
+  let sha384 = @crypto.Sha384
+  @test.assert_eq(
+    @hmac.sum(Sha256, key=b"k", b"msg"),
+    @hmac.sum(sha256, key=b"k", b"msg"),
+  )
+  @test.assert_eq(
+    @hkdf.extract(Sha384, secret=b"msg", salt=b"k"),
+    @hkdf.extract(sha384, secret=b"msg", salt=b"k"),
+  )
 }

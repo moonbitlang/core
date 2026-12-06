@@ -476,7 +476,7 @@ test "non-zero BytesView offsets for password and salt" {
   let salt_buf = b"***salt***"
   let pw_view = pw_buf[3:11]
   let salt_view = salt_buf[3:7]
-  let hashes : ReadOnlyArray[@pbkdf2.Hash] = [Sha1, Sha256, Sha384, Sha512]
+  let hashes : ReadOnlyArray[@crypto.Hash] = [Sha1, Sha256, Sha384, Sha512]
   for hash in hashes {
     let expected = @pbkdf2.key(
       hash,
@@ -676,13 +676,13 @@ test "invalid parameters raise Pbkdf2Error" {
 
 ///|
 test "Hash equality and debug representation" {
-  let h : @pbkdf2.Hash = Sha256
+  let h : @crypto.Hash = Sha256
   inspect(h.equal(Sha256), content="true")
   inspect(h.equal(Sha512), content="false")
   @test.assert_eq(h, Sha256)
-  @test.assert_not_eq(@pbkdf2.Hash::Sha1, Sha384)
-  inspect(@debug.to_string(@pbkdf2.Hash::Sha1), content="Sha1")
-  inspect(@debug.to_string(@pbkdf2.Hash::Sha256), content="Sha256")
-  inspect(@debug.to_string(@pbkdf2.Hash::Sha384), content="Sha384")
-  inspect(@debug.to_string(@pbkdf2.Hash::Sha512), content="Sha512")
+  @test.assert_not_eq(@crypto.Hash::Sha1, Sha384)
+  inspect(@debug.to_string(@crypto.Hash::Sha1), content="Sha1")
+  inspect(@debug.to_string(@crypto.Hash::Sha256), content="Sha256")
+  inspect(@debug.to_string(@crypto.Hash::Sha384), content="Sha384")
+  inspect(@debug.to_string(@crypto.Hash::Sha512), content="Sha512")
 }
