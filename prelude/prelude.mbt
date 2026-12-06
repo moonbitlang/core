@@ -22,6 +22,9 @@ pub using @set {type Set}
 pub using @bigint {type BigInt}
 
 ///|
+pub using @complex {type Complex}
+
+///|
 pub using @builtin {
   abort,
   assert_true,

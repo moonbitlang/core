@@ -11,6 +11,7 @@ import {
   "moonbitlang/core/json",
   "moonbitlang/core/lazy",
   "moonbitlang/core/lexbuf",
+  "moonbitlang/core/math/complex",
   "moonbitlang/core/ref",
   "moonbitlang/core/set",
   "moonbitlang/core/string",
@@ -115,6 +116,8 @@ pub using @lexbuf {type BytesScanner}
 pub using @builtin {type BytesView}
 
 pub using @builtin {type Char}
+
+pub using @complex {type Complex}
 
 pub using @builtin {type Double}
 

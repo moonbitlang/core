@@ -177,61 +177,80 @@ pub impl Neg for Complex with fn neg(self) {
 }
 
 ///|
+fn mul_slow(
+  a : Double,
+  b : Double,
+  c : Double,
+  d : Double,
+  ac : Double,
+  bd : Double,
+  ad : Double,
+  bc : Double,
+) -> Complex {
+  // Recover infinities that computed as NaN+iNaN per C99 Annex G.5.1.
+  let mut a = a
+  let mut b = b
+  let mut c = c
+  let mut d = d
+  let mut recalc = false
+  if a.is_inf() || b.is_inf() {
+    a = inf2one(a)
+    b = inf2one(b)
+    if c.is_nan() {
+      c = copysign(0.0, c)
+    }
+    if d.is_nan() {
+      d = copysign(0.0, d)
+    }
+    recalc = true
+  }
+  if c.is_inf() || d.is_inf() {
+    c = inf2one(c)
+    d = inf2one(d)
+    if a.is_nan() {
+      a = copysign(0.0, a)
+    }
+    if b.is_nan() {
+      b = copysign(0.0, b)
+    }
+    recalc = true
+  }
+  if !recalc && (ac.is_inf() || bd.is_inf() || ad.is_inf() || bc.is_inf()) {
+    if a.is_nan() {
+      a = copysign(0.0, a)
+    }
+    if b.is_nan() {
+      b = copysign(0.0, b)
+    }
+    if c.is_nan() {
+      c = copysign(0.0, c)
+    }
+    if d.is_nan() {
+      d = copysign(0.0, d)
+    }
+    recalc = true
+  }
+  if recalc {
+    { re: pos_inf * (a * c - b * d), im: pos_inf * (a * d + b * c), }
+  } else {
+    { re: nan, im: nan, }
+  }
+}
+
+///|
 pub impl Mul for Complex with fn mul(self, other) {
-  let mut a = self.re
-  let mut b = self.im
-  let mut c = other.re
-  let mut d = other.im
+  let a = self.re
+  let b = self.im
+  let c = other.re
+  let d = other.im
   let ac = a * c
   let bd = b * d
   let ad = a * d
   let bc = b * c
-  let mut x = ac - bd
-  let mut y = ad + bc
+  let x = ac - bd
+  let y = ad + bc
   if x.is_nan() && y.is_nan() {
-    // Recover infinities that computed as NaN+iNaN per C99 Annex G.5.1.
-    let mut recalc = false
-    if a.is_inf() || b.is_inf() {
-      a = inf2one(a)
-      b = inf2one(b)
-      if c.is_nan() {
-        c = copysign(0.0, c)
-      }
-      if d.is_nan() {
-        d = copysign(0.0, d)
-      }
-      recalc = true
-    }
-    if c.is_inf() || d.is_inf() {
-      c = inf2one(c)
-      d = inf2one(d)
-      if a.is_nan() {
-        a = copysign(0.0, a)
-      }
-      if b.is_nan() {
-        b = copysign(0.0, b)
-      }
-      recalc = true
-    }
-    if !recalc && (ac.is_inf() || bd.is_inf() || ad.is_inf() || bc.is_inf()) {
-      if a.is_nan() {
-        a = copysign(0.0, a)
-      }
-      if b.is_nan() {
-        b = copysign(0.0, b)
-      }
-      if c.is_nan() {
-        c = copysign(0.0, c)
-      }
-      if d.is_nan() {
-        d = copysign(0.0, d)
-      }
-      recalc = true
-    }
-    if recalc {
-      x = pos_inf * (a * c - b * d)
-      y = pos_inf * (a * d + b * c)
-    }
+    return mul_slow(a, b, c, d, ac, bd, ad, bc)
   }
   { re: x, im: y, }
 }
@@ -268,13 +287,13 @@ fn div_sum_term(
 }
 
 ///|
-pub impl Div for Complex with fn div(self, other) {
+fn div_slow(lhs : Complex, rhs : Complex) -> Complex {
   // Smith's algorithm with Baudin-Smith underflow compensation, power-of-two
   // exponent scaling, and C99 Annex G.5.1 special-case handling.
-  let mut a = self.re
-  let mut b = self.im
-  let mut c = other.re
-  let mut d = other.im
+  let mut a = lhs.re
+  let mut b = lhs.im
+  let mut c = rhs.re
+  let mut d = rhs.im
   if a.is_finite() && b.is_finite() {
     if d == 0.0 && c != 0.0 && c.is_finite() {
       let r = d / c
@@ -336,10 +355,10 @@ pub impl Div for Complex with fn div(self, other) {
   let mut e = e0
   let mut f = f0
   if e.is_nan() && f.is_nan() {
-    let mut a = self.re
-    let mut b = self.im
-    let c = other.re
-    let d = other.im
+    let mut a = lhs.re
+    let mut b = lhs.im
+    let c = rhs.re
+    let d = rhs.im
     if c == 0.0 && d == 0.0 && (!a.is_nan() || !b.is_nan()) {
       let s = copysign(pos_inf, c)
       e = s * a
@@ -364,6 +383,39 @@ pub impl Div for Complex with fn div(self, other) {
     f *= scale
   }
   { re: e, im: f, }
+}
+
+///|
+pub impl Div for Complex with fn div(self, other) {
+  let a = self.re
+  let b = self.im
+  let c = other.re
+  let d = other.im
+  let ac = c.abs()
+  let ad = d.abs()
+  let aa = a.abs()
+  let ba = b.abs()
+  // Fast Smith path when all components lie in [2^-250, 2^250] (or 0):
+  // guaranteed finite, normal intermediates with no scaling or Baudin-Smith.
+  if aa <= 0x1.0p250 &&
+    ba <= 0x1.0p250 &&
+    (aa >= 0x1.0p-250 || aa == 0.0) &&
+    (ba >= 0x1.0p-250 || ba == 0.0) {
+    if ac >= ad {
+      if ac <= 0x1.0p250 && ac >= 0x1.0p-250 && (ad >= 0x1.0p-250 || ad == 0.0) {
+        let r = d / c
+        let denom = c + d * r
+        return { re: (a + b * r) / denom, im: (b - a * r) / denom, }
+      }
+    } else if ad <= 0x1.0p250 &&
+      ad >= 0x1.0p-250 &&
+      (ac >= 0x1.0p-250 || ac == 0.0) {
+      let r = c / d
+      let denom = d + c * r
+      return { re: (b + a * r) / denom, im: (b * r - a) / denom, }
+    }
+  }
+  div_slow(self, other)
 }
 
 ///|
@@ -404,14 +456,14 @@ pub fn Complex::phase(self : Complex) -> Double {
 ///|
 /// Returns the polar coordinates `(r, theta)` of `self` such that
 /// `self = r * e^(theta * i)`, with `theta` in `[-PI, PI]`.
-pub fn Complex::polar(self : Complex) -> (Double, Double) {
+pub fn Complex::to_polar(self : Complex) -> (Double, Double) {
   (self.abs(), self.phase())
 }
 
 ///|
 /// Constructs a complex number from polar coordinates `(r, theta)`,
 /// computing `r * cos(theta) + (r * sin(theta)) * i`.
-pub fn Complex::rect(r : Double, theta : Double) -> Complex {
+pub fn Complex::from_polar(r~ : Double, theta~ : Double) -> Complex {
   { re: r * @math.cos(theta), im: r * @math.sin(theta), }
 }
 

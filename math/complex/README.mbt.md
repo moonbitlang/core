@@ -4,7 +4,9 @@ Double-precision complex numbers (`Complex`) and elementary mathematical
 functions following IEEE-754 and C99 Annex G special-value and branch-cut
 semantics.
 
-Import the package in `moon.pkg`:
+`Complex` is re-exported by `moonbitlang/core/prelude`, so it is available
+without an explicit import in standard packages. To import this package
+explicitly in `moon.pkg`:
 
 ```moon.pkg
 import {
@@ -26,8 +28,8 @@ test "arithmetic and polar" {
   inspect(a / b, content="(-1+2i)")
   inspect(a.conj(), content="(3-4i)")
   inspect(a.abs(), content="5")
-  let (r, theta) = a.polar()
-  let rebuilt = @complex.Complex::rect(r, theta)
+  let (r, theta) = a.to_polar()
+  let rebuilt = @complex.Complex::from_polar(r~, theta~)
   assert_true((rebuilt.re - a.re).abs() < 1.0e-12)
   assert_true((rebuilt.im - a.im).abs() < 1.0e-12)
 }

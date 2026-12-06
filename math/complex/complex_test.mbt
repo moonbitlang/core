@@ -260,7 +260,7 @@ test "is_inf and is_nan follow C99 Annex G / Go math/cmplx" {
 }
 
 ///|
-test "Go 1.26.5 reference vectors: abs, conj, phase, polar, rect" {
+test "Go 1.26.5 reference vectors: abs, conj, phase, to_polar, from_polar" {
   let expected_abs : ReadOnlyArray[Double] = [
     9.2022120669932650313380972e+00, 7.7438239742296106616261394e+00, 5.0182478202557746902556648e+00,
     1.0861137372799545160704002e+01, 1.0070841084922199607011905e+01, 5.9922447613166942183705192e+00,
@@ -277,14 +277,16 @@ test "Go 1.26.5 reference vectors: abs, conj, phase, polar, rect" {
     let z = vc[i]
     assert_true(so_close(z.abs(), expected_abs[i], 1.0e-15))
     assert_true(so_close(z.phase(), expected_phase[i], 1.0e-15))
-    let (r, th) = z.polar()
+    let (r, th) = z.to_polar()
     assert_true(so_close(r, expected_abs[i], 1.0e-15))
     assert_true(so_close(th, expected_phase[i], 1.0e-15))
-    assert_true(c_so_close(@complex.Complex::rect(r, th), z, 1.0e-14))
+    assert_true(
+      c_so_close(@complex.Complex::from_polar(r~, theta=th), z, 1.0e-14),
+    )
     assert_true(c_alike(z.conj(), c(z.re, -z.im)))
   }
   assert_true(c_nan().abs().is_nan())
-  let (nr, nth) = c_nan().polar()
+  let (nr, nth) = c_nan().to_polar()
   assert_true(nr.is_nan() && nth.is_nan())
 }
 
@@ -1249,9 +1251,9 @@ test "is_finite, Default, div signed zeros, and review regression coverage" {
   assert_true(
     c_so_close(p_unit, c(-0.5991207262759938, 1.5360130806101786), 1.0e-12),
   )
-  let r_inf = @complex.Complex::rect(pos_inf, 0.0)
+  let r_inf = @complex.Complex::from_polar(r=pos_inf, theta=0.0)
   assert_true(r_inf.re.is_pos_inf() && r_inf.im.is_nan())
-  assert_true(@complex.Complex::rect(0.0, pos_inf).is_nan())
+  assert_true(@complex.Complex::from_polar(r=0.0, theta=pos_inf).is_nan())
 
   // Large-argument tan/tanh signed zero, Eq IEEE edge cases, Show edge cases
   assert_true(c_alike(c(neg_zero, 400.0).tan(), c(neg_zero, 1.0)))

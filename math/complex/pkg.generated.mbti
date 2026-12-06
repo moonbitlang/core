@@ -30,6 +30,7 @@ pub fn Complex::cosh(Self) -> Self
 pub fn Complex::div(Self, Self) -> Self
 pub fn Complex::equal(Self, Self) -> Bool
 pub fn Complex::exp(Self) -> Self
+pub fn Complex::from_polar(r~ : Double, theta~ : Double) -> Self
 pub fn Complex::hash(Self) -> Int32
 pub fn Complex::is_finite(Self) -> Bool
 pub fn Complex::is_inf(Self) -> Bool
@@ -38,15 +39,14 @@ pub fn Complex::ln(Self) -> Self
 pub fn Complex::mul(Self, Self) -> Self
 pub fn Complex::neg(Self) -> Self
 pub fn Complex::phase(Self) -> Double
-pub fn Complex::polar(Self) -> (Double, Double)
 pub fn Complex::pow(Self, Self) -> Self
-pub fn Complex::rect(Double, Double) -> Self
 pub fn Complex::sin(Self) -> Self
 pub fn Complex::sinh(Self) -> Self
 pub fn Complex::sqrt(Self) -> Self
 pub fn Complex::sub(Self, Self) -> Self
 pub fn Complex::tan(Self) -> Self
 pub fn Complex::tanh(Self) -> Self
+pub fn Complex::to_polar(Self) -> (Double, Double)
 pub fn Complex::to_string(Self) -> String
 pub impl Add for Complex
 pub impl Default for Complex

@@ -3,6 +3,7 @@ import {
   "moonbitlang/core/int16",
   "moonbitlang/core/float",
   "moonbitlang/core/bigint",
+  "moonbitlang/core/math/complex",
   "moonbitlang/core/buffer",
   "moonbitlang/core/set",
   "moonbitlang/core/json",
