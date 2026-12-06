@@ -99,7 +99,7 @@ pub fn decode(
   input : StringView,
   delimiter~ : Char = ',',
   comment? : Char,
-  fields_per_record~ : FieldCount = Consistent,
+  fields_per_record~ : FieldsPerRecord = Consistent,
   lazy_quotes~ : Bool = false,
   trim_leading_space~ : Bool = false,
 ) -> Array[Array[String]] raise CsvError {
