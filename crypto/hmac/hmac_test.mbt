@@ -273,7 +273,7 @@ test "key lengths around block boundaries verified against Go 1.26.5" {
       let oneshot = @hmac.sum(h, key~, data)
       @test.assert_eq(oneshot.length(), expected_tag_len(h))
       @test.assert_eq(@hex.encode(oneshot), expected)
-      let mac = @hmac.Hmac(h, key)
+      let mac = @hmac.Hmac(h, key~)
       mac.update(data)
       let streamed = mac.finish()
       @test.assert_eq(@hex.encode(streamed), expected)
@@ -360,7 +360,7 @@ test "message lengths across block and oneshot thresholds verified against Go 1.
       let (h, expected) = check
       let oneshot = @hmac.sum(h, key~, msg)
       @test.assert_eq(@hex.encode(oneshot), expected)
-      let mac = @hmac.Hmac(h, key)
+      let mac = @hmac.Hmac(h, key~)
       mac.update(msg)
       @test.assert_eq(@hex.encode(mac.finish()), expected)
     }
@@ -375,14 +375,14 @@ test "chunked streaming and update_byte match one-shot sum" {
   for h in all_hashes() {
     let expected = @hmac.sum(h, key~, msg)
     // Byte-by-byte via update_byte
-    let byte_mac = @hmac.Hmac(h, key)
+    let byte_mac = @hmac.Hmac(h, key~)
     for i in 0..<msg.length() {
       byte_mac.update_byte(msg[i])
     }
     @test.assert_eq(byte_mac.finish(), expected)
     // Chunked streaming with interspersed empty updates
     for chunk in chunk_sizes {
-      let mac = @hmac.Hmac(h, key)
+      let mac = @hmac.Hmac(h, key~)
       mac.update(b"")
       let mut off = 0
       while off < msg.length() {
@@ -427,7 +427,7 @@ test "non-zero BytesView offsets for key and message" {
         let msg_copy = msg_view.to_owned()
         let expected = @hmac.sum(h, key=key_copy, msg_copy)
         @test.assert_eq(@hmac.sum(h, key=key_view, msg_view), expected)
-        let mac = @hmac.Hmac(h, key_view)
+        let mac = @hmac.Hmac(h, key=key_view)
         mac.update(msg_view)
         @test.assert_eq(mac.finish(), expected)
       }
@@ -442,7 +442,7 @@ test "non-destructive finish allows repeated calls and continued updates" {
   let part2 = b"second chunk of data!"
   let full = b"first chunk of data second chunk of data!"
   for h in all_hashes() {
-    let mac = @hmac.Hmac(h, key)
+    let mac = @hmac.Hmac(h, key~)
     // Repeated finish on empty input
     let empty1 = mac.finish()
     let empty2 = mac.finish()
@@ -509,6 +509,106 @@ test "equal MAC tag comparison" {
   inspect(@hmac.equal(buf1[4:36], buf2[6:38]), content="true")
   inspect(@hmac.equal(buf1[3:35], buf2[6:38]), content="false")
   inspect(@hmac.equal(buf1[4:35], buf2[6:38]), content="false")
+}
+
+///|
+test "Hmac::verify and one-shot verify" {
+  let key = b"verify-test-key"
+  let msg = b"authenticated message payload"
+  for h in all_hashes() {
+    let valid_tag = @hmac.sum(h, key~, msg)
+
+    // Matching tag: one-shot and incremental
+    @test.assert_eq(@hmac.verify(h, key~, msg, tag=valid_tag), true)
+    let mac = @hmac.Hmac(h, key~)
+    mac.update(msg[:10])
+    mac.update(msg[10:])
+    @test.assert_eq(mac.verify(valid_tag), true)
+
+    // Non-zero BytesView offsets for key, data, and tag
+    let key_buf = b"XX" + key + b"YY"
+    let msg_buf = b"AAA" + msg + b"BBB"
+    let tag_buf = b"1234" + valid_tag + b"5678"
+    let tag_view = tag_buf[4:4 + valid_tag.length()]
+    @test.assert_eq(
+      @hmac.verify(
+        h,
+        key=key_buf[2:2 + key.length()],
+        msg_buf[3:3 + msg.length()],
+        tag=tag_view,
+      ),
+      true,
+    )
+    @test.assert_eq(mac.verify(tag_view), true)
+
+    // Mismatched tag: single-bit flip at first, middle, and last byte
+    let positions : ReadOnlyArray[Int32] = [
+      0,
+      valid_tag.length() / 2,
+      valid_tag.length() - 1,
+    ]
+    for pos in positions {
+      for bit in 0..<8 {
+        let mask = (1 << bit).to_byte()
+        let bad_tag = Bytes::makei(valid_tag.length(), i => {
+          if i == pos {
+            valid_tag[i] ^ mask
+          } else {
+            valid_tag[i]
+          }
+        })
+        @test.assert_eq(@hmac.verify(h, key~, msg, tag=bad_tag), false)
+        @test.assert_eq(mac.verify(bad_tag), false)
+      }
+    }
+
+    // Wrong key / wrong message
+    @test.assert_eq(
+      @hmac.verify(h, key=b"wrong-key", msg, tag=valid_tag),
+      false,
+    )
+    @test.assert_eq(
+      @hmac.verify(h, key~, b"different message", tag=valid_tag),
+      false,
+    )
+
+    // Wrong tag lengths: empty, truncated, and extended
+    @test.assert_eq(@hmac.verify(h, key~, msg, tag=b""), false)
+    @test.assert_eq(mac.verify(b""), false)
+    let truncated = valid_tag[:valid_tag.length() - 1]
+    @test.assert_eq(@hmac.verify(h, key~, msg, tag=truncated), false)
+    @test.assert_eq(mac.verify(truncated), false)
+    let extended = valid_tag + b"\x00"
+    @test.assert_eq(@hmac.verify(h, key~, msg, tag=extended), false)
+    @test.assert_eq(mac.verify(extended), false)
+  }
+
+  // Empty key / empty message and long key (> block size)
+  let long_key = pattern_bytes(140)
+  for h in all_hashes() {
+    let empty_tag = @hmac.sum(h, key=b"", b"")
+    @test.assert_eq(@hmac.verify(h, key=b"", b"", tag=empty_tag), true)
+    @test.assert_eq(@hmac.Hmac(h, key=b"").verify(empty_tag), true)
+
+    let long_tag = @hmac.sum(h, key=long_key, msg)
+    @test.assert_eq(@hmac.verify(h, key=long_key, msg, tag=long_tag), true)
+    let mac = @hmac.Hmac(h, key=long_key)
+    mac.update(msg)
+    @test.assert_eq(mac.verify(long_tag), true)
+  }
+
+  // Hmac::verify is non-destructive: streaming can continue after verify
+  for h in all_hashes() {
+    let mac = @hmac.Hmac(h, key~)
+    mac.update(b"part1")
+    let mid_tag = @hmac.sum(h, key~, b"part1")
+    @test.assert_eq(mac.verify(mid_tag), true)
+    @test.assert_eq(mac.verify(mid_tag), true)
+    mac.update(b"-part2")
+    let full_tag = @hmac.sum(h, key~, b"part1-part2")
+    @test.assert_eq(mac.verify(mid_tag), false)
+    @test.assert_eq(mac.verify(full_tag), true)
+  }
 }
 
 ///|

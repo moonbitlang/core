@@ -25,7 +25,7 @@ test "oneshot threshold boundary matches incremental Hmac" {
     for len in lengths {
       let msg = Bytes::makei(len, i => ((i * 29 + 3) & 0xff).to_byte())
       let expected = sum(h, key~, msg)
-      let mac = Hmac::Hmac(h, key)
+      let mac = Hmac::Hmac(h, key~)
       mac.update(msg)
       @test.assert_eq(mac.finish(), expected)
     }
@@ -34,7 +34,7 @@ test "oneshot threshold boundary matches incremental Hmac" {
 
 ///|
 test "finish leaves opad intact across repeated calls" {
-  let mac = Hmac::Hmac(Sha256, b"secret")
+  let mac = Hmac::Hmac(Sha256, key=b"secret")
   let opad_before = @hex.encode(mac.opad)
   let t1 = mac.finish()
   let t2 = mac.finish()
