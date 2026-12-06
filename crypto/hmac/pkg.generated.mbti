@@ -10,14 +10,17 @@ pub fn equal(BytesView, BytesView) -> Bool
 
 pub fn sum(@crypto.Hash, key~ : BytesView, BytesView) -> Bytes
 
+pub fn verify(@crypto.Hash, key~ : BytesView, BytesView, tag~ : BytesView) -> Bool
+
 // Errors
 
 // Types and methods
 type Hmac
-pub fn Hmac::Hmac(@crypto.Hash, BytesView) -> Self
+pub fn Hmac::Hmac(@crypto.Hash, key~ : BytesView) -> Self
 pub fn Hmac::finish(Self) -> Bytes
 pub fn Hmac::update(Self, BytesView) -> Unit
 pub fn Hmac::update_byte(Self, Byte) -> Unit
+pub fn Hmac::verify(Self, BytesView) -> Bool
 
 // Type aliases
 

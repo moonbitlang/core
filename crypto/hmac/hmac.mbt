@@ -132,7 +132,7 @@ struct Hmac {
 
 ///|
 /// Create a fresh HMAC accumulator for `hash` keyed with `key`.
-pub fn Hmac::Hmac(hash : @crypto.Hash, key : BytesView) -> Hmac {
+pub fn Hmac::Hmac(hash : @crypto.Hash, key~ : BytesView) -> Hmac {
   let block_size = block_size(hash)
   let key_view : BytesView = if key.length() > block_size {
     sum_bytes(hash, key)
@@ -182,6 +182,16 @@ pub fn Hmac::finish(self : Hmac) -> Bytes {
   // SAFETY: `outer_buf` is freshly allocated and never mutated after
   // reinterpretation.
   sum_bytes(self.inner.hash(), outer_buf.unsafe_reinterpret_as_bytes())
+}
+
+///|
+/// Verify that the authentication tag for all bytes fed so far matches `tag`
+/// without a content-dependent early exit on equal-length tags.
+///
+/// Non-destructive: subsequent `update` calls continue the same HMAC.
+/// Delegates tag comparison to `equal`.
+pub fn Hmac::verify(self : Hmac, tag : BytesView) -> Bool {
+  equal(self.finish(), tag)
 }
 
 ///|
@@ -239,6 +249,20 @@ pub fn sum(hash : @crypto.Hash, key~ : BytesView, data : BytesView) -> Bytes {
   // SAFETY: `outer_buf` is freshly allocated and never mutated after
   // reinterpretation.
   sum_bytes(hash, outer_buf.unsafe_reinterpret_as_bytes())
+}
+
+///|
+/// Verify that the HMAC tag of `data` under `hash` and `key` matches `tag`
+/// without a content-dependent early exit on equal-length tags.
+///
+/// Delegates tag comparison to `equal`.
+pub fn verify(
+  hash : @crypto.Hash,
+  key~ : BytesView,
+  data : BytesView,
+  tag~ : BytesView,
+) -> Bool {
+  equal(sum(hash, key~, data), tag)
 }
 
 ///|
