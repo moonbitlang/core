@@ -94,7 +94,7 @@ fn matches_delim(
 /// preserved verbatim. Quote errors report 1-based line numbers and 1-based
 /// Unicode scalar columns (plus the starting line for multi-line records);
 /// field-count errors report the 1-based record line; invalid delimiter errors
-/// report `0` for all position fields.
+/// report no position.
 pub fn decode(
   input : StringView,
   delimiter~ : Char = ',',
