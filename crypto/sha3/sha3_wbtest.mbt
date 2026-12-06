@@ -13,8 +13,8 @@
 // limitations under the License.
 
 ///|
-test "Sha3::finish does not mutate internal sponge state" {
-  let h = Sha3::new512()
+test "Sha3_512::finish does not mutate internal sponge state" {
+  let h = Sha3_512()
   h.update(Bytes::make(71, b'z'))
   let snapshot = h.sponge.state.copy()
   let _ = h.finish()
@@ -26,8 +26,8 @@ test "Sha3::finish does not mutate internal sponge state" {
 }
 
 ///|
-test "Shake exact rate-boundary squeezing maintains pos == rate invariant" {
-  let x = Shake::new128()
+test "Shake128 exact rate-boundary squeezing maintains pos == rate invariant" {
+  let x = Shake128()
   x.update(b"abc")
   let _ = x.read(RATE_SHAKE128)
   @test.assert_eq(x.sponge.squeezing, true)
