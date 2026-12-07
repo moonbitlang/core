@@ -819,8 +819,8 @@ pub fn String::clamped_view(
   let hi = match end {
     None => len
     Some(e) =>
-      if e <= 0 {
-        0
+      if e <= lo {
+        lo
       } else if e >= len {
         len
       } else if self.unsafe_get(e).is_trailing_surrogate() &&
@@ -830,11 +830,7 @@ pub fn String::clamped_view(
         e
       }
   }
-  if lo >= hi {
-    self.unsafe_view(start=lo, end=lo)
-  } else {
-    self.unsafe_view(start=lo, end=hi)
-  }
+  self.unsafe_view(start=lo, end=hi)
 }
 
 ///|
@@ -879,8 +875,8 @@ pub fn StringView::clamped_view(
   let hi = match end {
     None => len
     Some(e) =>
-      if e <= 0 {
-        0
+      if e <= lo {
+        lo
       } else if e >= len {
         len
       } else if str.unsafe_get(base + e).is_trailing_surrogate() &&
@@ -890,11 +886,7 @@ pub fn StringView::clamped_view(
         e
       }
   }
-  if lo >= hi {
-    str.unsafe_view(start=base + lo, end=base + lo)
-  } else {
-    str.unsafe_view(start=base + lo, end=base + hi)
-  }
+  str.unsafe_view(start=base + lo, end=base + hi)
 }
 
 ///|
