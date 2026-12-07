@@ -257,7 +257,11 @@ pub(all) suberror BenchError {
 }
 
 ///|
-test "panic error case of inspect" {
+test "inspect raises InspectError on a mismatch" {
   let x : Int32 = 42
-  inspect(x, content="100")
+  try inspect(x, content="100") catch {
+    InspectError(_) => ()
+  } noraise {
+    _ => fail("expected InspectError")
+  }
 }

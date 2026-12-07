@@ -21,10 +21,10 @@ test " same_object call with the same object" {
 
 ///|
 #warnings("-deprecated")
-test "panic same_object call with different objects" {
+test "same_object raises with different objects" {
   let a = "1"
   let b = "2"
-  @test.same_object(a, b)
+  @test.assert_raise(() => @test.same_object(a, b))
 }
 
 ///|
@@ -37,9 +37,9 @@ test "is_not called with the different objects" {
 
 ///|
 #warnings("-deprecated")
-test "panic is_not called with the same object" {
+test "not_same_object raises with the same object" {
   let s = "Hello"
-  @test.not_same_object(s, s)
+  @test.assert_raise(() => @test.not_same_object(s, s))
 }
 
 ///|
@@ -73,8 +73,16 @@ test "assert_raise passes when the callback raises" {
 }
 
 ///|
-test "panic assert_raise fails when the callback does not raise" {
-  @test.assert_raise(() => maybe_raise(false))
+test "assert_raise fails when the callback does not raise" {
+  try @test.assert_raise(() => maybe_raise(false)) catch {
+    Failure(msg) =>
+      assert_true(
+        msg.has_suffix("FAILED: expected error, but no error is raised"),
+      )
+    err => raise err
+  } noraise {
+    _ => @test.fail("expected Failure from assert_raise")
+  }
 }
 
 ///|
@@ -119,6 +127,14 @@ test "expect_error result composes with assert_true(... is ...)" {
 }
 
 ///|
-test "panic expect_error fails when the callback does not raise" {
-  let _ = @test.expect_error(() => maybe_raise(false))
+test "expect_error fails when the callback does not raise" {
+  try @test.expect_error(() => maybe_raise(false)) catch {
+    Failure(msg) =>
+      assert_true(
+        msg.has_suffix("FAILED: expected error, but no error is raised"),
+      )
+    err => raise err
+  } noraise {
+    _ => @test.fail("expected Failure from expect_error")
+  }
 }
