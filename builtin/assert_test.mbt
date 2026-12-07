@@ -14,23 +14,23 @@
 
 ///|
 #warnings("-deprecated")
-test "panic @test.assert_not_eq with equal values" {
+test "@test.assert_not_eq raises with equal values" {
   let str = "test"
-  ignore(@test.assert_not_eq(str, str))
+  @test.assert_raise(() => @test.assert_not_eq(str, str))
 }
 
 ///|
-test "panic assert_false with true" {
-  ignore(assert_false(true))
+test "assert_false raises with true" {
+  @test.assert_raise(() => assert_false(true))
 }
 
 ///|
 #warnings("-deprecated")
-test "panic @test.assert_eq with unequal values" {
-  ignore(@test.assert_eq(1, 2))
+test "@test.assert_eq raises with unequal values" {
+  @test.assert_raise(() => @test.assert_eq(1, 2))
 }
 
 ///|
-test "panic assert_true with false" {
-  ignore(assert_true(false))
+test "assert_true raises with false" {
+  @test.assert_raise(() => assert_true(false))
 }

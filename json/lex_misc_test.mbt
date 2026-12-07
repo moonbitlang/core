@@ -13,7 +13,9 @@
 // limitations under the License.
 
 ///|
-test "panic lex_assert_char with EOF" {
-  // This case will trigger line L90 where we hit EOF
-  let _ = @json.parse("t")
+test "parse raises InvalidEof for an incomplete literal" {
+  debug_inspect(
+    expect_parse_error("t", "expected InvalidEof"),
+    content="InvalidEof",
+  )
 }
