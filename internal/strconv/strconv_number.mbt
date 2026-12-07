@@ -24,11 +24,178 @@ priv struct Number {
 }
 
 ///|
+// A value return avoids allocating a result tuple on native/Wasm backends.
+#valtype
+priv struct ParsedDigits {
+  rest : StringView
+  mantissa : UInt64
+  digits : Int32
+}
+
+///|
+// A direct scalar scan is faster for short fractions and separators on JS.
+// Keep this small loop local to avoid adding a call on the scanning hot path.
+#cfg(target="js")
+fn parse_digits(s : StringView, x : UInt64) -> ParsedDigits {
+  let data = s.data()
+  let start = s.start_offset()
+  let end = start + s.length()
+  let mut index = start
+  let mut mantissa = x
+  let mut digits = 0
+  while index < end {
+    let ch = data.unsafe_get(index).to_int()
+    let digit = (ch - '0').reinterpret_as_uint()
+    if digit <= 9U {
+      mantissa = mantissa * 10UL + digit.to_uint64()
+      digits += 1
+    } else if ch != '_' {
+      break
+    }
+    index += 1
+  }
+  { rest: data.unsafe_view(start=index, end~), mantissa, digits, }
+}
+
+///|
+// The caller must ensure that at least four code units remain at index.
+// Returns -1 if any of the four code units is not an ASCII digit.
+// Adapts fast_float's SWAR digit check to 16-bit UTF-16 lanes:
+// https://github.com/fastfloat/fast_float/blob/main/include/fast_float/ascii_number.h
+#cfg(not(target="js"))
+#inline
+fn try_parse_4digits(data : String, index : Int32) -> Int32 {
+  // Keep all 16 bits of each UTF-16 code unit when validating the pairs.
+  // UInt32 packing keeps the SWAR arithmetic within 32 bits.
+  let first = data.unsafe_get(index).to_uint() |
+    (data.unsafe_get(index + 1).to_uint() << 16)
+  let second = data.unsafe_get(index + 2).to_uint() |
+    (data.unsafe_get(index + 3).to_uint() << 16)
+  let first_digits = first - 0x00300030U
+  let second_digits = second - 0x00300030U
+  // Per lane, 0x7FC6 = 0x8000 - ('9' + 1), and 0x0030 = '0'.
+  // Valid lanes neither carry into nor borrow from the next lane, so the
+  // first invalid lane always sets a high bit, including for non-ASCII units.
+  guard (
+      (
+        (first + 0x7FC67FC6U) |
+        first_digits |
+        (second + 0x7FC67FC6U) |
+        second_digits
+      ) &
+      0x80008000U
+    ) ==
+    0U else {
+    return -1
+  }
+  // The high lane of each wrapping product holds d0*10 + d1; the combined
+  // value is at most 9999.
+  let first_value = (first_digits * 0x000A0001U) >> 16
+  let second_value = (second_digits * 0x000A0001U) >> 16
+  (first_value * 100U + second_value).reinterpret_as_int()
+}
+
+///|
 /// Returns the remaining slice, the parsed number, and the number of digits parsed.
-fn parse_digits(s : StringView, x : UInt64) -> (StringView, UInt64, Int32) {
-  s.fold_digits(x, (digit, acc : UInt64) => {
-    acc * 10UL + digit.reinterpret_as_uint().to_uint64()
-  })
+#cfg(not(target="js"))
+fn parse_digits(s : StringView, x : UInt64) -> ParsedDigits {
+  // Keep short mantissas off the batch-probing path, and small enough to inline.
+  if s.length() < 8 {
+    parse_digits_short(s, x)
+  } else {
+    parse_digits_batched(s, x)
+  }
+}
+
+///|
+// The caller provides fewer than eight code units, hence at most seven digits.
+#cfg(not(target="js"))
+fn parse_digits_short(s : StringView, x : UInt64) -> ParsedDigits {
+  let data = s.data()
+  let start = s.start_offset()
+  let end = start + s.length()
+  let mut index = start
+  let mut digits = 0
+  // Accumulate in UInt32 before a single UInt64 merge.
+  let mut short_value = 0U
+  while index < end {
+    let ch = data.unsafe_get(index).to_int()
+    let digit = (ch - '0').reinterpret_as_uint()
+    if digit <= 9U {
+      short_value = short_value * 10U + digit
+      digits += 1
+    } else if ch != '_' {
+      break
+    }
+    index += 1
+  }
+  {
+    rest: data.unsafe_view(start=index, end~),
+    mantissa: append_short_digits(x, short_value, digits),
+    digits,
+  }
+}
+
+///|
+#cfg(not(target="js"))
+#inline
+fn append_short_digits(
+  x : UInt64,
+  short_value : UInt32,
+  digits : Int32,
+) -> UInt64 {
+  if digits == 0 {
+    x
+  } else {
+    let value = short_value.to_uint64()
+    if x == 0UL {
+      value
+    } else {
+      x * int_pow10[digits] + value
+    }
+  }
+}
+
+///|
+// Two 4-digit SWAR blocks form one 8-digit accumulator update, followed by a
+// scalar tail, as in Rust's dec2flt parser:
+// https://github.com/rust-lang/rust/blob/1.83.0/library/core/src/num/dec2flt/parse.rs
+#cfg(not(target="js"))
+fn parse_digits_batched(s : StringView, x : UInt64) -> ParsedDigits {
+  let data = s.data()
+  let start = s.start_offset()
+  let end = start + s.length()
+  let mut index = start
+  let mut x = x
+  while end - index >= 4 {
+    let first = try_parse_4digits(data, index)
+    guard first >= 0 else { break }
+    if end - index >= 8 {
+      let second = try_parse_4digits(data, index + 4)
+      if second >= 0 {
+        x = x * 100000000UL + (first * 10000 + second).to_uint64()
+        index += 8
+        continue
+      }
+    }
+    x = x * 10000UL + first.to_uint64()
+    index += 4
+    break
+  }
+  // After the first separator or short block, finish without probing again.
+  let mut digits = index - start
+  while index < end {
+    let ch = data.unsafe_get(index).to_int()
+    let digit = (ch - '0').reinterpret_as_uint()
+    if digit <= 9U {
+      x = x * 10UL + digit.to_uint64()
+      digits += 1
+    } else if ch != '_' {
+      break
+    }
+    index += 1
+  }
+  { rest: data.unsafe_view(start=index, end~), mantissa: x, digits, }
 }
 
 ///|
@@ -91,7 +258,7 @@ fn parse_number(s : StringView) -> Number? raise {
   }
 
   // parse initial digits before dot
-  let (s, mantissa, consumed) = parse_digits(s, 0UL)
+  let { rest: s, mantissa, digits: consumed, } = parse_digits(s, 0UL)
   let mut mantissa = mantissa
   let mut s = s
   let mut n_digits = consumed
@@ -101,10 +268,9 @@ fn parse_number(s : StringView) -> Number? raise {
   let mut exponent = 0L
   if s is ['.', .. rest] {
     s = rest
-    // TODO: optimization chance. In the original Rust implementation,
-    // the digits are stored as consecutive bytes in the string.
-    // It directly reads 8 bytes to `u64`.
-    let (new_s, new_mantissa, consumed_digit) = parse_digits(s, mantissa)
+    let { rest: new_s, mantissa: new_mantissa, digits: consumed_digit, } = parse_digits(
+      s, mantissa,
+    )
     s = new_s
     mantissa = new_mantissa
     n_after_dot = consumed_digit
