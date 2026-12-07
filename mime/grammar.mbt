@@ -158,6 +158,8 @@ fn hex_value(cu : UInt16) -> Int32 {
 ///|
 /// Returns the uppercase ASCII hex digit for a nibble in `0..15`.
 fn upper_hex_char(nibble : Int32) -> Char {
+  // Safety: callers mask `nibble` to 0..=15, yielding ASCII '0'..'9' or 'A'..'F'.
+  #trust_unsafe
   if nibble < 10 {
     (nibble + '0').unsafe_to_char()
   } else {
@@ -176,6 +178,8 @@ fn write_ascii_lower(buf : StringBuilder, s : StringView) -> Unit {
       if i > start {
         buf.write_view(s.unsafe_view(start~, end=i))
       }
+      // Safety: `cu` is in 'A'..='Z', so `cu.to_int() + 32` is in 'a'..='z'.
+      #trust_unsafe
       buf.write_char((cu.to_int() + 32).unsafe_to_char())
       start = i + 1
     }
@@ -197,6 +201,8 @@ fn ascii_lower_view(s : StringView) -> String {
       if i > 0 {
         buf.write_view(s.unsafe_view(start=0, end=i))
       }
+      // Safety: `cu` is in 'A'..='Z', so `cu.to_int() + 32` is in 'a'..='z'.
+      #trust_unsafe
       buf.write_char((cu.to_int() + 32).unsafe_to_char())
       let mut start = i + 1
       for j in (i + 1)..<len {
@@ -205,6 +211,8 @@ fn ascii_lower_view(s : StringView) -> String {
           if j > start {
             buf.write_view(s.unsafe_view(start~, end=j))
           }
+          // Safety: `cu2` is in 'A'..='Z', so `cu2.to_int() + 32` is in 'a'..='z'.
+          #trust_unsafe
           buf.write_char((cu2.to_int() + 32).unsafe_to_char())
           start = j + 1
         }
@@ -259,6 +267,9 @@ fn lower_media_type_view(s : StringView) -> String {
       if i > 0 {
         buf.write_view(s.unsafe_view(start=0, end=i))
       }
+      // Safety: `lower_to_ascii_cu` only returns `lo != cu` for 'A'..='Z' -> 'a'..='z',
+      // U+0130 -> 'i', and U+212A -> 'k', so `lo` is always ASCII.
+      #trust_unsafe
       buf.write_char(lo.to_int().unsafe_to_char())
       let mut start = i + 1
       for j in (i + 1)..<len {
@@ -268,6 +279,8 @@ fn lower_media_type_view(s : StringView) -> String {
           if j > start {
             buf.write_view(s.unsafe_view(start~, end=j))
           }
+          // Safety: `lo2 != cu2` implies `lo2` is an ASCII lowercase letter (see above).
+          #trust_unsafe
           buf.write_char(lo2.to_int().unsafe_to_char())
           start = j + 1
         }

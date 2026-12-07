@@ -273,6 +273,9 @@ pub fn decode_lossy(
           if ch > 0x10FFFF {
             builder.write_char(U_REP)
           } else {
+            // Safety: `higher` in 0xD800..=0xDBFF and `lower` in 0xDC00..=0xDFFF
+            // yields a Unicode scalar value in 0x10000..=0x10FFFF.
+            #trust_unsafe
             builder.write_char(ch.unsafe_to_char())
           }
           continue rest
@@ -282,6 +285,9 @@ pub fn decode_lossy(
           continue rest
         }
         [u16le(ch), .. rest] => {
+          // Safety: `ch` is a 16-bit unsigned unit and surrogates 0xD800..=0xDFFF
+          // were matched by the preceding arm, so `ch` is a valid BMP scalar.
+          #trust_unsafe
           builder.write_char(ch.reinterpret_as_int().unsafe_to_char())
           continue rest
         }
@@ -306,6 +312,9 @@ pub fn decode_lossy(
           if ch > 0x10FFFF {
             builder.write_char(U_REP)
           } else {
+            // Safety: `higher` in 0xD800..=0xDBFF and `lower` in 0xDC00..=0xDFFF
+            // yields a Unicode scalar value in 0x10000..=0x10FFFF.
+            #trust_unsafe
             builder.write_char(ch.unsafe_to_char())
           }
           continue rest
@@ -315,6 +324,9 @@ pub fn decode_lossy(
           continue rest
         }
         [u16be(ch), .. rest] => {
+          // Safety: `ch` is a 16-bit unsigned unit and surrogates 0xD800..=0xDFFF
+          // were matched by the preceding arm, so `ch` is a valid BMP scalar.
+          #trust_unsafe
           builder.write_char(ch.reinterpret_as_int().unsafe_to_char())
           continue rest
         }

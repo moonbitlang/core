@@ -2705,6 +2705,8 @@ pub fn StringView::to_lower(self : StringView) -> StringView {
   buf.write_substring(head.data(), head.start_offset(), head.length())
   for c in self.unsafe_view(start=idx, end=self.length()) {
     if c.is_ascii_uppercase() {
+      // Safety: `c` is in 'A'..='Z', so `c.to_int() + 32` is in 'a'..='z'.
+      #trust_unsafe
       buf.write_char((c.to_int() + 32).unsafe_to_char())
     } else {
       buf.write_char(c)
@@ -2728,6 +2730,8 @@ pub fn String::to_lower(self : String) -> String {
   buf.write_substring(head.data(), head.start_offset(), head.length())
   for c in self.unsafe_view(start=idx, end=self.length()) {
     if c.is_ascii_uppercase() {
+      // Safety: `c` is in 'A'..='Z', so `c.to_int() + 32` is in 'a'..='z'.
+      #trust_unsafe
       buf.write_char((c.to_int() + 32).unsafe_to_char())
     } else {
       buf.write_char(c)
@@ -2823,6 +2827,8 @@ pub fn StringView::to_upper(self : StringView) -> StringView {
   buf.write_substring(head.data(), head.start_offset(), head.length())
   for c in self.unsafe_view(start=idx, end=self.length()) {
     if c.is_ascii_lowercase() {
+      // Safety: `c` is in 'a'..='z', so `c.to_int() - 32` is in 'A'..='Z'.
+      #trust_unsafe
       buf.write_char((c.to_int() - 32).unsafe_to_char())
     } else {
       buf.write_char(c)
@@ -2846,6 +2852,8 @@ pub fn String::to_upper(self : String) -> String {
   buf.write_substring(head.data(), head.start_offset(), head.length())
   for c in self.unsafe_view(start=idx, end=self.length()) {
     if c.is_ascii_lowercase() {
+      // Safety: `c` is in 'a'..='z', so `c.to_int() - 32` is in 'A'..='Z'.
+      #trust_unsafe
       buf.write_char((c.to_int() - 32).unsafe_to_char())
     } else {
       buf.write_char(c)
@@ -3076,6 +3084,8 @@ pub fn String::get_char(self : String, idx : Int32) -> Char? {
   } else if c.is_trailing_surrogate() {
     None
   } else {
+    // Safety: both leading and trailing surrogates were filtered above.
+    #trust_unsafe
     Some(c.unsafe_to_char())
   }
 }
@@ -3097,6 +3107,8 @@ pub fn StringView::get_char(self : StringView, idx : Int32) -> Char? {
   } else if c.is_trailing_surrogate() {
     None
   } else {
+    // Safety: both leading and trailing surrogates were filtered above.
+    #trust_unsafe
     Some(c.unsafe_to_char())
   }
 }

@@ -409,6 +409,9 @@ pub fn BytesView::iter2(self : BytesView) -> Iter2[Int32, Byte] {
 ///|
 fn[T : Logger] write_byte_hex(logger : T, byte : Byte) -> Unit {
   fn hex_digit(value : Int32) -> Char {
+    // Safety: only called below with nibbles `value >> 4` and `value & 0x0f`
+    // in 0..=15, producing ASCII '0'..'9' or 'a'..'f'.
+    #trust_unsafe
     if value < 10 {
       (value + '0'.to_int()).unsafe_to_char()
     } else {

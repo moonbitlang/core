@@ -167,6 +167,8 @@ fn StringView::escape_to(
       '"' | '\\' as c => {
         flush_segment(seg, i)
         logger.write_char('\\')
+        // Safety: `c` is matched against ASCII '"' or '\\'.
+        #trust_unsafe
         logger.write_char(c.unsafe_to_char())
         continue i + 1, i + 1
       }
@@ -236,6 +238,8 @@ fn StringView::escape_to(
     match code {
       '"' | '\\' as c => {
         logger.write_char('\\')
+        // Safety: `c` is matched against ASCII '"' or '\\'.
+        #trust_unsafe
         logger.write_char(c.unsafe_to_char())
       }
       '\n' => logger <+ "\\n"

@@ -213,6 +213,8 @@ pub fn StringView::iter(self : StringView) -> Iter[Char] {
       }
     }
     index += 1
+    // Safety: relies on `StringView` being well-formed UTF-16 (no unpaired surrogates).
+    #trust_unsafe
     Some(c1.unsafe_to_char())
   })
 }
@@ -241,6 +243,8 @@ pub fn StringView::iter2(self : StringView) -> Iter2[Int32, Char] {
         return Some(result)
       }
     }
+    // Safety: relies on `StringView` being well-formed UTF-16 (no unpaired surrogates).
+    #trust_unsafe
     let result = (char_index, c1.unsafe_to_char())
     index += 1
     char_index += 1
@@ -266,6 +270,8 @@ pub fn StringView::rev_iter(self : StringView) -> Iter[Char] {
         return Some(code_point_of_surrogate_pair(c2.to_int(), c1.to_int()))
       }
     }
+    // Safety: relies on `StringView` being well-formed UTF-16 (no unpaired surrogates).
+    #trust_unsafe
     Some(c1.unsafe_to_char())
   })
 }

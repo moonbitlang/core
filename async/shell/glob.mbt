@@ -741,8 +741,12 @@ async fn is_directory(path : String) -> Bool {
 /// Swap the case of an ASCII letter, leaving everything else alone.
 fn flip_case(candidate : Char) -> Char {
   if candidate >= 'a' && candidate <= 'z' {
+    // Safety: `candidate` is in 'a'..='z', so `candidate.to_int() - 32` is in 'A'..='Z'.
+    #trust_unsafe
     (candidate.to_int() - 32).unsafe_to_char()
   } else if candidate >= 'A' && candidate <= 'Z' {
+    // Safety: `candidate` is in 'A'..='Z', so `candidate.to_int() + 32` is in 'a'..='z'.
+    #trust_unsafe
     (candidate.to_int() + 32).unsafe_to_char()
   } else {
     candidate

@@ -79,7 +79,11 @@ pub fn UInt16::is_surrogate(self : Self) -> Bool {
 ///|
 /// Unsafe variant of `to_char`.
 #doc(hidden)
+#unsafe
 pub fn UInt16::unsafe_to_char(self : UInt16) -> Char {
+  // Safety: caller must uphold the `#unsafe` contract that `self` is not a
+  // surrogate code unit (0xD800..=0xDFFF).
+  #trust_unsafe
   self.to_int().unsafe_to_char()
 }
 
@@ -87,6 +91,8 @@ pub fn UInt16::unsafe_to_char(self : UInt16) -> Char {
 /// Convert to `char`.
 pub fn UInt16::to_char(self : UInt16) -> Char? {
   if self is (0..<=0xD7FF) || self is (0xE000..<_) {
+    // Safety: surrogates 0xD800..=0xDFFF are excluded above.
+    #trust_unsafe
     Some(self.unsafe_to_char())
   } else {
     None

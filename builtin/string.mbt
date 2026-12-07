@@ -38,6 +38,9 @@ pub fn String::make(length : Int32, value : Char) -> String {
 
 ///|
 fn code_point_of_surrogate_pair(leading : Int32, trailing : Int32) -> Char {
+  // Safety: callers must pass a leading surrogate (0xD800..=0xDBFF) and
+  // trailing surrogate (0xDC00..=0xDFFF), yielding 0x10000..=0x10FFFF.
+  #trust_unsafe
   ((leading - 0xD800) * 0x400 + trailing - 0xDC00 + 0x10000).unsafe_to_char()
 }
 
@@ -496,7 +499,9 @@ pub fn String::iter(self : String) -> Iter[Char] {
       }
     }
     index += 1
-    //TODO: handle garbage input
+    // Safety: relies on `String` being well-formed UTF-16 (no unpaired surrogates).
+    // TODO: handle garbage input
+    #trust_unsafe
     Some(c1.unsafe_to_char())
   })
 }

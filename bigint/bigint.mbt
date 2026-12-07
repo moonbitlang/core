@@ -404,6 +404,9 @@ fn digit_from_char(x : UInt16) -> Int32? {
 ///|
 #cfg(not(target="js"))
 fn char_from_digit(d : Int32) -> Char {
+  // Safety: callers only pass digits in 0..<radix with radix in 2..=36,
+  // producing ASCII '0'..'9' or 'a'..'z'.
+  #trust_unsafe
   if d < 10 {
     (d + '0').unsafe_to_char()
   } else {

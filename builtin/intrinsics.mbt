@@ -1492,6 +1492,7 @@ pub fn Int32::unsafe_to_char(self : Int32) -> Char = "%char_from_int"
 /// Convert integer to `Char` if it is a valid Unicode scalar value.
 pub fn Int32::to_char(self : Int32) -> Char? {
   if self is (0..<=0xD7FF) || self is (0xE000..<=0x10FFFF) {
+    // Safety: `self` is checked to be a Unicode scalar value above.
     #trust_unsafe
     Some(self.unsafe_to_char())
   } else {
@@ -1823,6 +1824,8 @@ pub fn Byte::to_int(self : Byte) -> Int32 = "%byte_to_int"
 ///
 /// Returns the character corresponding to the byte value.
 pub fn Byte::to_char(self : Byte) -> Char {
+  // Safety: every `Byte` is in 0..=255, which are all valid Unicode scalar values.
+  #trust_unsafe
   self.to_int().unsafe_to_char()
 }
 

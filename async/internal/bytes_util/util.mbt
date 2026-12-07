@@ -36,7 +36,11 @@ pub fn ascii_to_string(ascii : BytesView) -> String {
       b'\n' => builder.write_char('\n')
       b'\r' => builder <+ "\\r"
       b'\t' => builder <+ "\\t"
-      32..<=126 => builder.write_char(byte.to_int().unsafe_to_char())
+      32..<=126 => {
+        // Safety: `byte` is in 32..=126 (printable ASCII).
+        #trust_unsafe
+        builder.write_char(byte.to_int().unsafe_to_char())
+      }
       x => builder <+ "\\x\{x.to_int().to_string(radix=16)}"
     }
   }

@@ -190,6 +190,9 @@ pub fn String::unsafe_char_at(self : String, index : Int32) -> Char {
     let c2 = self.unsafe_get(index + 1)
     code_point_of_surrogate_pair(c1.to_int(), c2.to_int())
   } else {
+    // Safety: `unsafe_char_at` requires `self` to be well-formed UTF-16 and
+    // `index` to point at a character boundary, so `c1` is not a surrogate.
+    #trust_unsafe
     c1.unsafe_to_char()
   }
 }

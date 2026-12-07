@@ -93,6 +93,8 @@ fn consume_value(v : StringView, pos : Int32, len : Int32) -> (String, Int32)? {
       if i > literal_start {
         b.write_view(v.unsafe_view(start=literal_start, end=i))
       }
+      // Safety: `is_tspecial` above only returns true for ASCII code units (< 128).
+      #trust_unsafe
       b.write_char(v.unsafe_get(i + 1).to_int().unsafe_to_char())
       i += 2
       literal_start = i

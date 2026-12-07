@@ -327,6 +327,9 @@ pub fn decode(s : StringView) -> String {
           } else if x == 0 || (x >= 0xD800 && x <= 0xDFFF) || x > 0x10FFFF {
             '\u{FFFD}'
           } else {
+            // Safety: `x` accumulates non-negative digits capped above 0x10FFFF
+            // (no overflow), and 0, surrogates, and > 0x10FFFF are filtered above.
+            #trust_unsafe
             x.unsafe_to_char()
           }
           let b = match buf {
@@ -416,6 +419,9 @@ pub fn decode(s : StringView) -> String {
             if amp > last_copied {
               b.write_view(data.unsafe_view(start=last_copied, end=amp))
             }
+            // Safety: every packed entry in `entity_values` / `lookup_common_entity`
+            // stores a valid Unicode scalar value in `ENTITY_CP1_MASK` (tested in html_wbtest.mbt).
+            #trust_unsafe
             b.write_char((matched & ENTITY_CP1_MASK).unsafe_to_char())
             let cp2_idx = (matched >> ENTITY_CP2_SHIFT) & ENTITY_CP2_MASK
             if cp2_idx != 0 {

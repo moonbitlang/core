@@ -153,6 +153,9 @@ pub impl ToJson for BytesView with fn to_json(self) -> Json {
 
 ///|
 fn lower_hex_digit(value : Int32) -> Char {
+  // Safety: only called with nibbles `value >> 4` and `value & 0x0f` of a
+  // `Byte` (0..=15), producing ASCII '0'..'9' or 'a'..'f'.
+  #trust_unsafe
   if value < 10 {
     (value + '0'.to_int()).unsafe_to_char()
   } else {

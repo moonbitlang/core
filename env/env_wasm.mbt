@@ -37,6 +37,9 @@ fn finish_create_string(handle : XStringCreateHandle) -> XExternString = "__moon
 fn string_to_extern(s : String) -> XExternString {
   let handle = begin_create_string()
   for code_unit in s.code_units() {
+    // FIXME: `s.code_units()` yields UTF-16 surrogate halves for non-BMP chars,
+    // which violates `UInt16::unsafe_to_char`'s scalar-value precondition.
+    #trust_unsafe
     string_append_char(handle, code_unit.unsafe_to_char())
   }
   finish_create_string(handle)
@@ -62,6 +65,9 @@ fn string_from_extern(e : XExternString) -> String {
     if ch == -1 {
       break
     } else {
+      // Safety: relies on the host `__moonbit_fs_unstable.string_read_char`
+      // FFI returning either -1 or a valid Unicode scalar value.
+      #trust_unsafe
       buf.write_char(ch.unsafe_to_char())
     }
   }

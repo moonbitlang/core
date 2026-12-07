@@ -435,6 +435,8 @@ pub fn Char::is_printable(self : Self) -> Bool {
 /// but non-ASCII letters are unchanged.
 pub fn Char::to_ascii_lowercase(self : Self) -> Char {
   if self.is_ascii_uppercase() {
+    // Safety: `self` is in 'A'..='Z', so `self.to_int() + 32` is in 'a'..='z'.
+    #trust_unsafe
     return (self.to_int() + 32).unsafe_to_char()
   }
   self
@@ -446,6 +448,8 @@ pub fn Char::to_ascii_lowercase(self : Self) -> Char {
 /// but non-ASCII letters are unchanged.
 pub fn Char::to_ascii_uppercase(self : Self) -> Char {
   if self.is_ascii_lowercase() {
+    // Safety: `self` is in 'a'..='z', so `self.to_int() - 32` is in 'A'..='Z'.
+    #trust_unsafe
     return (self.to_int() - 32).unsafe_to_char()
   }
   self

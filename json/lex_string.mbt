@@ -173,7 +173,11 @@ fn ParseContext::lex_escape(ctx : ParseContext) -> Char raise ParseError {
     'n' => '\n'
     'r' => '\r'
     't' => '\t'
-    '"' | '\\' | '/' => escape.unsafe_to_char()
+    '"' | '\\' | '/' => {
+      // Safety: `escape` is matched against ASCII '"', '\\', or '/'.
+      #trust_unsafe
+      escape.unsafe_to_char()
+    }
     'u' => ctx.lex_unicode_escape()
     _ => {
       ctx.offset = i
@@ -205,10 +209,18 @@ fn ParseContext::lex_unicode_escape(
       guard second is (0xDC00..<=0xDFFF) else {
         ctx.unpaired_surrogate(escape_start)
       }
+      // Safety: `first` in 0xD800..=0xDBFF and `second` in 0xDC00..=0xDFFF
+      // combines to a Unicode scalar value in 0x10000..=0x10FFFF.
+      #trust_unsafe
       ((first << 10) + second - 0x35fdc00).unsafe_to_char()
     }
     0xDC00..<=0xDFFF => ctx.unpaired_surrogate(escape_start)
-    _ => first.unsafe_to_char()
+    _ => {
+      // Safety: `lex_hex_digits(4)` yields 0..=0xFFFF and both surrogate
+      // ranges were handled above, so `first` is a valid BMP scalar value.
+      #trust_unsafe
+      first.unsafe_to_char()
+    }
   }
 }
 
