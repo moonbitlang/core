@@ -106,9 +106,8 @@ test "compress output matches the original framing byte for byte" {
     }
     let standard = compress(input)
     let with_dictionary = compress(input, dictionary=b"brown fox lazy dog")
-    summary.write_string(
-      "\{name}: \{standard.length()} \{@crc32.checksum(standard)} \{with_dictionary.length()} \{@crc32.checksum(with_dictionary)}\n",
-    )
+    summary <+
+      "\{name}: \{standard.length()} \{@crc32.checksum(standard)} \{with_dictionary.length()} \{@crc32.checksum(with_dictionary)}\n"
   }
   inspect(
     summary.to_string(),

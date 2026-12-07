@@ -22,7 +22,7 @@ pub suberror Malformed {
 
 ///|
 pub impl Show for Malformed with fn output(_self, logger) {
-  logger.write_string("encoding/ascii: malformed ASCII input")
+  logger <+ "encoding/ascii: malformed ASCII input"
 }
 
 ///|

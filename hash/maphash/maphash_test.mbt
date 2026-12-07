@@ -40,7 +40,7 @@ test "seeded hashes are deterministic" {
 test "hash grouping invariance across update, update_byte, and update_string" {
   let sb = StringBuilder()
   for _ in 0..<100 {
-    sb.write_string("foo")
+    sb <+ "foo"
   }
   let s = sb.to_string()
   let b = @utf8.encode(s)
@@ -95,9 +95,9 @@ test "unicode strings match UTF-8 bytes across block boundaries" {
   // Long multi-block Unicode string crossing 128-byte boundaries mid-character.
   let sb = StringBuilder()
   for i in 0..<40 {
-    sb.write_string("aé中🚀")
+    sb <+ "aé中🚀"
     if i % 3 == 0 {
-      sb.write_string("!")
+      sb <+ "!"
     }
   }
   let long_str = sb.to_string()

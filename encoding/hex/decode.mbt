@@ -25,7 +25,7 @@ pub suberror Malformed {
 
 ///|
 pub impl Show for Malformed with fn output(_self, logger) {
-  logger.write_string("encoding/hex: malformed hex input")
+  logger <+ "encoding/hex: malformed hex input"
 }
 
 ///|

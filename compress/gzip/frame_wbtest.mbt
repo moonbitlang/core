@@ -90,9 +90,7 @@ test "compress output matches the original framing byte for byte" {
       }
     }
     let standard = compress(input)
-    summary.write_string(
-      "\{name}: \{standard.length()} \{@crc32.checksum(standard)}\n",
-    )
+    summary <+ "\{name}: \{standard.length()} \{@crc32.checksum(standard)}\n"
   }
   inspect(
     summary.to_string(),

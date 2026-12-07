@@ -270,9 +270,9 @@ fn render(magnitude : UInt64, base : Int32, flags : Int32) -> String {
   }
   if flags / 4 % 2 == 0 {
     match base {
-      16 => out.write_string("0x")
-      8 => out.write_string("0o")
-      2 => out.write_string("0b")
+      16 => out <+ "0x"
+      8 => out <+ "0o"
+      2 => out <+ "0b"
       _ => ()
     }
   }

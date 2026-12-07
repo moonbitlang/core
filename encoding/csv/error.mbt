@@ -50,23 +50,18 @@ suberror CsvError {
 pub impl Show for CsvError with fn output(self, logger) {
   let CsvError(start_line~, line~, column~, kind~) = self
   match kind {
-    InvalidDelimiter =>
-      logger.write_string("csv: invalid field or comment delimiter")
-    FieldCount =>
-      logger.write_string("record on line \{line}: wrong number of fields")
+    InvalidDelimiter => logger <+ "csv: invalid field or comment delimiter"
+    FieldCount => logger <+ "record on line \{line}: wrong number of fields"
     BareQuote | Quote => {
       let reason = match kind {
         BareQuote => "bare \" in non-quoted-field"
         _ => "extraneous or missing \" in quoted-field"
       }
       if start_line != line {
-        logger.write_string(
-          "record on line \{start_line}; parse error on line \{line}, column \{column}: \{reason}",
-        )
+        logger <+
+          "record on line \{start_line}; parse error on line \{line}, column \{column}: \{reason}"
       } else {
-        logger.write_string(
-          "parse error on line \{line}, column \{column}: \{reason}",
-        )
+        logger <+ "parse error on line \{line}, column \{column}: \{reason}"
       }
     }
   }

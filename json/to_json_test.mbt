@@ -150,7 +150,7 @@ test "ToJson for Bytes escapes every non-printable byte as lowercase hex" {
     if byte is (b' '..<=b'~') && byte != b'"' && byte != b'\\' {
       expected.write_char(byte.to_char())
     } else {
-      expected.write_string("\\x\{byte.to_hex()}")
+      expected <+ "\\x\{byte.to_hex()}"
     }
   }
   assert_eq(encoded, expected.to_string())

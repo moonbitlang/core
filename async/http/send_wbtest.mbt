@@ -1109,7 +1109,7 @@ async test "send Content-Length that is not a decimal number" {
   let log = StringBuilder()
   for
     value in [" 3 ", "03", "+3", "-3", "0x3", "1_0", "", "9223372036854775808"] {
-    log.write_string("\{value.escape()} => \{send(value)}\n")
+    log <+ "\{value.escape()} => \{send(value)}\n"
   }
   inspect(
     log.to_string(),
