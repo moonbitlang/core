@@ -33,19 +33,7 @@ fn decode_err_msg(
   ) catch {
     err => return err.to_string()
   }
-  fail("expected CsvError")
-}
-
-///|
-fn encode_err_msg(
-  records : ArrayView[Array[String]],
-  delimiter? : Char,
-  use_crlf? : Bool,
-) -> String raise {
-  ignore(@csv.encode(records, delimiter?, use_crlf?)) catch {
-    err => return err.to_string()
-  }
-  fail("expected CsvError")
+  fail("expected Malformed")
 }
 
 ///|
@@ -413,36 +401,63 @@ test "decode error diagnostics and positions" {
 }
 
 ///|
-test "invalid delimiter errors for decode and encode" {
-  let bad_chars : ReadOnlyArray[Char] = [
-    '\u{0000}', '"', '\r', '\n', '\u{FFFD}',
-  ]
-  for ch in bad_chars {
-    @test.assert_eq(
-      decode_err_msg("a,b", delimiter=ch),
-      "csv: invalid field or comment delimiter",
-    )
-    @test.assert_eq(
-      decode_err_msg("", delimiter=ch),
-      "csv: invalid field or comment delimiter",
-    )
-    @test.assert_eq(
-      decode_err_msg("a,b", comment=ch),
-      "csv: invalid field or comment delimiter",
-    )
-    @test.assert_eq(
-      encode_err_msg([["a"]], delimiter=ch),
-      "csv: invalid field or comment delimiter",
-    )
-    @test.assert_eq(
-      encode_err_msg([], delimiter=ch),
-      "csv: invalid field or comment delimiter",
-    )
-  }
-  inspect(
-    decode_err_msg("a,b", delimiter='X', comment='X'),
-    content="csv: invalid field or comment delimiter",
-  )
+test "panic decode rejects invalid delimiter" {
+  ignore(@csv.decode("a,b", delimiter='\u{0000}'))
+}
+
+///|
+test "panic decode rejects invalid delimiter on empty input" {
+  ignore(@csv.decode("", delimiter='"'))
+}
+
+///|
+test "panic decode rejects newline delimiter" {
+  ignore(@csv.decode("a,b", delimiter='\n'))
+}
+
+///|
+test "panic decode rejects carriage return delimiter" {
+  ignore(@csv.decode("a,b", delimiter='\r'))
+}
+
+///|
+test "panic decode rejects replacement char delimiter" {
+  ignore(@csv.decode("a,b", delimiter='\u{FFFD}'))
+}
+
+///|
+test "panic decode rejects invalid comment delimiter" {
+  ignore(@csv.decode("a,b", comment='\u{0000}'))
+}
+
+///|
+test "panic decode rejects comment equal to delimiter" {
+  ignore(@csv.decode("a,b", delimiter='X', comment='X'))
+}
+
+///|
+test "panic encode rejects invalid delimiter" {
+  ignore(@csv.encode([["a"]], delimiter='"'))
+}
+
+///|
+test "panic encode rejects invalid delimiter on empty input" {
+  ignore(@csv.encode([], delimiter='\n'))
+}
+
+///|
+test "panic encode rejects NUL delimiter" {
+  ignore(@csv.encode([["a"]], delimiter='\u{0000}'))
+}
+
+///|
+test "panic encode rejects carriage return delimiter" {
+  ignore(@csv.encode([["a"]], delimiter='\r'))
+}
+
+///|
+test "panic encode rejects replacement char delimiter" {
+  ignore(@csv.encode([["a"]], delimiter='\u{FFFD}'))
 }
 
 ///|

@@ -89,12 +89,14 @@ test "decode options and crlf encoding" {
   terminators `\n` and `\r\n`) is trimmed before delimiter matching even if
   `delimiter` is itself whitespace (for example, with `delimiter='\t'`,
   `"\tx\n"` decodes as `[["x"]]`).
-- **Comments:** Omit `comment` to disable comments; passing `comment='\u{0}'`
-  raises `CsvError`. Note that `encode` does not know a reader's `comment`
-  character, so a first field such as `"#note"` is emitted unquoted and will be
-  skipped if re-decoded with `comment='#'`.
+- **Comments:** Omit `comment` to disable comments; passing an invalid comment
+  character (such as `comment='\u{0}'`) or a `comment` equal to `delimiter`
+  aborts. Note that `encode` does not know a reader's `comment` character, so a
+  first field such as `"#note"` is emitted unquoted and will be skipped if
+  re-decoded with `comment='#'`.
 - **Validation and diagnostics:** `decode` validates `delimiter` and `comment`
-  upfront, and `encode` validates `delimiter` upfront, even on empty inputs.
-  Quote errors report 1-based line numbers and 1-based Unicode scalar columns
-  (plus the starting line for multi-line records); field-count errors report
-  the 1-based record line; invalid delimiter errors report no position.
+  upfront and `encode` validates `delimiter` upfront (even on empty inputs),
+  aborting on invalid configuration. Malformed CSV input raises `Malformed`:
+  quote errors report 1-based line numbers and 1-based Unicode scalar columns
+  (plus the starting line for multi-line records), and field-count errors report
+  the 1-based record line.
