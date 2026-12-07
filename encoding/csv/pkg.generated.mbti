@@ -6,15 +6,15 @@ import {
 }
 
 // Values
-pub fn decode(StringView, delimiter? : Char, comment? : Char, fields_per_record? : FieldsPerRecord, lazy_quotes? : Bool, trim_leading_space? : Bool) -> Array[Array[String]] raise CsvError
+pub fn decode(StringView, delimiter? : Char, comment? : Char, fields_per_record? : FieldsPerRecord, lazy_quotes? : Bool, trim_leading_space? : Bool) -> Array[Array[String]] raise Malformed
 
-pub fn encode(ArrayView[Array[String]], delimiter? : Char, use_crlf? : Bool) -> String raise CsvError
+pub fn encode(ArrayView[Array[String]], delimiter? : Char, use_crlf? : Bool) -> String
 
 // Errors
 #derive(@debug.Debug)
-type CsvError
-pub fn CsvError::to_string(Self) -> String
-pub impl Show for CsvError
+type Malformed
+pub fn Malformed::to_string(Self) -> String
+pub impl Show for Malformed
 
 // Types and methods
 #derive(Eq, Hash, @debug.Debug)

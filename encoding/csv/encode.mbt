@@ -84,7 +84,8 @@ fn estimate_encode_capacity(
 ///
 /// - `delimiter` is the field separator (default `','`). It must be a valid
 ///   Unicode scalar value other than `'\u{0}'`, `'"'`, `'\r'`, `'\n'`, or
-///   `'\u{FFFD}'`. `delimiter` is validated even when `records` is empty.
+///   `'\u{FFFD}'`. Aborts if `delimiter` is invalid (even when `records` is
+///   empty).
 /// - `use_crlf` (default `false`), when `true`, terminates each record with
 ///   `"\r\n"` instead of `"\n"`. Line endings and carriage returns inside
 ///   fields are always preserved verbatim inside quotes so `decode(encode(r))`
@@ -99,9 +100,9 @@ pub fn encode(
   records : ArrayView[Array[String]],
   delimiter~ : Char = ',',
   use_crlf~ : Bool = false,
-) -> String raise CsvError {
+) -> String {
   if !valid_delim(delimiter) {
-    raise CsvError(start_line=0, line=0, column=0, kind=InvalidDelimiter)
+    abort("encoding/csv: invalid field delimiter")
   }
   if records.length() == 0 {
     return ""

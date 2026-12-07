@@ -25,20 +25,19 @@ pub(all) enum FieldsPerRecord {
 }
 
 ///|
-/// Internal classification of a CSV decode or encode failure.
+/// Internal classification of a CSV decode failure.
 #derive(@debug.Debug)
 priv enum ErrorKind {
-  InvalidDelimiter
   BareQuote
   Quote
   FieldCount
 }
 
 ///|
-/// Error raised when CSV input is malformed or delimiter options are invalid.
+/// Error raised when decoding malformed CSV input.
 #derive(@debug.Debug)
-suberror CsvError {
-  CsvError(
+suberror Malformed {
+  Malformed(
     start_line~ : Int32,
     line~ : Int32,
     column~ : Int32,
@@ -47,10 +46,9 @@ suberror CsvError {
 }
 
 ///|
-pub impl Show for CsvError with fn output(self, logger) {
-  let CsvError(start_line~, line~, column~, kind~) = self
+pub impl Show for Malformed with fn output(self, logger) {
+  let Malformed(start_line~, line~, column~, kind~) = self
   match kind {
-    InvalidDelimiter => logger <+ "csv: invalid field or comment delimiter"
     FieldCount => logger <+ "record on line \{line}: wrong number of fields"
     BareQuote | Quote => {
       let reason = match kind {

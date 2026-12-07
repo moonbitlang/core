@@ -48,7 +48,7 @@ fn make_quoted_records(rows : Int32) -> Array[Array[String]] {
 
 ///|
 test "bench decode 1000 rows plain (8 cols)" (it : @bench.T) {
-  let data = try! encode(make_plain_records(1000))
+  let data = encode(make_plain_records(1000))
   it.bench(fn() {
     let rows = try! decode(data)
     it.keep(rows.length())
@@ -57,7 +57,7 @@ test "bench decode 1000 rows plain (8 cols)" (it : @bench.T) {
 
 ///|
 test "bench decode 1000 rows quoted (6 cols)" (it : @bench.T) {
-  let data = try! encode(make_quoted_records(1000))
+  let data = encode(make_quoted_records(1000))
   it.bench(fn() {
     let rows = try! decode(data)
     it.keep(rows.length())
@@ -68,7 +68,7 @@ test "bench decode 1000 rows quoted (6 cols)" (it : @bench.T) {
 test "bench encode 1000 rows plain (8 cols)" (it : @bench.T) {
   let records = make_plain_records(1000)
   it.bench(fn() {
-    let text = try! encode(records)
+    let text = encode(records)
     it.keep(text.length())
   })
 }
@@ -77,7 +77,7 @@ test "bench encode 1000 rows plain (8 cols)" (it : @bench.T) {
 test "bench encode 1000 rows quoted (6 cols)" (it : @bench.T) {
   let records = make_quoted_records(1000)
   it.bench(fn() {
-    let text = try! encode(records)
+    let text = encode(records)
     it.keep(text.length())
   })
 }

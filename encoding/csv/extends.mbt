@@ -13,7 +13,7 @@
 // limitations under the License.
 
 ///|
-pub extend CsvError with Show::{to_string}
+pub extend Malformed with Show::{to_string}
 
 ///|
 pub extend FieldsPerRecord with Eq::{equal}

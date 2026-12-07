@@ -71,11 +71,11 @@ fn matches_delim(
 ///
 /// - `delimiter` is the field separator (default `','`). It must be a valid
 ///   Unicode scalar value other than `'\u{0}'`, `'"'`, `'\r'`, `'\n'`, or
-///   `'\u{FFFD}'`.
+///   `'\u{FFFD}'`. Aborts if `delimiter` is invalid (even on empty input).
 /// - `comment`, when provided, causes lines starting with that character
 ///   (without leading whitespace) to be ignored. Omit `comment` to disable
-///   comment handling; passing `'\u{0}'` explicitly raises `CsvError`. It must
-///   be a valid delimiter and must differ from `delimiter`.
+///   comment handling; passing an invalid delimiter character (such as
+///   `'\u{0}'`) or a `comment` equal to `delimiter` aborts.
 /// - `fields_per_record` controls record width checking (default
 ///   `Consistent`):
 ///   - `Consistent`: require every record to match the first record's field
@@ -91,10 +91,10 @@ fn matches_delim(
 ///
 /// Blank lines (`\n` or `\r\n`) are skipped. Record terminators may be `\r\n`
 /// or `\n`, while line endings and carriage returns inside quoted fields are
-/// preserved verbatim. Quote errors report 1-based line numbers and 1-based
-/// Unicode scalar columns (plus the starting line for multi-line records);
-/// field-count errors report the 1-based record line; invalid delimiter errors
-/// report no position.
+/// preserved verbatim. Raises `Malformed` on invalid quoting or record width
+/// mismatches: quote errors report 1-based line numbers and 1-based Unicode
+/// scalar columns (plus the starting line for multi-line records), and
+/// field-count errors report the 1-based record line.
 pub fn decode(
   input : StringView,
   delimiter~ : Char = ',',
@@ -102,9 +102,9 @@ pub fn decode(
   fields_per_record~ : FieldsPerRecord = Consistent,
   lazy_quotes~ : Bool = false,
   trim_leading_space~ : Bool = false,
-) -> Array[Array[String]] raise CsvError {
+) -> Array[Array[String]] raise Malformed {
   if !valid_delim(delimiter) {
-    raise CsvError(start_line=0, line=0, column=0, kind=InvalidDelimiter)
+    abort("encoding/csv: invalid field delimiter")
   }
   let mut has_comment = false
   let mut comment_is_bmp = true
@@ -112,7 +112,7 @@ pub fn decode(
   let mut comment_lo : UInt16 = 0
   if comment is Some(ch) {
     if ch == delimiter || !valid_delim(ch) {
-      raise CsvError(start_line=0, line=0, column=0, kind=InvalidDelimiter)
+      abort("encoding/csv: invalid comment delimiter")
     }
     has_comment = true
     let code = ch.to_int()
@@ -227,7 +227,7 @@ pub fn decode(
                 break
               }
               if cu == QUOTE_CU {
-                raise CsvError(
+                raise Malformed(
                   start_line~,
                   line=line_num,
                   column=column_at(base, line_start, i),
@@ -272,7 +272,7 @@ pub fn decode(
               break
             }
             if !lazy_quotes && cu == QUOTE_CU {
-              raise CsvError(
+              raise Malformed(
                 start_line~,
                 line=line_num,
                 column=column_at(base, line_start, i),
@@ -314,7 +314,7 @@ pub fn decode(
         }
         if i >= end {
           if !lazy_quotes {
-            raise CsvError(
+            raise Malformed(
               start_line~,
               line=line_num,
               column=column_at(base, line_start, end),
@@ -381,7 +381,7 @@ pub fn decode(
         }
         let is_doubled = after_cu == QUOTE_CU
         if !is_doubled && !lazy_quotes {
-          raise CsvError(
+          raise Malformed(
             start_line~,
             line=line_num,
             column=column_at(base, line_start, i),
@@ -410,7 +410,7 @@ pub fn decode(
           }
           if j >= end {
             if !lazy_quotes {
-              raise CsvError(
+              raise Malformed(
                 start_line~,
                 line=line_num,
                 column=column_at(base, line_start, end),
@@ -462,7 +462,7 @@ pub fn decode(
           }
           let is_doubled = after_cu == QUOTE_CU
           if !is_doubled && !lazy_quotes {
-            raise CsvError(
+            raise Malformed(
               start_line~,
               line=line_num,
               column=column_at(base, line_start, j),
@@ -480,7 +480,7 @@ pub fn decode(
     match expected_fields {
       Some(n) =>
         if record.length() != n {
-          raise CsvError(
+          raise Malformed(
             start_line~,
             line=start_line,
             column=1,
