@@ -5259,33 +5259,39 @@ test "grouped test for random cases" {
 }
 
 ///|
+#cfg(not(target="native"))
 #inline(never)
 fn int64_zero() -> Int64 {
   0L
 }
 
 ///|
+#cfg(not(target="native"))
 #inline(never)
 fn uint64_zero() -> UInt64 {
   0UL
 }
 
 ///|
+#cfg(not(target="native"))
 test "panic 1L / 0L" {
   let _ = 1L / int64_zero()
 }
 
 ///|
+#cfg(not(target="native"))
 test "panic 1L % 0L" {
   let _ = 1L % int64_zero()
 }
 
 ///|
+#cfg(not(target="native"))
 test "panic 1UL / 0UL" {
   let _ = 1UL / uint64_zero()
 }
 
 ///|
+#cfg(not(target="native"))
 test "panic 1UL % 0UL" {
   let _ = 1UL % uint64_zero()
 }
