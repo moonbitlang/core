@@ -568,3 +568,29 @@ test "raw lone surrogates preserved across decode, encode, and StringView slices
   let decoded_slice = @csv.decode(slice)
   @test.assert_eq(decoded_slice, [[lone_lo + "a", lone_hi], [lone_lo, lone_hi]])
 }
+
+///|
+test "FieldsPerRecord Eq and Hash" {
+  let consistent : @csv.FieldsPerRecord = Consistent
+  let exact2 : @csv.FieldsPerRecord = Exact(2)
+  let variable : @csv.FieldsPerRecord = Variable
+  inspect(consistent == Consistent, content="true")
+  inspect(exact2 == Exact(2), content="true")
+  inspect(exact2 == Exact(3), content="false")
+  inspect(
+    exact2.hash() == @csv.FieldsPerRecord::Exact(2).hash(),
+    content="true",
+  )
+  let labels : Map[@csv.FieldsPerRecord, String] = Map([
+    (consistent, "consistent"),
+    (exact2, "exact2"),
+    (variable, "variable"),
+  ])
+  @debug.debug_inspect(
+    labels.get(Exact(2)),
+    content=(
+      #|Some("exact2")
+    ),
+  )
+  @debug.debug_inspect(labels.get(Exact(3)), content="None")
+}

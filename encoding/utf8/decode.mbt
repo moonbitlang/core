@@ -21,6 +21,11 @@ pub suberror Malformed {
 }
 
 ///|
+pub impl Show for Malformed with fn output(_self, logger) {
+  logger.write_string("encoding/utf8: malformed UTF-8 input")
+}
+
+///|
 fn drop_utf8_bom(bytes : BytesView, ignore_bom : Bool) -> BytesView {
   if ignore_bom && bytes is [.. b"\xef\xbb\xbf", .. rest] {
     rest

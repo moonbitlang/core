@@ -12,7 +12,14 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Endian and Malformed have no promoted trait methods; every promotion below is deprecated.
+///|
+pub extend Endian with Eq::{equal}
+
+///|
+pub extend Endian with Hash::{hash}
+
+///|
+pub extend Malformed with Show::{to_string}
 
 // --- deprecated: hidden from the generated interface ---
 

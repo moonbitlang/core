@@ -18,13 +18,17 @@ pub fn encode(StringView, bom? : Bool, endianness? : Endian) -> Bytes
 pub suberror Malformed {
   Malformed(BytesView)
 }
+pub fn Malformed::to_string(Self) -> String
+pub impl Show for Malformed
 
 // Types and methods
-#derive(@debug.Debug)
+#derive(Eq, Hash, @debug.Debug)
 pub(all) enum Endian {
   Little
   Big
 }
+pub fn Endian::equal(Self, Self) -> Bool
+pub fn Endian::hash(Self) -> Int32
 
 // Type aliases
 

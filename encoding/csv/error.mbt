@@ -14,7 +14,7 @@
 
 ///|
 /// Controls record width validation in `decode`.
-#derive(Eq, @debug.Debug)
+#derive(Eq, Hash, @debug.Debug)
 pub(all) enum FieldsPerRecord {
   /// Require every record to match the first record's field count.
   Consistent

@@ -13,8 +13,8 @@
 // limitations under the License.
 
 ///|
-/// Type `Endian` used by this package APIs.
-#derive(@debug.Debug)
+/// Byte order used by UTF-16 encoding and decoding APIs.
+#derive(Eq, Hash, @debug.Debug)
 pub(all) enum Endian {
   Little
   Big

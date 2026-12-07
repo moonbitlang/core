@@ -175,19 +175,41 @@ test "decode_lossy with surrogate pairs" {
 }
 
 ///|
-test "Debug for Endian" {
-  @debug.debug_inspect(@utf16.Endian::Little, content="Little")
-  @debug.debug_inspect(@utf16.Endian::Big, content="Big")
+test "Debug, Eq, and Hash for Endian" {
+  let le = @utf16.Endian::Little
+  let be = @utf16.Endian::Big
+  @debug.debug_inspect(le, content="Little")
+  @debug.debug_inspect(be, content="Big")
+  inspect(le == Little, content="true")
+  inspect(le.equal(Little), content="true")
+  inspect(le == be, content="false")
+  inspect(le.hash() == @utf16.Endian::Little.hash(), content="true")
+  let names : Map[@utf16.Endian, String] = Map([(le, "LE"), (be, "BE")])
+  @debug.debug_inspect(
+    names.get(Little),
+    content=(
+      #|Some("LE")
+    ),
+  )
+  @debug.debug_inspect(
+    names.get(Big),
+    content=(
+      #|Some("BE")
+    ),
+  )
 }
 
 ///|
-test "Debug for Malformed" {
+test "Debug and Show for Malformed" {
   let unpaired = b"\x00\xd8"
   try {
     let _ = @utf16.decode(unpaired)
     panic()
   } catch {
-    err =>
+    err => {
       @debug.debug_inspect(err, content="Malformed(<BytesView: [0x00, 0xd8]>)")
+      inspect(err, content="encoding/utf16: malformed UTF-16 input")
+      inspect(err.to_string(), content="encoding/utf16: malformed UTF-16 input")
+    }
   }
 }
