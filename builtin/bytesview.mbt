@@ -155,6 +155,7 @@ pub fn BytesView::get(self : BytesView, index : Int32) -> Byte? {
 #intrinsic("%bytesview.unsafe_get")
 #internal(unsafe, "Panic if index is out of bounds")
 #doc(hidden)
+#unsafe
 pub fn BytesView::unsafe_get(self : BytesView, index : Int32) -> Byte {
   self.bytes().unsafe_get(self.start() + index)
 }

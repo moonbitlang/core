@@ -1031,8 +1031,10 @@ pub fn[T] Array::suffixes(Self[T], include_empty? : Bool) -> Iter[ArrayView[T]]
 pub fn[T] Array::swap(Self[T], Int32, Int32) -> Unit
 pub fn[A] Array::truncate(Self[A], Int32) -> Unit
 pub fn[A] Array::unsafe_blit_fixed(Self[A], Int32, FixedArray[A], Int32, Int32) -> Unit
+#unsafe
 pub fn[T] Array::unsafe_get(Self[T], Int32) -> T
 pub fn[T] Array::unsafe_mut_view(Self[T], start~ : Int32, end~ : Int32) -> MutArrayView[T]
+#unsafe
 pub fn[T] Array::unsafe_set(Self[T], Int32, T) -> Unit
 pub fn[T] Array::unsafe_view(Self[T], start~ : Int32, end~ : Int32) -> ArrayView[T]
 pub fn[T1, T2] Array::unzip(Self[(T1, T2)]) -> (Self[T1], Self[T2])
@@ -1295,8 +1297,10 @@ pub fn[T] MutArrayView::stable_sort_by(Self[T], (T, T) -> Int32) -> Unit
 pub fn[T] MutArrayView::start_offset(Self[T]) -> Int32
 #alias(to_array, deprecated)
 pub fn[T] MutArrayView::to_owned(Self[T]) -> Array[T]
+#unsafe
 pub fn[T] MutArrayView::unsafe_get(Self[T], Int32) -> T
 pub fn[T] MutArrayView::unsafe_mut_view(Self[T], start~ : Int32, end~ : Int32) -> Self[T]
+#unsafe
 pub fn[T] MutArrayView::unsafe_set(Self[T], Int32, T) -> Unit
 pub fn[T] MutArrayView::unsafe_view(Self[T], start~ : Int32, end~ : Int32) -> ArrayView[T]
 pub impl[T : Compare] Compare for MutArrayView[T]
@@ -1509,6 +1513,7 @@ pub fn StringView::trim_space(Self) -> Self
 pub fn StringView::trim_start(Self, chars? : Self) -> Self
 #deprecated
 pub fn StringView::unsafe_charcode_at(Self, Int32) -> Int32
+#unsafe
 pub fn StringView::unsafe_get(Self, Int32) -> UInt16
 pub fn StringView::unsafe_range_equal(Self, start~ : Int32, Self, other_start~ : Int32, len~ : Int32) -> Bool
 pub fn StringView::unsafe_view(Self, start~ : Int32, end~ : Int32) -> Self

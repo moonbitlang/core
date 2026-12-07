@@ -227,6 +227,7 @@ pub fn[T] ArrayView::last(self : ArrayView[T]) -> T? {
 #intrinsic("%arrayview.unsafe_get")
 #internal(unsafe, "Panic if index is out of bounds")
 #doc(hidden)
+#unsafe
 pub fn[T] ArrayView::unsafe_get(self : ArrayView[T], index : Int32) -> T {
   self.buf()[self.start() + index]
 }

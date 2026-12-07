@@ -131,6 +131,7 @@ pub fn[T] ReadOnlyArray::get(self : ReadOnlyArray[T], index : Int32) -> T? {
 ///
 #internal(unsafe, "Undefined behavior if index is out of bounds")
 #doc(hidden)
+#unsafe
 pub fn[T] ReadOnlyArray::unsafe_get(
   self : ReadOnlyArray[T],
   index : Int32,
