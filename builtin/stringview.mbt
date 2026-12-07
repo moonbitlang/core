@@ -771,6 +771,68 @@ pub fn StringView::get_view(
 }
 
 ///|
+/// Clamps a view-relative `start` offset into `[base, end_bound]` and snaps it
+/// forward past a split UTF-16 surrogate pair, returning the resulting absolute
+/// offset in `self`.
+///
+/// Precondition: `0 <= base <= end_bound <= self.length()`.
+/// Used by compiler lowering for `%string.clamped_view` / `%stringview.clamped_view`.
+#doc(hidden)
+pub fn String::unsafe_clamp_start_offset(
+  self : String,
+  base : Int32,
+  end_bound : Int32,
+  start : Int32,
+) -> Int32 {
+  let len = end_bound - base
+  if start <= 0 {
+    base
+  } else if start >= len {
+    end_bound
+  } else {
+    let pos = base + start
+    if self.unsafe_get(pos).is_trailing_surrogate() &&
+      self.unsafe_get(pos - 1).is_leading_surrogate() {
+      pos + 1
+    } else {
+      pos
+    }
+  }
+}
+
+///|
+/// Clamps a view-relative `end` offset into `[lo, end_bound]` and snaps it
+/// backward before a split UTF-16 surrogate pair, returning the resulting
+/// absolute offset in `self`.
+///
+/// Precondition: `0 <= base <= lo <= end_bound <= self.length()`.
+/// Used by compiler lowering for `%string.clamped_view` / `%stringview.clamped_view`.
+#doc(hidden)
+pub fn String::unsafe_clamp_end_offset(
+  self : String,
+  base : Int32,
+  lo : Int32,
+  end_bound : Int32,
+  end : Int32,
+) -> Int32 {
+  let rel_lo = lo - base
+  let len = end_bound - base
+  if end <= rel_lo {
+    lo
+  } else if end >= len {
+    end_bound
+  } else {
+    let pos = base + end
+    if self.unsafe_get(pos).is_trailing_surrogate() &&
+      self.unsafe_get(pos - 1).is_leading_surrogate() {
+      pos - 1
+    } else {
+      pos
+    }
+  }
+}
+
+///|
 /// Returns the largest well-formed view contained in the requested range.
 /// Total: out-of-range offsets are clamped to the string, an offset that
 /// would split a surrogate pair is snapped inward (`start` forward, `end`
