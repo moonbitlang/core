@@ -499,8 +499,7 @@ pub fn String::iter(self : String) -> Iter[Char] {
       }
     }
     index += 1
-    // Safety: relies on `String` being well-formed UTF-16 (no unpaired surrogates).
-    // TODO: handle garbage input
+    // Safety: `String` is well-formed UTF-16, so `c1` is a BMP scalar value.
     #trust_unsafe
     Some(c1.unsafe_to_char())
   })
