@@ -47,7 +47,9 @@ fn write_rfc2231_encoded(buf : StringBuilder, value : String) -> Unit {
         write_percent_byte(buf, 0xC0 | (c >> 6))
         write_percent_byte(buf, 0x80 | (c & 0x3F))
         i += 1
-      } else if cu.is_leading_surrogate() && i + 1 < len {
+      } else if cu.is_leading_surrogate() &&
+        i + 1 < len &&
+        value.unsafe_get(i + 1).is_trailing_surrogate() {
         let lo = value.unsafe_get(i + 1)
         let cp = 0x10000 +
           ((cu.to_int() - 0xD800) << 10) +
@@ -58,7 +60,12 @@ fn write_rfc2231_encoded(buf : StringBuilder, value : String) -> Unit {
         write_percent_byte(buf, 0x80 | (cp & 0x3F))
         i += 2
       } else {
-        let c = cu.to_int()
+        // Match the UTF-8 encoder: replace unpaired surrogates with U+FFFD.
+        let c = if cu.is_leading_surrogate() || cu.is_trailing_surrogate() {
+          0xFFFD
+        } else {
+          cu.to_int()
+        }
         write_percent_byte(buf, 0xE0 | (c >> 12))
         write_percent_byte(buf, 0x80 | ((c >> 6) & 0x3F))
         write_percent_byte(buf, 0x80 | (c & 0x3F))

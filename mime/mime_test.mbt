@@ -645,6 +645,21 @@ test "format_media_type edge cases and errors" {
   inspect(emt, content="attachment")
   debug_inspect(ep.get("filename"), content="Some(\"hi-😀-*'%!.txt\")")
 
+  // Unpaired UTF-16 surrogates become U+FFFD without consuming the next unit.
+  let high_surrogate = b"\x3D\xD8".to_unchecked_string()
+  let low_surrogate = b"\x00\xDC".to_unchecked_string()
+  let surrogate_cases : ReadOnlyArray[(String, String)] = [
+    (high_surrogate + "A", "%EF%BF%BDA"),
+    (high_surrogate, "%EF%BF%BD"),
+    (low_surrogate, "%EF%BF%BD"),
+    ("😀A", "%F0%9F%98%80A"),
+  ]
+  for tc in surrogate_cases {
+    let (value, encoded) = tc
+    let got = @mime.format_media_type("attachment", params={ "filename": value })
+    assert_eq(got, "attachment; filename*=utf-8''" + encoded)
+  }
+
   // Lexicographic (not shortlex) sorting of multiple parameters regardless of
   // key length or insertion order.
   inspect(
