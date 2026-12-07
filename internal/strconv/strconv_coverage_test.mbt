@@ -158,23 +158,23 @@ test "double slow path: signs, subnormals and buffer-filling fractions" {
   // a fraction with more than the 800-digit buffer overflows it and forces
   // left-shift truncation/trimming during the binary conversion
   let frac = StringBuilder()
-  frac.write_string("0.")
+  frac <+ "0."
   for _ in 0..<90 {
-    frac.write_string("1234567890")
+    frac <+ "1234567890"
   }
-  frac.write_string("5")
+  frac <+ "5"
   inspect(@strconv.parse_double(frac.to_string()) > 0.0, content="true")
   // the same digit count at magnitude ~1.5 drives right-shift truncation
   let mid = StringBuilder()
-  mid.write_string("1.5")
+  mid <+ "1.5"
   for _ in 0..<90 {
-    mid.write_string("1234567890")
+    mid <+ "1234567890"
   }
   inspect(@strconv.parse_double(mid.to_string()) > 1.0, content="true")
   // a huge integer part runs through the slow path and overflows the range
   let big = StringBuilder()
   for _ in 0..<40 {
-    big.write_string("1234567890")
+    big <+ "1234567890"
   }
   inspect(double_raises(big.to_string()), content="true")
 }
@@ -185,18 +185,18 @@ test "double slow path: exponents past the digit-position limits" {
   // point past the upper accumulation limit
   let hi = StringBuilder()
   for _ in 0..<320 {
-    hi.write_string("9")
+    hi <+ "9"
   }
-  hi.write_string("e10")
+  hi <+ "e10"
   inspect(double_raises(hi.to_string()), content="true")
   // a long leading-zero fraction with a negative exponent pushes the decimal
   // point past the lower limit, underflowing to zero
   let lo = StringBuilder()
-  lo.write_string("0.")
+  lo <+ "0."
   for _ in 0..<340 {
-    lo.write_string("0")
+    lo <+ "0"
   }
-  lo.write_string("1e-10")
+  lo <+ "1e-10"
   inspect(@strconv.parse_double(lo.to_string()) == 0.0, content="true")
 }
 

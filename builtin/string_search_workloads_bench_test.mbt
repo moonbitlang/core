@@ -99,9 +99,9 @@ test "bench split_once long crlfcrlf" (it : @bench.T) {
 test "bench find header terminator in builder text" (it : @bench.T) {
   let sb = StringBuilder()
   for i in 0..<40 {
-    sb.write_string("header-\{i}: value \{i}\r\n")
+    sb <+ "header-\{i}: value \{i}\r\n"
   }
-  sb.write_string("\r\nbody")
+  sb <+ "\r\nbody"
   let str = sb.to_string()
   it.bench(() => it.keep(str.find("\r\n\r\n")))
 }

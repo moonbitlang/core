@@ -591,9 +591,9 @@ test "call stack overflow" {
   let _ = @json.parse(json_string.to_string())
   let json_string = StringBuilder()
   for _ in 0..<=depth {
-    json_string.write_string("{\"k\":")
+    json_string <+ "{\"k\":"
   }
-  json_string.write_string("42")
+  json_string <+ "42"
   for _ in 0..<=depth {
     json_string.write_char('}')
   }

@@ -143,7 +143,7 @@ pub impl ToJson for BytesView with fn to_json(self) -> Json {
       // Write the two hex digits directly: `byte.to_hex()` would allocate a
       // fresh string for every escaped byte.
       let value = byte.to_int()
-      sb.write_string("\\x")
+      sb <+ "\\x"
       sb.write_char(lower_hex_digit(value >> 4))
       sb.write_char(lower_hex_digit(value & 0x0f))
     }

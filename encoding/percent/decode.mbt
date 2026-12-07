@@ -25,7 +25,7 @@ pub suberror Malformed {
 
 ///|
 pub impl Show for Malformed with fn output(_self, logger) {
-  logger.write_string("encoding/percent: malformed percent-encoded input")
+  logger <+ "encoding/percent: malformed percent-encoded input"
 }
 
 ///|

@@ -94,11 +94,7 @@ async test "multiple scope" {
           }
         }
       catch {
-        err => {
-          buf <+ "ctx 1 received error "
-          buf.write_string(@debug.to_string(err))
-          buf.write_char('\n')
-        }
+        err => buf <+ "ctx 1 received error \{@debug.to_string(err)}\n"
       } noraise {
         _ => buf <+ "ctx 1 finished normally\n"
       }
@@ -118,11 +114,7 @@ async test "multiple scope" {
           }
         }
       catch {
-        err => {
-          buf <+ "ctx 2 received error "
-          buf.write_string(@debug.to_string(err))
-          buf.write_char('\n')
-        }
+        err => buf <+ "ctx 2 received error \{@debug.to_string(err)}\n"
       } noraise {
         _ => buf <+ "ctx 2 finished normally\n"
       }

@@ -75,11 +75,11 @@ pub suberror CommandFailed {
 ///|
 pub impl Show for CommandFailed with fn output(self, logger) {
   let CommandFailed(code, program~, args~) = self
-  logger..write_string("command `").write_string(program)
+  logger <+ "command `\{program}"
   for arg in args {
-    logger..write_char(' ').write_string(arg)
+    logger <+ " \{arg}"
   }
-  logger..write_string("` failed with exit code ").write_object(code)
+  logger <+ "` failed with exit code \{code}"
 }
 
 ///|

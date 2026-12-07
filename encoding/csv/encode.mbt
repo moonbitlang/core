@@ -129,7 +129,7 @@ pub fn encode(
   )
   for record in records {
     if record.length() == 1 && record[0].length() == 0 {
-      buf.write_string("\"\"")
+      buf <+ "\"\""
     } else {
       for n, field in record {
         if n > 0 {
@@ -149,7 +149,7 @@ pub fn encode(
             if i > seg_start {
               buf.write_view(field.unsafe_view(start=seg_start, end=i))
             }
-            buf.write_string("\"\"")
+            buf <+ "\"\""
             seg_start = i + 1
           }
         }
@@ -160,7 +160,7 @@ pub fn encode(
       }
     }
     if use_crlf {
-      buf.write_string("\r\n")
+      buf <+ "\r\n"
     } else {
       buf.write_char('\n')
     }

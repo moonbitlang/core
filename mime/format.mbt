@@ -153,10 +153,10 @@ pub fn format_media_type(
   write_ascii_lower(buf, t)
   for attribute in keys {
     let value = params[attribute]
-    buf.write_string("; ")
+    buf <+ "; "
     write_ascii_lower(buf, attribute)
     if needs_encoding(value) {
-      buf.write_string("*=utf-8''")
+      buf <+ "*=utf-8''"
       write_rfc2231_encoded(buf, value)
     } else if is_token(value) {
       buf.write_char('=')

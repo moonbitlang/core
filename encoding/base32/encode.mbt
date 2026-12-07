@@ -141,7 +141,7 @@ fn encode_scalar(
       builder.write_char(alphabet[b0 >> 3].to_char())
       builder.write_char(alphabet[(b0 & 0x07) << 2].to_char())
       if padding {
-        builder.write_string("======")
+        builder <+ "======"
       }
     }
     2 => {
@@ -152,7 +152,7 @@ fn encode_scalar(
       builder.write_char(alphabet[(b1 >> 1) & 0x1F].to_char())
       builder.write_char(alphabet[(b1 & 0x01) << 4].to_char())
       if padding {
-        builder.write_string("====")
+        builder <+ "===="
       }
     }
     3 => {
@@ -165,7 +165,7 @@ fn encode_scalar(
       builder.write_char(alphabet[((b1 & 0x01) << 4) | (b2 >> 4)].to_char())
       builder.write_char(alphabet[(b2 & 0x0F) << 1].to_char())
       if padding {
-        builder.write_string("===")
+        builder <+ "==="
       }
     }
     4 => {

@@ -417,8 +417,7 @@ async test "read_response 204 No Content (no body)" {
     log_response(response, log)
     // Body should be Empty, not PassThrough
     let body_text = @utf8.decode(input.read_all())
-    log <+ "body: "
-    log.write_string(body_text)
+    log <+ "body: \{body_text}"
   }
   inspect(
     log.to_string(),
@@ -453,8 +452,7 @@ async test "read_response 304 Not Modified (no body)" {
     )
     log_response(response, log)
     let body_text = @utf8.decode(input.read_all())
-    log <+ "body: "
-    log.write_string(body_text)
+    log <+ "body: \{body_text}"
   }
   inspect(
     log.to_string(),
@@ -488,8 +486,7 @@ async test "read_response 100 Continue (no body)" {
     )
     log_response(response, log)
     let body_text = @utf8.decode(input.read_all())
-    log <+ "body: "
-    log.write_string(body_text)
+    log <+ "body: \{body_text}"
   }
   inspect(
     log.to_string(),
@@ -522,8 +519,7 @@ async test "read_response CONNECT 200 (no body, tunnel mode)" {
     log_response(response, log)
     // Body should be Empty, not WaitConnectionClose
     let body_text = @utf8.decode(input.read_all())
-    log <+ "body: "
-    log.write_string(body_text)
+    log <+ "body: \{body_text}"
   }
   inspect(
     log.to_string(),
@@ -558,8 +554,7 @@ async test "read_response HEAD 200 (no body)" {
     log_response(response, log)
     // Body should be Empty, not Fixed(1234)
     let body_text = @utf8.decode(input.read_all())
-    log <+ "body: "
-    log.write_string(body_text)
+    log <+ "body: \{body_text}"
   }
   inspect(
     log.to_string(),
@@ -973,7 +968,7 @@ async test "numeric fields accept plain digits only" {
       ignore(reader.read_response(auto_decompress=false, request_method=None))
       @io.BinaryReader::read_all(reader).length().to_string()
     })
-    log.write_string("chunk size \{line.escape()} => \{outcome}\n")
+    log <+ "chunk size \{line.escape()} => \{outcome}\n"
   }
   // RFC 9112: status-code = 3DIGIT
   for code in ["099", "+200", "-200", "2_00", "0200", "20", "0x20"] {
@@ -982,7 +977,7 @@ async test "numeric fields accept plain digits only" {
       let r = reader.read_response(auto_decompress=false, request_method=None)
       r.code.to_string()
     })
-    log.write_string("status \{code.escape()} => \{outcome}\n")
+    log <+ "status \{code.escape()} => \{outcome}\n"
   }
   // RFC 9110: Content-Length = 1*DIGIT
   for
@@ -996,7 +991,7 @@ async test "numeric fields accept plain digits only" {
       ignore(reader.read_response(auto_decompress=false, request_method=None))
       @io.BinaryReader::read_all(reader).length().to_string()
     })
-    log.write_string("Content-Length \{value.escape()} => \{outcome}\n")
+    log <+ "Content-Length \{value.escape()} => \{outcome}\n"
   }
   inspect(
     log.to_string(),

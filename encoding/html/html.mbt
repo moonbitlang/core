@@ -29,11 +29,11 @@ fn needs_escape(c : UInt16) -> Bool {
 #inline
 fn write_escaped_char(buf : StringBuilder, c : UInt16) -> Unit {
   match c {
-    0x26 => buf.write_string("&amp;")
-    0x27 => buf.write_string("&#39;")
-    0x3C => buf.write_string("&lt;")
-    0x3E => buf.write_string("&gt;")
-    _ => buf.write_string("&#34;")
+    0x26 => buf <+ "&amp;"
+    0x27 => buf <+ "&#39;"
+    0x3C => buf <+ "&lt;"
+    0x3E => buf <+ "&gt;"
+    _ => buf <+ "&#34;"
   }
 }
 

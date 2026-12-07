@@ -523,13 +523,11 @@ test "encode RFC 4180 lossless behavior" {
 test "decode huge lines and comments" {
   let sb = StringBuilder()
   for _ in 0..<2000 {
-    sb.write_string("#ignore\n")
+    sb <+ "#ignore\n"
   }
   let f1 = String::make(5000, '@')
   let f2 = String::make(5000, '*')
-  sb.write_string(f1)
-  sb.write_char(',')
-  sb.write_string(f2)
+  sb <+ "\{f1},\{f2}"
   let decoded = @csv.decode(sb.to_string(), comment='#')
   @test.assert_eq(decoded.length(), 1)
   @test.assert_eq(decoded[0].length(), 2)

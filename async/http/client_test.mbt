@@ -230,13 +230,12 @@ async test "1XX response" {
     let response = client
       ..request(Get, "/informational")
       .end_request(on_informational_response=response => {
-        log.write(
-          "got informational response: \{response.code} \{response.reason}\n",
-        )
-        log.write("\{Repr(response.headers)}\n")
+        log <+
+          "got informational response: \{response.code} \{response.reason}\n"
+        log <+ "\{Repr(response.headers)}\n"
       })
-    log.write("got final response: \{response.code} \{response.reason}\n")
-    log.write("\{Repr(response.headers)}\n")
+    log <+ "got final response: \{response.code} \{response.reason}\n"
+    log <+ "\{Repr(response.headers)}\n"
   }
   inspect(
     log,

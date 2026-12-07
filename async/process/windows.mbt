@@ -85,7 +85,7 @@ fn StringBuilder::write_arg_with_windows_escape(
   arg : StringView,
 ) -> Unit {
   if arg is "" {
-    builder.write("\"\"")
+    builder <+ "\"\""
     return
   }
   // Do not add double quotes if it is unnecessary to do so.
