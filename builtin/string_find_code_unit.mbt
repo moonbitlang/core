@@ -116,6 +116,16 @@ fn rev_find_code_unit_from_string(
 }
 
 ///|
+/// Check this many UTF-16 units, including the first, before looking for a
+/// matching SIMD lane. Short delimiter-separated fields often end here.
+#cfg(target="native")
+const FIND_CODE_UNIT_PREFIX = 6
+
+///|
+#cfg(target="wasm")
+const FIND_CODE_UNIT_PREFIX = 1
+
+///|
 // SIMD code-unit scanner for linear-memory backends. It scans
 // sixteen-code-unit blocks from the start and returns the lowest matching
 // offset. The block loop tests both halves with one `any_true` and builds a
@@ -134,8 +144,17 @@ fn find_code_unit_from_string(
   if data.unsafe_get(start) == code {
     return start
   }
-  guard end - start >= 8 else {
+  guard end - start >= FIND_CODE_UNIT_PREFIX.max(8) else {
     return find_code_unit_scalar(data, start + 1, end, code)
+  }
+  // This constant guard removes the whole loop on Wasm.
+  if FIND_CODE_UNIT_PREFIX > 1 {
+    for offset in 1..<FIND_CODE_UNIT_PREFIX {
+      let pos = start + offset
+      if data.unsafe_get(pos) == code {
+        return pos
+      }
+    }
   }
   let code_v = i16x8_splat(code)
   // Compare remaining lengths: `pos + 16` could overflow near `Int32` max.
