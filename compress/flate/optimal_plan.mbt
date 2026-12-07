@@ -99,21 +99,34 @@ fn split_candidate_cost(
 }
 
 ///|
+#valtype
+priv struct SplitCandidate {
+  cut : Int32
+  gain : Int32
+}
+
+///|
 /// zopfli's FindMinimum: locate the split point inside (lo, hi) minimizing
 /// the two halves' summed estimated cost, by sampling 9 evenly spaced candidates
 /// and recursively narrowing to the winner's neighborhood; small intervals
-/// are scanned exhaustively. Writes split index and cost to `result[0:2]`;
-/// index -1 means the interval admits no interior point. The caller reuses the
-/// pair so each candidate search does not allocate a return tuple.
+/// are scanned exhaustively. The gain is relative to keeping the block whole.
 fn find_best_split(
   tokens : Array[Int32],
   tok_pos : FixedArray[Int32],
   lo : Int32,
   hi : Int32,
-  result : FixedArray[Int32],
   ll_freq : FixedArray[Int32],
   d_freq : FixedArray[Int32],
-) -> Unit {
+) -> SplitCandidate {
+  guard hi - lo >= 16 else { return { cut: -1, gain: 0, } }
+  let whole = split_range_cost(
+    tokens,
+    lo,
+    hi,
+    tok_pos[hi] - tok_pos[lo],
+    ll_freq,
+    d_freq,
+  )
   let sample = 9
   let mut plo = lo + 1
   let mut phi = hi - 1
@@ -149,8 +162,7 @@ fn find_best_split(
       best_k = k
     }
   }
-  result[0] = best_k
-  result[1] = best_cost
+  { cut: best_k, gain: whole - best_cost, }
 }
 
 ///|
@@ -162,40 +174,34 @@ fn plan_split_points(
   tok_pos : FixedArray[Int32],
 ) -> Array[Int32] {
   let bounds : Array[Int32] = [0, tokens.length()]
-  let split_result = FixedArray::make(2, 0)
   let ll_freq = FixedArray::make(286, 0)
   let d_freq = FixedArray::make(30, 0)
-  while bounds.length() - 1 < OPTIMAL_MAX_BLOCKS {
+  fn candidate(lo : Int32, hi : Int32) -> SplitCandidate {
+    find_best_split(tokens, tok_pos, lo, hi, ll_freq, d_freq)
+  }
+  let candidates = [candidate(0, tokens.length())]
+  for ;; {
     let mut best_gain = 0
     let mut best_seg = -1
-    let mut best_k = -1
-    for s in 0..<(bounds.length() - 1) {
-      let lo = bounds[s]
-      let hi = bounds[s + 1]
-      if hi - lo < 16 {
-        continue
-      }
-      let whole = split_range_cost(
-        tokens,
-        lo,
-        hi,
-        tok_pos[hi] - tok_pos[lo],
-        ll_freq,
-        d_freq,
-      )
-      find_best_split(tokens, tok_pos, lo, hi, split_result, ll_freq, d_freq)
-      let k = split_result[0]
-      let cost = split_result[1]
-      if k >= 0 && whole - cost > best_gain {
-        best_gain = whole - cost
+    for s, c in candidates {
+      if c.gain > best_gain {
+        best_gain = c.gain
         best_seg = s
-        best_k = k
       }
     }
     if best_seg < 0 {
       break
     }
-    bounds.insert(best_seg + 1, best_k)
+    let cut = candidates[best_seg].cut
+    let lo = bounds[best_seg]
+    let hi = bounds[best_seg + 1]
+    bounds.insert(best_seg + 1, cut)
+    if bounds.length() - 1 == OPTIMAL_MAX_BLOCKS {
+      break
+    }
+    // Only the two children cover new token ranges.
+    candidates[best_seg] = candidate(lo, cut)
+    candidates.insert(best_seg + 1, candidate(cut, hi))
   }
   bounds
 }
