@@ -147,11 +147,15 @@ test "decode lossy partial prefixes" {
 }
 
 ///|
-test "Debug for Malformed" {
+test "Debug and Show for Malformed" {
   try {
     let _ = @utf8.decode(b"\xff")
     panic()
   } catch {
-    err => @debug.debug_inspect(err, content="Malformed(<BytesView: [0xff]>)")
+    err => {
+      @debug.debug_inspect(err, content="Malformed(<BytesView: [0xff]>)")
+      inspect(err, content="encoding/utf8: malformed UTF-8 input")
+      inspect(err.to_string(), content="encoding/utf8: malformed UTF-8 input")
+    }
   }
 }

@@ -21,6 +21,11 @@ pub suberror Malformed {
 }
 
 ///|
+pub impl Show for Malformed with fn output(_self, logger) {
+  logger.write_string("encoding/ascii: malformed ASCII input")
+}
+
+///|
 fn unsafe_fixedarray_uint16_to_string(buffer : FixedArray[UInt16]) -> String = "%string.unsafe_from_uint16_fixedarray"
 
 ///|

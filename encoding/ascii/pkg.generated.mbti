@@ -18,6 +18,8 @@ pub fn encode(StringView) -> Bytes
 pub suberror Malformed {
   Malformed(BytesView)
 }
+pub fn Malformed::to_string(Self) -> String
+pub impl Show for Malformed
 
 // Types and methods
 

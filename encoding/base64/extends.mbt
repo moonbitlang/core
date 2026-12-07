@@ -12,7 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Malformed has no promoted trait methods; every promotion below is deprecated.
+///|
+pub extend Malformed with Show::{to_string}
 
 // --- deprecated: hidden from the generated interface ---
 

@@ -140,18 +140,24 @@ test "decode_lossy url_safe skips the other alphabet" {
 }
 
 ///|
-test "Debug for Malformed" {
+test "Debug and Show for Malformed" {
   try {
     let _ = @base64.decode("Zh==")
     panic()
   } catch {
-    err =>
+    err => {
       @debug.debug_inspect(
         err,
         content=(
           #|Malformed(<StringView: "Zh==">)
         ),
       )
+      inspect(err, content="encoding/base64: malformed Base64 input")
+      inspect(
+        err.to_string(),
+        content="encoding/base64: malformed Base64 input",
+      )
+    }
   }
 }
 

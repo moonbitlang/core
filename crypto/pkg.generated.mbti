@@ -2,6 +2,7 @@
 package "moonbitlang/core/crypto"
 
 import {
+  "moonbitlang/core/builtin",
   "moonbitlang/core/debug",
 }
 
@@ -11,7 +12,7 @@ import {
 
 // Types and methods
 #non_exhaustive
-#derive(Eq, @debug.Debug)
+#derive(Eq, @builtin.Hash, @debug.Debug)
 pub(all) enum Hash {
   Sha1
   Sha256
@@ -19,6 +20,7 @@ pub(all) enum Hash {
   Sha512
 }
 pub fn Hash::equal(Self, Self) -> Bool
+pub fn Hash::hash(Self) -> Int32
 
 // Type aliases
 

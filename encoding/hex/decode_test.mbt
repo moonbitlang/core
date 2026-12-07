@@ -59,17 +59,20 @@ test "decode malformed" {
 }
 
 ///|
-test "Debug for Malformed" {
+test "Debug and Show for Malformed" {
   try {
     let _ = @hex.decode("0g")
     panic()
   } catch {
-    err =>
+    err => {
       @debug.debug_inspect(
         err,
         content=(
           #|Malformed(<StringView: "0g">)
         ),
       )
+      inspect(err, content="encoding/hex: malformed hex input")
+      inspect(err.to_string(), content="encoding/hex: malformed hex input")
+    }
   }
 }

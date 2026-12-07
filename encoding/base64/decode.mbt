@@ -21,6 +21,11 @@ pub suberror Malformed {
 }
 
 ///|
+pub impl Show for Malformed with fn output(_self, logger) {
+  logger.write_string("encoding/base64: malformed Base64 input")
+}
+
+///|
 const WRITESPACE = -3
 
 ///|

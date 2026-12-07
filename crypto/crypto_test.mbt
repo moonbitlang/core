@@ -27,6 +27,15 @@ test "Hash Eq and Debug" {
   inspect(@debug.to_string(sha256), content="Sha256")
   inspect(@debug.to_string(sha384), content="Sha384")
   inspect(@debug.to_string(sha512), content="Sha512")
+  inspect(sha1.hash() == @crypto.Sha1.hash(), content="true")
+  let sizes : Map[@crypto.Hash, Int32] = Map([
+    (Sha1, 20),
+    (Sha256, 32),
+    (Sha384, 48),
+    (Sha512, 64),
+  ])
+  @debug.debug_inspect(sizes.get(Sha256), content="Some(32)")
+  @debug.debug_inspect(sizes.get(Sha512), content="Some(64)")
 }
 
 ///|

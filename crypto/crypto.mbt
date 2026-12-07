@@ -15,7 +15,7 @@
 ///|
 /// Cryptographic hash algorithm identifier shared across keyed constructions
 /// such as `crypto/hmac`, `crypto/hkdf`, and `crypto/pbkdf2`.
-#derive(Eq, @debug.Debug)
+#derive(Eq, @builtin.Hash, @debug.Debug)
 #non_exhaustive
 pub(all) enum Hash {
   /// SHA-1 (20-byte digest, 64-byte block size). Prefer SHA-256 or stronger for

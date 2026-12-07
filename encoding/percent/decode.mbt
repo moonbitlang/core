@@ -24,6 +24,11 @@ pub suberror Malformed {
 }
 
 ///|
+pub impl Show for Malformed with fn output(_self, logger) {
+  logger.write_string("encoding/percent: malformed percent-encoded input")
+}
+
+///|
 fn hex_value(code_unit : Int32) -> Int32 {
   match code_unit {
     '0'..<='9' => code_unit - '0'

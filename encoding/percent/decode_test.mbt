@@ -140,19 +140,25 @@ test "malformed escapes and escaped UTF-8 raise" {
 }
 
 ///|
-test "Malformed payload and Debug rendering" {
+test "Malformed payload, Debug, and Show rendering" {
   let text = "ab%zzcd"
   try {
     let _ = @percent.decode(text[1:])
     panic()
   } catch {
-    err =>
+    err => {
       @debug.debug_inspect(
         err,
         content=(
           #|Malformed(<StringView: "b%zzcd">)
         ),
       )
+      inspect(err, content="encoding/percent: malformed percent-encoded input")
+      inspect(
+        err.to_string(),
+        content="encoding/percent: malformed percent-encoded input",
+      )
+    }
   }
 }
 

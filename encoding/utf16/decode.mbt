@@ -21,6 +21,11 @@ pub suberror Malformed {
 }
 
 ///|
+pub impl Show for Malformed with fn output(_self, logger) {
+  logger.write_string("encoding/utf16: malformed UTF-16 input")
+}
+
+///|
 /// The Unicode Replacement Character, which is used to replace invalid or unrecognized sequences during lossy decoding.
 /// https://unicode.org/charts/nameslist/n_FFF0.html
 const U_REP = '\u{FFFD}'

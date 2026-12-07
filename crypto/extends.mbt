@@ -14,3 +14,6 @@
 
 ///|
 pub extend Hash with Eq::{equal}
+
+///|
+pub extend Hash with @builtin.Hash::{hash}

@@ -17,13 +17,14 @@ pub fn CsvError::to_string(Self) -> String
 pub impl Show for CsvError
 
 // Types and methods
-#derive(Eq, @debug.Debug)
+#derive(Eq, Hash, @debug.Debug)
 pub(all) enum FieldsPerRecord {
   Consistent
   Exact(Int32)
   Variable
 }
 pub fn FieldsPerRecord::equal(Self, Self) -> Bool
+pub fn FieldsPerRecord::hash(Self) -> Int32
 
 // Type aliases
 

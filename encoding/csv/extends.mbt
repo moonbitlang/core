@@ -17,3 +17,6 @@ pub extend CsvError with Show::{to_string}
 
 ///|
 pub extend FieldsPerRecord with Eq::{equal}
+
+///|
+pub extend FieldsPerRecord with Hash::{hash}

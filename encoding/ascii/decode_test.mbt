@@ -40,12 +40,16 @@ test "decode_lossy replaces invalid bytes" {
 }
 
 ///|
-test "Debug for Malformed" {
+test "Debug and Show for Malformed" {
   let bytes = b"\xff"
   try {
     let _ = @ascii.decode(bytes)
     panic()
   } catch {
-    err => @debug.debug_inspect(err, content="Malformed(<BytesView: [0xff]>)")
+    err => {
+      @debug.debug_inspect(err, content="Malformed(<BytesView: [0xff]>)")
+      inspect(err, content="encoding/ascii: malformed ASCII input")
+      inspect(err.to_string(), content="encoding/ascii: malformed ASCII input")
+    }
   }
 }
