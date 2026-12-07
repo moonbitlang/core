@@ -798,6 +798,10 @@ pub fn StringView::get_view(
 ///   inspect(s.clamped_view(start=3, end=3), content="") // inside the pair
 /// }
 /// ```
+// `moonc v1.0.0-rc2+ca74ebe6d` does not know `%string.clamped_view` yet and
+// runs the body; drop `#warnings` once a released compiler knows it.
+#intrinsic("%string.clamped_view")
+#warnings("-unknown_intrinsic")
 #alias("_[_:_]")
 pub fn String::clamped_view(
   self : String,
@@ -852,6 +856,10 @@ pub fn String::clamped_view(
 ///   inspect(v.clamped_view(start=3), content="cd")
 /// }
 /// ```
+// `moonc v1.0.0-rc2+ca74ebe6d` does not know `%stringview.clamped_view` yet and
+// runs the body; drop `#warnings` once a released compiler knows it.
+#intrinsic("%stringview.clamped_view")
+#warnings("-unknown_intrinsic")
 #alias("_[_:_]")
 pub fn StringView::clamped_view(
   self : StringView,
