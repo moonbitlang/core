@@ -15,7 +15,7 @@ runs:
         SCCACHE_GHA_RW_MODE: ${{ github.ref == 'refs/heads/main' && 'READ_WRITE' || 'READ_ONLY' }}
       run: |
         ulimit -s 8176
-        moon test --target native --release
+        script -e /dev/null -c 'moon test --target native --release'
 
     - name: Setup MSVC
       if: ${{ runner.os == 'Windows' }}

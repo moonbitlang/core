@@ -8,7 +8,8 @@ runs:
       shell: bash
       run: |
         ulimit -s 8176
-        moon test --target all
+        moon test --target js,wasm,wasm-gc
+        script -e /dev/null -c 'moon test --target native'
         moon test --release --target js,wasm,wasm-gc # native test in release mode is run in a separate job
 
     - name: Setup MSVC
