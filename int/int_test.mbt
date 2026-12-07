@@ -109,3 +109,13 @@ test "Int constructor syntax" {
   let x = 42
   inspect(Int(x), content="42")
 }
+
+///|
+#warnings("+unsafe_operation")
+test "Int::unsafe_to_char with #trust_unsafe" {
+  #trust_unsafe
+  let c = (65).unsafe_to_char()
+  inspect(c, content="A")
+  #trust_unsafe
+  inspect(Int32::unsafe_to_char(0x1F600), content="😀")
+}

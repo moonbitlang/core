@@ -1485,12 +1485,14 @@ pub fn Int32::to_byte(self : Int32) -> Byte = "%i32_to_byte"
 ///
 /// Undefined behavior for surrogate or out-of-range values.
 #doc(hidden)
+#unsafe
 pub fn Int32::unsafe_to_char(self : Int32) -> Char = "%char_from_int"
 
 ///|
 /// Convert integer to `Char` if it is a valid Unicode scalar value.
 pub fn Int32::to_char(self : Int32) -> Char? {
   if self is (0..<=0xD7FF) || self is (0xE000..<=0x10FFFF) {
+    #trust_unsafe
     Some(self.unsafe_to_char())
   } else {
     None
