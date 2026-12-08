@@ -21,18 +21,18 @@ const ESCAPE_MASK : Int32 = 0x14000031
 ///|
 #inline
 fn needs_escape(c : UInt16) -> Bool {
-  let d = (c - 34).to_int()
-  d <= 28 && ((ESCAPE_MASK >> d) & 1) != 0
+  let d = (c - '\"').to_int()
+  d <= '>'.to_int() - '\"'.to_int() && ((ESCAPE_MASK >> d) & 1) != 0
 }
 
 ///|
 #inline
 fn write_escaped_char(buf : StringBuilder, c : UInt16) -> Unit {
   match c {
-    0x26 => buf <+ "&amp;"
-    0x27 => buf <+ "&#39;"
-    0x3C => buf <+ "&lt;"
-    0x3E => buf <+ "&gt;"
+    '&' => buf <+ "&amp;"
+    '\'' => buf <+ "&#39;"
+    '<' => buf <+ "&lt;"
+    '>' => buf <+ "&gt;"
     _ => buf <+ "&#34;"
   }
 }
@@ -176,12 +176,12 @@ fn lookup_named_entity(name : StringView, bucket : Int32) -> Int32 {
 #inline
 fn lookup_common_entity(name : StringView) -> Int32 {
   match name {
-    "lt" => 0x3C
-    "gt" => 0x3E
-    "amp" => 0x26
-    "quot" => 0x22
-    "apos" => 0x27
-    "nbsp" => 0xA0
+    "lt" => '<'
+    "gt" => '>'
+    "amp" => '&'
+    "quot" => '"'
+    "apos" => '\''
+    "nbsp" => '\u{A0}'
     _ => 0
   }
 }
