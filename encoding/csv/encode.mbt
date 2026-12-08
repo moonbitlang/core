@@ -26,12 +26,12 @@ fn field_needs_quotes(
   if len == 0 {
     return false
   }
-  if is_space_cu(field.unsafe_get(0)) {
+  if is_space_cu(field[0]) {
     return true
   }
   if delim_is_bmp {
     for i in 0..<len {
-      let cu = field.unsafe_get(i)
+      let cu = field[i]
       if cu <= max_special_cu &&
         (cu == delim_cu || cu == QUOTE_CU || cu == LF_CU || cu == CR_CU) {
         return true
@@ -39,11 +39,11 @@ fn field_needs_quotes(
     }
   } else {
     for i in 0..<len {
-      let cu = field.unsafe_get(i)
+      let cu = field[i]
       if cu == QUOTE_CU ||
         cu == LF_CU ||
         cu == CR_CU ||
-        (cu == delim_cu && i + 1 < len && field.unsafe_get(i + 1) == delim_lo) {
+        (cu == delim_cu && i + 1 < len && field[i + 1] == delim_lo) {
         return true
       }
     }
@@ -143,19 +143,18 @@ pub fn encode(
           continue
         }
         buf.write_char('"')
-        let len = field.length()
-        let mut seg_start : Int32 = 0
-        for i in 0..<len {
-          if field.unsafe_get(i) == QUOTE_CU {
-            if i > seg_start {
-              buf.write_view(field.unsafe_view(start=seg_start, end=i))
+        for rest = field[:] {
+          lexmatch rest {
+            (re"\"", before=seg, after=next) => {
+              buf.write_view(seg)
+              buf <+ "\"\""
+              continue next
             }
-            buf <+ "\"\""
-            seg_start = i + 1
+            _ => {
+              buf.write_view(rest)
+              break
+            }
           }
-        }
-        if seg_start < len {
-          buf.write_view(field.unsafe_view(start=seg_start, end=len))
         }
         buf.write_char('"')
       }
