@@ -61,6 +61,7 @@ typedef LPWSTR os_string_t;
 
 #elif defined(__MACH__)
 
+#include <stdatomic.h>
 #include <sys/stat.h>
 #include <sys/attr.h>
 #include <sys/vnode.h>
@@ -409,11 +410,6 @@ HANDLE moonbit_rt_open_sync(
 #define STAT_CHANGE_TIME 0x0040
 #define STAT_CREATE_TIME 0x0080
 
-// Device ID of the target itself if it is a special file.
-// Currently this is for internal use inside `generic_stat` only,
-// hence not included in `STAT_SUPPORTED_PROPERTY_MASK`.
-#define STAT_SELF_DEVICE_ID 0x0100
-
 #define STAT_SUPPORTED_PROPERTY_MASK 0x00FF
 
 enum FileKind {
@@ -673,17 +669,20 @@ int32_t char_device_is_console(uint32_t dev_major, uint32_t dev_minor) {
 
 #elif defined(__MACH__)
 
-  static uint32_t pty_master_major = 0;
+  static _Atomic uint32_t pty_master_major = 0;
 
   if (!pty_master_major) {
     // Discover the major device number of PTY master dynamically
     // to avoid dependency on kernel initialization order.
     struct stat stat_obj;
-    if (stat("/dev/ptmx", &stat_obj) < 0)
-      return -1;
-
-    if (S_ISCHR(stat_obj.st_mode)) {
+    if (stat("/dev/ptmx", &stat_obj) == 0 && S_ISCHR(stat_obj.st_mode)) {
       pty_master_major = major(stat_obj.st_rdev);
+    } else {
+      // The PTY sub system is not exposed.
+      // We may be inside a `chroot` environment or restricted sandbox.
+      // Currently XNU allocate a device ID for PTY master starting from `15`,
+      // use this as a fallback.
+      pty_master_major = 15;
     }
   }
 
@@ -1133,32 +1132,66 @@ exit:
 
   // Supported request masks, ordered by `getattrlist`'s ordering in
   // https://developer.apple.com/library/archive/documentation/System/Conceptual/ManPages_iPhoneOS/man2/getattrlist.2.html
-  static uint32_t properties_ordered[] = {
-    STAT_DEVICE_ID,
-    STAT_FILE_KIND,
-    STAT_CREATE_TIME,
-    STAT_MODIFY_TIME,
-    STAT_CHANGE_TIME,
-    STAT_ACCESS_TIME,
-    STAT_FILE_ID,
-    STAT_SELF_DEVICE_ID,
-    STAT_FILE_SIZE 
+  static const struct {
+    uint32_t attr;
+    uint32_t property;
+    // index of this attribute in the corresponding `STAT_*` request,
+    // useful when a single `STAT_*` request needs multiple attributes
+    uint32_t index_in_prop;
+  } ordered_attrs[] = {
+    { ATTR_CMN_DEVID      , STAT_DEVICE_ID  , 0 },
+    { ATTR_CMN_OBJTYPE    , STAT_FILE_KIND  , 0 },
+    { ATTR_CMN_CRTIME     , STAT_CREATE_TIME, 0 },
+    { ATTR_CMN_MODTIME    , STAT_MODIFY_TIME, 0 },
+    { ATTR_CMN_CHGTIME    , STAT_CHANGE_TIME, 0 },
+    { ATTR_CMN_ACCTIME    , STAT_ACCESS_TIME, 0 },
+    { ATTR_CMN_FILEID     , STAT_FILE_ID    , 0 },
+    { ATTR_FILE_DEVTYPE   , STAT_FILE_KIND  , 1 },
+    { ATTR_FILE_DATALENGTH, STAT_FILE_SIZE  , 0 }
   };
 
-  static const struct attrinfo {
+  struct attrinfo {
     const uint32_t attr;
     const int32_t group_index; // index of the attribute group
     const uint32_t size;
-  } attr_info[] = {
-    { ATTR_CMN_OBJTYPE    , 0, sizeof(fsobj_type_t)    }, // STAT_FILE_KIND
-    { ATTR_FILE_DATALENGTH, 3, sizeof(int64_t)         }, // STAT_FILE_SIZE
-    { ATTR_CMN_DEVID      , 0, sizeof(dev_t)           }, // STAT_DEVICE_ID
-    { ATTR_CMN_FILEID     , 0, sizeof(uint64_t)        }, // STAT_FILE_ID
-    { ATTR_CMN_ACCTIME    , 0, sizeof(struct timespec) }, // STAT_ACCESS_TIME
-    { ATTR_CMN_MODTIME    , 0, sizeof(struct timespec) }, // STAT_MODIFY_TIME
-    { ATTR_CMN_CHGTIME    , 0, sizeof(struct timespec) }, // STAT_CHANGE_TIME
-    { ATTR_CMN_CRTIME     , 0, sizeof(struct timespec) }, // STAT_CREATE_TIME
-    { ATTR_FILE_DEVTYPE   , 3, sizeof(uint32_t)        }, // STAT_SELF_DEVICE_ID
+  };
+
+  // A single request may correspond to multiple `getattrlist` properties.
+  // For example `STAT_FILE_KIND` requires `ATTR_CMN_OBJTYPE` + `ATTR_FILE_DEVTYPE`
+  static const struct attrinfo attrs_of_property[][2] = {
+    {
+      // STAT_FILE_KIND
+      { ATTR_CMN_OBJTYPE    , 0, sizeof(fsobj_type_t)    },
+      { ATTR_FILE_DEVTYPE   , 3, sizeof(uint32_t)        } // for terminal detection
+    },
+    {
+      // STAT_FILE_SIZE
+      { ATTR_FILE_DATALENGTH, 3, sizeof(int64_t)         }
+    },
+    {
+      // STAT_DEVICE_ID
+      { ATTR_CMN_DEVID      , 0, sizeof(dev_t)           }
+    },
+    {
+      // STAT_FILE_ID
+      { ATTR_CMN_FILEID     , 0, sizeof(uint64_t)        }
+    },
+    {
+      // STAT_ACCESS_TIME
+      { ATTR_CMN_ACCTIME    , 0, sizeof(struct timespec) }
+    },
+    {
+      // STAT_MODIFY_TIME
+      { ATTR_CMN_MODTIME    , 0, sizeof(struct timespec) }
+    },
+    {
+      // STAT_CHANGE_TIME
+      { ATTR_CMN_CHGTIME    , 0, sizeof(struct timespec) }
+    },
+    {
+      // STAT_CREATE_TIME
+      { ATTR_CMN_CRTIME     , 0, sizeof(struct timespec) }
+    }
   };
 
   char attr_buf[
@@ -1169,34 +1202,33 @@ exit:
     + sizeof(dev_t) // `STAT_DEVICE_ID`
     + sizeof(uint64_t) // `STAT_FILE_ID`
     + sizeof(struct timespec) * 4 // `STAT_{ACCESS,MODIFY,CHANGE,CREATE},_TIME`
-    + sizeof(uint32_t) // `STAT_SELF_DEVICE_ID`
+    + sizeof(uint32_t) // `ATTR_CMN_DEVTYPE` for `STAT_FILE_KIND` terminal detection
   ];
-
-  int offset_of_property[sizeof(attr_info) / sizeof(attr_info[0])];
 
   struct attrlist attr_list;
   memset(&attr_list, 0, sizeof(attr_list));
   attr_list.bitmapcount = ATTR_BIT_MAP_COUNT;
   attr_list.commonattr = ATTR_CMN_RETURNED_ATTRS;
 
-  if (request & STAT_FILE_KIND)
-    // for terminal detection
-    request |= STAT_SELF_DEVICE_ID;
+  int offset_of_property[sizeof(attrs_of_property) / sizeof(attrs_of_property[0])][2];
 
   for (
     int i = 0, offset = sizeof(uint32_t) + sizeof(attribute_set_t);
-    i < sizeof(attr_info) / sizeof(attr_info[0]);
+    i < sizeof(ordered_attrs) / sizeof(ordered_attrs[0]);
     ++i
   ) {
-    uint32_t const property = properties_ordered[i];
-    uint32_t const index = index_of_property(property);
-    struct attrinfo const *info = attr_info + index;
+    uint32_t const property = ordered_attrs[i].property;
     if (0 == (request & property))
       continue;
 
-    (&attr_list.commonattr)[info->group_index] |= info->attr;
-    offset_of_property[index] = offset;
-    offset += info->size;
+    uint32_t const attr = ordered_attrs[i].attr;
+    uint32_t const index_in_prop = ordered_attrs[i].index_in_prop;
+    uint32_t const prop_index = index_of_property(property);
+    struct attrinfo info = attrs_of_property[prop_index][index_in_prop];
+
+    (&attr_list.commonattr)[info.group_index] |= attr;
+    offset_of_property[prop_index][index_in_prop] = offset;
+    offset += info.size;
   }
 
   int ret;
@@ -1281,18 +1313,19 @@ exit:
     request ^= next_request;
 
     int index = index_of_property(next_request);
-    struct attrinfo const *info = attr_info + index;
     int size = size_of_property[index];
-    int attr_offset = offset_of_property[index];
 
-    if (0 == (info->attr & returned_attrs[info->group_index])) {
+    struct attrinfo info = attrs_of_property[index][0];
+    int attr_offset = offset_of_property[index][0];
+
+    if (0 == (info.attr & returned_attrs[info.group_index])) {
       // This property is not supported.
       // Still reserve space for it anyway to obtain a stable layout
       offset += size;
       continue;
     }
 
-    if (attr_offset + info->size > attr_buf_len)
+    if (attr_offset + info.size > attr_buf_len)
       continue;
 
     output->returned_mask |= next_request;
@@ -1319,10 +1352,21 @@ exit:
           case VBLK:
             output->properties[offset++] = BlockDevice;
             break;
-          case VCHR:
-            // terminal detection is handled via `STAT_SELF_DEVICE_ID`
+          case VCHR: {
+            if (returned_attrs[3] & ATTR_FILE_DEVTYPE) {
+              uint32_t dev_id = *(uint32_t*)(attr_buf + offset_of_property[index][1]);
+              int32_t is_console = char_device_is_console(major(dev_id), minor(dev_id));
+              if (is_console < 0)
+                return -1;
+
+              if (is_console) {
+                output->properties[offset++] = Console;
+                break;
+              }
+            }
             output->properties[offset++] = CharDevice;
             break;
+          }
           default:
             output->properties[offset++] = UnknownFileKind;
             break;
@@ -1347,21 +1391,6 @@ exit:
       case STAT_CREATE_TIME:
         output->properties[offset++] = ((struct timespec*)attr)->tv_sec;
         output->properties[offset++] = ((struct timespec*)attr)->tv_nsec;
-        break;
-
-      case STAT_SELF_DEVICE_ID:
-        // currently `STAT_SELF_DEVICE_ID` is only used for terminal detection,
-        // and is disallowed in actual user input,
-        // so we never need to write it to the user buffer
-        output->returned_mask ^= STAT_SELF_DEVICE_ID;
-        if (output->properties[0] == CharDevice) {
-          uint32_t dev_id = *(uint32_t*)attr;
-          int32_t is_console = char_device_is_console(major(dev_id), minor(dev_id));
-          if (is_console < 0)
-            return -1;
-          if (is_console)
-            output->properties[0] = Console;
-        }
         break;
     }
   }
