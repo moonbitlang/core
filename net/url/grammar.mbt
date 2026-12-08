@@ -21,21 +21,17 @@ const HEX_UPPER : Bytes = b"0123456789ABCDEF"
 const FLAG_UNRESERVED : Int32 = 1
 
 ///|
-const FLAG_SCHEME : Int32 = 2
+const FLAG_USERINFO : Int32 = 2
 
 ///|
-const FLAG_USERINFO : Int32 = 4
+const FLAG_PATH : Int32 = 4
 
 ///|
-const FLAG_PATH : Int32 = 8
-
-///|
-const FLAG_QF : Int32 = 16
+const FLAG_QF : Int32 = 8
 
 ///|
 /// Precomputed RFC 3986 character class table for ASCII `0x00..=0x7F` (128 B).
 /// - `unreserved`: `ALPHA / DIGIT / "-" / "." / "_" / "~"`
-/// - `scheme`: `ALPHA / DIGIT / "+" / "-" / "."`
 /// - `userinfo` (excluding `:`): `unreserved / sub-delims`
 /// - `path` (unencoded): `unreserved / sub-delims / ":" / "@" / "/"`
 /// - `query`/`fragment` (unencoded): `path / "?"`
@@ -54,9 +50,6 @@ let ascii_class : Bytes = Bytes::makei(128, c => {
   }
   if is_sub {
     flags = flags | FLAG_USERINFO | FLAG_PATH | FLAG_QF
-  }
-  if is_alnum || c == '+' || c == '-' || c == '.' {
-    flags = flags | FLAG_SCHEME
   }
   if c == ':' || c == '@' || c == '/' {
     flags = flags | FLAG_PATH | FLAG_QF
@@ -78,16 +71,6 @@ fn hex_value(cu : Int32) -> Int32 {
 }
 
 ///|
-fn is_alpha(cu : Int32) -> Bool {
-  (cu >= 'a' && cu <= 'z') || (cu >= 'A' && cu <= 'Z')
-}
-
-///|
-fn is_digit(cu : Int32) -> Bool {
-  cu >= '0' && cu <= '9'
-}
-
-///|
 fn is_unreserved(cu : Int32) -> Bool {
   cu < 128 && (ascii_class.unsafe_get(cu).to_int() & FLAG_UNRESERVED) != 0
 }
@@ -99,14 +82,11 @@ fn is_ctl(cu : Int32) -> Bool {
 
 ///|
 fn contains_ctl(s : StringView) -> Bool {
-  let len = s.length()
-  let mut i = 0
-  while i < len {
-    let cu = s.unsafe_get(i).to_int()
+  for i in 0..<s.length() {
+    let cu = s[i].to_int()
     if cu < 0x20 || cu == 0x7F {
       return true
     }
-    i += 1
   }
   false
 }
@@ -114,25 +94,20 @@ fn contains_ctl(s : StringView) -> Bool {
 ///|
 /// Validates a scheme per RFC 3986 §3.1 and returns its ASCII-lowercased form.
 fn validate_and_lower_scheme(s : StringView) -> String raise Malformed {
-  let len = s.length()
-  if len == 0 {
-    raise InvalidScheme
-  }
-  let first = s.unsafe_get(0).to_int()
-  if !is_alpha(first) {
+  guard s is ['A'..<='Z' | 'a'..<='z' as first, .. rest] else {
     raise InvalidScheme
   }
   let mut has_upper = first <= 'Z'
-  let mut i = 1
-  while i < len {
-    let cu = s.unsafe_get(i).to_int()
-    if cu >= 128 || (ascii_class.unsafe_get(cu).to_int() & FLAG_SCHEME) == 0 {
-      raise InvalidScheme
+  for rest = rest {
+    match rest {
+      [] => break
+      ['A'..<='Z', .. tail] => {
+        has_upper = true
+        continue tail
+      }
+      ['a'..<='z' | '0'..<='9' | '+' | '-' | '.', .. tail] => continue tail
+      _ => raise InvalidScheme
     }
-    if cu >= 'A' && cu <= 'Z' {
-      has_upper = true
-    }
-    i += 1
   }
   if has_upper {
     s.to_lower().to_owned()
@@ -320,18 +295,15 @@ fn parse_port_opt(s : StringView) -> UInt16? raise Malformed {
     return None
   }
   let mut val = 0
-  let len = s.length()
-  let mut i = 0
-  while i < len {
+  for i in 0..<s.length() {
     let cu = s.unsafe_get(i).to_int()
-    if !is_digit(cu) {
+    if cu < '0' || cu > '9' {
       raise InvalidPort
     }
     val = val * 10 + (cu - '0')
     if val > 65535 {
       raise InvalidPort
     }
-    i += 1
   }
   Some(val.to_uint16())
 }
@@ -340,112 +312,79 @@ fn parse_port_opt(s : StringView) -> UInt16? raise Malformed {
 /// Validates an RFC 3986 §3.2.2 IPv4address (`dec-octet "." dec-octet "." dec-octet "." dec-octet`).
 /// Leading zeros (other than a single "0") are rejected per RFC 3986.
 fn is_valid_ipv4(s : StringView) -> Bool {
-  let len = s.length()
-  let mut i = 0
-  let mut octets = 0
-  while octets < 4 {
+  let mut rest = s
+  for octets in 0..<4 {
     if octets > 0 {
-      if i >= len || s.unsafe_get(i) != '.' {
-        return false
-      }
-      i += 1
+      guard rest is ['.', .. next] else { return false }
+      rest = next
     }
-    if i >= len {
-      return false
-    }
-    let start = i
-    let first = s.unsafe_get(i).to_int()
-    if !is_digit(first) {
-      return false
-    }
-    let mut val = 0
-    while i < len && is_digit(s.unsafe_get(i).to_int()) {
-      let d = s.unsafe_get(i).to_int() - '0'
-      val = val * 10 + d
+    guard rest is ['0'..<='9' as first, .. next] else { return false }
+    let mut val = first.to_int() - '0'
+    let mut digits = 1
+    rest = next
+    while rest is ['0'..<='9' as ch, .. tail] {
+      val = val * 10 + (ch.to_int() - '0')
       if val > 255 {
         return false
       }
-      i += 1
+      digits += 1
+      rest = tail
     }
     // Reject leading zeros such as "01" or "00".
-    if i - start > 1 && first == '0' {
+    if digits > 1 && first == '0' {
       return false
     }
-    octets += 1
   }
-  i == len
+  rest.is_empty()
 }
 
 ///|
 /// Validates an RFC 3986 §3.2.2 IPv6address (without brackets or zone ID).
 fn is_valid_ipv6_addr(s : StringView) -> Bool {
-  let len = s.length()
-  if len < 2 {
-    return false
+  let (init_rest, init_dc) = match s {
+    [.. "::", .. tail] => (tail, true)
+    [':', ..] | [] => return false
+    _ => (s, false)
   }
-  let mut i = 0
+  let mut rest = init_rest
+  let mut seen_double_colon = init_dc
   let mut groups = 0
-  let mut seen_double_colon = false
-  // Handle leading "::"
-  if s.unsafe_get(0) == ':' {
-    if s.unsafe_get(1) != ':' {
-      return false
-    }
-    seen_double_colon = true
-    i = 2
-    if i == len {
-      return true
-    }
-  }
-  while i < len {
+  while !rest.is_empty() {
     if groups >= 8 {
       return false
     }
     // Scan a hex group or possible trailing IPv4 address.
-    let seg_start = i
+    let seg_start = rest
+    let len = rest.length()
     let mut hex_count = 0
-    while i < len && hex_value(s.unsafe_get(i).to_int()) >= 0 {
+    while hex_count < len && hex_value(rest.unsafe_get(hex_count).to_int()) >= 0 {
       hex_count += 1
-      i += 1
     }
+    rest = rest.unsafe_view(start=hex_count, end=len)
     // Check if this segment is actually an embedded IPv4 address (contains '.').
-    if i < len && s.unsafe_get(i) == '.' {
+    if rest is ['.', ..] {
       // IPv4 takes 2 groups (32 bits) and must be the remainder of the string.
-      if groups > 6 {
-        return false
-      }
-      if !is_valid_ipv4(s.unsafe_view(start=seg_start, end=len)) {
+      if groups > 6 || !is_valid_ipv4(seg_start) {
         return false
       }
       groups += 2
-      i = len
       break
     }
     if hex_count == 0 || hex_count > 4 {
       return false
     }
     groups += 1
-    if i == len {
-      break
-    }
-    if s.unsafe_get(i) != ':' {
-      return false
-    }
-    i += 1
-    if i == len {
-      // Trailing single ':' is invalid.
-      return false
-    }
-    if s.unsafe_get(i) == ':' {
-      if seen_double_colon {
-        return false
-      }
-      seen_double_colon = true
-      i += 1
-      // Trailing "::" is valid.
-      if i == len {
-        break
-      }
+    match rest {
+      [] => break
+      [.. "::", .. tail] =>
+        if seen_double_colon {
+          return false
+        } else {
+          seen_double_colon = true
+          rest = tail
+        }
+      [':', .. tail] if !tail.is_empty() => rest = tail
+      _ => return false
     }
   }
   if seen_double_colon {
@@ -466,30 +405,26 @@ fn is_valid_ipv6_literal(inner : StringView) -> Bool {
     None => is_valid_ipv6_addr(inner)
     Some(pct_idx) => {
       // RFC 6874: zone delimiter MUST be "%25" followed by non-empty ZoneID.
-      let len = inner.length()
-      if pct_idx + 3 >= len ||
-        inner.unsafe_get(pct_idx + 1) != '2' ||
-        inner.unsafe_get(pct_idx + 2) != '5' {
+      guard inner.unsafe_view(start=pct_idx, end=inner.length())
+        is [.. "%25", .. zone] &&
+        !zone.is_empty() else {
         return false
       }
       if !is_valid_ipv6_addr(inner.unsafe_view(start=0, end=pct_idx)) {
         return false
       }
       // Validate ZoneID = 1*( unreserved / pct-encoded ), rejecting control bytes.
-      let mut j = pct_idx + 3
-      while j < len {
-        let cu = inner.unsafe_get(j).to_int()
+      let zlen = zone.length()
+      let mut j = 0
+      while j < zlen {
+        let cu = zone.unsafe_get(j).to_int()
         if cu == '%' {
-          if j + 2 >= len {
+          if j + 2 >= zlen {
             return false
           }
-          let hi = hex_value(inner.unsafe_get(j + 1).to_int())
-          let lo = hex_value(inner.unsafe_get(j + 2).to_int())
-          if hi < 0 || lo < 0 {
-            return false
-          }
-          let b = (hi << 4) | lo
-          if is_ctl(b) {
+          let hi = hex_value(zone.unsafe_get(j + 1).to_int())
+          let lo = hex_value(zone.unsafe_get(j + 2).to_int())
+          if hi < 0 || lo < 0 || is_ctl((hi << 4) | lo) {
             return false
           }
           j += 3
@@ -534,61 +469,53 @@ fn validate_reg_name(host : StringView) -> Unit raise Malformed {
 /// Validates a standalone wire-form RFC 3986 host (without `:port`):
 /// either `[IPv6address[%25ZoneID]]` or a `reg-name`.
 fn validate_host(host : StringView) -> Unit raise Malformed {
-  if host.is_empty() {
-    return
+  match host {
+    [] => ()
+    ['[', .. inner, ']'] =>
+      if !is_valid_ipv6_literal(inner) {
+        raise InvalidIpLiteral
+      }
+    ['[', ..] => raise InvalidIpLiteral
+    _ => validate_reg_name(host)
   }
-  if host.unsafe_get(0) == '[' {
-    let len = host.length()
-    if len < 2 || host.unsafe_get(len - 1) != ']' {
-      raise InvalidIpLiteral
-    }
-    if !is_valid_ipv6_literal(host.unsafe_view(start=1, end=len - 1)) {
-      raise InvalidIpLiteral
-    }
-    return
-  }
-  validate_reg_name(host)
 }
 
 ///|
 /// Parses and validates an authority's `host[:port]` subcomponent into
 /// `(wire_host, optional_port)`.
 fn parse_host_port(host_port : StringView) -> (String, UInt16?) raise Malformed {
-  let len = host_port.length()
-  if len == 0 {
-    return ("", None)
-  }
-  if host_port.unsafe_get(0) == '[' {
-    guard host_port.find_code_unit(']') is Some(close_idx) else {
-      raise InvalidIpLiteral
+  match host_port {
+    [] => ("", None)
+    ['[', ..] => {
+      guard host_port.find_code_unit(']') is Some(close_idx) else {
+        raise InvalidIpLiteral
+      }
+      let inner = host_port.unsafe_view(start=1, end=close_idx)
+      if !is_valid_ipv6_literal(inner) {
+        raise InvalidIpLiteral
+      }
+      let host = host_port.unsafe_view(start=0, end=close_idx + 1).to_owned()
+      match host_port.unsafe_view(start=close_idx + 1, end=host_port.length()) {
+        [] => (host, None)
+        [':', .. port_part] => (host, parse_port_opt(port_part))
+        _ => raise InvalidPort
+      }
     }
-    let inner = host_port.unsafe_view(start=1, end=close_idx)
-    if !is_valid_ipv6_literal(inner) {
-      raise InvalidIpLiteral
-    }
-    let host = host_port.unsafe_view(start=0, end=close_idx + 1).to_owned()
-    let after = close_idx + 1
-    if after == len {
-      return (host, None)
-    }
-    if host_port.unsafe_get(after) != ':' {
-      raise InvalidPort
-    }
-    return (
-      host,
-      parse_port_opt(host_port.unsafe_view(start=after + 1, end=len)),
-    )
-  }
-  match host_port.find_code_unit(':') {
-    Some(colon_idx) => {
-      let h = host_port.unsafe_view(start=0, end=colon_idx)
-      let p = host_port.unsafe_view(start=colon_idx + 1, end=len)
-      validate_reg_name(h)
-      (h.to_owned(), parse_port_opt(p))
-    }
-    None => {
-      validate_reg_name(host_port)
-      (host_port.to_owned(), None)
-    }
+    _ =>
+      match host_port.find_code_unit(':') {
+        Some(colon_idx) => {
+          let h = host_port.unsafe_view(start=0, end=colon_idx)
+          let p = host_port.unsafe_view(
+            start=colon_idx + 1,
+            end=host_port.length(),
+          )
+          validate_reg_name(h)
+          (h.to_owned(), parse_port_opt(p))
+        }
+        None => {
+          validate_reg_name(host_port)
+          (host_port.to_owned(), None)
+        }
+      }
   }
 }

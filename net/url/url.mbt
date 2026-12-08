@@ -318,16 +318,15 @@ fn UrlScanner::fail_remaining(
   if contains_ctl(rem) {
     return InvalidControlChar
   }
-  if self.offset < self.end && self.input.unsafe_get(self.offset) == '%' {
-    return InvalidEscape
+  match rem {
+    ['%', ..] => InvalidEscape
+    _ => default_err
   }
-  default_err
 }
 
 ///|
 fn lower_if_needed(s : StringView) -> String {
-  let len = s.length()
-  for i in 0..<len {
+  for i in 0..<s.length() {
     let cu = s.unsafe_get(i).to_int()
     if cu >= 'A' && cu <= 'Z' {
       return s.to_lower().to_owned()
@@ -584,84 +583,68 @@ fn remove_dot_segments_into(
   let mut inp = path
   let mut has_slash = leading_slash
   while has_slash || !inp.is_empty() {
-    let len = inp.length()
     if !has_slash {
-      let c0 = inp.unsafe_get(0)
-      if c0 == '/' {
-        has_slash = true
-        inp = inp.unsafe_view(start=1, end=len)
-        continue
-      }
-      if c0 == '.' {
-        if len >= 3 && inp.unsafe_get(1) == '.' && inp.unsafe_get(2) == '/' {
+      match inp {
+        [.. "/", .. rest] => {
+          has_slash = true
+          inp = rest
+        }
+        [.. "../", .. rest] =>
           // Step 2A: remove leading "../"
-          inp = inp.unsafe_view(start=3, end=len)
-          continue
-        }
-        if len >= 2 && inp.unsafe_get(1) == '/' {
+          inp = rest
+        [.. "./", .. rest] =>
           // Step 2A: remove leading "./"
-          inp = inp.unsafe_view(start=2, end=len)
-          continue
-        }
-        if len == 1 || (len == 2 && inp.unsafe_get(1) == '.') {
+          inp = rest
+        "." | ".." =>
           // Step 2D: remove "." or ".."
           inp = ""
-          continue
+        _ => {
+          // Step 2E without leading '/': move first segment up to next '/'
+          let seg_end = match inp.find_code_unit('/') {
+            Some(rel) => rel
+            None => inp.length()
+          }
+          out.push((false, inp.unsafe_view(start=0, end=seg_end)))
+          inp = inp.unsafe_view(start=seg_end, end=inp.length())
         }
       }
-      // Step 2E without leading '/': move first segment up to next '/'
-      let seg_end = match inp.find_code_unit('/') {
-        Some(rel) => rel
-        None => len
-      }
-      out.push((false, inp.unsafe_view(start=0, end=seg_end)))
-      inp = inp.unsafe_view(start=seg_end, end=len)
     } else {
       // Virtual input starts with '/' + inp.
-      if len == 0 {
-        if stop_at_trailing_slash {
-          return true
+      match inp {
+        [] => {
+          if stop_at_trailing_slash {
+            return true
+          }
+          out.push((true, ""))
+          has_slash = false
         }
-        out.push((true, ""))
-        has_slash = false
-        continue
-      }
-      let c0 = inp.unsafe_get(0)
-      if c0 == '.' {
-        if len == 1 {
+        [.. "../", .. rest] => {
+          // Step 2C: "/../..." -> pop + "/..."
+          ignore(out.pop())
+          inp = rest
+        }
+        [.. "./", .. rest] =>
+          // Step 2B: "/./..." -> "/..."
+          inp = rest
+        ".." => {
+          // Step 2C: "/.." -> pop + "/"
+          ignore(out.pop())
+          inp = ""
+        }
+        "." =>
           // Step 2B: "/." -> "/"
           inp = ""
-          continue
-        }
-        let c1 = inp.unsafe_get(1)
-        if c1 == '/' {
-          // Step 2B: "/./..." -> "/..."
-          inp = inp.unsafe_view(start=2, end=len)
-          continue
-        }
-        if c1 == '.' {
-          if len == 2 {
-            // Step 2C: "/.." -> pop + "/"
-            ignore(out.pop())
-            inp = ""
-            continue
+        _ => {
+          // Step 2E with leading '/': move '/' + segment up to next '/'
+          let seg_end = match inp.find_code_unit('/') {
+            Some(rel) => rel
+            None => inp.length()
           }
-          if inp.unsafe_get(2) == '/' {
-            // Step 2C: "/../..." -> pop + "/..."
-            ignore(out.pop())
-            inp = inp.unsafe_view(start=3, end=len)
-            continue
-          }
+          out.push((true, inp.unsafe_view(start=0, end=seg_end)))
+          inp = inp.unsafe_view(start=seg_end, end=inp.length())
+          has_slash = false
         }
       }
-      // Step 2E with leading '/': move '/' + segment up to next '/'
-      let seg_end = match inp.find_code_unit('/') {
-        Some(rel) => rel
-        None => len
-      }
-      out.push((true, inp.unsafe_view(start=0, end=seg_end)))
-      inp = inp.unsafe_view(start=seg_end, end=len)
-      has_slash = false
     }
   }
   false
