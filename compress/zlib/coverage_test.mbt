@@ -218,3 +218,107 @@ test "zlib cancels at entry during decoding and during checksum" {
     @test.assert_eq(polls, cancel_at)
   }
 }
+
+///|
+test "coverage: decompress boundary lengths and truncated dictionary ID" {
+  let err_len6_fdict = @test.expect_error(() => {
+    @zlib.decompress(b"\x78\x20\x00\x00\x00\x01", dictionary=b"")
+  })
+  inspect(err_len6_fdict, content="Truncated: zlib: truncated dictionary ID")
+  let err_len9_fdict = @test.expect_error(() => {
+    @zlib.decompress(b"\x78\x20\x00\x00\x00\x01\x00\x00\x00", dictionary=b"")
+  })
+  inspect(err_len9_fdict, content="Truncated: zlib: truncated dictionary ID")
+  let err_len6_empty = @test.expect_error(() => {
+    @zlib.decompress(b"\x78\x01\x00\x00\x00\x01")
+  })
+  inspect(err_len6_empty, content="Truncated: zlib: truncated DEFLATE stream")
+  let err_len10_empty = @test.expect_error(() => {
+    @zlib.decompress(
+      b"\x78\x20\x00\x00\x00\x01\x00\x00\x00\x01",
+      dictionary=b"",
+    )
+  })
+  inspect(err_len10_empty, content="Truncated: zlib: truncated DEFLATE stream")
+  let err_len10_mismatch = @test.expect_error(() => {
+    @zlib.decompress(
+      b"\x78\x20\x00\x00\x00\x01\x00\x00\x00\x01",
+      dictionary=b"wrong",
+    )
+  })
+  inspect(
+    err_len10_mismatch,
+    content="DictionaryMismatch: zlib: dictionary ID mismatch",
+  )
+}
+
+///|
+test "coverage: non-zero-offset views, 1-byte FDICT, and split trailer with suffix" {
+  // Adler-32 of this dictionary is 0x916610BF (high bit set), exercising
+  // unsigned big-endian u32be matching for both DICTID and Adler-32 trailer.
+  let dict = b"hello, hello, hello world! the quick brown fox."
+  let payload = b"hello, hello, hello world! the quick brown fox. -- suffix"
+  let plain = @zlib.compress(payload)
+  let with_dict = @zlib.compress(payload, dictionary=dict)
+  assert_true(with_dict[2] >= b'\x80')
+
+  // Non-zero-offset BytesView slices for one-shot decompress (standard + FDICT).
+  let wrap = (stream : Bytes, tail : Bytes) => {
+    let buf = @buffer.Buffer()
+    buf.write_bytesview(b"PAD")
+    buf.write_bytesview(stream)
+    buf.write_bytesview(tail)
+    buf.to_bytes()
+  }
+  let plain_wrapped = wrap(plain, b"END")
+  @test.assert_eq(
+    @zlib.decompress(plain_wrapped[3:3 + plain.length()]),
+    payload,
+  )
+  let dict_wrapped = wrap(with_dict, b"NEXT-FRAME")
+  @test.assert_eq(
+    @zlib.decompress(dict_wrapped[3:3 + with_dict.length()], dictionary=dict),
+    payload,
+  )
+
+  // Streaming Decoder: feed complete FDICT stream 1 byte at a time from a non-zero offset.
+  let dec1 = @zlib.Decoder(dictionary=dict)
+  let out1 = FixedArray::make(128, b'\x00')
+  let got1 = @buffer.Buffer()
+  for i in 0..<with_dict.length() {
+    let r = dec1.step(dict_wrapped[3 + i:3 + i + 1], out1.mut_view())
+    @test.assert_eq(r.consumed, 1)
+    for j in 0..<r.produced {
+      got1.write_byte(out1[j])
+    }
+    if i + 1 == with_dict.length() {
+      @test.assert_eq(r.status, Done)
+    } else {
+      @test.assert_eq(r.status, NeedMoreInput)
+    }
+  }
+  assert_true(dec1.is_finished())
+  @test.assert_eq(got1.to_bytes(), payload)
+  @test.assert_eq(dec1.unused_input(), b"")
+
+  // Streaming Decoder: split trailer with pending_pos > 0 and trailing protocol bytes.
+  let dec2 = @zlib.Decoder(dictionary=dict)
+  let out2 = FixedArray::make(128, b'\x00')
+  let got2 = @buffer.Buffer()
+  let split_at = 3 + with_dict.length() - 2
+  for
+    chunk in [
+      dict_wrapped[3:4],
+      dict_wrapped[4:split_at],
+      dict_wrapped[split_at:],
+    ] {
+    let r = dec2.step(chunk, out2.mut_view())
+    @test.assert_eq(r.consumed, chunk.length())
+    for j in 0..<r.produced {
+      got2.write_byte(out2[j])
+    }
+  }
+  assert_true(dec2.is_finished())
+  @test.assert_eq(got2.to_bytes(), payload)
+  @test.assert_eq(dec2.unused_input(), b"NEXT-FRAME")
+}
