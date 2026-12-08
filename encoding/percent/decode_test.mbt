@@ -99,6 +99,53 @@ test "literal unpaired surrogates are preserved" {
     assert_eq(@percent.decode(mixed), expected)
     assert_eq(@percent.decode_lossy(mixed), expected)
   }
+  // Unpaired surrogates immediately after `%`, `%X`, or `%XX` must never panic.
+  for
+    malformed in [
+      String::from_array(['%', high]),
+      String::from_array(['%', low]),
+      String::from_array(['%', '2', high]),
+      String::from_array(['%', '2', low]),
+    ] {
+    assert_true(malformed_input(malformed) is Some(_))
+    assert_true(malformed_bytes(malformed) is Some(_))
+    assert_eq(@percent.decode_lossy(malformed), malformed)
+  }
+  let after_valid = String::from_array(['%', '2', '0', high])
+  assert_eq(@percent.decode(after_valid), String::from_array([' ', high]))
+  let after_valid_low = String::from_array(['%', '2', '0', low])
+  assert_eq(@percent.decode(after_valid_low), String::from_array([' ', low]))
+  let low_then_high = String::from_array([low, '%', '2', '0', high])
+  let low_then_high_expected = String::from_array([low, ' ', high])
+  assert_eq(@percent.decode(low_then_high), low_then_high_expected)
+  assert_eq(@percent.decode_lossy(low_then_high), low_then_high_expected)
+  let after_utf8_bad = String::from_array([
+    '%', 'C', '3', '%', 'A', '9', '%', high,
+  ])
+  assert_true(malformed_input(after_utf8_bad) is Some(_))
+  assert_eq(
+    @percent.decode_lossy(after_utf8_bad),
+    String::from_array(['é', '%', high]),
+  )
+  // Split-surrogate views must preserve the exposed surrogate without panicking.
+  let pair = String::from_array([high, low])
+  assert_eq(
+    @percent.decode(pair.unsafe_view(start=0, end=1)),
+    String::from_array([high]),
+  )
+  assert_eq(
+    @percent.decode(pair.unsafe_view(start=1, end=2)),
+    String::from_array([low]),
+  )
+  let escaped_pair = String::from_array(['%', '2', '0', high, low])
+  assert_eq(
+    @percent.decode(escaped_pair.unsafe_view(start=0, end=4)),
+    String::from_array([' ', high]),
+  )
+  assert_eq(
+    @percent.decode_lossy(escaped_pair.unsafe_view(start=0, end=4)),
+    String::from_array([' ', high]),
+  )
 }
 
 ///|
@@ -197,6 +244,34 @@ test "decode_lossy replaces invalid escaped UTF-8 with U+FFFD" {
   // Bytes before a malformed escape are still decoded as their own run.
   inspect(@percent.decode_lossy("%C3%A9%zz%C3"), content="é%zz\u{FFFD}")
   inspect(@percent.decode_lossy("%C3%zz%A9"), content="\u{FFFD}%zz\u{FFFD}")
+  inspect(@percent.decode_lossy("%C3%2%41"), content="\u{FFFD}%2A")
+  inspect(@percent.decode_lossy("%20%2%41"), content=" %2A")
+  inspect(@percent.decode_lossy("%C3%"), content="\u{FFFD}%")
+  inspect(@percent.decode_lossy("%20%"), content=" %")
+  inspect(@percent.decode_lossy("%41%%42"), content="A%B")
+  inspect(@percent.decode_lossy("%C3%%A9"), content="\u{FFFD}%\u{FFFD}")
+  inspect(@percent.decode_lossy("%20%E1%80%41"), content=" \u{FFFD}A")
+  // Strict decode rejecting invalid UTF-8 on the single-run fast path.
+  assert_true(malformed_input("%80") is Some(_))
+  assert_true(malformed_input("%C0%AF") is Some(_))
+  assert_true(malformed_input("%ED%A0%80") is Some(_))
+  assert_true(malformed_input("%41%2") is Some(_))
+  assert_true(malformed_input("%C3%A9%2%41") is Some(_))
+  // Leading ASCII escapes followed by UTF-8 bytes in the same escape run.
+  inspect(@percent.decode("%20%C3%A9"), content=" é")
+  inspect(@percent.decode("a%20%C3%A9b"), content="a éb")
+  inspect(@percent.decode("%25%20x"), content="% x")
+  assert_true(malformed_input("a%20%C3b") is Some(_))
+  inspect(@percent.decode_lossy("a%20%C3b"), content="a \u{FFFD}b")
+  inspect(@percent.decode_lossy("a%20%E1%80%41b"), content="a \u{FFFD}Ab")
+  // Fast paths on nonzero-offset views.
+  let plain_outer = "xxplainyy"
+  inspect(@percent.decode(plain_outer[2:7]), content="plain")
+  inspect(@percent.decode_lossy(plain_outer[2:7]), content="plain")
+  let run_outer = "xx%E4%B8%ADyy"
+  inspect(@percent.decode(run_outer[2:11]), content="中")
+  let bad_outer = "xx%80yy"
+  inspect(@percent.decode_lossy(bad_outer[2:5]), content="\u{FFFD}")
 }
 
 ///|
@@ -277,4 +352,62 @@ test "decode_to_bytes malformed input" {
       #|Some(Malformed(<StringView: "a%">))
     ),
   )
+  @debug.debug_inspect(
+    malformed_bytes("%41%2"),
+    content=(
+      #|Some(Malformed(<StringView: "%41%2">))
+    ),
+  )
+  @debug.debug_inspect(
+    malformed_bytes("%41%zz"),
+    content=(
+      #|Some(Malformed(<StringView: "%41%zz">))
+    ),
+  )
+  @debug.debug_inspect(
+    malformed_bytes("%41%"),
+    content=(
+      #|Some(Malformed(<StringView: "%41%">))
+    ),
+  )
+  let outer = "xx%41%2yy"
+  @debug.debug_inspect(
+    malformed_bytes(outer[2:7]),
+    content=(
+      #|Some(Malformed(<StringView: "%41%2">))
+    ),
+  )
+}
+
+///|
+test "decode_to_bytes replaces unpaired surrogates with U+FFFD" {
+  let high = (0xD800).unsafe_to_char()
+  let low = (0xDC00).unsafe_to_char()
+  inspect(
+    @percent.decode_to_bytes(String::from_array([high])),
+    content="b\"\\xef\\xbf\\xbd\"",
+  )
+  inspect(
+    @percent.decode_to_bytes(String::from_array([low])),
+    content="b\"\\xef\\xbf\\xbd\"",
+  )
+  inspect(
+    @percent.decode_to_bytes(String::from_array([low, high])),
+    content="b\"\\xef\\xbf\\xbd\\xef\\xbf\\xbd\"",
+  )
+  inspect(
+    @percent.decode_to_bytes(String::from_array([high, high, low])),
+    content="b\"\\xef\\xbf\\xbd\\xf0\\x90\\x80\\x80\"",
+  )
+  inspect(
+    @percent.decode_to_bytes(String::from_array([high, '%', '2', '0', low])),
+    content="b\"\\xef\\xbf\\xbd \\xef\\xbf\\xbd\"",
+  )
+  // A leading surrogate at the end of a view must not pair past the view end.
+  let pair = String::from_array([high, low])
+  inspect(
+    @percent.decode_to_bytes(pair.unsafe_view(start=0, end=1)),
+    content="b\"\\xef\\xbf\\xbd\"",
+  )
+  inspect(@percent.decode_to_bytes(pair), content="b\"\\xf0\\x90\\x80\\x80\"")
 }
