@@ -424,11 +424,24 @@ test "parse_media_type RFC 2231 edge cases" {
   inspect(mt2, content="attachment")
   debug_inspect(p2.get("filename"), content="Some(\"😀.png\")")
 
-  // Bad percent escape in *1* skips that piece, matching Go.
+  // Bad percent escape in *1* skips that piece, matching Go (including
+  // transactional rollback when valid bytes precede the malformed escape).
   let (_, p3) = @mime.parse_media_type(
     "attachment; filename*0*=UTF-8''ok; filename*1*=%ZZ",
   )
   debug_inspect(p3.get("filename"), content="Some(\"ok\")")
+  let (_, p3b) = @mime.parse_media_type(
+    "attachment; filename*0*=UTF-8''ok; filename*1*=prefix%20%ZZ",
+  )
+  debug_inspect(p3b.get("filename"), content="Some(\"ok\")")
+  let (_, p3c) = @mime.parse_media_type(
+    "attachment; filename*0*=UTF-8''ok; filename*1*=prefix%20%2",
+  )
+  debug_inspect(p3c.get("filename"), content="Some(\"ok\")")
+  let (_, p3d) = @mime.parse_media_type(
+    "attachment; filename*0*=UTF-8''prefix%20%ZZ; filename*1=tail",
+  )
+  debug_inspect(p3d.get("filename"), content="Some(\"tail\")")
 
   // Unsupported charset in *0* yields empty string, matching Go.
   let (_, p4) = @mime.parse_media_type(
@@ -504,6 +517,32 @@ test "parse_media_type quoted escapes and whitespace" {
   )
   inspect(mt3, content="text/plain")
   debug_inspect(p3.get("charset"), content="Some(\"utf-8\")")
+
+  // All 25 Unicode White_Space code points are trimmed; near-miss non-spaces are not.
+  let spaces : ReadOnlyArray[Char] = [
+    '\t', '\n', '\u{000B}', '\u{000C}', '\r', ' ', '\u{0085}', '\u{00A0}', '\u{1680}',
+    '\u{2000}', '\u{2001}', '\u{2002}', '\u{2003}', '\u{2004}', '\u{2005}', '\u{2006}',
+    '\u{2007}', '\u{2008}', '\u{2009}', '\u{200A}', '\u{2028}', '\u{2029}', '\u{202F}',
+    '\u{205F}', '\u{3000}',
+  ]
+  for sp in spaces {
+    let s = sp.to_string()
+    let (mt, ps) = @mime.parse_media_type(
+      "\{s}Text/Plain\{s};\{s}a\{s}=\{s}b\{s};\{s}",
+    )
+    assert_eq(mt, "text/plain")
+    assert_eq(ps.get("a"), Some("b"))
+  }
+  for non_sp in ['\u{180E}', '\u{200B}', '\u{FEFF}'] {
+    let ns = non_sp.to_string()
+    let err = try {
+      let _ = @mime.parse_media_type("\{ns}text/plain")
+      "ok"
+    } catch {
+      e => e.to_string()
+    }
+    assert_eq(err, "mime: no media type")
+  }
 
   // Non-ASCII character above U+3000 is not whitespace or token char.
   let cjk_err = try {
@@ -702,6 +741,14 @@ test "non-zero StringView offsets" {
   debug_inspect(params.get("charset"), content="Some(\"utf-8\")")
   debug_inspect(params.get("name"), content="Some(\"a\\\"b\")")
 
+  // Non-zero offset with leading/trailing whitespace on base, RFC 2231 %XX,
+  // and trailing semicolon.
+  let padded2 = ">>>  TEXT/PLAIN  ; x*=UTF-8''a%20b ; <<<"
+  let slice2 = padded2.exact_view(start=3, end=padded2.length() - 3)
+  let (mt2, params2) = @mime.parse_media_type(slice2)
+  inspect(mt2, content="text/plain")
+  debug_inspect(params2.get("x"), content="Some(\"a b\")")
+
   let padded_type = "###Application/JSON###"
   let type_slice = padded_type.exact_view(start=3, end=padded_type.length() - 3)
   inspect(
@@ -732,4 +779,104 @@ test "MimeError Show and Debug" {
     err => @debug.to_string(err)
   }
   inspect(err_debug, content="InvalidMediaType")
+}
+
+///|
+test "unpaired UTF-16 surrogates do not panic" {
+  let lead = String::from_array([(0xD800).unsafe_to_char()])
+  let trail = String::from_array([(0xDC00).unsafe_to_char()])
+
+  // Invalid media types with lone surrogates raise MimeError without panicking.
+  let bad_parse_types : ReadOnlyArray[(String, String)] = [
+    (trail, "mime: no media type"),
+    (lead, "mime: no media type"),
+    ("\{trail}; a=b", "mime: no media type"),
+    ("\{lead}; a=b", "mime: no media type"),
+    ("text/\{trail}", "mime: expected token after slash"),
+    ("text/\{lead}", "mime: expected token after slash"),
+    ("text\{lead}/plain", "mime: expected slash after first token"),
+    ("text/plain\{trail}", "mime: unexpected content after media subtype"),
+    ("text/plain; \{trail}=b", "mime: invalid media parameter"),
+    ("text/plain; a=\{trail}", "mime: invalid media parameter"),
+    ("text/plain; a=\{lead}", "mime: invalid media parameter"),
+    ("text/plain; a=b; \{trail}", "mime: invalid media parameter"),
+    ("text/plain; a=\"\{lead}\r\"", "mime: invalid media parameter"),
+    ("text/plain; a=\"\{lead}\n\"", "mime: invalid media parameter"),
+  ]
+  for tc in bad_parse_types {
+    let (input, want_err) = tc
+    let got_err = try {
+      let _ = @mime.parse_media_type(input)
+      "ok"
+    } catch {
+      err => err.to_string()
+    }
+    assert_eq(got_err, want_err)
+  }
+
+  // Quoted-string values containing lone surrogates parse without panicking.
+  let (mt1, p1) = @mime.parse_media_type(
+    "text/plain; a=\"\{trail}\"; b=\"x\\\{trail}y\"; c=\"\{lead}z\"; d=\"\\\{lead}\"; e=\"\\\"\{trail}\"; f=\"\{lead}\"; g=2",
+  )
+  inspect(mt1, content="text/plain")
+  assert_eq(p1.get("a"), Some(trail))
+  assert_eq(p1.get("b"), Some("x\\\{trail}y"))
+  assert_eq(p1.get("c"), Some("\{lead}z"))
+  assert_eq(p1.get("d"), Some("\\\{lead}"))
+  assert_eq(p1.get("e"), Some("\"\{trail}"))
+  assert_eq(p1.get("f"), Some(lead))
+  assert_eq(p1.get("g"), Some("2"))
+
+  // RFC 2231 extended values containing lone surrogates parse safely.
+  let (_, p2) = @mime.parse_media_type(
+    "attachment; a*=\"utf-8'\{trail}'ok\"; b*=\"utf-8''\{trail}\"; c*=\"utf-8''%20\{trail}\"; d*=\"\{trail}''bad\"; e*=\"utf-8''%\{trail}\"; f*=\"utf-8''\{trail}%20\"; g*=\"utf-8'\{lead}'ok\"; h*0=\"\{lead}\"",
+  )
+  debug_inspect(p2.get("a"), content="Some(\"ok\")")
+  assert_eq(p2.get("b"), Some(trail))
+  debug_inspect(p2.get("c"), content="Some(\" \u{FFFD}\")")
+  debug_inspect(p2.get("d"), content="None")
+  debug_inspect(p2.get("e"), content="None")
+  debug_inspect(p2.get("f"), content="Some(\"\u{FFFD} \")")
+  debug_inspect(p2.get("g"), content="Some(\"ok\")")
+  debug_inspect(p2.get("h"), content="Some(\"\u{FFFD}\")")
+
+  // format_media_type rejects lone surrogates in type and param names.
+  for bt in [trail, lead, "text/\{trail}", "\{trail}/plain"] {
+    let msg = try {
+      let _ = @mime.format_media_type(bt)
+      "ok"
+    } catch {
+      err => err.to_string()
+    }
+    assert_eq(msg, "mime: invalid media type")
+  }
+  for bk in [trail, lead] {
+    let msg = try {
+      let _ = @mime.format_media_type("text/plain", params=Map([(bk, "v")]))
+      "ok"
+    } catch {
+      err => err.to_string()
+    }
+    assert_eq(msg, "mime: invalid parameter name")
+  }
+
+  // format_media_type encodes lone surrogates in values as U+FFFD (%EF%BF%BD).
+  inspect(
+    @mime.format_media_type("text/plain", params={ "a": lead }),
+    content="text/plain; a*=utf-8''%EF%BF%BD",
+  )
+  inspect(
+    @mime.format_media_type("text/plain", params={ "a": trail }),
+    content="text/plain; a*=utf-8''%EF%BF%BD",
+  )
+  inspect(
+    @mime.format_media_type("text/plain", params={ "a": "\{lead}x" }),
+    content="text/plain; a*=utf-8''%EF%BF%BDx",
+  )
+  inspect(
+    @mime.format_media_type("text/plain", params={
+      "a": "\{lead}\{lead}\{trail}",
+    }),
+    content="text/plain; a*=utf-8''%EF%BF%BD%F0%90%80%80",
+  )
 }
