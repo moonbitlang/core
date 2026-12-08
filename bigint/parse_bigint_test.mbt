@@ -126,3 +126,172 @@ test "parse_bigint rejects digits in shared radix loops" {
     )
   }
 }
+
+///|
+test "parse_bigint leading zeros and zero sign across radices" {
+  for base in [2, 3, 4, 8, 10, 16, 32, 36] {
+    for input in ["0", "-0", "0000", "-0000"] {
+      assert_eq(@bigint.parse_bigint(input, base~), 0N)
+      assert_eq(@bigint.parse_bigint(input, base~).to_string(), "0")
+    }
+    assert_eq(@bigint.parse_bigint("00001", base~), 1N)
+    assert_eq(@bigint.parse_bigint("-00001", base~), -1N)
+  }
+}
+
+///|
+test "parse_bigint empty, sign-only, and leading-zero invalid across radices" {
+  for base in [2, 3, 4, 8, 10, 16, 32, 36] {
+    for input in ["", "-", "0000?", "-0000?"] {
+      assert_true(
+        @test.expect_error(() => @bigint.parse_bigint(input, base~))
+        is Failure::Failure("invalid syntax"),
+      )
+    }
+  }
+  for base in [2, 4, 8, 16, 32] {
+    for input in ["0000z", "-0000z", "0000z" + "0".repeat(1024)] {
+      assert_true(
+        @test.expect_error(() => @bigint.parse_bigint(input, base~))
+        is Failure::Failure("invalid syntax"),
+      )
+    }
+  }
+}
+
+///|
+test "parse_bigint rejects unpaired surrogates without aborting" {
+  let lead = String::from_array([(0xD800).unsafe_to_char()])
+  let trail = String::from_array([(0xDC00).unsafe_to_char()])
+  let inputs = [
+    lead,
+    trail,
+    "-" + lead,
+    "-" + trail,
+    lead + "1",
+    trail + "1",
+    "1" + lead,
+    "1" + trail,
+    "1" + lead + "1",
+    "1" + trail + "1",
+    "0000" + lead,
+    "0000" + trail,
+    "1😀",
+    "😀1",
+  ]
+  for base in [2, 3, 4, 8, 10, 16, 32, 36] {
+    for input in inputs {
+      assert_true(
+        @test.expect_error(() => @bigint.parse_bigint(input, base~))
+        is Failure::Failure("invalid syntax"),
+      )
+    }
+  }
+}
+
+///|
+test "parse_bigint valid across all radices 2..=36" {
+  let value = 123456789012345678901234567890N
+  for base in 2..<=36 {
+    let s = value.to_string(radix=base)
+    assert_eq(@bigint.parse_bigint(s, base~), value)
+    assert_eq(@bigint.parse_bigint(s.to_upper(), base~), value)
+    assert_eq(@bigint.parse_bigint("-" + s, base~), -value)
+    assert_eq(@bigint.parse_bigint("000" + s, base~), value)
+    assert_eq(@bigint.parse_bigint("-000" + s, base~), -value)
+  }
+}
+
+///|
+test "parse_bigint sliced StringView across radices" {
+  // Non-zero start_offset and end < data.length() across decimal, pow2, non-pow2.
+  let dec = "xx-12345yy"
+  assert_eq(@bigint.parse_bigint(dec.exact_view(start=2, end=8)), -12345N)
+  assert_eq(@bigint.parse_bigint(dec.exact_view(start=3, end=8)), 12345N)
+  let neg_zero = "ab-0cd"
+  assert_eq(@bigint.parse_bigint(neg_zero.exact_view(start=2, end=4)), 0N)
+  assert_eq(
+    @bigint.parse_bigint(neg_zero.exact_view(start=2, end=4)).to_string(),
+    "0",
+  )
+  let pow2_zeros = "zz-0000101ww"
+  for base in [2, 4, 8, 16, 32] {
+    assert_eq(
+      @bigint.parse_bigint(pow2_zeros.exact_view(start=2, end=7), base~),
+      0N,
+    )
+    assert_eq(
+      @bigint.parse_bigint(pow2_zeros.exact_view(start=2, end=7), base~).to_string(),
+      "0",
+    )
+    let expected = -(@bigint.BigInt::from_int(base * base) + 1N)
+    assert_eq(
+      @bigint.parse_bigint(pow2_zeros.exact_view(start=2, end=10), base~),
+      expected,
+    )
+  }
+  let non_pow2 = "pp-102qq"
+  assert_eq(
+    @bigint.parse_bigint(non_pow2.exact_view(start=2, end=6), base=3),
+    -11N,
+  )
+  assert_eq(
+    @bigint.parse_bigint(non_pow2.exact_view(start=2, end=6), base=36),
+    -1298N,
+  )
+  // Empty slice and sign-only slice surrounded by valid digits.
+  let digits = "123"
+  let sign_only = "1-2"
+  for base in [2, 3, 4, 8, 10, 16, 32, 36] {
+    assert_true(
+      @test.expect_error(() => {
+        @bigint.parse_bigint(digits.exact_view(start=1, end=1), base~)
+      })
+      is Failure::Failure("invalid syntax"),
+    )
+    assert_true(
+      @test.expect_error(() => {
+        @bigint.parse_bigint(sign_only.exact_view(start=1, end=2), base~)
+      })
+      is Failure::Failure("invalid syntax"),
+    )
+  }
+}
+
+///|
+test "parse_bigint rejects invalid prefixes, whitespace, and out-of-range bases" {
+  for base in [2, 3, 8, 10, 16, 36] {
+    for input in [" 10", "- 10", "+10", "--10"] {
+      assert_true(
+        @test.expect_error(() => @bigint.parse_bigint(input, base~))
+        is Failure::Failure("invalid syntax"),
+      )
+    }
+  }
+  for
+    (input, base) in [
+      ("0x10", 2),
+      ("0b10", 2),
+      ("0o10", 2),
+      ("-0b10", 2),
+      ("0x10", 8),
+      ("0b10", 8),
+      ("0o10", 8),
+      ("-0o10", 8),
+      ("0x10", 16),
+      ("0o10", 16),
+      ("-0x10", 16),
+    ] {
+    assert_true(
+      @test.expect_error(() => @bigint.parse_bigint(input, base~))
+      is Failure::Failure("invalid syntax"),
+    )
+  }
+  assert_eq(@bigint.parse_bigint("0b10", base=16), 2832N)
+  for base in [-1, 0, 1, 37] {
+    assert_true(
+      @test.expect_error(() => @bigint.parse_bigint("10", base~))
+      is Failure::Failure("invalid base"),
+    )
+  }
+}
