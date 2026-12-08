@@ -231,6 +231,18 @@ test "resolve drive-relative against cwd on another drive" {
   inspect(resolve_with_cwd("C:", "D:\\a\\x\\x"), content="C:\\")
   inspect(resolve_with_cwd("C:a", "D:\\a\\x\\x"), content="C:\\a")
   inspect(resolve_with_cwd("C:a\\..\\b", "D:\\a\\x\\x"), content="C:\\b")
+  inspect(resolve_with_cwd("C:a", "C:\\work"), content="C:\\work\\a")
+  inspect(resolve_with_cwd("c:a", "C:\\work"), content="C:\\work\\a")
+  inspect(resolve_with_cwd("C:a", "c:/work"), content="c:\\work\\a")
+  inspect(resolve_with_cwd("C:a", "C:work"), content="C:work\\a")
+  inspect(resolve_with_cwd("C:a", "D:work"), content="D:work\\a")
+  inspect(resolve_with_cwd("C:a", "/work"), content="C:\\work\\a")
+  inspect(resolve_with_cwd("C:a", "work"), content="C:\\work\\a")
+  inspect(resolve_with_cwd("C:a", ""), content="C:\\a")
+  inspect(
+    resolve_with_cwd("C:a", "\\\\server\\share"),
+    content="C:\\server\\share\\a",
+  )
 }
 
 ///|
@@ -296,4 +308,83 @@ test "WinPath parse extreme" {
   inspect(WinPath::parse("\\\\server\\..\\.."), content="\\\\server\\..\\")
   inspect(WinPath::parse("a::b"), content="a::b")
   inspect(WinPath::parse("C:\\a\\b.."), content="C:\\a\\b..")
+  inspect(WinPath::parse("\\\\?"), content="\\?")
+  inspect(WinPath::parse("\\\\."), content="\\")
+  inspect(WinPath::parse("\\\\?\\\\foo"), content="\\\\?\\foo")
+  inspect(root("\\\\?\\\\foo"), content="\\\\?\\\\")
+  inspect(WinPath::parse("//?/a/b"), content="\\\\?\\a\\b")
+  inspect(WinPath::parse("\\\\?a\\b"), content="\\\\?a\\b\\")
+  inspect(WinPath::parse("\\\\..\\a"), content="\\\\..\\a\\")
+  inspect(
+    WinPath::parse("//host//share//file"),
+    content="\\\\host\\share\\file",
+  )
+  inspect(WinPath::parse("C:.\\"), content="C:.\\")
+  inspect(WinPath::parse("C:a\\..\\"), content="C:.\\")
+  inspect(WinPath::parse("1:\\foo"), content="1:\\foo")
+  inspect(normalize("a\\..\\C:foo"), content=".\\C:foo")
+  inspect(join("\\\\?", "a"), content="\\\\?\\a")
+  inspect(join("\\\\.", "COM1"), content="\\\\.\\COM1")
+  inspect(join("\\\\.\\", "COM1"), content="\\\\.\\COM1")
+  inspect(join("\\\\?", "\\a"), content="\\\\?\\a")
+  inspect(join("\\", "\\"), content="\\")
+  inspect(join("/", "/"), content="\\")
+}
+
+///|
+test "unpaired UTF-16 surrogates" {
+  let hi = String::from_array([(0xD800).unsafe_to_char()])
+  let lo = String::from_array([(0xDC00).unsafe_to_char()])
+  assert_true(hi.length() == 1 && lo.length() == 1)
+  assert_true(normalize("C:\\a" + hi + "b\\c") == "C:\\a" + hi + "b\\c")
+  assert_true(normalize(hi + "\\a") == hi + "\\a")
+  assert_true(normalize("a\\" + lo) == "a\\" + lo)
+  assert_true(normalize("a\\" + lo + hi + "\\b") == "a\\" + lo + hi + "\\b")
+  assert_true(normalize("\\\\?\\a" + hi + "\\b") == "\\\\?\\a" + hi + "\\b")
+  assert_true(root("\\\\?\\a" + hi + "\\b") == "\\\\?\\a" + hi + "\\")
+  assert_true(
+    normalize("\\\\" + hi + "\\share\\file") == "\\\\" + hi + "\\share\\file",
+  )
+  assert_true(
+    normalize("\\\\" + lo + "\\share\\file") == "\\\\" + lo + "\\share\\file",
+  )
+  assert_true(root("\\\\" + hi + "\\share\\file") == "\\\\" + hi + "\\share\\")
+  assert_true(dirname("C:\\a\\" + hi) == "C:\\a")
+  assert_true(basename("C:\\a\\" + hi) == hi)
+  assert_true(basename("C:" + lo) == lo)
+  assert_true(basename(hi + ":a") == hi + ":a")
+  assert_true(join("\\\\" + hi, "share\\file") == "\\\\" + hi + "\\share\\file")
+  assert_true(join("\\", hi) == "\\" + hi)
+  assert_true(
+    resolve_with_current_dir("C:\\a\\" + hi + "\\", () => None) ==
+    "C:\\a\\" + hi,
+  )
+  assert_true(
+    resolve_with_current_dir("C:\\a\\" + lo + "\\", () => None) ==
+    "C:\\a\\" + lo,
+  )
+  let parts = split_win_parts("a" + hi + "b/c" + lo + "d")
+  assert_true(parts.length() == 2)
+  assert_true(parts[0] == "a" + hi + "b")
+  assert_true(parts[1] == "c" + lo + "d")
+  assert_true(win_string_equal_ignore_case("A" + hi + "b", "a" + hi + "B"))
+  assert_true(win_string_equal_ignore_case(lo + hi, lo + hi))
+  assert_true(win_string_equal_ignore_case(hi + "𐐀", hi + "𐐨"))
+  assert_false(win_string_equal_ignore_case("a" + hi, "a" + lo))
+  assert_false(win_string_equal_ignore_case("a" + hi + "x", "a"))
+  assert_false(win_string_equal_ignore_case("a" + hi, "a" + "b"))
+  let cwd = "C:\\Users"
+  assert_true(relative_with_cwd("C:\\a" + hi, "C:\\A" + hi, cwd) == "")
+  assert_true(
+    relative_with_cwd("C:\\a" + hi, "C:\\a" + lo, cwd) == "..\\a" + lo,
+  )
+  assert_true(
+    relative_with_cwd("C:\\" + hi + "𐐀", "C:\\" + hi + "𐐨", cwd) == "",
+  )
+  assert_true(normalize(hi + "\\C:") == ".\\" + hi + "\\C:")
+  assert_true(normalize("aa:" + hi + "\\C:") == ".\\aa:" + hi + "\\C:")
+  assert_true(normalize("aa:" + lo + "\\C:") == ".\\aa:" + lo + "\\C:")
+  assert_true(normalize("aa:" + hi + ":") == ".\\aa:" + hi + ":")
+  assert_true(normalize("aa:" + lo + ":") == ".\\aa:" + lo + ":")
+  assert_true(normalize("aa:" + hi + "\\C:\\..") == ".\\aa:" + hi)
 }
