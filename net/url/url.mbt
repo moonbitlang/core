@@ -70,11 +70,11 @@ pub impl @debug.Debug for Url with fn to_repr(self) {
 
 ///|
 fn first_segment_has_colon(path : StringView) -> Bool {
-  let first = match path.split_once("/") {
-    Some((seg, _)) => seg
-    None => path
+  let end = match path.find_code_unit('/') {
+    Some(idx) => idx
+    None => path.length()
   }
-  first.contains_char(':')
+  path.unsafe_view(start=0, end~).contains_code_unit(':')
 }
 
 ///|
@@ -209,8 +209,114 @@ fn Url::write_url(
 }
 
 ///|
+fn Url::estimate_length(self : Url, redact_password~ : Bool) -> Int32 {
+  let mut cap = self.path.length()
+  match self.scheme {
+    Some(s) => cap += s.length() + 1
+    None => ()
+  }
+  match self.host {
+    Some(h) => {
+      cap += 2 + h.length()
+      match self.userinfo {
+        Some((user, pass)) => {
+          cap += user.length() + 1
+          match pass {
+            Some(p) => cap += 1 + (if redact_password { 5 } else { p.length() })
+            None => ()
+          }
+        }
+        None => ()
+      }
+      if self.port is Some(_) {
+        cap += 6
+      }
+    }
+    None => ()
+  }
+  match self.query {
+    Some(q) => cap += q.length() + 1
+    None => ()
+  }
+  match self.fragment {
+    Some(f) => cap += f.length() + 1
+    None => ()
+  }
+  cap
+}
+
+///|
+fn Url::format_into(
+  self : Url,
+  buf : StringBuilder,
+  redact_password~ : Bool,
+) -> Unit {
+  match self.scheme {
+    None => ()
+    Some(s) => {
+      buf.write_string(s)
+      buf.write_char(':')
+    }
+  }
+  match self.host {
+    None => ()
+    Some(h) => {
+      buf.write_string("//")
+      match self.userinfo {
+        None => ()
+        Some((user, pass)) => {
+          buf.write_string(user)
+          match pass {
+            None => ()
+            Some(p) => {
+              buf.write_char(':')
+              if redact_password {
+                buf.write_string("xxxxx")
+              } else {
+                buf.write_string(p)
+              }
+            }
+          }
+          buf.write_char('@')
+        }
+      }
+      buf.write_string(h)
+      match self.port {
+        None => ()
+        Some(p) => {
+          buf.write_char(':')
+          buf.write_string(p.to_string())
+        }
+      }
+    }
+  }
+  buf.write_string(self.path)
+  match self.query {
+    None => ()
+    Some(q) => {
+      buf.write_char('?')
+      buf.write_string(q)
+    }
+  }
+  match self.fragment {
+    None => ()
+    Some(f) => {
+      buf.write_char('#')
+      buf.write_string(f)
+    }
+  }
+}
+
+///|
 pub impl Show for Url with fn output(self, logger) {
   self.write_url(logger, redact_password=false)
+}
+
+///|
+pub impl Show for Url with fn to_string(self) {
+  let buf = StringBuilder(capacity=self.estimate_length(redact_password=false))
+  self.format_into(buf, redact_password=false)
+  buf.to_string()
 }
 
 ///|
@@ -220,41 +326,119 @@ pub impl Show for Url with fn output(self, logger) {
 /// Only the password part of `userinfo` is redacted; tokens in the username or
 /// query string are left unchanged.
 pub fn Url::redacted(self : Url) -> String {
-  let buf = StringBuilder()
-  self.write_url(buf, redact_password=true)
+  let buf = StringBuilder(capacity=self.estimate_length(redact_password=true))
+  self.format_into(buf, redact_password=true)
   buf.to_string()
 }
 
 ///|
-/// Splits a leading `scheme:` if present per RFC 3986 §3.1.
-/// Returns `(Some(lowercased_scheme), rest)` or `(None, s)`.
-/// Raises `MissingScheme` if `s` begins with `':'`.
-fn split_scheme(s : StringView) -> (String?, StringView) raise Malformed {
-  let len = s.length()
-  let mut i = 0
-  while i < len {
-    let cu = s.unsafe_get(i).to_int()
-    if cu == ':' {
-      if i == 0 {
-        raise MissingScheme
-      }
-      let scheme = validate_and_lower_scheme(s.unsafe_view(start=0, end=i))
-      return (Some(scheme), s.unsafe_view(start=i + 1, end=len))
-    }
-    if i == 0 {
-      if !is_alpha(cu) {
-        return (None, s)
-      }
-    } else if !is_scheme_char(cu) {
-      return (None, s)
-    }
-    i += 1
-  }
-  (None, s)
+priv struct UrlScanner {
+  input : StringView
+  mut offset : Int32
+  end : Int32
 }
 
 ///|
-/// Parses an RFC 3986 URI reference (absolute URL or relative reference).
+impl @lexbuf.Scannable for UrlScanner with fn scan_input(self) {
+  self.input
+}
+
+///|
+impl @lexbuf.Scannable for UrlScanner with fn scan_cursor(self) {
+  self.offset
+}
+
+///|
+impl @lexbuf.Scannable for UrlScanner with fn set_scan_cursor(self, cursor) {
+  self.offset = cursor
+}
+
+///|
+fn UrlScanner::fail_remaining(
+  self : UrlScanner,
+  default_err : Malformed,
+) -> Malformed {
+  let rem = self.input.unsafe_view(start=self.offset, end=self.end)
+  if contains_ctl(rem) {
+    return InvalidControlChar
+  }
+  if self.offset < self.end && self.input.unsafe_get(self.offset) == '%' {
+    return InvalidEscape
+  }
+  default_err
+}
+
+///|
+fn lower_if_needed(s : StringView) -> String {
+  let len = s.length()
+  for i in 0..<len {
+    let cu = s.unsafe_get(i).to_int()
+    if cu >= 'A' && cu <= 'Z' {
+      return s.to_lower().to_owned()
+    }
+  }
+  s.to_owned()
+}
+
+///|
+fn parse_authority_slow(
+  raw : StringView,
+  auth_start : Int32,
+  auth_end : Int32,
+  full_end : Int32,
+) -> ((String, String?)?, String, UInt16?) raise Malformed {
+  let authority = raw.unsafe_view(start=auth_start, end=auth_end)
+  let (ui, host_part) = match authority.find_code_unit('@') {
+    None => (None, authority)
+    Some(at_idx) => {
+      let ui_view = authority.unsafe_view(start=0, end=at_idx)
+      let hp = authority.unsafe_view(start=at_idx + 1, end=authority.length())
+      let parsed_ui = match ui_view.find_code_unit(':') {
+        None => {
+          validate_userinfo_part(ui_view, allow_colon=false) catch {
+            err =>
+              if contains_ctl(raw.unsafe_view(start=auth_start, end=full_end)) {
+                raise InvalidControlChar
+              } else {
+                raise err
+              }
+          }
+          (ui_view.to_owned(), None)
+        }
+        Some(colon_idx) => {
+          let u = ui_view.unsafe_view(start=0, end=colon_idx)
+          let p = ui_view.unsafe_view(start=colon_idx + 1, end=ui_view.length())
+          try {
+            validate_userinfo_part(u, allow_colon=false)
+            validate_userinfo_part(p, allow_colon=true)
+          } catch {
+            err =>
+              if contains_ctl(raw.unsafe_view(start=auth_start, end=full_end)) {
+                raise InvalidControlChar
+              } else {
+                raise err
+              }
+          }
+          (u.to_owned(), Some(p.to_owned()))
+        }
+      }
+      (Some(parsed_ui), hp)
+    }
+  }
+  let (parsed_host, parsed_port) = parse_host_port(host_part) catch {
+    err =>
+      if contains_ctl(raw.unsafe_view(start=auth_start, end=full_end)) {
+        raise InvalidControlChar
+      } else {
+        raise err
+      }
+  }
+  (ui, parsed_host, parsed_port)
+}
+
+///|
+/// Parses an RFC 3986 URI reference (absolute URL or relative reference) in a
+/// single forward `lexscan` pass.
 ///
 /// The scheme, if present, is normalized to ASCII lowercase. All other
 /// components are validated against RFC 3986 Appendix A and kept in their wire
@@ -267,140 +451,284 @@ fn split_scheme(s : StringView) -> (String?, StringView) raise Malformed {
 /// - Strict RFC 3986 query and fragment character sets are enforced (unescaped
 ///   `[`, `]`, `{`, `}`, `|`, spaces, and `#` inside fragments are rejected).
 pub fn parse(raw : StringView) -> Url raise Malformed {
-  if contains_ctl(raw) {
-    raise InvalidControlChar
+  let ctx : UrlScanner = { input: raw, offset: 0, end: raw.length(), }
+  // 1. Optional leading `scheme:` (RFC 3986 §3.1).
+  let scheme : String? = lexscan ctx {
+    re"^[A-Za-z][A-Za-z0-9+\-.]*:" as s =>
+      Some(lower_if_needed(s.unsafe_view(start=0, end=s.length() - 1)))
+    re"^:" => raise MissingScheme
+    _ => None
   }
-  // 1. Split off optional `#fragment`.
-  let (before_frag, fragment) = match raw.split_once("#") {
-    None => (raw, None)
-    Some((before, frag)) => {
-      validate_query_or_fragment(frag, is_query=false)
-      (before, Some(frag.to_owned()))
+  // 2. Optional `//authority` + `path`.
+  let (userinfo, host, port, path) : (
+    (String, String?)?,
+    String?,
+    UInt16?,
+    String,
+  ) = if ctx.offset + 1 < ctx.end &&
+    raw.unsafe_get(ctx.offset) == '/' &&
+    raw.unsafe_get(ctx.offset + 1) == '/' {
+    ctx.offset += 2
+    let auth_start = ctx.offset
+    // Fast path: plain ASCII reg-name[:port] without userinfo, IPv6, or %.
+    let host_cand = lexscan ctx {
+      re"^[A-Za-z0-9\-._~!$&'()*+,;=]*" as h => h
     }
-  }
-  // 2. Split off optional leading `scheme:`.
-  let (scheme, after_scheme) = split_scheme(before_frag)
-  // 3. Split off optional `?query`.
-  let (hier, query) = match after_scheme.split_once("?") {
-    None => (after_scheme, None)
-    Some((before, q)) => {
-      validate_query_or_fragment(q, is_query=true)
-      (before, Some(q.to_owned()))
-    }
-  }
-  // 4. Parse optional `//authority` and `path`.
-  let (userinfo, host, port, path) = match hier.strip_prefix("//") {
-    Some(after_slashes) => {
-      let (authority, path_view) = match after_slashes.find("/") {
-        None => (after_slashes, ("" : StringView))
-        Some(idx) =>
-          (
-            after_slashes.unsafe_view(start=0, end=idx),
-            after_slashes.unsafe_view(start=idx, end=after_slashes.length()),
-          )
+    let (ui, parsed_host, parsed_port) = if ctx.offset == ctx.end ||
+      raw.unsafe_get(ctx.offset) is ('/' | '?' | '#') {
+      (None, host_cand.to_owned(), None)
+    } else if raw.unsafe_get(ctx.offset) == ':' {
+      let port_start = ctx.offset + 1
+      ctx.offset = port_start
+      let port_cand = lexscan ctx {
+        re"^[0-9]*" as p => p
       }
-      let (ui, host_part) = match authority.split_once("@") {
-        None => (None, authority)
-        Some((ui_view, hp)) => {
-          let parsed_ui = match ui_view.split_once(":") {
-            None => {
-              validate_userinfo_part(ui_view, allow_colon=false)
-              (ui_view.to_owned(), None)
-            }
-            Some((u, p)) => {
-              validate_userinfo_part(u, allow_colon=false)
-              validate_userinfo_part(p, allow_colon=true)
-              (u.to_owned(), Some(p.to_owned()))
-            }
+      if ctx.offset == ctx.end ||
+        raw.unsafe_get(ctx.offset) is ('/' | '?' | '#') {
+        (None, host_cand.to_owned(), parse_port_opt(port_cand))
+      } else {
+        // Could be user:pass@host or invalid port; scan to end of authority.
+        let mut auth_end = ctx.offset
+        while auth_end < ctx.end {
+          if raw.unsafe_get(auth_end) is ('/' | '?' | '#') {
+            break
           }
-          (Some(parsed_ui), hp)
+          auth_end += 1
         }
+        ctx.offset = auth_end
+        parse_authority_slow(raw, auth_start, auth_end, ctx.end)
       }
-      let (parsed_host, parsed_port) = parse_host_port(host_part)
-      validate_path_chars(path_view)
-      (ui, Some(parsed_host), parsed_port, path_view.to_owned())
-    }
-    None => {
-      if scheme is None && first_segment_has_colon(hier) {
-        raise InvalidPath
+    } else {
+      let mut auth_end = ctx.offset
+      while auth_end < ctx.end {
+        if raw.unsafe_get(auth_end) is ('/' | '?' | '#') {
+          break
+        }
+        auth_end += 1
       }
-      validate_path_chars(hier)
-      (None, None, None, hier.to_owned())
+      ctx.offset = auth_end
+      parse_authority_slow(raw, auth_start, auth_end, ctx.end)
     }
+    // Path after authority (empty or starts with '/'): scan & validate in one DFA.
+    let path_str = if ctx.offset < ctx.end && raw.unsafe_get(ctx.offset) == '/' {
+      lexscan ctx {
+        re"^([A-Za-z0-9\-._~!$&'()*+,;=:@/]|%[0-9A-Fa-f]{2})*" as p =>
+          p.to_owned()
+      }
+    } else {
+      ""
+    }
+    (ui, Some(parsed_host), parsed_port, path_str)
+  } else {
+    let path_start = ctx.offset
+    let path_str = lexscan ctx {
+      re"^([A-Za-z0-9\-._~!$&'()*+,;=:@/]|%[0-9A-Fa-f]{2})*" as p =>
+        p.to_owned()
+    }
+    if scheme is None &&
+      first_segment_has_colon(raw.unsafe_view(start=path_start, end=ctx.offset)) {
+      if contains_ctl(raw.unsafe_view(start=path_start, end=ctx.end)) {
+        raise InvalidControlChar
+      }
+      raise InvalidPath
+    }
+    (None, None, None, path_str)
+  }
+  // If anything remains before '?' or '#', path scanning stopped on an invalid char.
+  if ctx.offset < ctx.end {
+    let next = raw.unsafe_get(ctx.offset)
+    if next != '?' && next != '#' {
+      raise ctx.fail_remaining(InvalidPath)
+    }
+  }
+  // 3. Optional `?query`.
+  let query : String? = if ctx.offset < ctx.end &&
+    raw.unsafe_get(ctx.offset) == '?' {
+    ctx.offset += 1
+    let q = lexscan ctx {
+      re"^([A-Za-z0-9\-._~!$&'()*+,;=:@/?]|%[0-9A-Fa-f]{2})*" as q =>
+        q.to_owned()
+    }
+    if ctx.offset < ctx.end && raw.unsafe_get(ctx.offset) != '#' {
+      raise ctx.fail_remaining(InvalidQuery)
+    }
+    Some(q)
+  } else {
+    None
+  }
+  // 4. Optional `#fragment`.
+  let fragment : String? = if ctx.offset < ctx.end &&
+    raw.unsafe_get(ctx.offset) == '#' {
+    ctx.offset += 1
+    let f = lexscan ctx {
+      re"^([A-Za-z0-9\-._~!$&'()*+,;=:@/?]|%[0-9A-Fa-f]{2})*" as f =>
+        f.to_owned()
+    }
+    if ctx.offset < ctx.end {
+      raise ctx.fail_remaining(InvalidFragment)
+    }
+    Some(f)
+  } else {
+    None
   }
   { scheme, userinfo, host, port, path, query, fragment, }
 }
 
 ///|
-/// RFC 3986 §5.2.4 `remove_dot_segments`.
-fn remove_dot_segments(path : StringView) -> String {
-  if !path.contains_char('.') {
-    return path.to_owned()
-  }
-  let out : Array[StringView] = []
+/// Applies RFC 3986 §5.2.4 `remove_dot_segments` steps onto `out` for `path`,
+/// optionally treating `path` as if preceded by a virtual `'/'` (`leading_slash`).
+/// Each entry in `out` is `(has_leading_slash, segment_without_leading_slash)`
+/// so `out.pop()` always removes one full segment atomically without allocating
+/// concatenated strings.
+fn remove_dot_segments_into(
+  out : Array[(Bool, StringView)],
+  path : StringView,
+  leading_slash~ : Bool,
+) -> Unit {
   let mut inp = path
-  while !inp.is_empty() {
-    if inp.strip_prefix("../") is Some(rest) {
-      // Step 2A: remove leading "../"
-      inp = rest
-    } else if inp.strip_prefix("./") is Some(rest) {
-      // Step 2A: remove leading "./"
-      inp = rest
-    } else if inp.has_prefix("/./") {
-      // Step 2B: replace leading "/./" with "/"
-      inp = inp.unsafe_view(start=2, end=inp.length())
-    } else if inp == "/." {
-      // Step 2B: replace "/." with "/"
-      inp = "/"
-    } else if inp.has_prefix("/../") {
-      // Step 2C: replace leading "/../" with "/" and pop last output segment
-      inp = inp.unsafe_view(start=3, end=inp.length())
-      ignore(out.pop())
-    } else if inp == "/.." {
-      // Step 2C: replace "/.." with "/" and pop last output segment
-      inp = "/"
-      ignore(out.pop())
-    } else if inp == "." || inp == ".." {
-      // Step 2D: remove "." or ".."
-      inp = ""
-    } else {
-      // Step 2E: move first path segment (including initial '/' if any) to output
-      let search_start = if inp.has_prefix("/") { 1 } else { 0 }
-      let len = inp.length()
-      let seg_end = match
-        inp.unsafe_view(start=search_start, end=len).find("/") {
-        Some(rel) => search_start + rel
+  let mut has_slash = leading_slash
+  while has_slash || !inp.is_empty() {
+    let len = inp.length()
+    if !has_slash {
+      let c0 = inp.unsafe_get(0)
+      if c0 == '/' {
+        has_slash = true
+        inp = inp.unsafe_view(start=1, end=len)
+        continue
+      }
+      if c0 == '.' {
+        if len >= 3 && inp.unsafe_get(1) == '.' && inp.unsafe_get(2) == '/' {
+          // Step 2A: remove leading "../"
+          inp = inp.unsafe_view(start=3, end=len)
+          continue
+        }
+        if len >= 2 && inp.unsafe_get(1) == '/' {
+          // Step 2A: remove leading "./"
+          inp = inp.unsafe_view(start=2, end=len)
+          continue
+        }
+        if len == 1 || (len == 2 && inp.unsafe_get(1) == '.') {
+          // Step 2D: remove "." or ".."
+          inp = ""
+          continue
+        }
+      }
+      // Step 2E without leading '/': move first segment up to next '/'
+      let seg_end = match inp.find_code_unit('/') {
+        Some(rel) => rel
         None => len
       }
-      out.push(inp.unsafe_view(start=0, end=seg_end))
+      out.push((false, inp.unsafe_view(start=0, end=seg_end)))
       inp = inp.unsafe_view(start=seg_end, end=len)
+    } else {
+      // Virtual input starts with '/' + inp.
+      if len == 0 {
+        out.push((true, ""))
+        has_slash = false
+        continue
+      }
+      let c0 = inp.unsafe_get(0)
+      if c0 == '.' {
+        if len == 1 {
+          // Step 2B: "/." -> "/"
+          inp = ""
+          continue
+        }
+        let c1 = inp.unsafe_get(1)
+        if c1 == '/' {
+          // Step 2B: "/./..." -> "/..."
+          inp = inp.unsafe_view(start=2, end=len)
+          continue
+        }
+        if c1 == '.' {
+          if len == 2 {
+            // Step 2C: "/.." -> pop + "/"
+            ignore(out.pop())
+            inp = ""
+            continue
+          }
+          if inp.unsafe_get(2) == '/' {
+            // Step 2C: "/../..." -> pop + "/..."
+            ignore(out.pop())
+            inp = inp.unsafe_view(start=3, end=len)
+            continue
+          }
+        }
+      }
+      // Step 2E with leading '/': move '/' + segment up to next '/'
+      let seg_end = match inp.find_code_unit('/') {
+        Some(rel) => rel
+        None => len
+      }
+      out.push((true, inp.unsafe_view(start=0, end=seg_end)))
+      inp = inp.unsafe_view(start=seg_end, end=len)
+      has_slash = false
     }
   }
+}
+
+///|
+fn join_segments(out : Array[(Bool, StringView)]) -> String {
   let mut total = 0
-  for seg in out {
-    total += seg.length()
+  for item in out {
+    if item.0 {
+      total += 1
+    }
+    total += item.1.length()
   }
   let buf = StringBuilder(capacity=total)
-  for seg in out {
-    buf.write_view(seg)
+  for item in out {
+    if item.0 {
+      buf.write_char('/')
+    }
+    buf.write_view(item.1)
   }
   buf.to_string()
 }
 
 ///|
-/// RFC 3986 §5.2.3 `merge`.
-fn merge_paths(base : Url, ref_path : String) -> String {
-  if base.host is Some(_) && base.path.is_empty() {
-    return "/" + ref_path
+/// RFC 3986 §5.2.4 `remove_dot_segments`.
+fn remove_dot_segments(path : StringView) -> String {
+  if !path.contains_code_unit('.') {
+    return path.to_owned()
   }
-  match base.path.rev_find("/") {
-    None => ref_path
+  let out : Array[(Bool, StringView)] = Array(capacity=8)
+  remove_dot_segments_into(out, path, leading_slash=false)
+  join_segments(out)
+}
+
+///|
+/// RFC 3986 §5.2.3 `merge` + §5.2.4 `remove_dot_segments` without allocating
+/// an intermediate concatenated string.
+fn merge_and_remove_dot_segments(base : Url, ref_path : String) -> String {
+  if base.host is Some(_) && base.path.is_empty() {
+    if !ref_path.contains_code_unit('.') {
+      return "/" + ref_path
+    }
+    let out : Array[(Bool, StringView)] = Array(capacity=8)
+    remove_dot_segments_into(out, ref_path, leading_slash=true)
+    return join_segments(out)
+  }
+  match base.path.rev_find_code_unit('/') {
+    None => remove_dot_segments(ref_path)
     Some(last_slash) => {
       let prefix = base.path.unsafe_view(start=0, end=last_slash + 1)
-      let buf = StringBuilder(capacity=prefix.length() + ref_path.length())
-      buf.write_view(prefix)
-      buf.write_string(ref_path)
-      buf.to_string()
+      if !prefix.contains_code_unit('.') && !ref_path.contains_code_unit('.') {
+        let buf = StringBuilder(capacity=prefix.length() + ref_path.length())
+        buf.write_view(prefix)
+        buf.write_string(ref_path)
+        return buf.to_string()
+      }
+      let out : Array[(Bool, StringView)] = Array(capacity=8)
+      if last_slash > 0 {
+        remove_dot_segments_into(
+          out,
+          base.path.unsafe_view(start=0, end=last_slash),
+          leading_slash=false,
+        )
+      }
+      remove_dot_segments_into(out, ref_path, leading_slash=true)
+      join_segments(out)
     }
   }
 }
@@ -454,7 +782,7 @@ pub fn Url::resolve_reference(self : Url, reference : Url) -> Url {
             (remove_dot_segments(reference.path), reference.query)
           } else {
             (
-              remove_dot_segments(merge_paths(self, reference.path)),
+              merge_and_remove_dot_segments(self, reference.path),
               reference.query,
             )
           }

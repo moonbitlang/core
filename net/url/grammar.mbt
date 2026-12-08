@@ -13,6 +13,69 @@
 // limitations under the License.
 
 ///|
+const HEX_UPPER : Bytes = b"0123456789ABCDEF"
+
+///|
+/// Bitmask flags for ASCII characters (`0..=127`) used for single-lookup
+/// RFC 3986 validation and query encoding.
+const FLAG_UNRESERVED : Int32 = 1
+
+///|
+const FLAG_SUB_DELIM : Int32 = 2
+
+///|
+const FLAG_SCHEME : Int32 = 4
+
+///|
+const FLAG_USERINFO : Int32 = 8
+
+///|
+const FLAG_PATH : Int32 = 16
+
+///|
+const FLAG_QF : Int32 = 32
+
+///|
+/// Precomputed RFC 3986 character class table for ASCII `0x00..=0x7F`.
+/// - `unreserved`: `ALPHA / DIGIT / "-" / "." / "_" / "~"`
+/// - `sub-delims`: `"!" / "$" / "&" / "'" / "(" / ")" / "*" / "+" / "," / ";" / "="`
+/// - `scheme`: `ALPHA / DIGIT / "+" / "-" / "."`
+/// - `userinfo` (excluding `:`): `unreserved / sub-delims`
+/// - `path` (unencoded): `unreserved / sub-delims / ":" / "@" / "/"`
+/// - `query`/`fragment` (unencoded): `path / "?"`
+let ascii_class : ReadOnlyArray[Int32] = {
+  let arr : FixedArray[Int32] = FixedArray::make(128, 0)
+  for c in 0..<128 {
+    let mut flags = 0
+    let is_alnum = (c >= 'a' && c <= 'z') ||
+      (c >= 'A' && c <= 'Z') ||
+      (c >= '0' && c <= '9')
+    let is_unres = is_alnum || c == '-' || c == '.' || c == '_' || c == '~'
+    let is_sub = match c {
+      '!' | '$' | '&' | '\'' | '(' | ')' | '*' | '+' | ',' | ';' | '=' => true
+      _ => false
+    }
+    if is_unres {
+      flags = flags | FLAG_UNRESERVED | FLAG_USERINFO | FLAG_PATH | FLAG_QF
+    }
+    if is_sub {
+      flags = flags | FLAG_SUB_DELIM | FLAG_USERINFO | FLAG_PATH | FLAG_QF
+    }
+    if is_alnum || c == '+' || c == '-' || c == '.' {
+      flags = flags | FLAG_SCHEME
+    }
+    if c == ':' || c == '@' || c == '/' {
+      flags = flags | FLAG_PATH | FLAG_QF
+    }
+    if c == '?' {
+      flags = flags | FLAG_QF
+    }
+    arr[c] = flags
+  }
+  ReadOnlyArray::from_iter(arr.iter())
+}
+
+///|
 fn hex_value(cu : Int32) -> Int32 {
   match cu {
     '0'..<='9' => cu - '0'
@@ -33,34 +96,8 @@ fn is_digit(cu : Int32) -> Bool {
 }
 
 ///|
-fn is_scheme_char(cu : Int32) -> Bool {
-  is_alpha(cu) || is_digit(cu) || cu == '+' || cu == '-' || cu == '.'
-}
-
-///|
-/// RFC 3986 §2.3: unreserved = ALPHA / DIGIT / "-" / "." / "_" / "~"
 fn is_unreserved(cu : Int32) -> Bool {
-  is_alpha(cu) ||
-  is_digit(cu) ||
-  cu == '-' ||
-  cu == '.' ||
-  cu == '_' ||
-  cu == '~'
-}
-
-///|
-/// RFC 3986 §2.2: sub-delims = "!" / "$" / "&" / "'" / "(" / ")" / "*" / "+" / "," / ";" / "="
-fn is_sub_delim(cu : Int32) -> Bool {
-  match cu {
-    '!' | '$' | '&' | '\'' | '(' | ')' | '*' | '+' | ',' | ';' | '=' => true
-    _ => false
-  }
-}
-
-///|
-/// RFC 3986 §3.3: pchar (excluding pct-encoded) = unreserved / sub-delims / ":" / "@"
-fn is_pchar_unencoded(cu : Int32) -> Bool {
-  is_unreserved(cu) || is_sub_delim(cu) || cu == ':' || cu == '@'
+  cu < 128 && (ascii_class[cu] & FLAG_UNRESERVED) != 0
 }
 
 ///|
@@ -70,24 +107,46 @@ fn is_ctl(cu : Int32) -> Bool {
 
 ///|
 fn contains_ctl(s : StringView) -> Bool {
-  s.any(c => c < ' ' || c == '\u{007F}')
+  let len = s.length()
+  let mut i = 0
+  while i < len {
+    let cu = s.unsafe_get(i).to_int()
+    if cu < 0x20 || cu == 0x7F {
+      return true
+    }
+    i += 1
+  }
+  false
 }
 
 ///|
 /// Validates a scheme per RFC 3986 §3.1 and returns its ASCII-lowercased form.
 fn validate_and_lower_scheme(s : StringView) -> String raise Malformed {
   let len = s.length()
-  if len == 0 || !is_alpha(s.unsafe_get(0).to_int()) {
+  if len == 0 {
     raise InvalidScheme
   }
+  let first = s.unsafe_get(0).to_int()
+  if !is_alpha(first) {
+    raise InvalidScheme
+  }
+  let mut has_upper = first <= 'Z'
   let mut i = 1
   while i < len {
-    if !is_scheme_char(s.unsafe_get(i).to_int()) {
+    let cu = s.unsafe_get(i).to_int()
+    if cu >= 128 || (ascii_class[cu] & FLAG_SCHEME) == 0 {
       raise InvalidScheme
+    }
+    if cu >= 'A' && cu <= 'Z' {
+      has_upper = true
     }
     i += 1
   }
-  s.to_lower().to_owned()
+  if has_upper {
+    s.to_lower().to_owned()
+  } else {
+    s.to_owned()
+  }
 }
 
 ///|
@@ -110,20 +169,20 @@ fn read_pct_byte(
 }
 
 ///|
-fn validate_pct_chars(
+fn validate_mask_chars(
   s : StringView,
-  allowed : (Int32) -> Bool,
+  mask : Int32,
   on_invalid : Malformed,
 ) -> Unit raise Malformed {
   let len = s.length()
   let mut i = 0
   while i < len {
     let cu = s.unsafe_get(i).to_int()
-    if cu == '%' {
+    if cu < 128 && (ascii_class[cu] & mask) != 0 {
+      i += 1
+    } else if cu == '%' {
       ignore(read_pct_byte(s, i, len))
       i += 3
-    } else if allowed(cu) {
-      i += 1
     } else {
       raise on_invalid
     }
@@ -137,17 +196,26 @@ fn validate_userinfo_part(
   s : StringView,
   allow_colon~ : Bool,
 ) -> Unit raise Malformed {
-  validate_pct_chars(
-    s,
-    cu => is_unreserved(cu) || is_sub_delim(cu) || (allow_colon && cu == ':'),
-    InvalidUserinfo,
-  )
+  let len = s.length()
+  let mut i = 0
+  while i < len {
+    let cu = s.unsafe_get(i).to_int()
+    if cu < 128 &&
+      ((ascii_class[cu] & FLAG_USERINFO) != 0 || (allow_colon && cu == ':')) {
+      i += 1
+    } else if cu == '%' {
+      ignore(read_pct_byte(s, i, len))
+      i += 3
+    } else {
+      raise InvalidUserinfo
+    }
+  }
 }
 
 ///|
 /// Validates wire-form path characters: *( pchar / "/" ).
 fn validate_path_chars(s : StringView) -> Unit raise Malformed {
-  validate_pct_chars(s, cu => is_pchar_unencoded(cu) || cu == '/', InvalidPath)
+  validate_mask_chars(s, FLAG_PATH, InvalidPath)
 }
 
 ///|
@@ -156,9 +224,9 @@ fn validate_query_or_fragment(
   s : StringView,
   is_query~ : Bool,
 ) -> Unit raise Malformed {
-  validate_pct_chars(
+  validate_mask_chars(
     s,
-    cu => is_pchar_unencoded(cu) || cu == '/' || cu == '?',
+    FLAG_QF,
     if is_query {
       InvalidQuery
     } else {
@@ -317,27 +385,29 @@ fn is_valid_ipv6_literal(inner : StringView) -> Bool {
   if inner.is_empty() {
     return false
   }
-  match inner.split_once("%") {
+  match inner.find_code_unit('%') {
     None => is_valid_ipv6_addr(inner)
-    Some((addr, after_pct)) => {
+    Some(pct_idx) => {
       // RFC 6874: zone delimiter MUST be "%25" followed by non-empty ZoneID.
-      guard after_pct.strip_prefix("25") is Some(zone) && !zone.is_empty() else {
+      let len = inner.length()
+      if pct_idx + 3 >= len ||
+        inner.unsafe_get(pct_idx + 1) != '2' ||
+        inner.unsafe_get(pct_idx + 2) != '5' {
         return false
       }
-      if !is_valid_ipv6_addr(addr) {
+      if !is_valid_ipv6_addr(inner.unsafe_view(start=0, end=pct_idx)) {
         return false
       }
       // Validate ZoneID = 1*( unreserved / pct-encoded ), rejecting control bytes.
-      let len = zone.length()
-      let mut j = 0
+      let mut j = pct_idx + 3
       while j < len {
-        let cu = zone.unsafe_get(j).to_int()
+        let cu = inner.unsafe_get(j).to_int()
         if cu == '%' {
           if j + 2 >= len {
             return false
           }
-          let hi = hex_value(zone.unsafe_get(j + 1).to_int())
-          let lo = hex_value(zone.unsafe_get(j + 2).to_int())
+          let hi = hex_value(inner.unsafe_get(j + 1).to_int())
+          let lo = hex_value(inner.unsafe_get(j + 2).to_int())
           if hi < 0 || lo < 0 {
             return false
           }
@@ -364,10 +434,11 @@ fn validate_reg_name(host : StringView) -> Unit raise Malformed {
   let mut i = 0
   while i < len {
     let cu = host.unsafe_get(i).to_int()
-    if cu == '[' || cu == ']' {
+    if cu < 128 && (ascii_class[cu] & FLAG_USERINFO) != 0 {
+      i += 1
+    } else if cu == '[' || cu == ']' {
       raise InvalidIpLiteral
-    }
-    if cu == '%' {
+    } else if cu == '%' {
       let bytes = @buffer.Buffer()
       while i < len && host.unsafe_get(i) == '%' {
         let b = read_pct_byte(host, i, len)
@@ -382,8 +453,6 @@ fn validate_reg_name(host : StringView) -> Unit raise Malformed {
       // Require percent-encoded non-ASCII runs in reg-name to be valid UTF-8
       // so invalid/overlong sequences such as %FF or %C0%AF are rejected.
       ignore(@utf8.decode(bytes.contents()) catch { _ => raise InvalidUtf8 })
-    } else if is_unreserved(cu) || is_sub_delim(cu) {
-      i += 1
     } else {
       raise InvalidHost
     }
@@ -397,8 +466,12 @@ fn validate_host(host : StringView) -> Unit raise Malformed {
   if host.is_empty() {
     return
   }
-  if host.strip_prefix("[") is Some(rest) {
-    guard rest.strip_suffix("]") is Some(inner) && is_valid_ipv6_literal(inner) else {
+  if host.unsafe_get(0) == '[' {
+    let len = host.length()
+    if len < 2 || host.unsafe_get(len - 1) != ']' {
+      raise InvalidIpLiteral
+    }
+    if !is_valid_ipv6_literal(host.unsafe_view(start=1, end=len - 1)) {
       raise InvalidIpLiteral
     }
     return
@@ -410,27 +483,35 @@ fn validate_host(host : StringView) -> Unit raise Malformed {
 /// Parses and validates an authority's `host[:port]` subcomponent into
 /// `(wire_host, optional_port)`.
 fn parse_host_port(host_port : StringView) -> (String, UInt16?) raise Malformed {
-  if host_port.is_empty() {
+  let len = host_port.length()
+  if len == 0 {
     return ("", None)
   }
-  if host_port.strip_prefix("[") is Some(rest) {
-    guard rest.split_once("]") is Some((inner, after)) else {
+  if host_port.unsafe_get(0) == '[' {
+    guard host_port.find_code_unit(']') is Some(close_idx) else {
       raise InvalidIpLiteral
     }
+    let inner = host_port.unsafe_view(start=1, end=close_idx)
     if !is_valid_ipv6_literal(inner) {
       raise InvalidIpLiteral
     }
-    let host = host_port.unsafe_view(start=0, end=inner.length() + 2).to_owned()
-    if after.is_empty() {
+    let host = host_port.unsafe_view(start=0, end=close_idx + 1).to_owned()
+    let after = close_idx + 1
+    if after == len {
       return (host, None)
     }
-    guard after.strip_prefix(":") is Some(port_digits) else {
+    if host_port.unsafe_get(after) != ':' {
       raise InvalidPort
     }
-    return (host, parse_port_opt(port_digits))
+    return (
+      host,
+      parse_port_opt(host_port.unsafe_view(start=after + 1, end=len)),
+    )
   }
-  match host_port.split_once(":") {
-    Some((h, p)) => {
+  match host_port.find_code_unit(':') {
+    Some(colon_idx) => {
+      let h = host_port.unsafe_view(start=0, end=colon_idx)
+      let p = host_port.unsafe_view(start=colon_idx + 1, end=len)
       validate_reg_name(h)
       (h.to_owned(), parse_port_opt(p))
     }
