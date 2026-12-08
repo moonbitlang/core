@@ -13,125 +13,15 @@
 // limitations under the License.
 
 ///|
-fn write_pct_escape(builder : StringBuilder, byte : Int32) -> Unit {
-  builder.write_char('%')
-  builder.write_char(HEX_UPPER[(byte >> 4) & 0x0F].to_char())
-  builder.write_char(HEX_UPPER[byte & 0x0F].to_char())
-}
-
-///|
-fn write_query_component(builder : StringBuilder, text : StringView) -> Unit {
-  let len = text.length()
-  let mut i = 0
-  let mut literal_start = 0
-  while i < len {
-    let unit = text.unsafe_get(i).to_int()
-    if unit < 0x80 {
-      if is_unreserved(unit) {
-        i += 1
-        continue
-      }
-      builder.write_view(text.unsafe_view(start=literal_start, end=i))
-      if unit == ' ' {
-        builder.write_char('+')
-      } else {
-        write_pct_escape(builder, unit)
-      }
-      i += 1
-    } else {
-      builder.write_view(text.unsafe_view(start=literal_start, end=i))
-      if unit < 0x800 {
-        write_pct_escape(builder, 0xC0 | (unit >> 6))
-        write_pct_escape(builder, 0x80 | (unit & 0x3F))
-        i += 1
-      } else if unit.is_leading_surrogate() &&
-        i + 1 < len &&
-        text.unsafe_get(i + 1).is_trailing_surrogate() {
-        let low = text.unsafe_get(i + 1).to_int()
-        let cp = 0x10000 + ((unit - 0xD800) << 10) + (low - 0xDC00)
-        write_pct_escape(builder, 0xF0 | (cp >> 18))
-        write_pct_escape(builder, 0x80 | ((cp >> 12) & 0x3F))
-        write_pct_escape(builder, 0x80 | ((cp >> 6) & 0x3F))
-        write_pct_escape(builder, 0x80 | (cp & 0x3F))
-        i += 2
-      } else {
-        let scalar = if unit.is_leading_surrogate() ||
-          unit.is_trailing_surrogate() {
-          0xFFFD
-        } else {
-          unit
-        }
-        write_pct_escape(builder, 0xE0 | (scalar >> 12))
-        write_pct_escape(builder, 0x80 | ((scalar >> 6) & 0x3F))
-        write_pct_escape(builder, 0x80 | (scalar & 0x3F))
-        i += 1
-      }
-    }
-    literal_start = i
-  }
-  builder.write_view(text.unsafe_view(start=literal_start, end=len))
-}
-
-///|
 /// Decodes an `application/x-www-form-urlencoded` query component back to text.
 fn decode_query_component(text : StringView) -> String raise Malformed {
-  let len = text.length()
-  let mut i = 0
-  let mut literal_start = 0
-  let mut builder : StringBuilder? = None
-  let mut bytes_opt : @buffer.Buffer? = None
-  while i < len {
-    let cu = text.unsafe_get(i)
-    if cu != '%' && cu != '+' {
-      i += 1
-      continue
-    }
-    let b = match builder {
-      Some(existing) => existing
-      None => {
-        let created = StringBuilder(capacity=len)
-        builder = Some(created)
-        created
-      }
-    }
-    if i > literal_start {
-      b.write_view(text.unsafe_view(start=literal_start, end=i))
-    }
-    if cu == '+' {
-      b.write_char(' ')
-      i += 1
-    } else {
-      let bytes = match bytes_opt {
-        Some(existing) => {
-          existing.reset()
-          existing
-        }
-        None => {
-          let created = @buffer.Buffer()
-          bytes_opt = Some(created)
-          created
-        }
-      }
-      while i < len && text.unsafe_get(i) == '%' {
-        let decoded_byte = read_pct_byte(text, i, len)
-        bytes.write_byte(decoded_byte.to_byte())
-        i += 3
-      }
-      let decoded = @utf8.decode(bytes.contents()) catch {
-        _ => raise InvalidUtf8
-      }
-      b.write_string(decoded)
-    }
-    literal_start = i
+  let normalized = if text.contains_char('+') {
+    text.replace_all(old="+", new=" ")
+  } else {
+    text
   }
-  match builder {
-    None => text.to_owned()
-    Some(b) => {
-      if literal_start < len {
-        b.write_view(text.unsafe_view(start=literal_start, end=len))
-      }
-      b.to_string()
-    }
+  @percent.decode(normalized) catch {
+    _ => raise InvalidEscape
   }
 }
 
@@ -151,35 +41,18 @@ pub fn decode_query(
   query : StringView,
 ) -> Array[(String, String)] raise Malformed {
   let result : Array[(String, String)] = []
-  let len = query.length()
-  let mut start = 0
-  while start < len {
-    let mut end = start
-    while end < len && query.unsafe_get(end) != '&' {
-      end += 1
+  for segment in query.split("&") {
+    if segment.is_empty() {
+      continue
     }
-    if end > start {
-      let segment = query.unsafe_view(start~, end~)
-      if index_of_char(segment, ';') >= 0 {
-        raise InvalidQuerySemicolon
-      }
-      match index_of_char(segment, '=') {
-        -1 => {
-          let k = decode_query_component(segment)
-          result.push((k, ""))
-        }
-        eq_idx => {
-          let k = decode_query_component(
-            segment.unsafe_view(start=0, end=eq_idx),
-          )
-          let v = decode_query_component(
-            segment.unsafe_view(start=eq_idx + 1, end=segment.length()),
-          )
-          result.push((k, v))
-        }
-      }
+    if segment.contains_char(';') {
+      raise InvalidQuerySemicolon
     }
-    start = end + 1
+    match segment.split_once("=") {
+      None => result.push((decode_query_component(segment), ""))
+      Some((k, v)) =>
+        result.push((decode_query_component(k), decode_query_component(v)))
+    }
   }
   result
 }
@@ -188,7 +61,7 @@ pub fn decode_query(
 /// Encodes `(key, value)` pairs into an `application/x-www-form-urlencoded`
 /// query string (`"k1=v1&k2=v2"`), preserving the input order.
 pub fn encode_query(params : ArrayView[(String, String)]) -> String {
-  if params.length() == 0 {
+  if params.is_empty() {
     return ""
   }
   let buf = StringBuilder()
@@ -196,9 +69,9 @@ pub fn encode_query(params : ArrayView[(String, String)]) -> String {
     if i > 0 {
       buf.write_char('&')
     }
-    write_query_component(buf, pair.0)
+    buf.write_string(@percent.encode(pair.0).replace_all(old="%20", new="+"))
     buf.write_char('=')
-    write_query_component(buf, pair.1)
+    buf.write_string(@percent.encode(pair.1).replace_all(old="%20", new="+"))
   }
   buf.to_string()
 }
