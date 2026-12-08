@@ -31,14 +31,11 @@ pub impl Show for Malformed with fn output(_self, logger) {
 ///|
 /// Precomputed ASCII hex lookup table (`0..=15` for hex digits, `0xFF` otherwise).
 let hex_table : Bytes = Bytes::makei(128, c => {
-  if c >= '0' && c <= '9' {
-    (c - '0').to_byte()
-  } else if c >= 'A' && c <= 'F' {
-    (c - 'A' + 10).to_byte()
-  } else if c >= 'a' && c <= 'f' {
-    (c - 'a' + 10).to_byte()
-  } else {
-    b'\xFF'
+  match c {
+    '0'..<='9' => (c - '0').to_byte()
+    'A'..<='F' => (c - 'A' + 10).to_byte()
+    'a'..<='f' => (c - 'a' + 10).to_byte()
+    _ => b'\xFF'
   }
 })
 
@@ -101,38 +98,54 @@ fn decode_escape_run_into(
 ) -> Int32 {
   let len = after_pct.length()
   for i = 0, b0 = first_byte {
-    let next_i = if b0 < 0x80 {
-      builder.write_char(b0.to_byte().to_char())
-      i + 2
-    } else if b0 >= 0xC2 && b0 <= 0xDF {
-      let c1 = read_utf8_cont(after_pct, i + 2, len)
-      if c1 < 0 {
-        return decode_invalid_utf8_run(builder, after_pct, i, b0, lossy~)
+    let next_i = match b0 {
+      0..<0x80 => {
+        builder.write_char(b0.to_byte().to_char())
+        i + 2
       }
-      let cp = ((b0 & 0x1F) << 6) | c1
-      builder.write_char(cp.to_char().unwrap())
-      i + 5
-    } else if b0 >= 0xE0 && b0 <= 0xEF {
-      let c1 = read_utf8_cont(after_pct, i + 2, len)
-      let c2 = if c1 >= 0 { read_utf8_cont(after_pct, i + 5, len) } else { -1 }
-      let cp = ((b0 & 0x0F) << 12) | (c1 << 6) | c2
-      if c2 < 0 || cp < 0x800 || (cp >= 0xD800 && cp <= 0xDFFF) {
-        return decode_invalid_utf8_run(builder, after_pct, i, b0, lossy~)
+      0xC2..<=0xDF => {
+        let c1 = read_utf8_cont(after_pct, i + 2, len)
+        if c1 < 0 {
+          return decode_invalid_utf8_run(builder, after_pct, i, b0, lossy~)
+        }
+        let cp = ((b0 & 0x1F) << 6) | c1
+        builder.write_char(cp.to_char().unwrap())
+        i + 5
       }
-      builder.write_char(cp.to_char().unwrap())
-      i + 8
-    } else if b0 >= 0xF0 && b0 <= 0xF4 {
-      let c1 = read_utf8_cont(after_pct, i + 2, len)
-      let c2 = if c1 >= 0 { read_utf8_cont(after_pct, i + 5, len) } else { -1 }
-      let c3 = if c2 >= 0 { read_utf8_cont(after_pct, i + 8, len) } else { -1 }
-      let cp = ((b0 & 0x07) << 18) | (c1 << 12) | (c2 << 6) | c3
-      if c3 < 0 || cp < 0x10000 || cp > 0x10FFFF {
-        return decode_invalid_utf8_run(builder, after_pct, i, b0, lossy~)
+      0xE0..<=0xEF => {
+        let c1 = read_utf8_cont(after_pct, i + 2, len)
+        let c2 = if c1 >= 0 {
+          read_utf8_cont(after_pct, i + 5, len)
+        } else {
+          -1
+        }
+        let cp = ((b0 & 0x0F) << 12) | (c1 << 6) | c2
+        if c2 < 0 || cp < 0x800 || (cp >= 0xD800 && cp <= 0xDFFF) {
+          return decode_invalid_utf8_run(builder, after_pct, i, b0, lossy~)
+        }
+        builder.write_char(cp.to_char().unwrap())
+        i + 8
       }
-      builder.write_char(cp.to_char().unwrap())
-      i + 11
-    } else {
-      return decode_invalid_utf8_run(builder, after_pct, i, b0, lossy~)
+      0xF0..<=0xF4 => {
+        let c1 = read_utf8_cont(after_pct, i + 2, len)
+        let c2 = if c1 >= 0 {
+          read_utf8_cont(after_pct, i + 5, len)
+        } else {
+          -1
+        }
+        let c3 = if c2 >= 0 {
+          read_utf8_cont(after_pct, i + 8, len)
+        } else {
+          -1
+        }
+        let cp = ((b0 & 0x07) << 18) | (c1 << 12) | (c2 << 6) | c3
+        if c3 < 0 || cp < 0x10000 || cp > 0x10FFFF {
+          return decode_invalid_utf8_run(builder, after_pct, i, b0, lossy~)
+        }
+        builder.write_char(cp.to_char().unwrap())
+        i + 11
+      }
+      _ => return decode_invalid_utf8_run(builder, after_pct, i, b0, lossy~)
     }
     if next_i >= len || after_pct[next_i] != '%' {
       return next_i
