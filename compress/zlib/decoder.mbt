@@ -159,28 +159,18 @@ fn Decoder::pending_view(self : Decoder) -> BytesView {
 }
 
 ///|
-/// Read a big-endian u32 from `pending` at `off`.
-fn Decoder::u32_be(self : Decoder, off : Int32) -> UInt32 {
-  let pos = self.pending_pos + off
-  (self.pending[pos].to_uint() << 24) |
-  (self.pending[pos + 1].to_uint() << 16) |
-  (self.pending[pos + 2].to_uint() << 8) |
-  self.pending[pos + 3].to_uint()
-}
-
-///|
 /// Parse the zlib header (CMF/FLG, FDICT verification) from `pending`,
 /// advancing to `ZBody` when the two header bytes and any DICTID are complete.
 /// Returns true when the step must suspend for more input.
 fn Decoder::read_zheader(self : Decoder) -> Bool raise ZlibError {
-  guard self.pending_length() >= 2 else {
+  guard self.pending_view() is [cmf, flg, .. rest] else {
     guard !self.ending else {
       raise ZlibError(Truncated, "zlib: truncated header")
     }
     return true
   }
-  let cmf = self.pending[self.pending_pos].to_int()
-  let flg = self.pending[self.pending_pos + 1].to_int()
+  let cmf = cmf.to_int()
+  let flg = flg.to_int()
   guard (cmf & 0x0F) == 8 else {
     raise ZlibError(InvalidHeader, "zlib: unsupported compression method")
   }
@@ -193,13 +183,12 @@ fn Decoder::read_zheader(self : Decoder) -> Bool raise ZlibError {
   // FDICT: a 4-byte DICTID follows; verify it against the supplied dictionary
   // and preload the inflater's window.
   guard (flg & 0x20) == 0 else {
-    guard self.pending_length() >= 6 else {
+    guard rest is [u32be(dictid), ..] else {
       guard !self.ending else {
         raise ZlibError(Truncated, "zlib: truncated dictionary id")
       }
       return true
     }
-    let dictid = self.u32_be(2)
     guard self.dict is Some(dict) else {
       raise ZlibError(DictionaryRequired, "zlib: preset dictionary required")
     }
@@ -244,14 +233,14 @@ fn Decoder::after_inflate_step(
 /// Verify the Adler-32 trailer and enter the terminal state. Returns true when
 /// the step must suspend for more input.
 fn Decoder::read_ztrailer(self : Decoder) -> Bool raise ZlibError {
-  guard self.pending_length() >= 4 else {
+  guard self.pending_view() is [u32be(expected), ..] else {
     guard !self.ending else {
       raise ZlibError(Truncated, "zlib: truncated trailer")
     }
     return true
   }
   self.flush_output_checksum()
-  guard self.adler.finish() == self.u32_be(0) else {
+  guard self.adler.finish() == expected else {
     raise ZlibError(ChecksumMismatch, "zlib: Adler-32 mismatch")
   }
   self.advance(4)

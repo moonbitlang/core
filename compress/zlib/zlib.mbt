@@ -79,14 +79,6 @@ pub impl Show for ZlibError with fn output(self, logger) {
 }
 
 ///|
-fn u32_be(data : BytesView, off : Int32) -> UInt32 {
-  (data[off].to_uint() << 24) |
-  (data[off + 1].to_uint() << 16) |
-  (data[off + 2].to_uint() << 8) |
-  data[off + 3].to_uint()
-}
-
-///|
 fn check_cancelled(cancelled : (() -> Bool)?) -> Unit raise ZlibError {
   if cancelled is Some(callback) && callback() {
     raise ZlibError(Cancelled, "zlib: cancelled by caller")
@@ -218,10 +210,11 @@ pub fn decompress(
     raise ZlibError(InvalidArgument, "max_output_bytes must be non-negative")
   }
   check_cancelled(cancelled)
-  let n = input.length()
-  guard n >= 6 else { raise ZlibError(Truncated, "zlib: input too short") }
-  let cmf = input[0].to_int()
-  let flg = input[1].to_int()
+  guard input is [cmf, flg, .. rest, u32be(expected_adler)] else {
+    raise ZlibError(Truncated, "zlib: input too short")
+  }
+  let cmf = cmf.to_int()
+  let flg = flg.to_int()
   guard (cmf & 0x0F) == 8 else {
     raise ZlibError(InvalidHeader, "zlib: unsupported compression method")
   }
@@ -231,30 +224,29 @@ pub fn decompress(
   guard (cmf * 256 + flg) % 31 == 0 else {
     raise ZlibError(InvalidHeader, "zlib: bad header check")
   }
-  let dict = if (flg & 0x20) != 0 {
+  let (dict, payload) = if (flg & 0x20) != 0 {
     guard dictionary is Some(dict) else {
       raise ZlibError(DictionaryRequired, "zlib: preset dictionary required")
     }
-    guard n >= 10 else {
+    guard rest is [u32be(dictid), .. payload] else {
       raise ZlibError(Truncated, "zlib: truncated dictionary ID")
     }
-    guard adler32_cancellable(dict, cancelled) == u32_be(input, 2) else {
+    guard adler32_cancellable(dict, cancelled) == dictid else {
       raise ZlibError(DictionaryMismatch, "zlib: dictionary ID mismatch")
     }
-    Some(dict)
+    (Some(dict), payload)
   } else {
-    None
+    (None, rest)
   }
-  let payload_start = if dict is Some(_) { 6 } else { 2 }
   let out = @flate.inflate_exact(
-    input[payload_start:n - 4],
+    payload,
     dictionary?=dict,
     max_output_bytes?,
     cancelled?,
   ) catch {
     error => raise wrap_inflate_error(error)
   }
-  guard adler32_cancellable(out, cancelled) == u32_be(input, n - 4) else {
+  guard adler32_cancellable(out, cancelled) == expected_adler else {
     raise ZlibError(ChecksumMismatch, "zlib: Adler-32 mismatch")
   }
   out

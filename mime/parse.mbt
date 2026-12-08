@@ -13,195 +13,87 @@
 // limitations under the License.
 
 ///|
-/// Consumes a leading RFC 2045 token from `v[pos..len]` and returns the index
-/// immediately after the token (equal to `pos` if no token char matched).
-fn scan_token_end(v : StringView, pos : Int32, len : Int32) -> Int32 {
-  let mut i = pos
-  while i < len && is_token_char(v.unsafe_get(i)) {
-    i += 1
+/// Advances past any leading Unicode whitespace characters (all 25 Unicode
+/// White_Space code points, matching Go's `unicode.IsSpace`).
+fn skip_space(v : StringView) -> StringView {
+  lexmatch v {
+    (
+      re"^[\u{09}-\u{0D} \u{0085}\u{00A0}\u{1680}\u{2000}-\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}]+",
+      after=rest,
+    ) => rest
+    _ => v
   }
-  i
-}
-
-///|
-/// Consumes a leading RFC 2045 token from `v[pos..len]` after Go's
-/// `strings.ToLower` mapping.
-fn scan_lowered_token_end(v : StringView, pos : Int32, len : Int32) -> Int32 {
-  let mut i = pos
-  while i < len && is_lowered_token_char(v.unsafe_get(i)) {
-    i += 1
-  }
-  i
-}
-
-///|
-/// Advances `pos` past any Unicode whitespace characters.
-fn skip_space(v : StringView, pos : Int32, len : Int32) -> Int32 {
-  let mut i = pos
-  while i < len && is_space_cu(v.unsafe_get(i)) {
-    i += 1
-  }
-  i
 }
 
 ///|
 /// Consumes an RFC 2045 parameter value (either a token or a quoted-string)
-/// starting at `pos` in `v[0..len]`. Returns `Some((value, next_pos))` on
-/// success or `None` on failure.
-fn consume_value(v : StringView, pos : Int32, len : Int32) -> (String, Int32)? {
-  if pos >= len {
-    return None
-  }
-  if v.unsafe_get(pos) != '"' {
-    let end = scan_token_end(v, pos, len)
-    if end == pos {
-      return None
-    }
-    return Some((v.unsafe_view(start=pos, end~).to_owned(), end))
-  }
-  // Parse a quoted-string. Delay StringBuilder allocation until a backslash
-  // escape is actually encountered.
-  let content_start = pos + 1
-  let mut i = content_start
-  let mut buf : StringBuilder? = None
-  let mut literal_start = content_start
-  while i < len {
-    let cu = v.unsafe_get(i)
-    if cu == '"' {
-      let value = match buf {
-        None => v.unsafe_view(start=content_start, end=i).to_owned()
-        Some(b) => {
-          if i > literal_start {
-            b.write_view(v.unsafe_view(start=literal_start, end=i))
-          }
-          b.to_string()
+/// from the start of `v`. Returns `Some((value, rest))` on success or `None`
+/// on failure.
+fn consume_value(v : StringView) -> (String, StringView)? {
+  match v {
+    ['"', .. rest] => {
+      // Parse a quoted-string. Delay StringBuilder allocation until a
+      // backslash-escaped tspecial is actually encountered (matching Go's
+      // MSIE-compatible unescaping).
+      let mut cur = rest
+      let mut buf : StringBuilder? = None
+      for ;; {
+        lexmatch cur {
+          (re"\"|\\[()<>@,;:\\\"/\[\]?=]|[\r\n]" as tok, before=lit, after=next) =>
+            match tok {
+              "\"" => {
+                let value = match buf {
+                  None => lit.to_owned()
+                  Some(b) => {
+                    b.write_view(lit)
+                    b.to_string()
+                  }
+                }
+                return Some((value, next))
+              }
+              ['\\', escaped] => {
+                let b = match buf {
+                  Some(existing) => existing
+                  None => {
+                    let created = StringBuilder(capacity=lit.length() + 16)
+                    buf = Some(created)
+                    created
+                  }
+                }
+                b.write_view(lit)
+                b.write_char(escaped)
+                cur = next
+              }
+              _ => return None
+            }
+          _ => return None
         }
       }
-      return Some((value, i + 1))
     }
-    // Match Go's MSIE-compatible backslash unescaping: only unescape
-    // backslashes preceding a tspecial character.
-    if cu == '\\' && i + 1 < len && is_tspecial(v.unsafe_get(i + 1)) {
-      let b = match buf {
-        Some(existing) => existing
-        None => {
-          let created = StringBuilder(capacity=i - content_start + 16)
-          buf = Some(created)
-          created
-        }
+    _ =>
+      lexmatch v {
+        (re"^[!#-'*+\-.0-9A-Z^-~]+" as tok, after=rest) =>
+          Some((tok.to_owned(), rest))
+        _ => None
       }
-      if i > literal_start {
-        b.write_view(v.unsafe_view(start=literal_start, end=i))
-      }
-      b.write_char(v.unsafe_get(i + 1).to_int().unsafe_to_char())
-      i += 2
-      literal_start = i
-      continue
-    }
-    if cu == '\r' || cu == '\n' {
-      return None
-    }
-    i += 1
   }
-  // Unterminated quoted-string.
-  None
 }
 
 ///|
-/// Consumes a `; key=value` media parameter starting at `pos` (after leading
-/// whitespace has already been skipped). Returns `Some((key, value, next_pos))`
-/// or `None` if no valid parameter can be consumed.
-fn consume_media_param(
-  v : StringView,
-  pos : Int32,
-  len : Int32,
-) -> (String, String, Int32)? {
-  let mut i = skip_space(v, pos, len)
-  if i >= len || v.unsafe_get(i) != ';' {
-    return None
+/// Consumes a `; key=value` media parameter from the start of `v`. Returns
+/// `Some((key, value, rest))` or `None` if no valid parameter can be consumed.
+fn consume_media_param(v : StringView) -> (String, String, StringView)? {
+  guard skip_space(v) is [';', .. rest] else { return None }
+  let rest = skip_space(rest)
+  let (key, rest) = lexmatch rest {
+    (re"^[!#-'*+\-.0-9A-Z^-~]+" as key, after=after) => (key, after)
+    _ => return None
   }
-  i = skip_space(v, i + 1, len)
-  let key_start = i
-  let key_end = scan_token_end(v, key_start, len)
-  if key_end == key_start {
-    return None
-  }
-  i = skip_space(v, key_end, len)
-  if i >= len || v.unsafe_get(i) != '=' {
-    return None
-  }
-  i = skip_space(v, i + 1, len)
-  match consume_value(v, i, len) {
+  guard skip_space(rest) is ['=', .. rest] else { return None }
+  let rest = skip_space(rest)
+  match consume_value(rest) {
     None => None
-    Some((value, next_pos)) => {
-      let key = ascii_lower_view(v.unsafe_view(start=key_start, end=key_end))
-      Some((key, value, next_pos))
-    }
-  }
-}
-
-///|
-/// Reports whether `s` equals `expected` (which must be lowercase ASCII)
-/// after Go's `strings.ToLower` mapping.
-fn eq_ignore_case_ascii(s : StringView, expected : String) -> Bool {
-  let len = s.length()
-  if len != expected.length() {
-    return false
-  }
-  for i in 0..<len {
-    if lower_to_ascii_cu(s.unsafe_get(i)) != expected.unsafe_get(i) {
-      return false
-    }
-  }
-  true
-}
-
-///|
-/// Validates all `%XX` escapes in `s` and returns the number of `%` escapes,
-/// or `-1` if any `%` escape is malformed.
-fn count_percent_escapes(s : StringView) -> Int32 {
-  let len = s.length()
-  let mut i = 0
-  let mut percents = 0
-  while i < len {
-    if s.unsafe_get(i) != '%' {
-      i += 1
-      continue
-    }
-    percents += 1
-    if i + 2 >= len ||
-      hex_value(s.unsafe_get(i + 1)) < 0 ||
-      hex_value(s.unsafe_get(i + 2)) < 0 {
-      return -1
-    }
-    i += 3
-  }
-  percents
-}
-
-///|
-/// Appends percent-unescaped UTF-8 bytes of `s` into `out`.
-/// Caller must have validated all `%XX` escapes with `count_percent_escapes`.
-fn unescape_validated_into(s : StringView, out : Array[Byte]) -> Unit {
-  let len = s.length()
-  let mut j = 0
-  let mut literal_start = 0
-  while j < len {
-    if s.unsafe_get(j) == '%' {
-      if j > literal_start {
-        append_utf8(out, s.unsafe_view(start=literal_start, end=j))
-      }
-      let hi = hex_value(s.unsafe_get(j + 1))
-      let lo = hex_value(s.unsafe_get(j + 2))
-      out.push(((hi << 4) | lo).to_byte())
-      j += 3
-      literal_start = j
-    } else {
-      j += 1
-    }
-  }
-  if literal_start < len {
-    append_utf8(out, s.unsafe_view(start=literal_start, end=len))
+    Some((value, next)) => Some((ascii_lower_view(key), value, next))
   }
 }
 
@@ -210,49 +102,60 @@ fn unescape_validated_into(s : StringView, out : Array[Byte]) -> Unit {
 /// to `out`. Returns `false` (leaving `out` unchanged) if any `%` escape is
 /// malformed.
 fn percent_hex_unescape_into(s : StringView, out : Array[Byte]) -> Bool {
-  let percents = count_percent_escapes(s)
-  if percents < 0 {
-    return false
+  let saved_len = out.length()
+  let mut cur = s
+  for ;; {
+    lexmatch cur {
+      (re"%", before=lit, after=next) => {
+        if !lit.is_empty() {
+          append_utf8(out, lit)
+        }
+        // Decode this escape and any immediately following `%XX` run.
+        let len = next.length()
+        let mut i = 0
+        for ;; {
+          if i + 2 > len {
+            out.truncate(saved_len)
+            return false
+          }
+          let hi = hex_value(next[i])
+          let lo = hex_value(next[i + 1])
+          if hi < 0 || lo < 0 {
+            out.truncate(saved_len)
+            return false
+          }
+          out.push(((hi << 4) | lo).to_byte())
+          i += 2
+          if i < len && next[i] == '%' {
+            i += 1
+          } else {
+            cur = next[i:]
+            break
+          }
+        }
+      }
+      _ => {
+        if !cur.is_empty() {
+          append_utf8(out, cur)
+        }
+        return true
+      }
+    }
   }
-  if percents == 0 {
-    append_utf8(out, s)
-    return true
-  }
-  unescape_validated_into(s, out)
-  true
 }
 
 ///|
 /// Splits an RFC 2231 `charset'lang'value` string, validates that `charset` is
-/// `us-ascii` or `utf-8` (case-insensitive), and returns the `value` slice.
+/// `us-ascii` or `utf-8` (case-insensitive, matching Go's `strings.ToLower`),
+/// and returns the `value` slice.
 fn split_2231_header(v : StringView) -> StringView? {
-  let len = v.length()
-  let mut first_quote = -1
-  for i in 0..<len {
-    if v.unsafe_get(i) == '\'' {
-      first_quote = i
-      break
-    }
+  lexmatch v {
+    (
+      re"^(?:[Uu][Tt][Ff]-8|[Uu][Ss]-[Aa][Ss][Cc][Ii\u{0130}][Ii\u{0130}])'[^']*'",
+      after=ext_val,
+    ) => Some(ext_val)
+    _ => None
   }
-  if first_quote < 0 {
-    return None
-  }
-  let mut second_quote = -1
-  for i in (first_quote + 1)..<len {
-    if v.unsafe_get(i) == '\'' {
-      second_quote = i
-      break
-    }
-  }
-  if second_quote < 0 {
-    return None
-  }
-  let charset = v.unsafe_view(start=0, end=first_quote)
-  if !eq_ignore_case_ascii(charset, "utf-8") &&
-    !eq_ignore_case_ascii(charset, "us-ascii") {
-    return None
-  }
-  Some(v.unsafe_view(start=second_quote + 1, end=len))
 }
 
 ///|
@@ -260,18 +163,17 @@ fn split_2231_header(v : StringView) -> StringView? {
 fn decode_2231_enc(v : StringView) -> String? {
   match split_2231_header(v) {
     None => None
-    Some(ext_val) => {
-      let percents = count_percent_escapes(ext_val)
-      if percents < 0 {
-        return None
+    Some(ext_val) =>
+      if !ext_val.contains_code_unit('%') {
+        Some(ext_val.to_owned())
+      } else {
+        let out : Array[Byte] = Array(capacity=ext_val.length())
+        if percent_hex_unescape_into(ext_val, out) {
+          Some(@utf8.decode_lossy(Bytes::from_array(out)))
+        } else {
+          None
+        }
       }
-      if percents == 0 {
-        return Some(ext_val.to_owned())
-      }
-      let out : Array[Byte] = Array(capacity=ext_val.length() - 2 * percents)
-      unescape_validated_into(ext_val, out)
-      Some(@utf8.decode_lossy(Bytes::from_array(out)))
-    }
   }
 }
 
@@ -307,97 +209,85 @@ fn decode_2231_enc_into(v : StringView, out : Array[Byte]) -> Bool {
 pub fn parse_media_type(
   v : StringView,
 ) -> (String, Map[String, String]) raise MimeError {
-  let len = v.length()
-  // Find first ';' separating base media type from parameters.
-  let mut semi = len
-  for i in 0..<len {
-    if v.unsafe_get(i) == ';' {
-      semi = i
-      break
-    }
+  // Split at the first ';' separating the base media type from parameters.
+  let (base, rest) = lexmatch v {
+    (re";", before=base, after=_) => (base, v[base.length():])
+    _ => (v, "")
   }
+  let mut rest = rest
 
-  // Trim whitespace from the base media type.
-  let base_start = skip_space(v, 0, semi)
-  let mut base_end = semi
-  while base_end > base_start && is_space_cu(v.unsafe_get(base_end - 1)) {
-    base_end -= 1
+  // Trim leading whitespace and validate media type / disposition syntax after
+  // Go's lowercase mapping.
+  let base = skip_space(base)
+  let (typ, after_type) = lexmatch base {
+    (re"^[!#-'*+\-.0-9A-Z^-~\u{0130}\u{212A}]+" as typ, after=after) =>
+      (typ, after)
+    _ => raise NoMediaType
   }
-
-  // Validate media type / disposition syntax after Go's lowercase mapping.
-  let typ_end = scan_lowered_token_end(v, base_start, base_end)
-  if typ_end == base_start {
-    raise NoMediaType
+  let mediatype_view = match after_type {
+    ['/', .. after_slash] =>
+      lexmatch after_slash {
+        (re"^[!#-'*+\-.0-9A-Z^-~\u{0130}\u{212A}]+", after=rem) =>
+          if skip_space(rem).is_empty() {
+            base[:base.length() - rem.length()]
+          } else {
+            raise UnexpectedContentAfterMediaSubtype
+          }
+        _ => raise ExpectedTokenAfterSlash
+      }
+    _ =>
+      if skip_space(after_type).is_empty() {
+        typ
+      } else {
+        raise ExpectedSlashAfterFirstToken
+      }
   }
-  if typ_end < base_end {
-    if v.unsafe_get(typ_end) != '/' {
-      raise ExpectedSlashAfterFirstToken
-    }
-    let sub_start = typ_end + 1
-    let sub_end = scan_lowered_token_end(v, sub_start, base_end)
-    if sub_end == sub_start {
-      raise ExpectedTokenAfterSlash
-    }
-    if sub_end != base_end {
-      raise UnexpectedContentAfterMediaSubtype
-    }
-  }
-  let mediatype = lower_media_type_view(
-    v.unsafe_view(start=base_start, end=base_end),
-  )
+  let mediatype = lower_media_type_view(mediatype_view)
 
   let params : Map[String, String] = Map([])
   let mut continuation : Map[String, Map[String, String]]? = None
 
-  let mut pos = semi
-  while pos < len {
-    pos = skip_space(v, pos, len)
-    if pos >= len {
+  while !rest.is_empty() {
+    rest = skip_space(rest)
+    if rest.is_empty() {
       break
     }
-    match consume_media_param(v, pos, len) {
-      None => {
+    match consume_media_param(rest) {
+      None =>
         // Ignore a single trailing semicolon (plus surrounding whitespace).
-        if v.unsafe_get(pos) == ';' && skip_space(v, pos + 1, len) == len {
-          break
+        match rest {
+          [';', .. after] if skip_space(after).is_empty() => break
+          _ => raise InvalidMediaParameter
         }
-        raise InvalidMediaParameter
-      }
-      Some((key, value, next_pos)) => {
+      Some((key, value, next)) => {
         // Locate '*' in key to detect RFC 2231 continuations / extended params.
-        let mut star_idx = -1
-        for i in 0..<key.length() {
-          if key.unsafe_get(i) == '*' {
-            star_idx = i
-            break
-          }
-        }
-        let pmap = if star_idx < 0 {
-          params
-        } else {
-          let cont = match continuation {
-            Some(c) => c
-            None => {
-              let created : Map[String, Map[String, String]] = Map([])
-              continuation = Some(created)
-              created
+        let pmap = lexmatch key {
+          (re"\*", before=base_name, after=_) => {
+            let cont = match continuation {
+              Some(c) => c
+              None => {
+                let created : Map[String, Map[String, String]] = Map([])
+                continuation = Some(created)
+                created
+              }
+            }
+            let base_name = base_name.to_owned()
+            match cont.get(base_name) {
+              Some(existing) => existing
+              None => {
+                let created : Map[String, String] = Map([])
+                cont[base_name] = created
+                created
+              }
             }
           }
-          let base_name = key.unsafe_view(start=0, end=star_idx).to_owned()
-          match cont.get(base_name) {
-            Some(existing) => existing
-            None => {
-              let created : Map[String, String] = Map([])
-              cont[base_name] = created
-              created
-            }
-          }
+          _ => params
         }
         match pmap.get(key) {
           Some(existing) => if existing != value { raise DuplicateParamName }
           None => pmap[key] = value
         }
-        pos = next_pos
+        rest = next
       }
     }
   }

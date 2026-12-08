@@ -280,3 +280,21 @@ test "non-zero StringView slices" {
   @test.assert_eq(lone_lo.length(), 1)
   @test.assert_eq(lone_lo.unsafe_get(0), 0xDE00)
 }
+
+///|
+test "decode additional spec boundary cases" {
+  inspect(@html.decode("&#0x41;"), content="\u{FFFD}x41;")
+  inspect(@html.decode("&amp;;"), content="&;")
+  inspect(@html.decode("&#65;;"), content="A;")
+  inspect(@html.decode("&lt;&"), content="<&")
+  inspect(
+    @html.decode("&CounterClockwiseContourIntegral1;"),
+    content="&CounterClockwiseContourIntegral1;",
+  )
+  inspect(@html.decode("&zz;"), content="&zz;")
+  inspect(@html.decode("&zz"), content="&zz")
+  inspect(@html.decode("&#1114111;"), content="\u{10FFFF}")
+  inspect(@html.decode("&#1114112;"), content="\u{FFFD}")
+  inspect(@html.decode("&nbsp;"), content="\u{00A0}")
+  inspect(@html.decode("&nbsp"), content="\u{00A0}")
+}

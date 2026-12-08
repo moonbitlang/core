@@ -34,25 +34,19 @@ fn assert_false(cond : Bool) -> Unit raise {
 }
 
 ///|
-test "grammar bitmaps match RFC 2045 and RFC 2231" {
+test "grammar predicates match RFC 2045 and RFC 2231" {
   let tspecials = "()<>@,;:\\\"/[]?="
   for c in 0..<256 {
     let cu = c.to_uint16()
-    let mut expected_tspecial = false
-    for j in 0..<tspecials.length() {
-      if tspecials.unsafe_get(j) == cu {
-        expected_tspecial = true
-        break
-      }
-    }
-    assert_eq(is_tspecial(cu), expected_tspecial)
+    let ch = c.unsafe_to_char().to_string()
+    let expected_tspecial = tspecials.contains_code_unit(cu)
     let expected_token = c > 0x20 && c < 0x7F && !expected_tspecial
-    assert_eq(is_token_char(cu), expected_token)
+    assert_eq(is_token(ch), expected_token)
     let expected_attr = expected_token && c != '*' && c != '\'' && c != '%'
     assert_eq(is_attr_char(cu), expected_attr)
   }
-  assert_false(is_tspecial(0x0100))
-  assert_false(is_token_char(0x0100))
+  assert_false(is_token(""))
+  assert_false(is_token("\u{0100}"))
   assert_false(is_attr_char(0x0100))
 }
 
@@ -75,15 +69,9 @@ test "consume_value whitebox cases" {
   ]
   for tc in cases {
     let (input, expected) = tc
-    let got = match consume_value(input, 0, input.length()) {
+    let got = match consume_value(input) {
       None => None
-      Some((val, next_pos)) =>
-        Some(
-          (
-            val,
-            input.unsafe_view(start=next_pos, end=input.length()).to_owned(),
-          ),
-        )
+      Some((val, rest)) => Some((val, rest.to_owned()))
     }
     assert_eq(got, expected)
   }
@@ -112,16 +100,9 @@ test "consume_media_param whitebox cases" {
   ]
   for tc in cases {
     let (input, expected) = tc
-    let got = match consume_media_param(input, 0, input.length()) {
+    let got = match consume_media_param(input) {
       None => None
-      Some((k, v, next_pos)) =>
-        Some(
-          (
-            k,
-            v,
-            input.unsafe_view(start=next_pos, end=input.length()).to_owned(),
-          ),
-        )
+      Some((k, v, rest)) => Some((k, v, rest.to_owned()))
     }
     assert_eq(got, expected)
   }

@@ -254,6 +254,18 @@ test "decode trim_leading_space, comment, and lazy_quotes" {
     content="[[\"hello\\n\"]]",
   )
   debug_inspect(
+    @csv.decode("a\"b,c\nd,e\"f\r\n", lazy_quotes=true),
+    content="[[\"a\\\"b\", \"c\"], [\"d\", \"e\\\"f\"]]",
+  )
+  debug_inspect(
+    @csv.decode("\u{3000}a, \r\n", trim_leading_space=true),
+    content="[[\"a\", \"\"]]",
+  )
+  debug_inspect(
+    @csv.decode("\"a\"\r", lazy_quotes=true),
+    content="[[\"a\\\"\\r\"]]",
+  )
+  debug_inspect(
     @csv.decode("\"a\n\r", lazy_quotes=true),
     content="[[\"a\\n\\r\"]]",
   )
@@ -298,6 +310,14 @@ test "decode custom ASCII, BMP, and non-BMP delimiters and comments" {
       comment='💬',
     ),
     content="[[\"\", \"\", \"hello\", \"world😀!\", \"🎉\"]]",
+  )
+  debug_inspect(
+    @csv.decode("a;b;c\r\nd;e;f\r\n", delimiter=';'),
+    content="[[\"a\", \"b\", \"c\"], [\"d\", \"e\", \"f\"]]",
+  )
+  inspect(
+    decode_err_msg("a😀b\"c", delimiter='😀'),
+    content="parse error on line 1, column 4: bare \" in non-quoted-field",
   )
   // Non-BMP delimiter sharing high surrogate with another emoji must not match.
   debug_inspect(
@@ -395,6 +415,14 @@ test "decode error diagnostics and positions" {
     content="record on line 1; parse error on line 2, column 2: extraneous or missing \" in quoted-field",
   )
   inspect(
+    decode_err_msg("\"a\nb\",c\"d"),
+    content="record on line 1; parse error on line 2, column 5: bare \" in non-quoted-field",
+  )
+  inspect(
+    decode_err_msg("\"a\nb\";c\"d", delimiter=';'),
+    content="record on line 1; parse error on line 2, column 5: bare \" in non-quoted-field",
+  )
+  inspect(
     decode_err_msg("😀\"x"),
     content="parse error on line 1, column 2: bare \" in non-quoted-field",
   )
@@ -473,6 +501,18 @@ test "decode non-zero StringView slices" {
   inspect(
     decode_err_msg(err_slice),
     content="parse error on line 1, column 3: bare \" in non-quoted-field",
+  )
+  let multiline_wrapped = "PREFIX_\"a\nb\"x_SUFFIX"
+  let multiline_slice = multiline_wrapped[7:multiline_wrapped.length() - 7]
+  inspect(
+    decode_err_msg(multiline_slice),
+    content="record on line 1; parse error on line 2, column 2: extraneous or missing \" in quoted-field",
+  )
+  let unclosed_wrapped = "PREFIX_\"a\nbc_SUFFIX"
+  let unclosed_slice = unclosed_wrapped[7:unclosed_wrapped.length() - 7]
+  inspect(
+    decode_err_msg(unclosed_slice),
+    content="record on line 1; parse error on line 2, column 3: extraneous or missing \" in quoted-field",
   )
 }
 

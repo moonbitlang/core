@@ -231,6 +231,18 @@ test "resolve drive-relative against cwd on another drive" {
   inspect(resolve_with_cwd("C:", "D:\\a\\x\\x"), content="C:\\")
   inspect(resolve_with_cwd("C:a", "D:\\a\\x\\x"), content="C:\\a")
   inspect(resolve_with_cwd("C:a\\..\\b", "D:\\a\\x\\x"), content="C:\\b")
+  inspect(resolve_with_cwd("C:a", "C:\\work"), content="C:\\work\\a")
+  inspect(resolve_with_cwd("c:a", "C:\\work"), content="C:\\work\\a")
+  inspect(resolve_with_cwd("C:a", "c:/work"), content="c:\\work\\a")
+  inspect(resolve_with_cwd("C:a", "C:work"), content="C:work\\a")
+  inspect(resolve_with_cwd("C:a", "D:work"), content="D:work\\a")
+  inspect(resolve_with_cwd("C:a", "/work"), content="C:\\work\\a")
+  inspect(resolve_with_cwd("C:a", "work"), content="C:\\work\\a")
+  inspect(resolve_with_cwd("C:a", ""), content="C:\\a")
+  inspect(
+    resolve_with_cwd("C:a", "\\\\server\\share"),
+    content="C:\\server\\share\\a",
+  )
 }
 
 ///|
@@ -296,4 +308,25 @@ test "WinPath parse extreme" {
   inspect(WinPath::parse("\\\\server\\..\\.."), content="\\\\server\\..\\")
   inspect(WinPath::parse("a::b"), content="a::b")
   inspect(WinPath::parse("C:\\a\\b.."), content="C:\\a\\b..")
+  inspect(WinPath::parse("\\\\?"), content="\\?")
+  inspect(WinPath::parse("\\\\."), content="\\")
+  inspect(WinPath::parse("\\\\?\\\\foo"), content="\\\\?\\foo")
+  inspect(root("\\\\?\\\\foo"), content="\\\\?\\\\")
+  inspect(WinPath::parse("//?/a/b"), content="\\\\?\\a\\b")
+  inspect(WinPath::parse("\\\\?a\\b"), content="\\\\?a\\b\\")
+  inspect(WinPath::parse("\\\\..\\a"), content="\\\\..\\a\\")
+  inspect(
+    WinPath::parse("//host//share//file"),
+    content="\\\\host\\share\\file",
+  )
+  inspect(WinPath::parse("C:.\\"), content="C:.\\")
+  inspect(WinPath::parse("C:a\\..\\"), content="C:.\\")
+  inspect(WinPath::parse("1:\\foo"), content="1:\\foo")
+  inspect(normalize("a\\..\\C:foo"), content=".\\C:foo")
+  inspect(join("\\\\?", "a"), content="\\\\?\\a")
+  inspect(join("\\\\.", "COM1"), content="\\\\.\\COM1")
+  inspect(join("\\\\.\\", "COM1"), content="\\\\.\\COM1")
+  inspect(join("\\\\?", "\\a"), content="\\\\?\\a")
+  inspect(join("\\", "\\"), content="\\")
+  inspect(join("/", "/"), content="\\")
 }

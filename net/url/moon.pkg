@@ -1,0 +1,16 @@
+import {
+  "moonbitlang/core/builtin",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/lexbuf",
+}
+
+import {
+  "moonbitlang/core/encoding/percent",
+  "moonbitlang/core/quickcheck",
+  "moonbitlang/core/quickcheck/shrink",
+  "moonbitlang/core/quickcheck/splitmix",
+} for "test"
+
+import {
+  "moonbitlang/core/bench",
+} for "wbtest"

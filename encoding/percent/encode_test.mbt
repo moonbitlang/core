@@ -85,13 +85,22 @@ test "unpaired surrogates encode as U+FFFD" {
     @percent.encode(String::from_array([high, 'A', low, 'b'])),
     content="%EF%BF%BDA%EF%BF%BDb",
   )
-  // A high surrogate at the end of the view has nothing to pair with.
+  // A high or low surrogate split by view boundaries has nothing to pair with.
   let text = String::from_array([high, low])
   inspect(
     @percent.encode(text.unsafe_view(start=0, end=1)),
     content="%EF%BF%BD",
   )
+  inspect(
+    @percent.encode(text.unsafe_view(start=1, end=2)),
+    content="%EF%BF%BD",
+  )
   inspect(@percent.encode(text), content="%F0%90%80%80")
+  let prefixed = String::from_array(['a', high, low])
+  inspect(
+    @percent.encode(prefixed.unsafe_view(start=0, end=2)),
+    content="a%EF%BF%BD",
+  )
 }
 
 ///|
@@ -100,6 +109,9 @@ test "views with a nonzero offset" {
   inspect(@percent.encode(text[2:]), content="%E4%B8%AD%20y")
   inspect(@percent.encode(text[2:3]), content="%E4%B8%AD")
   inspect(@percent.encode(text[3:4]), content="%20")
+  // Unreserved fast path on a nonzero-offset view.
+  let plain = "!!abc-._~!!"
+  inspect(@percent.encode(plain[2:9]), content="abc-._~")
 }
 
 ///|

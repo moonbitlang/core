@@ -144,6 +144,46 @@ async test "multistream decoder leaves lone magic prefix at EOF unread" {
 }
 
 ///|
+async test "multistream decoder handles split magic and trailing non-member bytes" {
+  @async.with_task_group() <| root => {
+    let first = @gzip.compress(b"first ")
+    let second = @gzip.compress(b"second")
+    let (compressed_r, compressed_w) = @io.memory_pipe()
+    root.spawn_bg() <| () => {
+      defer compressed_w.close()
+      compressed_w.write(first)
+      @async.sleep(10)
+      // Split the second member's 2-byte magic across writes.
+      compressed_w.write(second[:1])
+      @async.sleep(10)
+      compressed_w.write(second[1:])
+      @async.sleep(10)
+      // Follow with a split 0x1F + non-0x8B suffix that must stay unread.
+      compressed_w.write(b"\x1f")
+      @async.sleep(10)
+      compressed_w.write(b"\x00tail")
+    }
+    let decoder = @gzip.StreamDecoder(compressed_r, multistream=true)
+    assert_eq(decoder.read_all(), b"first second")
+    assert_eq(compressed_r.read_all(), b"\x1f\x00tail")
+    compressed_r.close()
+  }
+  @async.with_task_group() <| root => {
+    let first = @gzip.compress(b"only")
+    let (compressed_r, compressed_w) = @io.memory_pipe()
+    root.spawn_bg() <| () => {
+      defer compressed_w.close()
+      compressed_w.write(first)
+      compressed_w.write(b"NEXT")
+    }
+    let decoder = @gzip.StreamDecoder(compressed_r, multistream=true)
+    assert_eq(decoder.read_all(), b"only")
+    assert_eq(compressed_r.read_all(), b"NEXT")
+    compressed_r.close()
+  }
+}
+
+///|
 async test "default stream decoder leaves co-buffered next member unread" {
   @async.with_task_group() <| root => {
     let first = @gzip.compress(b"first")

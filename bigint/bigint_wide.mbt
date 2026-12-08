@@ -796,19 +796,16 @@ fn BigInt::from_string_radix(input : StringView, radix : Int32) -> BigInt raise 
   match pow2_shift(radix) {
     Some(shift) => BigInt::from_string_radix_pow2(input, radix, shift)
     None => {
-      let len = input.length()
-      if len == 0 {
-        syntax_err()
+      let (sign, digits) : (Sign, StringView) = match input {
+        ['-', .. rest] => (Negative, rest)
+        rest => (Positive, rest)
       }
-      let sign = if input.unsafe_get(0) == '-' { Negative } else { Positive }
-      let start = if sign == Negative { 1 } else { 0 }
-      if start == len {
+      if digits.is_empty() {
         syntax_err()
       }
       let base = BigInt::from_int(radix)
-      let acc = for i in start..<len; acc = zero {
-        guard digit_from_char(input.unsafe_get(i)) is Some(digit) &&
-          digit < radix else {
+      let acc = for cu in digits.code_units(); acc = zero {
+        guard digit_from_char(cu) is Some(digit) && digit < radix else {
           syntax_err()
         }
         continue acc * base + BigInt::from_int(digit)
@@ -826,34 +823,31 @@ fn BigInt::from_string_radix_pow2(
   radix : Int32,
   shift : Int32,
 ) -> BigInt raise {
-  let len = input.length()
-  if len == 0 {
+  let (sign, digits) : (Sign, StringView) = match input {
+    ['-', .. rest] => (Negative, rest)
+    rest => (Positive, rest)
+  }
+  if digits.is_empty() {
     syntax_err()
   }
-  let sign = if input.unsafe_get(0) == '-' { Negative } else { Positive }
-  let start = if sign == Negative { 1 } else { 0 }
-  if start == len {
-    syntax_err()
-  }
-  let mut first = start
-  while first < len {
-    guard digit_from_char(input.unsafe_get(first)) is Some(digit) &&
-      digit < radix else {
-      syntax_err()
+  // Skip leading zeros and validate the first non-zero digit before allocating
+  // `limbs` so malformed huge inputs fail fast.
+  let first = for i, cu in digits.code_units() {
+    if cu != '0' {
+      guard digit_from_char(cu) is Some(digit) && digit < radix else {
+        syntax_err()
+      }
+      break i
     }
-    if digit != 0 {
-      break
-    }
-    first += 1
-  }
-  if first == len {
+  } nobreak {
     return zero
   }
+  let len = digits.length()
   let total_bits = (len - first) * shift
   let limbs_len = (total_bits + RADIX_BIT_LEN - 1) / RADIX_BIT_LEN
   let limbs = FixedArray::make(limbs_len, 0UL)
   for i in len>..first; bit_pos = 0 {
-    guard digit_from_char(input.unsafe_get(i)) is Some(digit) && digit < radix else {
+    guard digit_from_char(digits.unsafe_get(i)) is Some(digit) && digit < radix else {
       syntax_err()
     }
     let limb_index = bit_pos / RADIX_BIT_LEN
@@ -874,15 +868,15 @@ fn BigInt::from_string_radix_pow2(
 
 ///|
 fn BigInt::from_string_dec(input : StringView) -> BigInt raise {
+  let (sign, start) : (Sign, Int32) = match input {
+    ['-', ..] => (Negative, 1)
+    _ => (Positive, 0)
+  }
   let len = input.length()
-  if len == 0 {
+  if start == len {
     syntax_err()
   }
-  let sign = if input.unsafe_get(0) == '-' { Negative } else { Positive }
-  let mut i = if sign == Negative { 1 } else { 0 }
-  if i == len {
-    syntax_err()
-  }
+  let mut i = start
   let mut acc = zero
   while i < len {
     let take = minimum_int(DECIMAL_CHUNK_DIGITS, len - i)

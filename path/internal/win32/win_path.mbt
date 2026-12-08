@@ -128,32 +128,7 @@ impl Show for WinPrefix with fn output(self, logger) {
 ///|
 fn WinPath::output(self : WinPath, logger : &Logger) -> Unit {
   let { prefix, trailing_separator, components, .. } = self
-  let mut prefix_ends_with_sep = false
-  match prefix {
-    Root => {
-      logger.write_char(BackSlash)
-      prefix_ends_with_sep = true
-    }
-    VerbatimRoot => {
-      logger.write_string(VerbatimPrefix)
-      prefix_ends_with_sep = true
-    }
-    DeviceRoot => {
-      logger.write_string(DevicePrefix)
-      prefix_ends_with_sep = true
-    }
-    UNC(hostname~, shared_folder~) => {
-      logger <+
-        "\{UncPrefix}\{hostname}\{BackSlash}\{shared_folder}\{BackSlash}"
-      prefix_ends_with_sep = true
-    }
-    VolumeLetterRoot(letter) => {
-      logger <+ "\{letter}\{ColonBackslash}"
-      prefix_ends_with_sep = true
-    }
-    VolumeLetter(letter) => logger <+ "\{letter}:"
-    None => ()
-  }
+  Show::output(prefix, logger)
   match components {
     [] =>
       match prefix {
@@ -166,11 +141,6 @@ fn WinPath::output(self : WinPath, logger : &Logger) -> Unit {
         _ => ()
       }
     [x, .. xs] => {
-      if !prefix_ends_with_sep &&
-        !(prefix is None) &&
-        !(prefix is VolumeLetter(_)) {
-        logger.write_char(BackSlash)
-      }
       logger.write_view(x)
       for component in xs {
         logger <+ "\{BackSlash}\{component}"
@@ -188,34 +158,6 @@ impl Show for WinPath with fn output(self, logger) {
 }
 
 ///|
-fn is_win_sep_at(path : StringView, index : Int32) -> Bool {
-  path.get_char(index) is Some(ch) && is_win_sep(ch)
-}
-
-///|
-fn start_with_win_drive(path : StringView) -> Bool {
-  path is [ch, ':', ..] && ch.is_ascii_alphabetic()
-}
-
-///|
-fn skip_win_separators(path : StringView, start : Int32) -> Int32 {
-  let mut index = start
-  while index < path.length() && is_win_sep_at(path, index) {
-    index += 1
-  }
-  index
-}
-
-///|
-fn find_next_win_sep(path : StringView, start : Int32) -> Int32? {
-  for i in start..<path.length() {
-    guard is_win_sep_at(path, i) else { continue }
-    return Some(i)
-  }
-  None
-}
-
-///|
 fn push_windows_component(
   components : Array[StringView],
   component : StringView,
@@ -224,157 +166,90 @@ fn push_windows_component(
   match component {
     "." => ()
     ".." =>
-      match components.pop() {
-        Some("..") => {
-          components.push("..")
-          if allow_above_root {
-            components.push("..")
-          }
-        }
-        None => if allow_above_root { components.push("..") }
-        Some(_) => ()
+      match components.last() {
+        Some("..") | None => if allow_above_root { components.push("..") }
+        Some(_) => ignore(components.pop())
       }
     _ => components.push(component)
   }
 }
 
 ///|
+fn each_win_component(path : StringView, f : (StringView) -> Unit) -> Unit {
+  for rest = path {
+    lexmatch rest {
+      (re"^[/\\]*" + (re"[^/\\]+" as part), after=next) => {
+        f(part)
+        continue next
+      }
+      _ => break
+    }
+  }
+}
+
+///|
 fn parse_windows_components(
   path : StringView,
-  start : Int32,
   allow_above_root~ : Bool,
 ) -> Array[StringView] {
   let components : Array[StringView] = []
-  path[start:]
-  .replace_all(old="/", new="\\")
-  .split("\\")
-  .filter(fn(component) { !component.is_empty() })
-  .each(fn(component) {
+  each_win_component(path, fn(component) {
     push_windows_component(components, component, allow_above_root~)
   })
   components
 }
 
 ///|
-fn parse_verbatim_prefixed_path(
-  path : StringView,
-  trailing_separator : Bool,
-) -> WinPath? {
-  guard path.length() >= 4 && path.get_char(2) == Some('?') else { return None }
-  guard is_win_sep_at(path, 3) else { return None }
-  let marker_end = 4
-  let components = parse_windows_components(
-    path,
-    marker_end,
-    allow_above_root=false,
-  )
-  let root_end = component_root_end(path, marker_end)
-  Some({ prefix: VerbatimRoot, trailing_separator, components, root_end, })
-}
-
-///|
-fn parse_device_prefixed_path(
-  path : StringView,
-  trailing_separator : Bool,
-) -> WinPath? {
-  guard path.length() >= 4 && path.get_char(2) == Some('.') else { return None }
-  guard is_win_sep_at(path, 3) else { return None }
-  let part_start = 4
-  let components = parse_windows_components(
-    path,
-    part_start,
-    allow_above_root=false,
-  )
-  let root_end = component_root_end(path, part_start)
-  Some({ prefix: DeviceRoot, trailing_separator, components, root_end, })
-}
-
-///|
-fn component_root_end(path : StringView, start : Int32) -> Int32 {
-  match find_next_win_sep(path, start) {
-    None => path.length()
-    Some(index) => index + 1
-  }
-}
-
-///|
-fn parse_unc_path(path : StringView, trailing_separator : Bool) -> WinPath? {
-  guard path =~ (
-    re"^[/\\]{2}" +
-    (re"[^/\\]+" as hostname) +
-    re"[/\\]+" +
-    (re"[^/\\]+" as shared_folder) +
-    re"[/\\]?",
-    after=rest,
-  ) else {
-    return None
-  }
-  // The root includes the first separator after the share, when present.
-  let root_end = path.length() - rest.length()
-  Some({
-    prefix: UNC(
-      hostname=hostname.to_owned(),
-      shared_folder=shared_folder.to_owned(),
-    ),
-    trailing_separator,
-    components: parse_windows_components(path, root_end, allow_above_root=false),
-    root_end,
-  })
-}
-
-///|
 fn WinPath::parse(path : StringView) -> WinPath {
-  let trailing_separator = path.length() > 0 &&
-    is_win_sep_at(path, path.length() - 1)
-  guard path.length() >= 2 && is_win_sep_at(path, 0) && is_win_sep_at(path, 1) else {
-    return parse_drive_root_relative(path, trailing_separator)
+  let trailing_separator = path is [.., '/' | '\\']
+  let (prefix, root_end, rest, allow_above_root) : (
+    WinPrefix,
+    Int32,
+    StringView,
+    Bool,
+  ) = lexmatch path {
+    ((re"^[/\\]{2}\?[/\\]" as pfx) + re"[^/\\]*[/\\]?", after=after_root) =>
+      (
+        VerbatimRoot,
+        path.length() - after_root.length(),
+        path[pfx.length():],
+        false,
+      )
+    ((re"^[/\\]{2}\.[/\\]" as pfx) + re"[^/\\]*[/\\]?", after=after_root) =>
+      (
+        DeviceRoot,
+        path.length() - after_root.length(),
+        path[pfx.length():],
+        false,
+      )
+    (
+      re"^[/\\]{2}" +
+      (re"[^/\\]+" as hostname) +
+      re"[/\\]+" +
+      (re"[^/\\]+" as shared_folder) +
+      re"[/\\]?",
+      after=rest,
+    ) =>
+      (
+        UNC(
+          hostname=hostname.to_owned(),
+          shared_folder=shared_folder.to_owned(),
+        ),
+        path.length() - rest.length(),
+        rest,
+        false,
+      )
+    (re"^[A-Za-z]:[/\\]", after=rest) =>
+      (VolumeLetterRoot(path.unsafe_get(0).unsafe_to_char()), 3, rest, false)
+    (re"^[A-Za-z]:", after=rest) =>
+      (VolumeLetter(path.unsafe_get(0).unsafe_to_char()), 2, rest, true)
+    (re"^[/\\]", after=rest) => (Root, 1, rest, false)
+    _ => (None, 0, path, true)
   }
-  match () {
-    _ if parse_verbatim_prefixed_path(path, trailing_separator) is Some(parsed) =>
-      parsed
-    _ if parse_device_prefixed_path(path, trailing_separator) is Some(parsed) =>
-      parsed
-    _ if parse_unc_path(path, trailing_separator) is Some(parsed) => parsed
-    _ => parse_drive_root_relative(path, trailing_separator)
+  {
+    prefix,
+    trailing_separator,
+    components: parse_windows_components(rest, allow_above_root~),
+    root_end,
   }
-}
-
-///|
-fn parse_drive_root_relative(
-  path : StringView,
-  trailing_separator : Bool,
-) -> WinPath {
-  if start_with_win_drive(path) {
-    let letter = path[0:1].get_char(0).unwrap()
-    guard path.length() > 2 && is_win_sep_at(path, 2) else {
-      let components = parse_windows_components(path, 2, allow_above_root=true)
-      return {
-        prefix: VolumeLetter(letter),
-        trailing_separator,
-        components,
-        root_end: 2,
-      }
-    }
-    let components = parse_windows_components(
-      path,
-      skip_win_separators(path, 2),
-      allow_above_root=false,
-    )
-    return {
-      prefix: VolumeLetterRoot(letter),
-      trailing_separator,
-      components,
-      root_end: 3,
-    }
-  }
-  guard path.length() > 0 && is_win_sep_at(path, 0) else {
-    let components = parse_windows_components(path, 0, allow_above_root=true)
-    return { prefix: None, trailing_separator, components, root_end: 0, }
-  }
-  let components = parse_windows_components(
-    path,
-    skip_win_separators(path, 0),
-    allow_above_root=false,
-  )
-  { prefix: Root, trailing_separator, components, root_end: 1, }
 }

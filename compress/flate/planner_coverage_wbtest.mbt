@@ -86,6 +86,16 @@ test "optimal planner crosses its master-block boundary" {
 }
 
 ///|
+test "optimal splitter takes the leftmost equal gain at the block limit" {
+  let tokens = Array::makei(16 * 256, i => i / 256)
+  let positions = token_positions(tokens, 0, tokens.length())
+  // The 15-block budget leaves the final two literal runs together.
+  let expected = Array::makei(15, i => i * 256)
+  expected.push(tokens.length())
+  @test.assert_eq(plan_split_points(tokens, positions), expected)
+}
+
+///|
 test "split planner cuts and resets observations across literal-class changes" {
   // Exercise planner behavior independently of a particular matchfinder's
   // token choices: three long literal regions have sharply different classes.

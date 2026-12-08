@@ -42,9 +42,6 @@ pub impl Show for Malformed with fn output(self, logger) {
 }
 
 ///|
-const UTF8_BOM : Bytes = b"\xEF\xBB\xBF"
-
-///|
 const PEM_START : Bytes = b"\n-----BEGIN "
 
 ///|
@@ -55,9 +52,6 @@ const PEM_END : Bytes = b"\n-----END "
 
 ///|
 const PEM_END_NO_NL : Bytes = b"-----END "
-
-///|
-const PEM_END_OF_LINE : Bytes = b"-----"
 
 ///|
 const PEM_END_OF_LINE_NL : Bytes = b"-----\n"
@@ -82,71 +76,28 @@ const MAX_ENCODED_LEN : Int64 = 0x7FFF_FFFFL
 /// or tabs (`' '` and `'\t'`). Returns `(line, rest, consumed)` where
 /// `consumed` is the number of bytes removed from the start of `data`.
 fn get_line(data : BytesView) -> (BytesView, BytesView, Int32) {
-  let len = data.length()
-  let mut line_end = len
-  let mut next_start = len
-  for i in 0..<len {
-    if data[i] == b'\n' {
-      next_start = i + 1
-      line_end = if i > 0 && data[i - 1] == b'\r' { i - 1 } else { i }
-      break
-    }
+  lexmatch data {
+    (reb"[ \t]*\r?\n", before=line, after=rest) =>
+      (line, rest, data.length() - rest.length())
+    (reb"[ \t]+$", before=line) => (line, b"", data.length())
+    _ => (data, b"", data.length())
   }
-  while line_end > 0 &&
-        (data[line_end - 1] == b' ' || data[line_end - 1] == b'\t') {
-    line_end -= 1
-  }
-  (data[:line_end], data[next_start:], next_start)
-}
-
-///|
-/// RFC 7468 §3 `labelchar = %x21-2C / %x2E-7E` (printable ASCII except `'-'`).
-fn is_label_char(code : Int32) -> Bool {
-  code >= 0x21 && code <= 0x7E && code != 0x2D
 }
 
 ///|
 /// Validates a PEM label against RFC 7468 §3:
-/// `label = [ labelchar *( [ "-" / SP ] labelchar ) ]`.
+/// `label = [ labelchar *( [ "-" / SP ] labelchar ) ]`
+/// where `labelchar = %x21-2C / %x2E-7E` (printable ASCII except `'-'`).
 fn is_valid_label_bytes(data : BytesView) -> Bool {
-  let len = data.length()
-  if len == 0 {
-    return true
-  }
-  let mut prev_sep = true
-  for i in 0..<len {
-    let b = data[i].to_int()
-    if is_label_char(b) {
-      prev_sep = false
-    } else if (b == 0x20 || b == 0x2D) && !prev_sep {
-      prev_sep = true
-    } else {
-      return false
-    }
-  }
-  !prev_sep
+  data =~ reb"^(?:[\x21-\x2c\x2e-\x7e](?:[\- ]?[\x21-\x2c\x2e-\x7e])*)?$"
 }
 
 ///|
 /// Validates a `StringView` PEM label against RFC 7468 §3:
-/// `label = [ labelchar *( [ "-" / SP ] labelchar ) ]`.
+/// `label = [ labelchar *( [ "-" / SP ] labelchar ) ]`
+/// where `labelchar = %x21-2C / %x2E-7E` (printable ASCII except `'-'`).
 fn is_valid_label_str(label : StringView) -> Bool {
-  let len = label.length()
-  if len == 0 {
-    return true
-  }
-  let mut prev_sep = true
-  for cu in label.code_units() {
-    let c = cu.to_int()
-    if is_label_char(c) {
-      prev_sep = false
-    } else if (c == 0x20 || c == 0x2D) && !prev_sep {
-      prev_sep = true
-    } else {
-      return false
-    }
-  }
-  !prev_sep
+  label =~ re"^(?:[\u{21}-\u{2c}\u{2e}-\u{7e}](?:[\- ]?[\u{21}-\u{2c}\u{2e}-\u{7e}])*)?$"
 }
 
 ///|
@@ -280,27 +231,26 @@ fn decode_base64_body(body : BytesView) -> Bytes? {
 }
 
 ///|
-/// Detects a legacy RFC 1421 `Key: Value` header line at the start of `body`.
-fn has_legacy_header(body : BytesView) -> Bool {
-  let (first_line, _, _) = get_line(body)
-  first_line.find(b":") is Some(_)
-}
-
-///|
-/// Finds the earliest line-aligned occurrence of `prefix` (either at byte 0 or
-/// immediately after `\n`) in `data`.
-fn find_line_prefix(
+/// Splits `data` at the earliest line-aligned occurrence of `prefix` (at byte 0
+/// or immediately after `\n`), returning `(before_line, after_prefix)`.
+fn split_line_prefix(
   data : BytesView,
   prefix_no_nl : Bytes,
   prefix_nl : Bytes,
-) -> Int32? {
-  if data.has_prefix(prefix_no_nl) {
-    Some(0)
+) -> (BytesView, BytesView)? {
+  if data.strip_prefix(prefix_no_nl) is Some(after) {
+    Some((b"", after))
+  } else if data.find(prefix_nl) is Some(i) {
+    Some((data[:i + 1], data[i + prefix_nl.length():]))
   } else {
-    match data.find(prefix_nl) {
-      None => None
-      Some(i) => Some(i + 1)
-    }
+    None
+  }
+}
+
+///|
+fn check_nested_begin(body : BytesView) -> Unit raise Malformed {
+  if split_line_prefix(body, PEM_START_NO_NL, PEM_START) is Some(_) {
+    raise Malformed("encoding/pem: unexpected BEGIN boundary before END")
   }
 }
 
@@ -326,17 +276,17 @@ fn find_line_prefix(
 /// invalid Base64 payload data.
 pub fn decode(data : BytesView) -> Array[Block] raise Malformed {
   let blocks : Array[Block] = []
-  let mut rest = match data.strip_prefix(UTF8_BOM) {
-    Some(stripped) => stripped
-    None => data
+  let mut rest = match data {
+    [.. b"\xEF\xBB\xBF", .. stripped] => stripped
+    _ => data
   }
   for ;; {
-    guard find_line_prefix(rest, PEM_START_NO_NL, PEM_START) is Some(b) else {
+    guard split_line_prefix(rest, PEM_START_NO_NL, PEM_START)
+      is Some((_, after_begin_prefix)) else {
       return blocks
     }
-    let after_begin_prefix = rest[b + PEM_START_NO_NL.length():]
     let (label_line_raw, after_label, _) = get_line(after_begin_prefix)
-    guard label_line_raw.strip_suffix(PEM_END_OF_LINE) is Some(label_bytes) else {
+    guard label_line_raw is [.. label_bytes, .. b"-----"] else {
       raise Malformed("encoding/pem: invalid BEGIN boundary")
     }
     if !is_valid_label_bytes(label_bytes) {
@@ -344,30 +294,25 @@ pub fn decode(data : BytesView) -> Array[Block] raise Malformed {
     }
     let label = ascii_bytes_to_string(label_bytes)
     rest = after_label
-    guard find_line_prefix(rest, PEM_END_NO_NL, PEM_END) is Some(end_idx) else {
+    guard split_line_prefix(rest, PEM_END_NO_NL, PEM_END)
+      is Some((body, after_end_prefix)) else {
       raise Malformed("encoding/pem: missing END boundary")
     }
-    let body = rest[:end_idx]
-    let after_end_prefix = rest[end_idx + PEM_END_NO_NL.length():]
     let (end_line_raw, after_end, _) = get_line(after_end_prefix)
-    guard end_line_raw.strip_suffix(PEM_END_OF_LINE) is Some(end_label) else {
-      if find_line_prefix(body, PEM_START_NO_NL, PEM_START) is Some(_) {
-        raise Malformed("encoding/pem: unexpected BEGIN boundary before END")
-      }
+    guard end_line_raw is [.. end_label, .. b"-----"] else {
+      check_nested_begin(body)
       raise Malformed("encoding/pem: invalid END boundary")
     }
     if end_label != label_bytes {
-      if find_line_prefix(body, PEM_START_NO_NL, PEM_START) is Some(_) {
-        raise Malformed("encoding/pem: unexpected BEGIN boundary before END")
-      }
+      check_nested_begin(body)
       raise Malformed("encoding/pem: mismatched END boundary")
     }
-    let bytes = if end_idx > 0 {
+    let bytes = if body.is_empty() {
+      b""
+    } else {
       guard decode_base64_body(body) is Some(decoded) else {
-        if find_line_prefix(body, PEM_START_NO_NL, PEM_START) is Some(_) {
-          raise Malformed("encoding/pem: unexpected BEGIN boundary before END")
-        }
-        if has_legacy_header(body) {
+        check_nested_begin(body)
+        if body =~ reb"^[^\n:]*:" {
           raise Malformed(
             "encoding/pem: PEM headers (RFC 1421) are not supported",
           )
@@ -375,8 +320,6 @@ pub fn decode(data : BytesView) -> Array[Block] raise Malformed {
         raise Malformed("encoding/pem: invalid base64 data")
       }
       decoded
-    } else {
-      b""
     }
     blocks.push({ label, bytes, })
     rest = after_end
