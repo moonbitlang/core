@@ -21,59 +21,51 @@ const HEX_UPPER : Bytes = b"0123456789ABCDEF"
 const FLAG_UNRESERVED : Int32 = 1
 
 ///|
-const FLAG_SUB_DELIM : Int32 = 2
+const FLAG_SCHEME : Int32 = 2
 
 ///|
-const FLAG_SCHEME : Int32 = 4
+const FLAG_USERINFO : Int32 = 4
 
 ///|
-const FLAG_USERINFO : Int32 = 8
+const FLAG_PATH : Int32 = 8
 
 ///|
-const FLAG_PATH : Int32 = 16
+const FLAG_QF : Int32 = 16
 
 ///|
-const FLAG_QF : Int32 = 32
-
-///|
-/// Precomputed RFC 3986 character class table for ASCII `0x00..=0x7F`.
+/// Precomputed RFC 3986 character class table for ASCII `0x00..=0x7F` (128 B).
 /// - `unreserved`: `ALPHA / DIGIT / "-" / "." / "_" / "~"`
-/// - `sub-delims`: `"!" / "$" / "&" / "'" / "(" / ")" / "*" / "+" / "," / ";" / "="`
 /// - `scheme`: `ALPHA / DIGIT / "+" / "-" / "."`
 /// - `userinfo` (excluding `:`): `unreserved / sub-delims`
 /// - `path` (unencoded): `unreserved / sub-delims / ":" / "@" / "/"`
 /// - `query`/`fragment` (unencoded): `path / "?"`
-let ascii_class : ReadOnlyArray[Int32] = {
-  let arr : FixedArray[Int32] = FixedArray::make(128, 0)
-  for c in 0..<128 {
-    let mut flags = 0
-    let is_alnum = (c >= 'a' && c <= 'z') ||
-      (c >= 'A' && c <= 'Z') ||
-      (c >= '0' && c <= '9')
-    let is_unres = is_alnum || c == '-' || c == '.' || c == '_' || c == '~'
-    let is_sub = match c {
-      '!' | '$' | '&' | '\'' | '(' | ')' | '*' | '+' | ',' | ';' | '=' => true
-      _ => false
-    }
-    if is_unres {
-      flags = flags | FLAG_UNRESERVED | FLAG_USERINFO | FLAG_PATH | FLAG_QF
-    }
-    if is_sub {
-      flags = flags | FLAG_SUB_DELIM | FLAG_USERINFO | FLAG_PATH | FLAG_QF
-    }
-    if is_alnum || c == '+' || c == '-' || c == '.' {
-      flags = flags | FLAG_SCHEME
-    }
-    if c == ':' || c == '@' || c == '/' {
-      flags = flags | FLAG_PATH | FLAG_QF
-    }
-    if c == '?' {
-      flags = flags | FLAG_QF
-    }
-    arr[c] = flags
+let ascii_class : Bytes = Bytes::makei(128, c => {
+  let mut flags = 0
+  let is_alnum = (c >= 'a' && c <= 'z') ||
+    (c >= 'A' && c <= 'Z') ||
+    (c >= '0' && c <= '9')
+  let is_unres = is_alnum || c == '-' || c == '.' || c == '_' || c == '~'
+  let is_sub = match c {
+    '!' | '$' | '&' | '\'' | '(' | ')' | '*' | '+' | ',' | ';' | '=' => true
+    _ => false
   }
-  ReadOnlyArray::from_iter(arr.iter())
-}
+  if is_unres {
+    flags = flags | FLAG_UNRESERVED | FLAG_USERINFO | FLAG_PATH | FLAG_QF
+  }
+  if is_sub {
+    flags = flags | FLAG_USERINFO | FLAG_PATH | FLAG_QF
+  }
+  if is_alnum || c == '+' || c == '-' || c == '.' {
+    flags = flags | FLAG_SCHEME
+  }
+  if c == ':' || c == '@' || c == '/' {
+    flags = flags | FLAG_PATH | FLAG_QF
+  }
+  if c == '?' {
+    flags = flags | FLAG_QF
+  }
+  flags.to_byte()
+})
 
 ///|
 fn hex_value(cu : Int32) -> Int32 {
@@ -97,7 +89,7 @@ fn is_digit(cu : Int32) -> Bool {
 
 ///|
 fn is_unreserved(cu : Int32) -> Bool {
-  cu < 128 && (ascii_class[cu] & FLAG_UNRESERVED) != 0
+  cu < 128 && (ascii_class.unsafe_get(cu).to_int() & FLAG_UNRESERVED) != 0
 }
 
 ///|
@@ -134,7 +126,7 @@ fn validate_and_lower_scheme(s : StringView) -> String raise Malformed {
   let mut i = 1
   while i < len {
     let cu = s.unsafe_get(i).to_int()
-    if cu >= 128 || (ascii_class[cu] & FLAG_SCHEME) == 0 {
+    if cu >= 128 || (ascii_class.unsafe_get(cu).to_int() & FLAG_SCHEME) == 0 {
       raise InvalidScheme
     }
     if cu >= 'A' && cu <= 'Z' {
@@ -169,6 +161,88 @@ fn read_pct_byte(
 }
 
 ///|
+/// Reads a UTF-8 continuation byte `%XX` (`0x80..=0xBF`) at `s[i..i+3]`.
+fn read_pct_cont(
+  s : StringView,
+  i : Int32,
+  len : Int32,
+  invalid_utf8_err~ : Bool,
+) -> Int32 raise Malformed {
+  if i >= len || s.unsafe_get(i) != '%' {
+    if invalid_utf8_err {
+      raise InvalidUtf8
+    }
+    raise InvalidEscape
+  }
+  let b = read_pct_byte(s, i, len)
+  if (b & 0xC0) != 0x80 {
+    if invalid_utf8_err && b >= 0x80 {
+      raise InvalidUtf8
+    }
+    raise InvalidEscape
+  }
+  b & 0x3F
+}
+
+///|
+/// Decodes a non-ASCII (`b0 >= 0x80`) percent-encoded UTF-8 scalar value
+/// starting at `i` (where `b0` is the already-decoded first byte at `s[i..i+3]`).
+/// Returns the decoded Unicode scalar value (`0x80..=0x10FFFF`); callers advance
+/// `i` by `pct_utf8_len(b0)`.
+fn read_pct_utf8_non_ascii(
+  s : StringView,
+  i : Int32,
+  len : Int32,
+  b0 : Int32,
+  invalid_utf8_err~ : Bool,
+) -> Int32 raise Malformed {
+  if b0 >= 0xC2 && b0 <= 0xDF {
+    let c1 = read_pct_cont(s, i + 3, len, invalid_utf8_err~)
+    ((b0 & 0x1F) << 6) | c1
+  } else if b0 >= 0xE0 && b0 <= 0xEF {
+    let c1 = read_pct_cont(s, i + 3, len, invalid_utf8_err~)
+    let c2 = read_pct_cont(s, i + 6, len, invalid_utf8_err~)
+    let cp = ((b0 & 0x0F) << 12) | (c1 << 6) | c2
+    // Reject overlong 3-byte sequences (< 0x800) and UTF-16 surrogates.
+    if cp < 0x800 || (cp >= 0xD800 && cp <= 0xDFFF) {
+      if invalid_utf8_err {
+        raise InvalidUtf8
+      }
+      raise InvalidEscape
+    }
+    cp
+  } else if b0 >= 0xF0 && b0 <= 0xF4 {
+    let c1 = read_pct_cont(s, i + 3, len, invalid_utf8_err~)
+    let c2 = read_pct_cont(s, i + 6, len, invalid_utf8_err~)
+    let c3 = read_pct_cont(s, i + 9, len, invalid_utf8_err~)
+    let cp = ((b0 & 0x07) << 18) | (c1 << 12) | (c2 << 6) | c3
+    // Reject overlong 4-byte sequences (< 0x10000) and > U+10FFFF.
+    if cp < 0x10000 || cp > 0x10FFFF {
+      if invalid_utf8_err {
+        raise InvalidUtf8
+      }
+      raise InvalidEscape
+    }
+    cp
+  } else if invalid_utf8_err {
+    raise InvalidUtf8
+  } else {
+    raise InvalidEscape
+  }
+}
+
+///|
+fn pct_utf8_len(b0 : Int32) -> Int32 {
+  if b0 <= 0xDF {
+    6
+  } else if b0 <= 0xEF {
+    9
+  } else {
+    12
+  }
+}
+
+///|
 fn validate_mask_chars(
   s : StringView,
   mask : Int32,
@@ -178,7 +252,7 @@ fn validate_mask_chars(
   let mut i = 0
   while i < len {
     let cu = s.unsafe_get(i).to_int()
-    if cu < 128 && (ascii_class[cu] & mask) != 0 {
+    if cu < 128 && (ascii_class.unsafe_get(cu).to_int() & mask) != 0 {
       i += 1
     } else if cu == '%' {
       ignore(read_pct_byte(s, i, len))
@@ -201,7 +275,10 @@ fn validate_userinfo_part(
   while i < len {
     let cu = s.unsafe_get(i).to_int()
     if cu < 128 &&
-      ((ascii_class[cu] & FLAG_USERINFO) != 0 || (allow_colon && cu == ':')) {
+      (
+        (ascii_class.unsafe_get(cu).to_int() & FLAG_USERINFO) != 0 ||
+        (allow_colon && cu == ':')
+      ) {
       i += 1
     } else if cu == '%' {
       ignore(read_pct_byte(s, i, len))
@@ -434,25 +511,19 @@ fn validate_reg_name(host : StringView) -> Unit raise Malformed {
   let mut i = 0
   while i < len {
     let cu = host.unsafe_get(i).to_int()
-    if cu < 128 && (ascii_class[cu] & FLAG_USERINFO) != 0 {
+    if cu < 128 && (ascii_class.unsafe_get(cu).to_int() & FLAG_USERINFO) != 0 {
       i += 1
     } else if cu == '[' || cu == ']' {
       raise InvalidIpLiteral
     } else if cu == '%' {
-      let bytes = @buffer.Buffer()
-      while i < len && host.unsafe_get(i) == '%' {
-        let b = read_pct_byte(host, i, len)
-        // Per RFC 3986 + Go security rule, %-encoding in reg-name is only
-        // permitted for non-ASCII bytes (>= 0x80).
-        if b < 0x80 {
-          raise InvalidEscape
-        }
-        bytes.write_byte(b.to_byte())
-        i += 3
+      let b0 = read_pct_byte(host, i, len)
+      // Per RFC 3986 + Go security rule, %-encoding in reg-name is only
+      // permitted for valid UTF-8 non-ASCII byte sequences (>= 0x80).
+      if b0 < 0x80 {
+        raise InvalidEscape
       }
-      // Require percent-encoded non-ASCII runs in reg-name to be valid UTF-8
-      // so invalid/overlong sequences such as %FF or %C0%AF are rejected.
-      ignore(@utf8.decode(bytes.contents()) catch { _ => raise InvalidUtf8 })
+      ignore(read_pct_utf8_non_ascii(host, i, len, b0, invalid_utf8_err=true))
+      i += pct_utf8_len(b0)
     } else {
       raise InvalidHost
     }

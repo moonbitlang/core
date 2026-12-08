@@ -147,68 +147,6 @@ pub fn Url::Url(
 }
 
 ///|
-fn Url::write_url(
-  self : Url,
-  logger : &Logger,
-  redact_password~ : Bool,
-) -> Unit {
-  match self.scheme {
-    None => ()
-    Some(s) => {
-      logger.write_string(s)
-      logger.write_char(':')
-    }
-  }
-  match self.host {
-    None => ()
-    Some(h) => {
-      logger.write_string("//")
-      match self.userinfo {
-        None => ()
-        Some((user, pass)) => {
-          logger.write_string(user)
-          match pass {
-            None => ()
-            Some(p) => {
-              logger.write_char(':')
-              if redact_password {
-                logger.write_string("xxxxx")
-              } else {
-                logger.write_string(p)
-              }
-            }
-          }
-          logger.write_char('@')
-        }
-      }
-      logger.write_string(h)
-      match self.port {
-        None => ()
-        Some(p) => {
-          logger.write_char(':')
-          logger.write_object(p)
-        }
-      }
-    }
-  }
-  logger.write_string(self.path)
-  match self.query {
-    None => ()
-    Some(q) => {
-      logger.write_char('?')
-      logger.write_string(q)
-    }
-  }
-  match self.fragment {
-    None => ()
-    Some(f) => {
-      logger.write_char('#')
-      logger.write_string(f)
-    }
-  }
-}
-
-///|
 fn Url::estimate_length(self : Url, redact_password~ : Bool) -> Int32 {
   let mut cap = self.path.length()
   match self.scheme {
@@ -243,6 +181,24 @@ fn Url::estimate_length(self : Url, redact_password~ : Bool) -> Int32 {
     None => ()
   }
   cap
+}
+
+///|
+fn write_uint16(buf : StringBuilder, n : UInt16) -> Unit {
+  let mut v = n.to_int()
+  if v == 0 {
+    buf.write_char('0')
+    return
+  }
+  let mut div = 10000
+  while div > v {
+    div = div / 10
+  }
+  while div > 0 {
+    buf.write_char((v / div + '0').unsafe_to_char())
+    v = v % div
+    div = div / 10
+  }
 }
 
 ///|
@@ -285,7 +241,7 @@ fn Url::format_into(
         None => ()
         Some(p) => {
           buf.write_char(':')
-          buf.write_string(p.to_string())
+          write_uint16(buf, p)
         }
       }
     }
@@ -309,7 +265,7 @@ fn Url::format_into(
 
 ///|
 pub impl Show for Url with fn output(self, logger) {
-  self.write_url(logger, redact_password=false)
+  logger.write_string(self.to_string())
 }
 
 ///|
@@ -381,51 +337,53 @@ fn lower_if_needed(s : StringView) -> String {
 }
 
 ///|
+fn scan_authority_end(raw : StringView, start : Int32, end : Int32) -> Int32 {
+  let mut i = start
+  while i < end {
+    if raw.unsafe_get(i) is ('/' | '?' | '#') {
+      break
+    }
+    i += 1
+  }
+  i
+}
+
+///|
 fn parse_authority_slow(
   raw : StringView,
   auth_start : Int32,
   auth_end : Int32,
   full_end : Int32,
 ) -> ((String, String?)?, String, UInt16?) raise Malformed {
-  let authority = raw.unsafe_view(start=auth_start, end=auth_end)
-  let (ui, host_part) = match authority.find_code_unit('@') {
-    None => (None, authority)
-    Some(at_idx) => {
-      let ui_view = authority.unsafe_view(start=0, end=at_idx)
-      let hp = authority.unsafe_view(start=at_idx + 1, end=authority.length())
-      let parsed_ui = match ui_view.find_code_unit(':') {
-        None => {
-          validate_userinfo_part(ui_view, allow_colon=false) catch {
-            err =>
-              if contains_ctl(raw.unsafe_view(start=auth_start, end=full_end)) {
-                raise InvalidControlChar
-              } else {
-                raise err
-              }
+  try {
+    let authority = raw.unsafe_view(start=auth_start, end=auth_end)
+    let (ui, host_part) = match authority.find_code_unit('@') {
+      None => (None, authority)
+      Some(at_idx) => {
+        let ui_view = authority.unsafe_view(start=0, end=at_idx)
+        let hp = authority.unsafe_view(start=at_idx + 1, end=authority.length())
+        let parsed_ui = match ui_view.find_code_unit(':') {
+          None => {
+            validate_userinfo_part(ui_view, allow_colon=false)
+            (ui_view.to_owned(), None)
           }
-          (ui_view.to_owned(), None)
-        }
-        Some(colon_idx) => {
-          let u = ui_view.unsafe_view(start=0, end=colon_idx)
-          let p = ui_view.unsafe_view(start=colon_idx + 1, end=ui_view.length())
-          try {
+          Some(colon_idx) => {
+            let u = ui_view.unsafe_view(start=0, end=colon_idx)
+            let p = ui_view.unsafe_view(
+              start=colon_idx + 1,
+              end=ui_view.length(),
+            )
             validate_userinfo_part(u, allow_colon=false)
             validate_userinfo_part(p, allow_colon=true)
-          } catch {
-            err =>
-              if contains_ctl(raw.unsafe_view(start=auth_start, end=full_end)) {
-                raise InvalidControlChar
-              } else {
-                raise err
-              }
+            (u.to_owned(), Some(p.to_owned()))
           }
-          (u.to_owned(), Some(p.to_owned()))
         }
+        (Some(parsed_ui), hp)
       }
-      (Some(parsed_ui), hp)
     }
-  }
-  let (parsed_host, parsed_port) = parse_host_port(host_part) catch {
+    let (parsed_host, parsed_port) = parse_host_port(host_part)
+    (ui, parsed_host, parsed_port)
+  } catch {
     err =>
       if contains_ctl(raw.unsafe_view(start=auth_start, end=full_end)) {
         raise InvalidControlChar
@@ -433,7 +391,6 @@ fn parse_authority_slow(
         raise err
       }
   }
-  (ui, parsed_host, parsed_port)
 }
 
 ///|
@@ -452,12 +409,26 @@ fn parse_authority_slow(
 ///   `[`, `]`, `{`, `}`, `|`, spaces, and `#` inside fragments are rejected).
 pub fn parse(raw : StringView) -> Url raise Malformed {
   let ctx : UrlScanner = { input: raw, offset: 0, end: raw.length(), }
+  // Every valid RFC 3986 token begins with an ASCII code unit (< 128).
+  // Checking `< 128` before `lexscan` also ensures an unpaired UTF-16 trailing
+  // surrogate at `ctx.offset` never enters `lexscan` (which aborts on cursors
+  // pointing at a trailing surrogate).
   // 1. Optional leading `scheme:` (RFC 3986 §3.1).
-  let scheme : String? = lexscan ctx {
-    re"^[A-Za-z][A-Za-z0-9+\-.]*:" as s =>
-      Some(lower_if_needed(s.unsafe_view(start=0, end=s.length() - 1)))
-    re"^:" => raise MissingScheme
-    _ => None
+  let scheme : String? = if ctx.offset < ctx.end &&
+    raw.unsafe_get(ctx.offset) < 128 {
+    lexscan ctx {
+      re"^[A-Za-z][A-Za-z0-9+\-.]*:" as s =>
+        Some(lower_if_needed(s.unsafe_view(start=0, end=s.length() - 1)))
+      re"^:" =>
+        if contains_ctl(raw) {
+          raise InvalidControlChar
+        } else {
+          raise MissingScheme
+        }
+      _ => None
+    }
+  } else {
+    None
   }
   // 2. Optional `//authority` + `path`.
   let (userinfo, host, port, path) : (
@@ -471,43 +442,51 @@ pub fn parse(raw : StringView) -> Url raise Malformed {
     ctx.offset += 2
     let auth_start = ctx.offset
     // Fast path: plain ASCII reg-name[:port] without userinfo, IPv6, or %.
-    let host_cand = lexscan ctx {
-      re"^[A-Za-z0-9\-._~!$&'()*+,;=]*" as h => h
+    let host_cand : StringView = if ctx.offset < ctx.end &&
+      raw.unsafe_get(ctx.offset) < 128 {
+      lexscan ctx {
+        re"^[A-Za-z0-9\-._~!$&'()*+,;=]*" as h => h
+      }
+    } else {
+      ""
     }
     let (ui, parsed_host, parsed_port) = if ctx.offset == ctx.end ||
       raw.unsafe_get(ctx.offset) is ('/' | '?' | '#') {
       (None, host_cand.to_owned(), None)
-    } else if raw.unsafe_get(ctx.offset) == ':' {
-      let port_start = ctx.offset + 1
-      ctx.offset = port_start
-      let port_cand = lexscan ctx {
-        re"^[0-9]*" as p => p
-      }
-      if ctx.offset == ctx.end ||
-        raw.unsafe_get(ctx.offset) is ('/' | '?' | '#') {
-        (None, host_cand.to_owned(), parse_port_opt(port_cand))
-      } else {
-        // Could be user:pass@host or invalid port; scan to end of authority.
-        let mut auth_end = ctx.offset
-        while auth_end < ctx.end {
-          if raw.unsafe_get(auth_end) is ('/' | '?' | '#') {
-            break
+    } else {
+      let mut fast_port_ok = false
+      let mut fast_port : UInt16? = None
+      if raw.unsafe_get(ctx.offset) == ':' {
+        ctx.offset += 1
+        let port_cand : StringView = if ctx.offset < ctx.end &&
+          raw.unsafe_get(ctx.offset) < 128 {
+          lexscan ctx {
+            re"^[0-9]*" as p => p
           }
-          auth_end += 1
+        } else {
+          ""
         }
+        if ctx.offset == ctx.end ||
+          raw.unsafe_get(ctx.offset) is ('/' | '?' | '#') {
+          fast_port = parse_port_opt(port_cand) catch {
+            err =>
+              if contains_ctl(raw.unsafe_view(start=ctx.offset, end=ctx.end)) {
+                raise InvalidControlChar
+              } else {
+                raise err
+              }
+          }
+          fast_port_ok = true
+        }
+      }
+      if fast_port_ok {
+        (None, host_cand.to_owned(), fast_port)
+      } else {
+        // Userinfo, IPv6 literal, percent-encoded reg-name, or malformed authority.
+        let auth_end = scan_authority_end(raw, ctx.offset, ctx.end)
         ctx.offset = auth_end
         parse_authority_slow(raw, auth_start, auth_end, ctx.end)
       }
-    } else {
-      let mut auth_end = ctx.offset
-      while auth_end < ctx.end {
-        if raw.unsafe_get(auth_end) is ('/' | '?' | '#') {
-          break
-        }
-        auth_end += 1
-      }
-      ctx.offset = auth_end
-      parse_authority_slow(raw, auth_start, auth_end, ctx.end)
     }
     // Path after authority (empty or starts with '/'): scan & validate in one DFA.
     let path_str = if ctx.offset < ctx.end && raw.unsafe_get(ctx.offset) == '/' {
@@ -521,9 +500,13 @@ pub fn parse(raw : StringView) -> Url raise Malformed {
     (ui, Some(parsed_host), parsed_port, path_str)
   } else {
     let path_start = ctx.offset
-    let path_str = lexscan ctx {
-      re"^([A-Za-z0-9\-._~!$&'()*+,;=:@/]|%[0-9A-Fa-f]{2})*" as p =>
-        p.to_owned()
+    let path_str = if ctx.offset < ctx.end && raw.unsafe_get(ctx.offset) < 128 {
+      lexscan ctx {
+        re"^([A-Za-z0-9\-._~!$&'()*+,;=:@/]|%[0-9A-Fa-f]{2})*" as p =>
+          p.to_owned()
+      }
+    } else {
+      ""
     }
     if scheme is None &&
       first_segment_has_colon(raw.unsafe_view(start=path_start, end=ctx.offset)) {
@@ -545,9 +528,13 @@ pub fn parse(raw : StringView) -> Url raise Malformed {
   let query : String? = if ctx.offset < ctx.end &&
     raw.unsafe_get(ctx.offset) == '?' {
     ctx.offset += 1
-    let q = lexscan ctx {
-      re"^([A-Za-z0-9\-._~!$&'()*+,;=:@/?]|%[0-9A-Fa-f]{2})*" as q =>
-        q.to_owned()
+    let q = if ctx.offset < ctx.end && raw.unsafe_get(ctx.offset) < 128 {
+      lexscan ctx {
+        re"^([A-Za-z0-9\-._~!$&'()*+,;=:@/?]|%[0-9A-Fa-f]{2})*" as q =>
+          q.to_owned()
+      }
+    } else {
+      ""
     }
     if ctx.offset < ctx.end && raw.unsafe_get(ctx.offset) != '#' {
       raise ctx.fail_remaining(InvalidQuery)
@@ -560,9 +547,13 @@ pub fn parse(raw : StringView) -> Url raise Malformed {
   let fragment : String? = if ctx.offset < ctx.end &&
     raw.unsafe_get(ctx.offset) == '#' {
     ctx.offset += 1
-    let f = lexscan ctx {
-      re"^([A-Za-z0-9\-._~!$&'()*+,;=:@/?]|%[0-9A-Fa-f]{2})*" as f =>
-        f.to_owned()
+    let f = if ctx.offset < ctx.end && raw.unsafe_get(ctx.offset) < 128 {
+      lexscan ctx {
+        re"^([A-Za-z0-9\-._~!$&'()*+,;=:@/?]|%[0-9A-Fa-f]{2})*" as f =>
+          f.to_owned()
+      }
+    } else {
+      ""
     }
     if ctx.offset < ctx.end {
       raise ctx.fail_remaining(InvalidFragment)
@@ -577,6 +568,10 @@ pub fn parse(raw : StringView) -> Url raise Malformed {
 ///|
 /// Applies RFC 3986 §5.2.4 `remove_dot_segments` steps onto `out` for `path`,
 /// optionally treating `path` as if preceded by a virtual `'/'` (`leading_slash`).
+/// When `stop_at_trailing_slash` is `true`, a remaining bare `"/"` at the end
+/// of `path` is not flushed into `out`; instead `true` is returned so the caller
+/// can feed it as `leading_slash=true` into a concatenated suffix without
+/// allocating a joined string.
 /// Each entry in `out` is `(has_leading_slash, segment_without_leading_slash)`
 /// so `out.pop()` always removes one full segment atomically without allocating
 /// concatenated strings.
@@ -584,7 +579,8 @@ fn remove_dot_segments_into(
   out : Array[(Bool, StringView)],
   path : StringView,
   leading_slash~ : Bool,
-) -> Unit {
+  stop_at_trailing_slash~ : Bool = false,
+) -> Bool {
   let mut inp = path
   let mut has_slash = leading_slash
   while has_slash || !inp.is_empty() {
@@ -623,6 +619,9 @@ fn remove_dot_segments_into(
     } else {
       // Virtual input starts with '/' + inp.
       if len == 0 {
+        if stop_at_trailing_slash {
+          return true
+        }
         out.push((true, ""))
         has_slash = false
         continue
@@ -665,6 +664,7 @@ fn remove_dot_segments_into(
       has_slash = false
     }
   }
+  false
 }
 
 ///|
@@ -693,7 +693,7 @@ fn remove_dot_segments(path : StringView) -> String {
     return path.to_owned()
   }
   let out : Array[(Bool, StringView)] = Array(capacity=8)
-  remove_dot_segments_into(out, path, leading_slash=false)
+  ignore(remove_dot_segments_into(out, path, leading_slash=false))
   join_segments(out)
 }
 
@@ -706,7 +706,7 @@ fn merge_and_remove_dot_segments(base : Url, ref_path : String) -> String {
       return "/" + ref_path
     }
     let out : Array[(Bool, StringView)] = Array(capacity=8)
-    remove_dot_segments_into(out, ref_path, leading_slash=true)
+    ignore(remove_dot_segments_into(out, ref_path, leading_slash=true))
     return join_segments(out)
   }
   match base.path.rev_find_code_unit('/') {
@@ -720,14 +720,15 @@ fn merge_and_remove_dot_segments(base : Url, ref_path : String) -> String {
         return buf.to_string()
       }
       let out : Array[(Bool, StringView)] = Array(capacity=8)
-      if last_slash > 0 {
-        remove_dot_segments_into(
-          out,
-          base.path.unsafe_view(start=0, end=last_slash),
-          leading_slash=false,
-        )
-      }
-      remove_dot_segments_into(out, ref_path, leading_slash=true)
+      let trailing_slash = remove_dot_segments_into(
+        out,
+        prefix,
+        leading_slash=false,
+        stop_at_trailing_slash=true,
+      )
+      ignore(
+        remove_dot_segments_into(out, ref_path, leading_slash=trailing_slash),
+      )
       join_segments(out)
     }
   }
