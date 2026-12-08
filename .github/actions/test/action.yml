@@ -9,8 +9,21 @@ runs:
       run: |
         ulimit -s 8176
         moon test --target js,wasm,wasm-gc
-        script -e /dev/null -c 'moon test --target native'
         moon test --release --target js,wasm,wasm-gc # native test in release mode is run in a separate job
+
+    - name: run native test with terminal on Linux
+      if: ${{ runner.os == 'Linux' }}
+      shell: bash
+      run: |
+        ulimit -s 8176
+        script -e -q /dev/null -c 'moon test --target native'
+
+    - name: run native test with terminal on MacOS
+      if: ${{ runner.os == 'MacOS' }}
+      shell: bash
+      run: |
+        ulimit -s 8176
+        script -q /dev/null moon test --target native
 
     - name: Setup MSVC
       if: ${{ runner.os == 'Windows' }}
