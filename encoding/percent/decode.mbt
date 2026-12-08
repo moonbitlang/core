@@ -29,24 +29,149 @@ pub impl Show for Malformed with fn output(_self, logger) {
 }
 
 ///|
-/// Converts an ASCII hexadecimal digit (validated by `re"[0-9A-Fa-f]"`) to its
-/// numeric value `0..=15`.
-fn hex_value(code_unit : UInt16) -> Int32 {
-  let c = code_unit.to_int()
-  if c <= '9' {
-    c - '0'
-  } else if c <= 'F' {
-    c - 'A' + 10
+/// Precomputed ASCII hex lookup table (`0..=15` for hex digits, `0xFF` otherwise).
+let hex_table : Bytes = Bytes::makei(128, c => {
+  if c >= '0' && c <= '9' {
+    (c - '0').to_byte()
+  } else if c >= 'A' && c <= 'F' {
+    (c - 'A' + 10).to_byte()
+  } else if c >= 'a' && c <= 'f' {
+    (c - 'a' + 10).to_byte()
   } else {
-    c - 'a' + 10
+    b'\xFF'
+  }
+})
+
+///|
+/// Converts an ASCII hexadecimal digit to `0..=15`, or `-1` if not hex.
+fn hex_digit(code_unit : UInt16) -> Int32 {
+  let c = code_unit.to_int()
+  if c < 128 {
+    let v = hex_table[c].to_int()
+    if v != 0xFF {
+      return v
+    }
+  }
+  -1
+}
+
+///|
+/// Reads two hexadecimal digits at `s[i]` and `s[i + 1]`, returning `0..=255`
+/// or `-1` if truncated or not valid hex.
+fn read_hex_byte(s : StringView, i : Int32, len : Int32) -> Int32 {
+  if i + 1 >= len {
+    return -1
+  }
+  let hi = hex_digit(s[i])
+  let lo = hex_digit(s[i + 1])
+  if hi < 0 || lo < 0 {
+    return -1
+  }
+  (hi << 4) | lo
+}
+
+///|
+/// Reads a UTF-8 continuation escape `%XX` (`0x80..=0xBF`) starting at `s[i]`
+/// (where `s[i]` must be `'%'`), returning `0..=63` or `-1` if invalid.
+fn read_utf8_cont(s : StringView, i : Int32, len : Int32) -> Int32 {
+  if i + 2 >= len || s[i] != '%' {
+    return -1
+  }
+  let b = read_hex_byte(s, i + 1, len)
+  if (b & 0xC0) != 0x80 {
+    return -1
+  }
+  b & 0x3F
+}
+
+///|
+/// Decodes a maximal run of consecutive `%XX` escapes starting right after the
+/// leading `%` (`after_pct[0..2]` is the first pair of hex digits) directly
+/// into `builder` in a single pass with zero intermediate byte-buffer
+/// allocation on valid UTF-8.
+///
+/// Returns the number of code units consumed from `after_pct`, or `-1` if
+/// `lossy` is false and an escaped UTF-8 sequence is invalid.
+/// Precondition: `first_byte == read_hex_byte(after_pct, 0, len) >= 0`.
+fn decode_escape_run_into(
+  builder : StringBuilder,
+  after_pct : StringView,
+  first_byte : Int32,
+  lossy~ : Bool,
+) -> Int32 {
+  let len = after_pct.length()
+  for i = 0, b0 = first_byte {
+    let next_i = if b0 < 0x80 {
+      builder.write_char(b0.to_byte().to_char())
+      i + 2
+    } else if b0 >= 0xC2 && b0 <= 0xDF {
+      let c1 = read_utf8_cont(after_pct, i + 2, len)
+      if c1 < 0 {
+        return decode_invalid_utf8_run(builder, after_pct, i, b0, lossy~)
+      }
+      let cp = ((b0 & 0x1F) << 6) | c1
+      builder.write_char(cp.to_char().unwrap())
+      i + 5
+    } else if b0 >= 0xE0 && b0 <= 0xEF {
+      let c1 = read_utf8_cont(after_pct, i + 2, len)
+      let c2 = if c1 >= 0 { read_utf8_cont(after_pct, i + 5, len) } else { -1 }
+      let cp = ((b0 & 0x0F) << 12) | (c1 << 6) | c2
+      if c2 < 0 || cp < 0x800 || (cp >= 0xD800 && cp <= 0xDFFF) {
+        return decode_invalid_utf8_run(builder, after_pct, i, b0, lossy~)
+      }
+      builder.write_char(cp.to_char().unwrap())
+      i + 8
+    } else if b0 >= 0xF0 && b0 <= 0xF4 {
+      let c1 = read_utf8_cont(after_pct, i + 2, len)
+      let c2 = if c1 >= 0 { read_utf8_cont(after_pct, i + 5, len) } else { -1 }
+      let c3 = if c2 >= 0 { read_utf8_cont(after_pct, i + 8, len) } else { -1 }
+      let cp = ((b0 & 0x07) << 18) | (c1 << 12) | (c2 << 6) | c3
+      if c3 < 0 || cp < 0x10000 || cp > 0x10FFFF {
+        return decode_invalid_utf8_run(builder, after_pct, i, b0, lossy~)
+      }
+      builder.write_char(cp.to_char().unwrap())
+      i + 11
+    } else {
+      return decode_invalid_utf8_run(builder, after_pct, i, b0, lossy~)
+    }
+    if next_i >= len || after_pct[next_i] != '%' {
+      return next_i
+    }
+    let next_b = read_hex_byte(after_pct, next_i + 1, len)
+    if next_b < 0 {
+      return next_i
+    }
+    continue next_i + 1, next_b
   }
 }
 
 ///|
-/// Parses the two hexadecimal digits at `offset` and `offset + 1` of a matched
-/// escape run into a single byte.
-fn parse_hex_at(run : StringView, offset : Int32) -> Byte {
-  ((hex_value(run[offset]) << 4) | hex_value(run[offset + 1])).to_byte()
+/// Cold fallback when an escaped UTF-8 sequence is invalid: returns `-1` in
+/// strict mode, or collects the remaining contiguous `%XX` bytes of the run and
+/// decodes them with `@utf8.decode_lossy` to match WHATWG maximal-subpart
+/// replacement semantics.
+fn decode_invalid_utf8_run(
+  builder : StringBuilder,
+  after_pct : StringView,
+  start : Int32,
+  first_byte : Int32,
+  lossy~ : Bool,
+) -> Int32 {
+  guard lossy else { return -1 }
+  let len = after_pct.length()
+  let buf = @buffer.Buffer(capacity=16)
+  buf.write_byte(first_byte.to_byte())
+  let mut i = start + 2
+  while i < len && after_pct[i] == '%' {
+    let b = read_hex_byte(after_pct, i + 1, len)
+    if b < 0 {
+      break
+    }
+    buf.write_byte(b.to_byte())
+    i += 3
+  }
+  builder.write_string(@utf8.decode_lossy(buf.contents()))
+  i
 }
 
 ///|
@@ -84,51 +209,6 @@ pub fn decode_lossy(text : StringView) -> String {
 }
 
 ///|
-/// Decodes an escaped byte buffer as UTF-8, honoring `lossy`.
-fn decode_utf8_bytes(bytes : Bytes, lossy~ : Bool) -> String? {
-  if lossy {
-    Some(@utf8.decode_lossy(bytes))
-  } else {
-    try @utf8.decode(bytes) catch {
-      _ => None
-    } noraise {
-      decoded => Some(decoded)
-    }
-  }
-}
-
-///|
-/// Decodes a non-empty run of consecutive `%XX` escapes (starting right after
-/// the leading `%`, matched by `re"^[0-9A-Fa-f]{2}(?:%[0-9A-Fa-f]{2})*"`) into
-/// `builder`. Leading ASCII escapes are written directly without allocating a
-/// byte buffer; once a byte >= 0x80 appears, the remaining bytes of the run
-/// are decoded together as UTF-8. Returns `false` if `lossy` is false and the
-/// escaped bytes are not valid UTF-8.
-fn decode_escape_run(
-  builder : StringBuilder,
-  run : StringView,
-  lossy~ : Bool,
-) -> Bool {
-  let len = run.length()
-  for i = 0; i < len; i = i + 3 {
-    let byte = parse_hex_at(run, i)
-    if byte < 0x80 {
-      builder.write_char(byte.to_char())
-    } else {
-      let escaped = Bytes::makei((len - i + 1) / 3, fn(k) {
-        parse_hex_at(run, i + k * 3)
-      })
-      guard decode_utf8_bytes(escaped, lossy~) is Some(decoded) else {
-        return false
-      }
-      builder.write_string(decoded)
-      break
-    }
-  }
-  true
-}
-
-///|
 /// Shared scanner for `decode` and `decode_lossy`. Returns `None` when
 /// `lossy` is false and the input is malformed; with `lossy` set it always
 /// returns `Some`.
@@ -140,50 +220,30 @@ fn decode_impl(text : StringView, lossy~ : Bool) -> String? {
     (re"%", before=lit, after=after_pct) => (lit, after_pct)
     _ => return Some(text.to_owned())
   }
-  // Decode the first escape run before allocating a builder when possible:
-  // if the entire input is a single run of `%XX` escapes (no surrounding
-  // literals), return `@utf8.decode`'s result directly without a double scan.
-  let (builder, first_tail) = lexmatch first_after_pct {
-    (re"^[0-9A-Fa-f]{2}(?:%[0-9A-Fa-f]{2})*" as run, after=tail) => {
-      if first_lit.is_empty() && tail.is_empty() {
-        let escaped = Bytes::makei((run.length() + 1) / 3, fn(k) {
-          parse_hex_at(run, k * 3)
-        })
-        return decode_utf8_bytes(escaped, lossy~)
+  let builder = StringBuilder(capacity=text.length())
+  for lit = first_lit, after_pct = first_after_pct {
+    builder.write_view(lit)
+    let len = after_pct.length()
+    let b0 = read_hex_byte(after_pct, 0, len)
+    let next_rest = if b0 >= 0 {
+      let consumed = decode_escape_run_into(builder, after_pct, b0, lossy~)
+      if consumed < 0 {
+        return None
       }
-      // The output has at most `text.length()` UTF-16 code units.
-      let builder = StringBuilder(capacity=text.length())
-      builder.write_view(first_lit)
-      guard decode_escape_run(builder, run, lossy~) else { return None }
-      (builder, tail)
-    }
-    _ => {
+      if consumed == len {
+        break
+      }
+      after_pct[consumed:]
+    } else {
       guard lossy else { return None }
-      let builder = StringBuilder(capacity=text.length())
-      builder.write_view(first_lit)
       builder.write_char('%')
-      (builder, first_after_pct)
+      after_pct
     }
-  }
-  for rest = first_tail {
-    lexmatch rest {
-      (re"%", before=lit, after=after_pct) => {
-        builder.write_view(lit)
-        let after_run = lexmatch after_pct {
-          (re"^[0-9A-Fa-f]{2}(?:%[0-9A-Fa-f]{2})*" as run, after=tail) => {
-            guard decode_escape_run(builder, run, lossy~) else { return None }
-            tail
-          }
-          _ => {
-            guard lossy else { return None }
-            builder.write_char('%')
-            after_pct
-          }
-        }
-        continue after_run
-      }
+    lexmatch next_rest {
+      (re"%", before=next_lit, after=next_after) =>
+        continue next_lit, next_after
       _ => {
-        builder.write_view(rest)
+        builder.write_view(next_rest)
         break
       }
     }
@@ -207,16 +267,22 @@ pub fn decode_to_bytes(text : StringView) -> Bytes raise Malformed {
         if !lit.is_empty() {
           write_literal_utf8(buffer, lit)
         }
-        lexmatch after_pct {
-          (re"^[0-9A-Fa-f]{2}(?:%[0-9A-Fa-f]{2})*" as run, after=tail) => {
-            let len = run.length()
-            for i = 0; i < len; i = i + 3 {
-              buffer.write_byte(parse_hex_at(run, i))
-            }
-            continue tail
-          }
-          _ => raise Malformed(text)
+        let len = after_pct.length()
+        let first = read_hex_byte(after_pct, 0, len)
+        if first < 0 {
+          raise Malformed(text)
         }
+        buffer.write_byte(first.to_byte())
+        let mut i = 2
+        while i < len && after_pct[i] == '%' {
+          let b = read_hex_byte(after_pct, i + 1, len)
+          if b < 0 {
+            raise Malformed(text)
+          }
+          buffer.write_byte(b.to_byte())
+          i += 3
+        }
+        continue after_pct[i:]
       }
       _ => {
         if !rest.is_empty() {
