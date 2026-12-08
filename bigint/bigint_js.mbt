@@ -28,13 +28,7 @@ pub fn parse_bigint(str : StringView, base~ : Int32 = 10) -> BigInt raise {
   if base < 2 || base > 36 {
     base_err()
   }
-  if str.is_empty() {
-    syntax_err()
-  }
-  match str.unsafe_get(str.length() - 1) {
-    '0'..<='9' | 'A'..<='Z' | 'a'..<='z' => ()
-    _ => syntax_err()
-  }
+  guard str is [.., '0'..<='9' | 'A'..<='Z' | 'a'..<='z'] else { syntax_err() }
   if base == 10 {
     match str {
       ['0', 'x' | 'X' | 'o' | 'O' | 'b' | 'B', ..]
@@ -88,32 +82,36 @@ extern "js" fn BigInt::js_parse_string(
 
 ///|
 fn BigInt::from_string_radix(str : StringView, radix : Int32) -> BigInt raise {
-  let len = str.length()
-  let sign = if str.unsafe_get(0) == '-' { -1 } else { 1 }
-  let start = if sign == -1 { 1 } else { 0 }
-  if start == len {
+  let (negative, digits) = match str {
+    ['-', .. rest] => (true, rest)
+    rest => (false, rest)
+  }
+  if digits.is_empty() {
     syntax_err()
   }
-  let mut acc = 0N
-  match pow2_shift(radix) {
+  let acc = match pow2_shift(radix) {
     Some(shift) =>
-      for i in start..<len {
-        guard digit_from_char(str.unsafe_get(i)) is Some(digit) && digit < radix else {
+      for cu in digits.code_units(); acc = 0N {
+        guard digit_from_char(cu) is Some(digit) && digit < radix else {
           syntax_err()
         }
-        acc = (acc << shift) | BigInt::from_int(digit)
+        continue (acc << shift) | BigInt::from_int(digit)
+      } nobreak {
+        acc
       }
     None => {
       let base = BigInt::from_int(radix)
-      for i in start..<len {
-        guard digit_from_char(str.unsafe_get(i)) is Some(digit) && digit < radix else {
+      for cu in digits.code_units(); acc = 0N {
+        guard digit_from_char(cu) is Some(digit) && digit < radix else {
           syntax_err()
         }
-        acc = acc * base + BigInt::from_int(digit)
+        continue acc * base + BigInt::from_int(digit)
+      } nobreak {
+        acc
       }
     }
   }
-  if sign == -1 {
+  if negative {
     -acc
   } else {
     acc
