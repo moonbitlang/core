@@ -109,3 +109,15 @@ test "Int constructor syntax" {
   let x = 42
   inspect(Int(x), content="42")
 }
+
+///|
+#warnings("+unsafe_operation")
+test "unsafe_to_char with #trust_unsafe" {
+  // Safety: 0x41 ('A') and 0x1F600 ('😀') are valid Unicode scalar values.
+  #trust_unsafe
+  inspect(Int32::unsafe_to_char(0x41), content="A")
+  #trust_unsafe
+  inspect(Int32::unsafe_to_char(0x1F600), content="😀")
+  #trust_unsafe
+  inspect(UInt16::unsafe_to_char(0x41), content="A")
+}

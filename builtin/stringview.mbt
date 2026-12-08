@@ -103,7 +103,7 @@ pub fn StringView::start_offset(self : StringView) -> Int32 {
 ///
 /// This method has O(1) complexity.
 #intrinsic("%stringview.unsafe_get")
-#internal(unsafe, "Undefined behavior if index is out of bounds.")
+#unsafe
 pub fn StringView::unsafe_get(self : StringView, index : Int32) -> UInt16 {
   self.str().unsafe_get(self.start() + index)
 }
