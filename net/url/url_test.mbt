@@ -108,32 +108,37 @@ test "parse basic URLs and round-trip" {
 test "parse distinguishes empty vs absent components" {
   let no_q = @url.parse("http://x")
   let empty_q = @url.parse("http://x?")
-  debug_inspect(no_q.query(), content="None")
-  debug_inspect(empty_q.query(), content="Some(\"\")")
+  debug_inspect(no_q.query, content="None")
+  debug_inspect(empty_q.query, content="Some(\"\")")
   assert_true(no_q != empty_q)
 
   let empty_f = @url.parse("http://x#")
-  debug_inspect(no_q.fragment(), content="None")
-  debug_inspect(empty_f.fragment(), content="Some(\"\")")
+  debug_inspect(no_q.fragment, content="None")
+  debug_inspect(empty_f.fragment, content="Some(\"\")")
   assert_true(no_q != empty_f)
 
   let empty_u = @url.parse("http://@x")
-  debug_inspect(no_q.userinfo(), content="None")
-  debug_inspect(empty_u.userinfo(), content="Some((\"\", None))")
+  debug_inspect(no_q.userinfo, content="None")
+  debug_inspect(empty_u.userinfo, content="Some((\"\", None))")
   assert_true(no_q != empty_u)
 
   let empty_p = @url.parse("http://u:@x")
-  debug_inspect(empty_p.userinfo(), content="Some((\"u\", Some(\"\")))")
+  debug_inspect(empty_p.userinfo, content="Some((\"u\", Some(\"\")))")
   assert_true(empty_p != @url.parse("http://u@x"))
 
   let with_empty_host = @url.parse("file:///p")
   let without_host = @url.parse("file:/p")
-  debug_inspect(with_empty_host.host(), content="Some(\"\")")
+  debug_inspect(with_empty_host.host, content="Some(\"\")")
   debug_inspect(with_empty_host.hostname(), content="Some(\"\")")
-  debug_inspect(without_host.host(), content="None")
+  debug_inspect(without_host.host, content="None")
   debug_inspect(without_host.hostname(), content="None")
   debug_inspect(without_host.port(), content="None")
   assert_true(with_empty_host != without_host)
+
+  // Pattern matching on read-only Url fields
+  guard empty_p is { scheme: Some("http"), host: Some("x"), path: "", .. } else {
+    fail("expected Url pattern match")
+  }
 }
 
 ///|
@@ -439,7 +444,7 @@ test "resolve_reference additional edge cases" {
 }
 
 ///|
-test "query component encode and decode" {
+test "encode_query and decode_query component edge cases" {
   let cases : ReadOnlyArray[(String, String)] = [
     ("", ""),
     ("abc", "abc"),
@@ -455,25 +460,27 @@ test "query component encode and decode" {
   ]
   for pair in cases {
     let (plain, encoded) = pair
-    assert_eq(@url.encode_query_component(plain), encoded)
-    assert_eq(@url.decode_query_component(encoded), plain)
+    assert_eq(@url.encode_query([("k", plain)]), "k=" + encoded)
+    assert_eq(@url.decode_query("k=" + encoded), [("k", plain)])
   }
-  inspect(@url.decode_query_component("1%41%4a%6F"), content="1AJo")
-  inspect(@url.decode_query_component("a+b%20c"), content="a b c")
+  debug_inspect(
+    @url.decode_query("k=1%41%4a%6F&m=a+b%20c"),
+    content="[(\"k\", \"1AJo\"), (\"m\", \"a b c\")]",
+  )
   // Malformed escapes and invalid UTF-8 raise Malformed
   let bad : ReadOnlyArray[(String, String)] = [
-    ("%", "net/url: invalid percent-encoding escape"),
-    ("%a", "net/url: invalid percent-encoding escape"),
-    ("%1", "net/url: invalid percent-encoding escape"),
-    ("123%45%6", "net/url: invalid percent-encoding escape"),
-    ("%zzzzz", "net/url: invalid percent-encoding escape"),
-    ("%FF", "net/url: invalid UTF-8 in percent-encoded sequence"),
-    ("%C0%AF", "net/url: invalid UTF-8 in percent-encoded sequence"),
-    ("%ED%A0%80", "net/url: invalid UTF-8 in percent-encoded sequence"),
+    ("k=%", "net/url: invalid percent-encoding escape"),
+    ("k=%a", "net/url: invalid percent-encoding escape"),
+    ("k=%1", "net/url: invalid percent-encoding escape"),
+    ("k=123%45%6", "net/url: invalid percent-encoding escape"),
+    ("k=%zzzzz", "net/url: invalid percent-encoding escape"),
+    ("k=%FF", "net/url: invalid UTF-8 in percent-encoded sequence"),
+    ("k=%C0%AF", "net/url: invalid UTF-8 in percent-encoded sequence"),
+    ("k=%ED%A0%80", "net/url: invalid UTF-8 in percent-encoded sequence"),
   ]
   for pair in bad {
-    let (s, expected) = pair
-    assert_malformed_msg(expected, () => ignore(@url.decode_query_component(s)))
+    let (q, expected) = pair
+    assert_malformed_msg(expected, () => ignore(@url.decode_query(q)))
   }
 }
 
@@ -532,9 +539,9 @@ test "interop with encoding/percent" {
   let u = @url.parse(
     "https://alice%40org:p%3Ass@example.com/a%2Fb/hello%20world",
   )
-  inspect(u.path(), content="/a%2Fb/hello%20world")
-  inspect(@percent.decode(u.path()), content="/a/b/hello world")
-  match u.userinfo() {
+  inspect(u.path, content="/a%2Fb/hello%20world")
+  inspect(@percent.decode(u.path), content="/a/b/hello world")
+  match u.userinfo {
     Some((user, Some(pass))) => {
       inspect(@percent.decode(user), content="alice@org")
       inspect(@percent.decode(pass), content="p:ss")
@@ -590,7 +597,7 @@ test "Eq, Hash, and Malformed Show" {
     err => inspect(err, content="net/url: invalid semicolon separator in query")
   }
   try {
-    ignore(@url.decode_query_component("%FF"))
+    ignore(@url.decode_query("k=%FF"))
     fail("expected InvalidUtf8")
   } catch {
     err =>

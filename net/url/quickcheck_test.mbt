@@ -39,7 +39,7 @@ fn repair_utf16(text : String) -> String {
 }
 
 ///|
-fn is_valid_encoded_query_component(s : String) -> Bool {
+fn is_valid_encoded_query(s : String) -> Bool {
   let len = s.length()
   let mut i = 0
   while i < len {
@@ -51,7 +51,9 @@ fn is_valid_encoded_query_component(s : String) -> Bool {
       c == '.' ||
       c == '_' ||
       c == '~' ||
-      c == '+' {
+      c == '+' ||
+      c == '&' ||
+      c == '=' {
       i += 1
     } else if c == '%' && i + 2 < len {
       let h1 = s.unsafe_get(i + 1).to_int()
@@ -299,17 +301,17 @@ impl @quickcheck.Arbitrary for GenUrl with fn arbitrary(size, state) {
 impl @shrink.Shrink for GenUrl with fn shrink(self) {
   let u = self.0
   let out : Array[GenUrl] = []
-  if u.fragment() is Some(_) {
+  if u.fragment is Some(_) {
     out.push(GenUrl(u.update(fragment=None))) catch {
       _ => ()
     }
   }
-  if u.query() is Some(_) {
+  if u.query is Some(_) {
     out.push(GenUrl(u.update(query=None))) catch {
       _ => ()
     }
   }
-  if u.userinfo() is Some(_) {
+  if u.userinfo is Some(_) {
     out.push(GenUrl(u.update(userinfo=None))) catch {
       _ => ()
     }
@@ -324,7 +326,7 @@ priv struct GenAbsUrl(@url.Url)
 ///|
 impl @quickcheck.Arbitrary for GenAbsUrl with fn arbitrary(size, state) {
   let g : GenUrl = @quickcheck.Arbitrary::arbitrary(size, state)
-  let u = match g.0.scheme() {
+  let u = match g.0.scheme {
     Some(_) => g.0
     None => try! g.0.update(scheme=Some("http"))
   }
@@ -365,24 +367,7 @@ impl @quickcheck.Arbitrary for FuzzUrlCandidate with fn arbitrary(size, state) {
 impl @shrink.Shrink for FuzzUrlCandidate
 
 ///|
-test "property: encode_query_component produces valid form chars and round-trips" {
-  @quickcheck.check(
-    (s : SpikyQueryText) => {
-      let encoded = @url.encode_query_component(s.0)
-      if !is_valid_encoded_query_component(encoded) {
-        return false
-      }
-      let decoded = @url.decode_query_component(encoded) catch {
-        _ => return false
-      }
-      decoded == repair_utf16(s.0)
-    },
-    count=300,
-  )
-}
-
-///|
-test "property: encode_query round-trips through decode_query" {
+test "property: encode_query produces valid form chars and round-trips" {
   @quickcheck.check(
     (pairs : Array[(SpikyQueryText, SpikyQueryText)]) => {
       let clean : Array[(String, String)] = []
@@ -390,10 +375,13 @@ test "property: encode_query round-trips through decode_query" {
         clean.push((repair_utf16(p.0.0), repair_utf16(p.1.0)))
       }
       let encoded = @url.encode_query(clean)
+      if !is_valid_encoded_query(encoded) {
+        return false
+      }
       let decoded = @url.decode_query(encoded) catch { _ => return false }
       decoded == clean
     },
-    count=200,
+    count=300,
   )
 }
 
@@ -428,7 +416,7 @@ test "property: resolve_reference algebraic and RFC 3986 invariants" {
         return false
       }
       // 2. Fragment always equals reference's fragment (RFC 3986 §5.2.2).
-      if resolved.fragment() != reference.fragment() {
+      if resolved.fragment != reference.fragment {
         return false
       }
       // 3. Resolving empty reference gives base without its fragment.
@@ -438,7 +426,7 @@ test "property: resolve_reference algebraic and RFC 3986 invariants" {
         return false
       }
       // 4. Absolute reference ignores base completely.
-      if reference.scheme() is Some(_) {
+      if reference.scheme is Some(_) {
         let other_base = try! @url.parse("https://other.invalid/x/y")
         if resolved != other_base.resolve_reference(reference) {
           return false
@@ -449,9 +437,9 @@ test "property: resolve_reference algebraic and RFC 3986 invariants" {
       //    and for any reference (even "" on a non-normalized base), applying
       //    resolve_reference twice reaches a fixed point.
       let again = base.resolve_reference(resolved)
-      if reference.scheme() is Some(_) ||
-        reference.host() is Some(_) ||
-        reference.path().length() > 0 {
+      if reference.scheme is Some(_) ||
+        reference.host is Some(_) ||
+        reference.path.length() > 0 {
         if again != resolved {
           return false
         }
@@ -460,8 +448,8 @@ test "property: resolve_reference algebraic and RFC 3986 invariants" {
       }
       // 6. When target has authority and reference was non-empty, dot segments
       //    were removed.
-      if resolved.host() is Some(_) && reference.path().length() > 0 {
-        if has_dot_segment(resolved.path()) {
+      if resolved.host is Some(_) && reference.path.length() > 0 {
+        if has_dot_segment(resolved.path) {
           return false
         }
       }
