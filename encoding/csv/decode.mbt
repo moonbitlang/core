@@ -25,44 +25,72 @@ const CR_CU : UInt16 = 0x000D
 const MAX_INIT_ROW_CAP : Int32 = 256
 
 ///|
-/// Computes the 1-based Unicode character column of `offset` relative to
-/// `line_start`. Called only on error paths.
-fn column_at(base : String, line_start : Int32, offset : Int32) -> Int32 {
+/// Computes the 1-based Unicode character column immediately after `prefix`.
+/// Called only on error paths; counts unpaired surrogates as one column each
+/// without aborting.
+fn column_of(prefix : StringView) -> Int32 {
   let mut col : Int32 = 1
-  let mut i = line_start
-  while i < offset {
-    let cu = base.unsafe_get(i)
-    if cu >= 0xD800 &&
-      cu <= 0xDBFF &&
-      i + 1 < offset &&
-      base.unsafe_get(i + 1) >= 0xDC00 &&
-      base.unsafe_get(i + 1) <= 0xDFFF {
-      i += 2
-    } else {
-      i += 1
-    }
+  for _ in prefix {
     col += 1
   }
   col
 }
 
 ///|
-/// Reports whether `base[at..]` begins with the field delimiter.
+/// Computes the 1-based Unicode character column of `offset` relative to
+/// `line_view`. Called only on error paths.
+fn column_at(line_view : StringView, offset : Int32) -> Int32 {
+  let (prefix, _) = line_view.split_at(offset - line_view.start_offset())
+  column_of(prefix)
+}
+
+///|
 #inline
-fn matches_delim(
-  base : String,
-  at : Int32,
-  end : Int32,
-  delim_is_bmp : Bool,
-  delim_cu : UInt16,
-  delim_lo : UInt16,
-) -> Bool {
-  if delim_is_bmp {
-    at < end && base.unsafe_get(at) == delim_cu
+fn view_to_string(view : StringView) -> String {
+  if view.is_empty() {
+    ""
   } else {
-    at + 1 < end &&
-    base.unsafe_get(at) == delim_cu &&
-    base.unsafe_get(at + 1) == delim_lo
+    view.to_owned()
+  }
+}
+
+///|
+#inline
+fn push_quoted_field(
+  record : Array[String],
+  buf : StringBuilder,
+  use_buf : Bool,
+  seg_chunk : StringView,
+) -> Unit {
+  if use_buf {
+    if !seg_chunk.is_empty() {
+      buf.write_view(seg_chunk)
+    }
+    record.push(buf.to_string())
+  } else {
+    record.push(view_to_string(seg_chunk))
+  }
+}
+
+///|
+/// Trims leading Unicode whitespace from a field without consuming `\n` or
+/// `\r\n` record terminators.
+fn trim_leading_field_space(s : StringView) -> StringView {
+  let len = s.length()
+  let mut i : Int32 = 0
+  while i < len {
+    let cu = s[i]
+    if cu == LF_CU ||
+      (cu == CR_CU && i + 1 < len && s[i + 1] == LF_CU) ||
+      !is_space_cu(cu) {
+      break
+    }
+    i += 1
+  }
+  if i == 0 {
+    s
+  } else {
+    s.split_at(i).1
   }
 }
 
@@ -106,41 +134,26 @@ pub fn decode(
   if !valid_delim(delimiter) {
     abort("encoding/csv: invalid field delimiter")
   }
-  let mut has_comment = false
-  let mut comment_is_bmp = true
-  let mut comment_cu : UInt16 = 0
-  let mut comment_lo : UInt16 = 0
-  if comment is Some(ch) {
-    if ch == delimiter || !valid_delim(ch) {
-      abort("encoding/csv: invalid comment delimiter")
-    }
-    has_comment = true
-    let code = ch.to_int()
-    if code <= 0xFFFF {
-      comment_cu = code.to_uint16()
-    } else {
-      comment_is_bmp = false
-      let v = code - 0x10000
-      comment_cu = (0xD800 + (v >> 10)).to_uint16()
-      comment_lo = (0xDC00 + (v & 0x3FF)).to_uint16()
+  let comment_str : StringView? = match comment {
+    None => None
+    Some(ch) => {
+      if ch == delimiter || !valid_delim(ch) {
+        abort("encoding/csv: invalid comment delimiter")
+      }
+      Some(ch.to_string())
     }
   }
-  let delim_code = delimiter.to_int()
-  let delim_is_bmp = delim_code <= 0xFFFF
-  let delim_cu : UInt16 = if delim_is_bmp {
-    delim_code.to_uint16()
+  let is_comma = delimiter == ','
+  let delim_str : StringView = if is_comma {
+    ","
   } else {
-    (0xD800 + ((delim_code - 0x10000) >> 10)).to_uint16()
+    delimiter.to_string()
   }
-  let delim_lo : UInt16 = if delim_is_bmp {
-    0
-  } else {
-    (0xDC00 + ((delim_code - 0x10000) & 0x3FF)).to_uint16()
-  }
-  let delim_len : Int32 = if delim_is_bmp { 1 } else { 2 }
-  let base = input.data()
-  let mut pos = input.start_offset()
-  let end = pos + input.length()
+  let delim_len = delim_str.length()
+  let delim_is_bmp = delim_len == 1
+  let delim_cu = delim_str[0]
+  let delim_lo : UInt16 = if delim_is_bmp { 0 } else { delim_str[1] }
+  let mut rest = input
   let mut line_num : Int32 = 0
   let mut expected_fields : Int32? = match fields_per_record {
     Exact(n) => Some(n)
@@ -148,42 +161,33 @@ pub fn decode(
   }
   let records : Array[Array[String]] = []
   let buf = StringBuilder()
-  while pos < end {
-    let mut line_start = pos
+  while !rest.is_empty() {
     line_num += 1
     // Skip blank lines (`\n` or `\r\n`).
-    let first_cu = base.unsafe_get(pos)
-    if first_cu == LF_CU {
-      pos += 1
-      continue
-    }
-    if first_cu == CR_CU && pos + 1 < end && base.unsafe_get(pos + 1) == LF_CU {
-      pos += 2
-      continue
-    }
-    // Skip comment lines (matched before `trim_leading_space`).
-    if has_comment {
-      let is_comment = if comment_is_bmp {
-        first_cu == comment_cu
-      } else {
-        pos + 1 < end &&
-        first_cu == comment_cu &&
-        base.unsafe_get(pos + 1) == comment_lo
-      }
-      if is_comment {
-        let mut i = pos
-        while i < end && base.unsafe_get(i) != LF_CU {
-          i += 1
-        }
-        pos = if i < end { i + 1 } else { end }
+    match rest {
+      ['\n', .. next] | [.. "\r\n", .. next] => {
+        rest = next
         continue
       }
+      _ => ()
+    }
+    // Skip comment lines (matched before `trim_leading_space`).
+    if comment_str is Some(c_str) && rest.strip_prefix(c_str) is Some(after_c) {
+      rest = lexmatch after_c {
+        (re"\n", before=_, after=next) => next
+        _ => ""
+      }
+      continue
     }
     let start_line = line_num
+    let mut line_view = rest
     // Bound initial reservation so a large caller-supplied `Exact(n)` cannot
     // exhaust memory on a short input before width validation runs.
     let init_cap = match expected_fields {
-      Some(n) if n > 0 => n.min(end - pos + 1).min(MAX_INIT_ROW_CAP)
+      Some(n) if n > 0 => {
+        let max_fields = rest.length().min(MAX_INIT_ROW_CAP - 1) + 1
+        n.min(max_fields)
+      }
       _ => 0
     }
     let record : Array[String] = if init_cap > 0 {
@@ -191,290 +195,198 @@ pub fn decode(
     } else {
       []
     }
-    let mut cur = pos
+    let mut cur = rest
     parse_fields~: while true {
       if trim_leading_space {
-        while cur < end {
-          let cu = base.unsafe_get(cur)
-          if cu == LF_CU ||
-            (cu == CR_CU && cur + 1 < end && base.unsafe_get(cur + 1) == LF_CU) ||
-            !is_space_cu(cu) {
-            break
-          }
-          cur += 1
-        }
+        cur = trim_leading_field_space(cur)
       }
-      if cur >= end || base.unsafe_get(cur) != QUOTE_CU {
-        // Non-quoted field.
-        let field_start = cur
-        let mut i = cur
-        let mut hit_delim = false
-        let mut next_pos = end
-        if delim_is_bmp {
-          if !lazy_quotes {
-            while i < end {
-              let cu = base.unsafe_get(i)
-              if cu == delim_cu {
+      match cur {
+        ['"', .. after_open] => {
+          // Quoted field: preserves embedded `\r`, `\n`, and `\r\n` verbatim,
+          // using `buf` lazily only when escaped or lazy quotes split the field.
+          let mut scan = after_open
+          let mut seg = after_open
+          let mut use_buf = false
+          while true {
+            lexmatch scan {
+              (re"[\"\n]" as sep, before=chunk, after=after) =>
+                if sep == '\n' {
+                  line_num += 1
+                  line_view = after
+                  scan = after
+                } else {
+                  let quote_offset = scan.start_offset() + chunk.length()
+                  let seg_chunk = if seg.start_offset() == scan.start_offset() {
+                    chunk
+                  } else {
+                    seg.split_at(quote_offset - seg.start_offset()).0
+                  }
+                  match after {
+                    [',', .. next] if is_comma => {
+                      push_quoted_field(record, buf, use_buf, seg_chunk)
+                      cur = next
+                      continue parse_fields~
+                    }
+                    ['"', .. next] => {
+                      if !use_buf {
+                        buf.reset()
+                        use_buf = true
+                      }
+                      if !seg_chunk.is_empty() {
+                        buf.write_view(seg_chunk)
+                      }
+                      buf.write_char('"')
+                      scan = next
+                      seg = next
+                    }
+                    ['\n', .. next] | [.. "\r\n", .. next] => {
+                      push_quoted_field(record, buf, use_buf, seg_chunk)
+                      rest = next
+                      break parse_fields~
+                    }
+                    [] => {
+                      push_quoted_field(record, buf, use_buf, seg_chunk)
+                      rest = ""
+                      break parse_fields~
+                    }
+                    _ if !is_comma &&
+                      after.strip_prefix(delim_str) is Some(next) => {
+                      push_quoted_field(record, buf, use_buf, seg_chunk)
+                      cur = next
+                      continue parse_fields~
+                    }
+                    _ => {
+                      if !lazy_quotes {
+                        raise Malformed(
+                          start_line~,
+                          line=line_num,
+                          column=column_at(line_view, quote_offset),
+                          kind=Quote,
+                        )
+                      }
+                      if !use_buf {
+                        buf.reset()
+                        use_buf = true
+                      }
+                      if !seg_chunk.is_empty() {
+                        buf.write_view(seg_chunk)
+                      }
+                      buf.write_char('"')
+                      scan = after
+                      seg = after
+                    }
+                  }
+                }
+              _ => {
+                if !lazy_quotes {
+                  raise Malformed(
+                    start_line~,
+                    line=line_num,
+                    column=column_of(line_view),
+                    kind=Quote,
+                  )
+                }
+                push_quoted_field(record, buf, use_buf, seg)
+                rest = ""
+                break parse_fields~
+              }
+            }
+          }
+        }
+        _ =>
+          // Non-quoted field.
+          if is_comma {
+            if !lazy_quotes {
+              lexmatch cur {
+                (re"[,\n\"]|\r\n" as sep, before=field, after=next) =>
+                  match sep {
+                    [','] => {
+                      record.push(view_to_string(field))
+                      cur = next
+                      continue parse_fields~
+                    }
+                    ['"'] =>
+                      raise Malformed(
+                        start_line~,
+                        line=line_num,
+                        column=column_at(
+                          line_view,
+                          cur.start_offset() + field.length(),
+                        ),
+                        kind=BareQuote,
+                      )
+                    _ => {
+                      record.push(view_to_string(field))
+                      rest = next
+                      break parse_fields~
+                    }
+                  }
+                _ => {
+                  record.push(view_to_string(cur))
+                  rest = ""
+                  break parse_fields~
+                }
+              }
+            } else {
+              lexmatch cur {
+                (re"[,\n]|\r\n" as sep, before=field, after=next) =>
+                  match sep {
+                    [','] => {
+                      record.push(view_to_string(field))
+                      cur = next
+                      continue parse_fields~
+                    }
+                    _ => {
+                      record.push(view_to_string(field))
+                      rest = next
+                      break parse_fields~
+                    }
+                  }
+                _ => {
+                  record.push(view_to_string(cur))
+                  rest = ""
+                  break parse_fields~
+                }
+              }
+            }
+          } else {
+            let len = cur.length()
+            let mut i : Int32 = 0
+            let mut hit_delim = false
+            let mut next_rest : StringView = ""
+            while i < len {
+              let cu = cur[i]
+              if cu == delim_cu &&
+                (delim_is_bmp || (i + 1 < len && cur[i + 1] == delim_lo)) {
                 hit_delim = true
                 break
               }
               if cu == LF_CU {
-                next_pos = i + 1
+                next_rest = cur.split_at(i + 1).1
                 break
               }
-              if cu == CR_CU && i + 1 < end && base.unsafe_get(i + 1) == LF_CU {
-                next_pos = i + 2
+              if cu == CR_CU && i + 1 < len && cur[i + 1] == LF_CU {
+                next_rest = cur.split_at(i + 2).1
                 break
               }
-              if cu == QUOTE_CU {
+              if !lazy_quotes && cu == QUOTE_CU {
                 raise Malformed(
                   start_line~,
                   line=line_num,
-                  column=column_at(base, line_start, i),
+                  column=column_at(line_view, cur.start_offset() + i),
                   kind=BareQuote,
                 )
               }
               i += 1
             }
-          } else {
-            while i < end {
-              let cu = base.unsafe_get(i)
-              if cu == delim_cu {
-                hit_delim = true
-                break
-              }
-              if cu == LF_CU {
-                next_pos = i + 1
-                break
-              }
-              if cu == CR_CU && i + 1 < end && base.unsafe_get(i + 1) == LF_CU {
-                next_pos = i + 2
-                break
-              }
-              i += 1
+            record.push(view_to_string(cur.split_at(i).0))
+            if hit_delim {
+              cur = cur.split_at(i + delim_len).1
+              continue parse_fields~
             }
-          }
-        } else {
-          while i < end {
-            let cu = base.unsafe_get(i)
-            if cu == delim_cu &&
-              i + 1 < end &&
-              base.unsafe_get(i + 1) == delim_lo {
-              hit_delim = true
-              break
-            }
-            if cu == LF_CU {
-              next_pos = i + 1
-              break
-            }
-            if cu == CR_CU && i + 1 < end && base.unsafe_get(i + 1) == LF_CU {
-              next_pos = i + 2
-              break
-            }
-            if !lazy_quotes && cu == QUOTE_CU {
-              raise Malformed(
-                start_line~,
-                line=line_num,
-                column=column_at(base, line_start, i),
-                kind=BareQuote,
-              )
-            }
-            i += 1
-          }
-        }
-        record.push(
-          if field_start == i {
-            ""
-          } else {
-            base.unsafe_substring(start=field_start, end=i)
-          },
-        )
-        if hit_delim {
-          cur = i + delim_len
-          continue parse_fields~
-        }
-        pos = next_pos
-        break parse_fields~
-      } else {
-        // Quoted field fast path: preserves embedded `\r`, `\n`, and `\r\n`
-        // verbatim without copying when there are no escaped quotes.
-        cur += 1
-        let seg_start = cur
-        let mut i = cur
-        while i < end {
-          let cu = base.unsafe_get(i)
-          if cu == QUOTE_CU {
-            break
-          }
-          if cu == LF_CU {
-            line_num += 1
-            line_start = i + 1
-          }
-          i += 1
-        }
-        if i >= end {
-          if !lazy_quotes {
-            raise Malformed(
-              start_line~,
-              line=line_num,
-              column=column_at(base, line_start, end),
-              kind=Quote,
-            )
-          }
-          record.push(
-            if seg_start == end {
-              ""
-            } else {
-              base.unsafe_substring(start=seg_start, end~)
-            },
-          )
-          pos = end
-          break parse_fields~
-        }
-        let after = i + 1
-        if after == end {
-          record.push(
-            if seg_start == i {
-              ""
-            } else {
-              base.unsafe_substring(start=seg_start, end=i)
-            },
-          )
-          pos = end
-          break parse_fields~
-        }
-        let after_cu = base.unsafe_get(after)
-        if after_cu == LF_CU {
-          record.push(
-            if seg_start == i {
-              ""
-            } else {
-              base.unsafe_substring(start=seg_start, end=i)
-            },
-          )
-          pos = after + 1
-          break parse_fields~
-        }
-        if after_cu == CR_CU &&
-          after + 1 < end &&
-          base.unsafe_get(after + 1) == LF_CU {
-          record.push(
-            if seg_start == i {
-              ""
-            } else {
-              base.unsafe_substring(start=seg_start, end=i)
-            },
-          )
-          pos = after + 2
-          break parse_fields~
-        }
-        if matches_delim(base, after, end, delim_is_bmp, delim_cu, delim_lo) {
-          record.push(
-            if seg_start == i {
-              ""
-            } else {
-              base.unsafe_substring(start=seg_start, end=i)
-            },
-          )
-          cur = after + delim_len
-          continue parse_fields~
-        }
-        let is_doubled = after_cu == QUOTE_CU
-        if !is_doubled && !lazy_quotes {
-          raise Malformed(
-            start_line~,
-            line=line_num,
-            column=column_at(base, line_start, i),
-            kind=Quote,
-          )
-        }
-        buf.reset()
-        if i > seg_start {
-          buf.write_view(base.unsafe_view(start=seg_start, end=i))
-        }
-        buf.write_char('"')
-        cur = if is_doubled { after + 1 } else { after }
-        // Continuation loop for quoted fields containing escaped or lazy quotes.
-        while true {
-          let mut j = cur
-          while j < end {
-            let cu = base.unsafe_get(j)
-            if cu == QUOTE_CU {
-              break
-            }
-            if cu == LF_CU {
-              line_num += 1
-              line_start = j + 1
-            }
-            j += 1
-          }
-          if j >= end {
-            if !lazy_quotes {
-              raise Malformed(
-                start_line~,
-                line=line_num,
-                column=column_at(base, line_start, end),
-                kind=Quote,
-              )
-            }
-            if end > cur {
-              buf.write_view(base.unsafe_view(start=cur, end~))
-            }
-            record.push(buf.to_string())
-            pos = end
+            rest = next_rest
             break parse_fields~
           }
-          let after = j + 1
-          if after == end {
-            if j > cur {
-              buf.write_view(base.unsafe_view(start=cur, end=j))
-            }
-            record.push(buf.to_string())
-            pos = end
-            break parse_fields~
-          }
-          let after_cu = base.unsafe_get(after)
-          if after_cu == LF_CU {
-            if j > cur {
-              buf.write_view(base.unsafe_view(start=cur, end=j))
-            }
-            record.push(buf.to_string())
-            pos = after + 1
-            break parse_fields~
-          }
-          if after_cu == CR_CU &&
-            after + 1 < end &&
-            base.unsafe_get(after + 1) == LF_CU {
-            if j > cur {
-              buf.write_view(base.unsafe_view(start=cur, end=j))
-            }
-            record.push(buf.to_string())
-            pos = after + 2
-            break parse_fields~
-          }
-          if matches_delim(base, after, end, delim_is_bmp, delim_cu, delim_lo) {
-            if j > cur {
-              buf.write_view(base.unsafe_view(start=cur, end=j))
-            }
-            record.push(buf.to_string())
-            cur = after + delim_len
-            continue parse_fields~
-          }
-          let is_doubled = after_cu == QUOTE_CU
-          if !is_doubled && !lazy_quotes {
-            raise Malformed(
-              start_line~,
-              line=line_num,
-              column=column_at(base, line_start, j),
-              kind=Quote,
-            )
-          }
-          if j > cur {
-            buf.write_view(base.unsafe_view(start=cur, end=j))
-          }
-          buf.write_char('"')
-          cur = if is_doubled { after + 1 } else { after }
-        }
       }
     }
     match expected_fields {
