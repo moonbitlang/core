@@ -119,8 +119,11 @@ fn decode_escape_run_into(
         } else {
           -1
         }
+        if c2 < 0 {
+          return decode_invalid_utf8_run(builder, after_pct, i, b0, lossy~)
+        }
         let cp = ((b0 & 0x0F) << 12) | (c1 << 6) | c2
-        if c2 < 0 || cp < 0x800 || (cp >= 0xD800 && cp <= 0xDFFF) {
+        if cp < 0x800 || (cp >= 0xD800 && cp <= 0xDFFF) {
           return decode_invalid_utf8_run(builder, after_pct, i, b0, lossy~)
         }
         builder.write_char(cp.to_char().unwrap())
@@ -138,8 +141,11 @@ fn decode_escape_run_into(
         } else {
           -1
         }
+        if c3 < 0 {
+          return decode_invalid_utf8_run(builder, after_pct, i, b0, lossy~)
+        }
         let cp = ((b0 & 0x07) << 18) | (c1 << 12) | (c2 << 6) | c3
-        if c3 < 0 || cp < 0x10000 || cp > 0x10FFFF {
+        if cp < 0x10000 || cp > 0x10FFFF {
           return decode_invalid_utf8_run(builder, after_pct, i, b0, lossy~)
         }
         builder.write_char(cp.to_char().unwrap())
@@ -294,6 +300,9 @@ pub fn decode_to_bytes(text : StringView) -> Bytes raise Malformed {
           }
           buffer.write_byte(b.to_byte())
           i += 3
+        }
+        if i == len {
+          break
         }
         continue after_pct[i:]
       }
