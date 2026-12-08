@@ -73,31 +73,8 @@ fn write_query_component(builder : StringBuilder, text : StringView) -> Unit {
 }
 
 ///|
-/// Encodes a string as an `application/x-www-form-urlencoded` query component.
-///
-/// Unreserved RFC 3986 characters (`A-Z a-z 0-9 - . _ ~`) are kept literally,
-/// ASCII space (`' '`) is encoded as `'+'`, and all other UTF-8 bytes are
-/// percent-encoded as uppercase `%XX`. Unpaired UTF-16 surrogates are encoded
-/// as U+FFFD (`%EF%BF%BD`).
-///
-/// For strict RFC 3986 component encoding where spaces become `%20`, use
-/// `@encoding/percent.encode`.
-pub fn encode_query_component(text : StringView) -> String {
-  let builder = StringBuilder(capacity=text.length())
-  write_query_component(builder, text)
-  builder.to_string()
-}
-
-///|
 /// Decodes an `application/x-www-form-urlencoded` query component back to text.
-///
-/// `'+'` is decoded to `' '`, and each maximal run of `%XX` escapes is decoded
-/// strictly as UTF-8. Raises `Malformed` if a `'%'` is not followed by two
-/// hexadecimal digits or if an escaped byte sequence is not valid UTF-8.
-///
-/// For strict RFC 3986 percent-decoding where `'+'` stays `'+'`, use
-/// `@encoding/percent.decode`.
-pub fn decode_query_component(text : StringView) -> String raise Malformed {
+fn decode_query_component(text : StringView) -> String raise Malformed {
   let len = text.length()
   let mut i = 0
   let mut literal_start = 0

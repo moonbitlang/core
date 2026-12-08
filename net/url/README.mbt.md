@@ -23,14 +23,14 @@ test "parse and inspect" {
   let u = @url.parse(
     "HTTPS://alice:secret@example.com:8443/a/b%20c?lang=mbt&v=1#top",
   )
-  debug_inspect(u.scheme(), content="Some(\"https\")")
-  debug_inspect(u.userinfo(), content="Some((\"alice\", Some(\"secret\")))")
-  debug_inspect(u.host(), content="Some(\"example.com:8443\")")
+  debug_inspect(u.scheme, content="Some(\"https\")")
+  debug_inspect(u.userinfo, content="Some((\"alice\", Some(\"secret\")))")
+  debug_inspect(u.host, content="Some(\"example.com:8443\")")
   debug_inspect(u.hostname(), content="Some(\"example.com\")")
   debug_inspect(u.port(), content="Some(\"8443\")")
-  inspect(u.path(), content="/a/b%20c")
-  debug_inspect(u.query(), content="Some(\"lang=mbt&v=1\")")
-  debug_inspect(u.fragment(), content="Some(\"top\")")
+  inspect(u.path, content="/a/b%20c")
+  debug_inspect(u.query, content="Some(\"lang=mbt&v=1\")")
+  debug_inspect(u.fragment, content="Some(\"top\")")
   inspect(
     u.redacted(),
     content="https://alice:xxxxx@example.com:8443/a/b%20c?lang=mbt&v=1#top",

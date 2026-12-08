@@ -36,12 +36,20 @@
 /// `@encoding/percent.decode`. To parse or format `application/x-www-form-urlencoded`
 /// query strings, use `decode_query` and `encode_query`.
 #derive(Eq, Hash)
-struct Url {
+pub struct Url {
+  /// Lowercased scheme (for example `Some("https")`), or `None` for a relative reference.
   scheme : String?
+  /// Wire-form `(username, password)` pair if userinfo is present.
   userinfo : (String, String?)?
+  /// Wire-form host and optional port (for example `Some("example.com:8080")`),
+  /// `Some("")` for an empty authority (as in `file:///path`), or `None` when no
+  /// authority is present.
   host : String?
+  /// Wire-form path (always present; may be `""`).
   path : String
+  /// Wire-form query without the leading `'?'`, or `None` when absent.
   query : String?
+  /// Wire-form fragment without the leading `'#'`, or `None` when absent.
   fragment : String?
 }
 
@@ -200,28 +208,6 @@ pub fn Url::update(
 }
 
 ///|
-/// Returns the lowercased scheme (for example `Some("https")`), or `None` for
-/// a relative reference.
-pub fn Url::scheme(self : Url) -> String? {
-  self.scheme
-}
-
-///|
-/// Returns the wire-form `(username, password)` pair if userinfo is present,
-/// or `None` otherwise.
-pub fn Url::userinfo(self : Url) -> (String, String?)? {
-  self.userinfo
-}
-
-///|
-/// Returns the wire-form host and optional port (for example
-/// `Some("example.com:8080")` or `Some("[::1]:80")`), `Some("")` for an empty
-/// authority (as in `file:///path`), or `None` if no authority is present.
-pub fn Url::host(self : Url) -> String? {
-  self.host
-}
-
-///|
 /// Returns the wire-form host without any port suffix and with IPv6 square
 /// brackets removed, or `None` if no authority is present.
 ///
@@ -254,26 +240,6 @@ pub fn Url::port(self : Url) -> String? {
       port
     }
   }
-}
-
-///|
-/// Returns the wire-form path (which may be `""`).
-pub fn Url::path(self : Url) -> String {
-  self.path
-}
-
-///|
-/// Returns the wire-form query string without the leading `'?'`, or `None` if
-/// no `'?'` is present.
-pub fn Url::query(self : Url) -> String? {
-  self.query
-}
-
-///|
-/// Returns the wire-form fragment without the leading `'#'`, or `None` if no
-/// `'#'` is present.
-pub fn Url::fragment(self : Url) -> String? {
-  self.fragment
 }
 
 ///|
@@ -591,7 +557,7 @@ fn merge_paths(base : Url, ref_path : String) -> String {
 /// - The fragment is always taken from `reference` (`T.fragment = R.fragment`).
 /// - Dot-segment removal operates on literal `.` and `..` segments in wire form
 ///   and does not fold percent-encoded `%2E`/`%2e` into dots.
-/// - Same-authority relative references inherit `self.userinfo()` per §5.2.2.
+/// - Same-authority relative references inherit `self.userinfo` per §5.2.2.
 pub fn Url::resolve_reference(self : Url, reference : Url) -> Url {
   let (t_scheme, t_userinfo, t_host, raw_path, t_query) = match
     reference.scheme {

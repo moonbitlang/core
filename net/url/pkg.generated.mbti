@@ -8,11 +8,7 @@ import {
 // Values
 pub fn decode_query(StringView) -> Array[(String, String)] raise Malformed
 
-pub fn decode_query_component(StringView) -> String raise Malformed
-
 pub fn encode_query(ArrayView[(String, String)]) -> String
-
-pub fn encode_query_component(StringView) -> String
 
 pub fn parse(StringView) -> Url raise Malformed
 
@@ -24,22 +20,23 @@ pub impl Show for Malformed
 
 // Types and methods
 #derive(Eq, Hash)
-type Url
+pub struct Url {
+  scheme : String?
+  userinfo : (String, String?)?
+  host : String?
+  path : String
+  query : String?
+  fragment : String?
+}
 pub fn Url::Url(scheme? : String, userinfo? : (String, String?), host? : String, path? : String, query? : String, fragment? : String) -> Self raise Malformed
 pub fn Url::equal(Self, Self) -> Bool
-pub fn Url::fragment(Self) -> String?
 pub fn Url::hash(Self) -> Int32
-pub fn Url::host(Self) -> String?
 pub fn Url::hostname(Self) -> String?
-pub fn Url::path(Self) -> String
 pub fn Url::port(Self) -> String?
-pub fn Url::query(Self) -> String?
 pub fn Url::redacted(Self) -> String
 pub fn Url::resolve_reference(Self, Self) -> Self
-pub fn Url::scheme(Self) -> String?
 pub fn Url::to_string(Self) -> String
 pub fn Url::update(Self, scheme? : String?, userinfo? : (String, String?)?, host? : String?, path? : String, query? : String?, fragment? : String?) -> Self raise Malformed
-pub fn Url::userinfo(Self) -> (String, String?)?
 pub impl Show for Url
 pub impl @debug.Debug for Url
 
