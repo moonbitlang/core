@@ -50,12 +50,9 @@ pub fn basename(path : String) -> StringView {
 /// }
 /// ```
 pub fn dirname(path : String) -> String {
-  let mut path = path[:]
   guard !path.is_empty() else { "." }
   // strip all trailing separator
-  while path is [.. rest, last_char] && last_char == '/' {
-    path = rest
-  }
+  let path = path[:].trim_end(chars="/")
   // return content before last separator
   match path.rev_find("/") {
     None => if path.is_empty() { "/" } else { "." }
@@ -149,10 +146,14 @@ pub fn normalize(path : String) -> String {
 ///|
 fn trim_resolved_trailing_separators(path : String) -> String {
   let mut raw = path[:]
-  while raw is [.. rest, last_char] && last_char == '/' && !rest.is_empty() {
+  while raw is [.. rest, '/'] && !rest.is_empty() {
     raw = rest
   }
-  raw.to_owned()
+  if raw.length() == path.length() {
+    path
+  } else {
+    raw.to_owned()
+  }
 }
 
 ///|

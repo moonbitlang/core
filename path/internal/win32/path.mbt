@@ -16,22 +16,14 @@
 pub using @error {type ResolveError}
 
 ///|
-fn is_win_sep(ch : Char) -> Bool {
-  ch == '\\' || ch == '/'
-}
-
-///|
 fn last_win_sep(path : StringView) -> Int32? {
-  match (path.rev_find("/"), path.rev_find("\\")) {
-    (None, None) => None
-    (Some(idx), None) | (None, Some(idx)) => Some(idx)
-    (Some(lidx), Some(ridx)) => Some(@cmp.maximum(lidx, ridx))
+  for i = path.length() - 1; i >= 0; i = i - 1 {
+    let ch = path.unsafe_get(i)
+    if ch == '/' || ch == '\\' {
+      return Some(i)
+    }
   }
-}
-
-///|
-fn is_drive_relative(path : String) -> Bool {
-  start_with_win_drive(path) && (path.length() == 2 || !is_win_sep_at(path, 2))
+  None
 }
 
 ///|
@@ -52,21 +44,17 @@ fn current_dir_for_drive_with_cwd(
   device : StringView,
   fallback_cwd : String,
 ) -> String {
-  let device = device.to_owned()
   let cwd = @env.get_env_var("=\{device}").unwrap_or(fallback_cwd)
-  if start_with_win_drive(cwd) &&
-    !cwd[0:2].equal_ignore_ascii_case(device) &&
-    cwd.length() > 2 &&
-    is_win_sep_at(cwd, 2) {
-    "\{device}\\"
-  } else if !start_with_win_drive(cwd) &&
-    cwd.length() > 0 &&
-    is_win_sep_at(cwd, 0) {
-    "\{device}\{cwd}"
-  } else if !start_with_win_drive(cwd) {
-    "\{device}\\\{cwd}"
-  } else {
-    cwd
+  lexmatch cwd {
+    ((re"^[A-Za-z]:" as drive) + re"[/\\]", after=_) =>
+      if drive.equal_ignore_ascii_case(device) {
+        cwd
+      } else {
+        "\{device}\\"
+      }
+    (re"^[A-Za-z]:", after=_) => cwd
+    (re"^[/\\]", after=_) => "\{device}\{cwd}"
+    _ => "\{device}\\\{cwd}"
   }
 }
 
@@ -84,9 +72,9 @@ fn current_dir_for_drive_with_cwd(
 /// ```
 pub fn basename(path : String) -> StringView {
   // strip win drive
-  let mut path = path[:]
-  if start_with_win_drive(path) {
-    path = path[2:]
+  let path : StringView = lexmatch path {
+    (re"^[A-Za-z]:", after=rest) => rest
+    _ => path
   }
   // strip all trailing separator
   let path = path.trim_end(chars="/\\")
@@ -110,29 +98,13 @@ pub fn basename(path : String) -> StringView {
 /// }
 /// ```
 pub fn dirname(path : String) -> String {
-  let raw = path
-  guard !raw.is_empty() else { "." }
-  let root_end = WinPath::parse(raw).root_end
-  guard root_end < raw.length() else { raw }
-  let mut path = raw[:]
-  // strip all trailing separator outside the root
-  while path.length() > root_end &&
-        path is [.. rest, last_char] &&
-        is_win_sep(last_char) {
-    path = rest
-  }
-  if path.length() <= root_end {
-    raw[0:root_end].to_owned()
-  } else {
-    match last_win_sep(path) {
-      None => if root_end > 0 { raw[0:root_end].to_owned() } else { "." }
-      Some(idx) =>
-        if idx < root_end {
-          raw[0:root_end].to_owned()
-        } else {
-          raw[0:idx].to_owned()
-        }
-    }
+  guard !path.is_empty() else { "." }
+  let root_end = WinPath::parse(path).root_end
+  guard root_end < path.length() else { path }
+  let tail = path[root_end:].trim_end(chars="/\\")
+  match last_win_sep(tail) {
+    Some(idx) => path[:root_end + idx].to_owned()
+    None => if root_end > 0 { path[:root_end].to_owned() } else { "." }
   }
 }
 
@@ -219,18 +191,15 @@ pub fn join(lhs : String, rhs : String) -> String {
   // Only preserve a UNC prefix when lhs starts with exactly two separators
   // followed by a server name (also preserving verbatim and device prefixes).
   // Joining a local root to a name must not turn it into a network share.
-  let intentional_unc = lhs.length() > 2 &&
-    is_win_sep_at(lhs, 0) &&
-    is_win_sep_at(lhs, 1) &&
-    !is_win_sep_at(lhs, 2)
+  let intentional_unc = lhs is ['/' | '\\', '/' | '\\', .. rest] &&
+    !rest.is_empty() &&
+    !(rest is ['/' | '\\', ..])
   if intentional_unc {
     normalize(joined)
   } else {
-    let leading = skip_win_separators(joined, 0)
-    if leading > 1 {
-      normalize(joined[leading - 1:].to_owned())
-    } else {
-      normalize(joined)
+    lexmatch joined[:] {
+      (re"^[/\\]{2,}", after=rest) => normalize("\\\{rest}")
+      _ => normalize(joined)
     }
   }
 }
@@ -254,13 +223,28 @@ pub fn join(lhs : String, rhs : String) -> String {
 /// }
 /// ```
 pub fn normalize(path : String) -> String {
-  let raw = path
-  let parsed = WinPath::parse(raw)
+  let parsed = WinPath::parse(path)
   let normalized = Show::to_string(parsed)
-  if needs_normalize_drive_guard(raw, normalized, parsed) {
+  if needs_normalize_drive_guard(path, normalized, parsed) {
     ".\\\{normalized}"
   } else {
     normalized
+  }
+}
+
+///|
+fn has_colon_before_sep_or_end(raw : StringView) -> Bool {
+  for rest = raw {
+    match rest.find(":") {
+      None => return false
+      Some(idx) => {
+        let after = rest[idx + 1:]
+        if after.is_empty() || after is ['/' | '\\', ..] {
+          return true
+        }
+        continue after
+      }
+    }
   }
 }
 
@@ -271,7 +255,7 @@ fn needs_normalize_drive_guard(
   parsed : WinPath,
 ) -> Bool {
   guard parsed.prefix is None && raw.contains_char(':') else { return false }
-  start_with_win_drive(normalized) || raw =~ re":([/\\]|$)"
+  normalized =~ re"^[A-Za-z]:" || has_colon_before_sep_or_end(raw)
 }
 
 ///|
@@ -285,10 +269,14 @@ fn trim_resolved_trailing_separators(path : String) -> String {
   let parsed = WinPath::parse(path)
   guard !is_regular_win_root(parsed) else { path }
   let mut raw = path[:]
-  while raw is [.. rest, last_char] && is_win_sep(last_char) && !rest.is_empty() {
+  while raw is [.. rest, '/' | '\\'] && !rest.is_empty() {
     raw = rest
   }
-  raw.to_owned()
+  if raw.length() == path.length() {
+    path
+  } else {
+    raw.to_owned()
+  }
 }
 
 ///|
@@ -336,35 +324,30 @@ fn relative_with_current_dir(
 fn win_string_equal_ignore_case(left : StringView, right : StringView) -> Bool {
   let mut li = 0
   let mut ri = 0
-  while left.get_char(li) is Some(l) && right.get_char(ri) is Some(r) {
-    guard @unicode.to_lowercase(l) == @unicode.to_lowercase(r) else {
-      return false
+  while li < left.length() && ri < right.length() {
+    match (left.get_char(li), right.get_char(ri)) {
+      (Some(l), Some(r)) => {
+        guard @unicode.to_lowercase(l) == @unicode.to_lowercase(r) else {
+          return false
+        }
+        li += l.utf16_len()
+        ri += r.utf16_len()
+      }
+      (None, None) => {
+        guard left.unsafe_get(li) == right.unsafe_get(ri) else { return false }
+        li += 1
+        ri += 1
+      }
+      _ => return false
     }
-    li += l.utf16_len()
-    ri += r.utf16_len()
   }
-  left.get_char(li) is None && right.get_char(ri) is None
+  li == left.length() && ri == right.length()
 }
 
 ///|
 fn split_win_parts(path : StringView) -> Array[StringView] {
   let parts : Array[StringView] = []
-  let mut start = 0
-  let mut i = 0
-  while path.get_char(i) is Some(ch) {
-    if is_win_sep(ch) {
-      if start < i {
-        parts.push(path[start:i])
-      }
-      i = skip_win_separators(path, i)
-      start = i
-    } else {
-      i += ch.utf16_len()
-    }
-  }
-  if start < i {
-    parts.push(path[start:i])
-  }
+  each_win_component(path, fn(part) { parts.push(part) })
   parts
 }
 
@@ -449,27 +432,24 @@ fn cwd_device_for_drive_less_rooted_path(cwd : String) -> String? {
 
 ///|
 fn resolve_with_cwd(path : String, cwd : String) -> String {
-  let raw_path = path
-  let parsed = WinPath::parse(raw_path)
+  let parsed = WinPath::parse(path)
   let resolved = match parsed.prefix {
     Root =>
       match cwd_device_for_drive_less_rooted_path(cwd) {
-        Some(device) => normalize("\{device}\{raw_path}")
+        Some(device) => normalize("\{device}\{path}")
         None => normalize(path)
       }
     VolumeLetterRoot(_) | UNC(_) | VerbatimRoot | DeviceRoot => normalize(path)
-    _ =>
-      if is_drive_relative(raw_path) {
-        let base = normalize(current_dir_for_drive_with_cwd(raw_path[0:2], cwd))
-        let tail = raw_path[2:]
-        if tail.is_empty() {
-          base
-        } else {
-          join(base, tail.to_owned())
-        }
+    VolumeLetter(_) => {
+      let base = normalize(current_dir_for_drive_with_cwd(path[0:2], cwd))
+      let tail = path[2:]
+      if tail.is_empty() {
+        base
       } else {
-        join(cwd, path)
+        join(base, tail.to_owned())
       }
+    }
+    None => join(cwd, path)
   }
   trim_resolved_trailing_separators(resolved)
 }

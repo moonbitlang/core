@@ -32,11 +32,6 @@ priv struct UnixPath {
 }
 
 ///|
-fn is_unix_sep_at(path : StringView, index : Int32) -> Bool {
-  path.get_char(index) == Some('/')
-}
-
-///|
 impl Show for UnixPath with fn output(self : UnixPath, logger : &Logger) -> Unit {
   let { prefix, trailing_separator, components, } = self
   match prefix {
@@ -73,37 +68,21 @@ fn push_unix_component(
   match component {
     "." => ()
     ".." =>
-      match components.pop() {
-        Some("..") => {
-          components.push("..")
-          if allow_above_root {
-            components.push("..")
-          }
-        }
-        None => if allow_above_root { components.push("..") }
-        Some(_) => ()
+      match components.last() {
+        Some("..") | None => if allow_above_root { components.push("..") }
+        Some(_) => ignore(components.pop())
       }
     _ => components.push(component)
   }
 }
 
 ///|
-fn skip_unix_separators(path : StringView, start : Int32) -> Int32 {
-  let mut index = start
-  while index < path.length() && is_unix_sep_at(path, index) {
-    index += 1
-  }
-  index
-}
-
-///|
 fn parse_unix_components(
   path : StringView,
-  start : Int32,
   allow_above_root~ : Bool,
 ) -> Array[StringView] {
   let components : Array[StringView] = []
-  path[start:]
+  path
   .split("/")
   .filter(fn(component) { !component.is_empty() })
   .each(fn(component) {
@@ -114,18 +93,8 @@ fn parse_unix_components(
 
 ///|
 fn UnixPath::parse(path : StringView) -> UnixPath {
-  let prefix = if !path.is_empty() && is_unix_sep_at(path, 0) {
-    Root
-  } else {
-    None
-  }
-  let start = if prefix is Root { skip_unix_separators(path, 0) } else { 0 }
-  let trailing_separator = path.length() > 0 &&
-    is_unix_sep_at(path, path.length() - 1)
-  let components = parse_unix_components(
-    path,
-    start,
-    allow_above_root=prefix is None,
-  )
+  let prefix = if path is ['/', ..] { Root } else { None }
+  let trailing_separator = path is [.., '/']
+  let components = parse_unix_components(path, allow_above_root=prefix is None)
   { prefix, trailing_separator, components, }
 }
