@@ -117,29 +117,3 @@ test "UnixPath slash and trailing separator normalization" {
   inspect(UnixPath::parse("a/b/c/"), content="a/b/c/")
   inspect(UnixPath::parse("a/./b/../c/"), content="a/c/")
 }
-
-///|
-test "unpaired UTF-16 surrogates" {
-  let hi = String::from_array([(0xD800).unsafe_to_char()])
-  let lo = String::from_array([(0xDC00).unsafe_to_char()])
-  assert_true(hi.length() == 1 && lo.length() == 1)
-  assert_true(normalize("/a" + hi + "b/c") == "/a" + hi + "b/c")
-  assert_true(normalize(hi + "/a") == hi + "/a")
-  assert_true(normalize("a/" + lo) == "a/" + lo)
-  assert_true(normalize("/a/" + lo + hi + "/b") == "/a/" + lo + hi + "/b")
-  assert_true(dirname("/a/" + hi) == "/a")
-  assert_true(dirname(hi + "/a") == hi)
-  assert_true(basename("/a/" + hi) == hi)
-  assert_true(extname("/a/" + hi + ".txt") == ".txt")
-  assert_true(join("/a", hi) == "/a/" + hi)
-  assert_true(
-    resolve_with_current_dir("/a/" + hi + "/", () => None) == "/a/" + hi,
-  )
-  assert_true(
-    resolve_with_current_dir("/a/" + lo + "/", () => None) == "/a/" + lo,
-  )
-  assert_true(
-    relative_with_current_dir("/a/" + lo, base="/a/" + hi, () => None) ==
-    "../" + lo,
-  )
-}

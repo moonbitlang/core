@@ -191,13 +191,11 @@ pub fn join(lhs : String, rhs : String) -> String {
   // Only preserve a UNC prefix when lhs starts with exactly two separators
   // followed by a server name (also preserving verbatim and device prefixes).
   // Joining a local root to a name must not turn it into a network share.
-  let intentional_unc = lhs is ['/' | '\\', '/' | '\\', .. rest] &&
-    !rest.is_empty() &&
-    !(rest is ['/' | '\\', ..])
+  let intentional_unc = lhs =~ re"^[/\\]{2}[^/\\]"
   if intentional_unc {
     normalize(joined)
   } else {
-    lexmatch joined[:] {
+    lexmatch joined {
       (re"^[/\\]{2,}", after=rest) => normalize("\\\{rest}")
       _ => normalize(joined)
     }
@@ -233,29 +231,13 @@ pub fn normalize(path : String) -> String {
 }
 
 ///|
-fn has_colon_before_sep_or_end(raw : StringView) -> Bool {
-  for rest = raw {
-    match rest.find(":") {
-      None => return false
-      Some(idx) => {
-        let after = rest[idx + 1:]
-        if after.is_empty() || after is ['/' | '\\', ..] {
-          return true
-        }
-        continue after
-      }
-    }
-  }
-}
-
-///|
 fn needs_normalize_drive_guard(
   raw : String,
   normalized : String,
   parsed : WinPath,
 ) -> Bool {
   guard parsed.prefix is None && raw.contains_char(':') else { return false }
-  normalized =~ re"^[A-Za-z]:" || has_colon_before_sep_or_end(raw)
+  normalized =~ re"^[A-Za-z]:" || raw =~ re":([/\\]|$)"
 }
 
 ///|
@@ -322,26 +304,18 @@ fn relative_with_current_dir(
 
 ///|
 fn win_string_equal_ignore_case(left : StringView, right : StringView) -> Bool {
-  let mut li = 0
-  let mut ri = 0
-  while li < left.length() && ri < right.length() {
-    match (left.get_char(li), right.get_char(ri)) {
-      (Some(l), Some(r)) => {
-        guard @unicode.to_lowercase(l) == @unicode.to_lowercase(r) else {
-          return false
+  for l = left, r = right {
+    match (l, r) {
+      ([], []) => break true
+      ([lc, .. lrest], [rc, .. rrest]) => {
+        guard @unicode.to_lowercase(lc) == @unicode.to_lowercase(rc) else {
+          break false
         }
-        li += l.utf16_len()
-        ri += r.utf16_len()
+        continue lrest, rrest
       }
-      (None, None) => {
-        guard left.unsafe_get(li) == right.unsafe_get(ri) else { return false }
-        li += 1
-        ri += 1
-      }
-      _ => return false
+      _ => break false
     }
   }
-  li == left.length() && ri == right.length()
 }
 
 ///|

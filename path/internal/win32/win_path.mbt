@@ -175,29 +175,14 @@ fn push_windows_component(
 }
 
 ///|
-fn first_win_sep(path : StringView) -> Int32? {
-  for i in 0..<path.length() {
-    let ch = path.unsafe_get(i)
-    if ch == '/' || ch == '\\' {
-      return Some(i)
-    }
-  }
-  None
-}
-
-///|
 fn each_win_component(path : StringView, f : (StringView) -> Unit) -> Unit {
-  for rest = path.trim_start(chars="/\\") {
-    guard !rest.is_empty() else { break }
-    match first_win_sep(rest) {
-      None => {
-        f(rest)
-        break
+  for rest = path {
+    lexmatch rest {
+      (re"^[/\\]*" + (re"[^/\\]+" as part), after=next) => {
+        f(part)
+        continue next
       }
-      Some(idx) => {
-        f(rest[:idx])
-        continue rest[idx + 1:].trim_start(chars="/\\")
-      }
+      _ => break
     }
   }
 }
@@ -215,40 +200,6 @@ fn parse_windows_components(
 }
 
 ///|
-fn component_root_end(path : StringView, rest : StringView) -> Int32 {
-  match first_win_sep(rest) {
-    None => path.length()
-    Some(idx) => path.length() - rest.length() + idx + 1
-  }
-}
-
-///|
-fn parse_unc_prefix(
-  path : StringView,
-  after_two_seps : StringView,
-) -> (WinPrefix, Int32, StringView)? {
-  guard !after_two_seps.is_empty() && !(after_two_seps is ['/' | '\\', ..]) else {
-    return None
-  }
-  guard first_win_sep(after_two_seps) is Some(host_end) else { return None }
-  let hostname = after_two_seps[:host_end]
-  let share_start = after_two_seps[host_end + 1:].trim_start(chars="/\\")
-  guard !share_start.is_empty() else { return None }
-  let (shared_folder, rest) = match first_win_sep(share_start) {
-    None => (share_start, ""[:])
-    Some(share_end) => (share_start[:share_end], share_start[share_end + 1:])
-  }
-  // The root includes the first separator after the share, when present.
-  Some(
-    (
-      UNC(hostname=hostname.to_owned(), shared_folder=shared_folder.to_owned()),
-      path.length() - rest.length(),
-      rest,
-    ),
-  )
-}
-
-///|
 fn WinPath::parse(path : StringView) -> WinPath {
   let trailing_separator = path is [.., '/' | '\\']
   let (prefix, root_end, rest, allow_above_root) : (
@@ -257,15 +208,37 @@ fn WinPath::parse(path : StringView) -> WinPath {
     StringView,
     Bool,
   ) = lexmatch path {
-    (re"^[/\\]{2}\?[/\\]", after=rest) =>
-      (VerbatimRoot, component_root_end(path, rest), rest, false)
-    (re"^[/\\]{2}\.[/\\]", after=rest) =>
-      (DeviceRoot, component_root_end(path, rest), rest, false)
-    (re"^[/\\]{2}", after=after_two_seps) =>
-      match parse_unc_prefix(path, after_two_seps) {
-        Some((prefix, root_end, rest)) => (prefix, root_end, rest, false)
-        None => (Root, 1, after_two_seps, false)
-      }
+    ((re"^[/\\]{2}\?[/\\]" as pfx) + re"[^/\\]*[/\\]?", after=after_root) =>
+      (
+        VerbatimRoot,
+        path.length() - after_root.length(),
+        path[pfx.length():],
+        false,
+      )
+    ((re"^[/\\]{2}\.[/\\]" as pfx) + re"[^/\\]*[/\\]?", after=after_root) =>
+      (
+        DeviceRoot,
+        path.length() - after_root.length(),
+        path[pfx.length():],
+        false,
+      )
+    (
+      re"^[/\\]{2}" +
+      (re"[^/\\]+" as hostname) +
+      re"[/\\]+" +
+      (re"[^/\\]+" as shared_folder) +
+      re"[/\\]?",
+      after=rest,
+    ) =>
+      (
+        UNC(
+          hostname=hostname.to_owned(),
+          shared_folder=shared_folder.to_owned(),
+        ),
+        path.length() - rest.length(),
+        rest,
+        false,
+      )
     (re"^[A-Za-z]:[/\\]", after=rest) =>
       (VolumeLetterRoot(path.unsafe_get(0).unsafe_to_char()), 3, rest, false)
     (re"^[A-Za-z]:", after=rest) =>
