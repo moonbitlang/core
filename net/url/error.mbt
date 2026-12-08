@@ -21,6 +21,7 @@ suberror Malformed {
   MissingScheme
   InvalidUserinfo
   UserinfoWithoutHost
+  PortWithoutHost
   InvalidHost
   InvalidIpLiteral
   InvalidPort
@@ -40,6 +41,7 @@ pub impl Show for Malformed with fn output(self, logger) {
     MissingScheme => "net/url: missing protocol scheme"
     InvalidUserinfo => "net/url: invalid userinfo"
     UserinfoWithoutHost => "net/url: userinfo requires a host"
+    PortWithoutHost => "net/url: port requires a host"
     InvalidHost => "net/url: invalid host"
     InvalidIpLiteral => "net/url: invalid IP-literal in host"
     InvalidPort => "net/url: invalid port after host"

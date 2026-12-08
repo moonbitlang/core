@@ -168,9 +168,27 @@ fn validate_query_or_fragment(
 }
 
 ///|
-/// Validates port digits (after ':'), matching RFC 3986 `port = *DIGIT`.
-fn is_valid_port_digits(s : StringView) -> Bool {
-  s.all(c => c >= '0' && c <= '9')
+/// Parses an optional port after `':'` as a 16-bit unsigned integer (`0..=65535`).
+/// An empty port (`""`, as in `http://example.com:/`) returns `None`.
+fn parse_port_opt(s : StringView) -> UInt16? raise Malformed {
+  if s.is_empty() {
+    return None
+  }
+  let mut val = 0
+  let len = s.length()
+  let mut i = 0
+  while i < len {
+    let cu = s.unsafe_get(i).to_int()
+    if !is_digit(cu) {
+      raise InvalidPort
+    }
+    val = val * 10 + (cu - '0')
+    if val > 65535 {
+      raise InvalidPort
+    }
+    i += 1
+  }
+  Some(val.to_uint16())
 }
 
 ///|
@@ -340,39 +358,12 @@ fn is_valid_ipv6_literal(inner : StringView) -> Bool {
 }
 
 ///|
-/// Validates a wire-form host (with optional `:port`):
-/// - `[IPv6address[%25ZoneID]][:port]`
-/// - `reg-name[:port]` (where `%XX` is only allowed for valid non-ASCII UTF-8)
-fn validate_host_port(host : StringView) -> Unit raise Malformed {
-  if host.is_empty() {
-    return
-  }
-  if host.strip_prefix("[") is Some(rest) {
-    guard rest.split_once("]") is Some((inner, after)) else {
-      raise InvalidIpLiteral
-    }
-    if !is_valid_ipv6_literal(inner) {
-      raise InvalidIpLiteral
-    }
-    if !after.is_empty() {
-      guard after.strip_prefix(":") is Some(port_digits) &&
-        is_valid_port_digits(port_digits) else {
-        raise InvalidPort
-      }
-    }
-    return
-  }
-  // Non-bracketed host: scan reg-name and optional `:port`.
+/// Validates a non-bracketed `reg-name` host (without `:port`).
+fn validate_reg_name(host : StringView) -> Unit raise Malformed {
   let len = host.length()
   let mut i = 0
   while i < len {
     let cu = host.unsafe_get(i).to_int()
-    if cu == ':' {
-      if !is_valid_port_digits(host.unsafe_view(start=i + 1, end=len)) {
-        raise InvalidPort
-      }
-      return
-    }
     if cu == '[' || cu == ']' {
       raise InvalidIpLiteral
     }
@@ -400,26 +391,52 @@ fn validate_host_port(host : StringView) -> Unit raise Malformed {
 }
 
 ///|
-/// Splits a validated host[:port] into (hostname_without_brackets, port_if_non_empty).
-fn split_host_port(host : String) -> (String, String?) {
+/// Validates a standalone wire-form RFC 3986 host (without `:port`):
+/// either `[IPv6address[%25ZoneID]]` or a `reg-name`.
+fn validate_host(host : StringView) -> Unit raise Malformed {
   if host.is_empty() {
-    return ("", None)
+    return
   }
   if host.strip_prefix("[") is Some(rest) {
-    match rest.split_once("]") {
-      Some((inner, after)) => {
-        let port = match after.strip_prefix(":") {
-          Some(p) if !p.is_empty() => Some(p.to_owned())
-          _ => None
-        }
-        return (inner.to_owned(), port)
-      }
-      None => return (host, None)
+    guard rest.strip_suffix("]") is Some(inner) && is_valid_ipv6_literal(inner) else {
+      raise InvalidIpLiteral
     }
+    return
   }
-  match host.split_once(":") {
-    Some((name, p)) =>
-      (name.to_owned(), if p.is_empty() { None } else { Some(p.to_owned()) })
-    None => (host, None)
+  validate_reg_name(host)
+}
+
+///|
+/// Parses and validates an authority's `host[:port]` subcomponent into
+/// `(wire_host, optional_port)`.
+fn parse_host_port(host_port : StringView) -> (String, UInt16?) raise Malformed {
+  if host_port.is_empty() {
+    return ("", None)
+  }
+  if host_port.strip_prefix("[") is Some(rest) {
+    guard rest.split_once("]") is Some((inner, after)) else {
+      raise InvalidIpLiteral
+    }
+    if !is_valid_ipv6_literal(inner) {
+      raise InvalidIpLiteral
+    }
+    let host = host_port.unsafe_view(start=0, end=inner.length() + 2).to_owned()
+    if after.is_empty() {
+      return (host, None)
+    }
+    guard after.strip_prefix(":") is Some(port_digits) else {
+      raise InvalidPort
+    }
+    return (host, parse_port_opt(port_digits))
+  }
+  match host_port.split_once(":") {
+    Some((h, p)) => {
+      validate_reg_name(h)
+      (h.to_owned(), parse_port_opt(p))
+    }
+    None => {
+      validate_reg_name(host_port)
+      (host_port.to_owned(), None)
+    }
   }
 }

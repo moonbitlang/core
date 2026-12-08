@@ -25,9 +25,8 @@ test "parse and inspect" {
   )
   debug_inspect(u.scheme, content="Some(\"https\")")
   debug_inspect(u.userinfo, content="Some((\"alice\", Some(\"secret\")))")
-  debug_inspect(u.host, content="Some(\"example.com:8443\")")
-  debug_inspect(u.hostname(), content="Some(\"example.com\")")
-  debug_inspect(u.port(), content="Some(\"8443\")")
+  debug_inspect(u.host, content="Some(\"example.com\")")
+  debug_inspect(u.port, content="Some(8443)")
   inspect(u.path, content="/a/b%20c")
   debug_inspect(u.query, content="Some(\"lang=mbt&v=1\")")
   debug_inspect(u.fragment, content="Some(\"top\")")
@@ -46,14 +45,14 @@ always round-trips to an equal `Url`.
 To decode individual percent-encoded path segments or userinfo values, use
 `@encoding/percent.decode`.
 
-## Constructing and Updating URLs
+## Constructing URLs
 
-Construct a validated `Url` with `@url.Url(...)` and derive modified copies
-with `update`:
+Construct a validated `Url` with `@url.Url(...)` (forwarding existing optional
+fields with `field?=u.field` when deriving a modified copy):
 
 ```mbt check
 ///|
-test "construct and update" {
+test "construct" {
   let q = @url.encode_query([("q", "hello world"), ("page", "2")])
   let u = @url.Url(
     scheme="https",
@@ -62,7 +61,12 @@ test "construct and update" {
     query=q,
   )
   inspect(u, content="https://api.example.com/search?q=hello+world&page=2")
-  let cleared = u.update(query=None, fragment=Some("results"))
+  let cleared = @url.Url(
+    scheme?=u.scheme,
+    host?=u.host,
+    path=u.path,
+    fragment="results",
+  )
   inspect(cleared, content="https://api.example.com/search#results")
 }
 ```
@@ -102,10 +106,11 @@ test "query encoding and decoding" {
 
 ## Notes and Edge Cases
 
-- **Wire-form storage:** All stored fields (`userinfo`, `host`, `path`, `query`,
-  `fragment`) and `hostname()` are kept in wire form; only `scheme` is
-  normalized to ASCII lowercase. `Eq` and `Hash` compare wire-form components
-  directly rather than performing RFC 3986 §6 equivalence.
+- **Wire-form storage:** All stored fields (`userinfo`, `host`, `port`, `path`,
+  `query`, `fragment`) are kept in wire form (including IPv6 brackets in
+  `host`, e.g. `Some("[::1]")`); only `scheme` is normalized to ASCII
+  lowercase. `Eq` and `Hash` compare wire-form components directly rather than
+  performing RFC 3986 §6 equivalence.
 - **Credentials in logs:** `Show::to_string` (and `\{u}` string interpolation)
   includes the password so serialization round-trips. Use `u.redacted()` or
   `@debug.Debug` when logging URLs. `redacted()` masks only the password in
@@ -114,9 +119,11 @@ test "query encoding and decoding" {
   RFC 3986 Appendix A character sets in queries and fragments, rejects
   `IPvFuture` literals (`[v1.x]`), and requires percent-encoded bytes in
   `reg-name` hosts to be valid non-ASCII UTF-8.
-- **Ports and numeric hosts:** `port()` returns the raw RFC 3986 `*DIGIT`
-  digits (without leading-zero stripping or 0–65535 range checking), and
-  numeric-looking reg-names such as `127.1` are kept verbatim.
+- **Ports and numeric hosts:** `port` is parsed as `UInt16?` (`0..=65535`,
+  matching `async/socket`). Ports above 65535 are rejected, leading zeros are
+  normalized (`:0080` → `Some(80)`), and an empty port (`http://example.com:/`)
+  normalizes to `None` per RFC 3986 §6.2.3. Numeric-looking reg-names such as
+  `127.1` are kept verbatim.
 - **Relative resolution:** `resolve_reference` expects an absolute base URL
   (RFC 3986 §5.2.1), operates on literal `.` / `..` segments without folding
   `%2E`/`%2e`, always takes the fragment from the reference, and inherits the
