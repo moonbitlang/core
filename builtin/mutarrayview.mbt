@@ -153,7 +153,7 @@ pub fn[T] MutArrayView::at(self : MutArrayView[T], index : Int32) -> T {
 /// }
 /// ```
 #intrinsic("%mutarrayview.unsafe_get")
-#internal(unsafe, "Panic if index is out of bounds")
+#unsafe
 pub fn[T] MutArrayView::unsafe_get(self : MutArrayView[T], index : Int32) -> T {
   self.buf()[self.start() + index]
 }
@@ -216,8 +216,8 @@ pub fn[T] MutArrayView::set(
 /// }
 /// ```
 #intrinsic("%mutarrayview.unsafe_set")
-#internal(unsafe, "Panic if index is out of bounds")
 #owned(value)
+#unsafe
 pub fn[T] MutArrayView::unsafe_set(
   self : MutArrayView[T],
   index : Int32,

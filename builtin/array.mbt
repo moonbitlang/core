@@ -1029,6 +1029,7 @@ pub fn[T] Array::capacity(self : Array[T]) -> Int32 {
 /// ```
 ///
 #intrinsic("%array.unsafe_get")
+#unsafe
 pub fn[T] Array::unsafe_get(self : Array[T], idx : Int32) -> T {
   self.buffer().unsafe_get(idx)
 }
@@ -1107,6 +1108,7 @@ pub fn[T] Array::get(self : Array[T], index : Int32) -> T? {
 /// ```
 #intrinsic("%array.unsafe_set")
 #owned(val)
+#unsafe
 pub fn[T] Array::unsafe_set(self : Array[T], idx : Int32, val : T) -> Unit {
   self.buffer().unsafe_set(idx, val)
 }

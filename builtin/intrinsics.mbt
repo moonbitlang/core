@@ -1395,8 +1395,8 @@ pub fn Bytes::at(self : Bytes, idx : Int32) -> Byte = "%bytes_get"
 /// }
 /// ```
 ///
-#internal(unsafe, "Panic if index is out of bounds")
 #doc(hidden)
+#unsafe
 pub fn Bytes::unsafe_get(self : Bytes, idx : Int32) -> Byte = "%bytes.unsafe_get"
 
 ///|
@@ -1485,6 +1485,7 @@ pub fn Int32::to_byte(self : Int32) -> Byte = "%i32_to_byte"
 ///
 /// Undefined behavior for surrogate or out-of-range values.
 #doc(hidden)
+#unsafe
 pub fn Int32::unsafe_to_char(self : Int32) -> Char = "%char_from_int"
 
 ///|
@@ -1569,15 +1570,15 @@ pub fn[T] FixedArray::at(self : FixedArray[T], idx : Int32) -> T = "%fixedarray.
 /// }
 /// ```
 ///
-#internal(unsafe, "Panic if index is out of bounds")
 #doc(hidden)
+#unsafe
 pub fn[T] FixedArray::unsafe_get(self : FixedArray[T], idx : Int32) -> T = "%fixedarray.unsafe_get"
 
 ///|
 /// Set fixed-array element without safe bounds checks.
 /// Unsafe variant of `set`.
-#internal(unsafe, "Panic if index is out of bounds")
 #doc(hidden)
+#unsafe
 pub fn[T] FixedArray::unsafe_set(
   self : FixedArray[T],
   idx : Int32,
@@ -1701,8 +1702,8 @@ pub fn String::at(self : String, idx : Int32) -> UInt16 = "%string_get"
 ///|
 /// Get string UTF-16 code unit without bounds checks.
 /// Unsafe variant of `get`.
-#internal(unsafe, "Undefined behavior if index is out of bounds.")
 #doc(hidden)
+#unsafe
 pub fn String::unsafe_get(self : String, idx : Int32) -> UInt16 = "%string.unsafe_get"
 
 ///|
