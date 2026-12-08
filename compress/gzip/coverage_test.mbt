@@ -131,7 +131,9 @@ test "gzip coverage: one-shot optional fields truncate" {
     Truncated,
   )
   cov_expect_gunzip_error(cov_header(8, 8, b"NONUL123"), Truncated)
+  cov_expect_gunzip_error(cov_header(8, 8, b"a\x00123456"), Truncated)
   cov_expect_gunzip_error(cov_header(8, 16, b"COMMENT!"), Truncated)
+  cov_expect_gunzip_error(cov_header(8, 10, b"abcdef\x00\xAA"), Truncated)
   cov_expect_gunzip_error(
     cov_header(8, 2, Bytes::make(8, b'\xAA')),
     ChecksumMismatch,
@@ -145,6 +147,24 @@ test "gzip coverage: streaming optional fields truncate" {
   cov_expect_decoder_error(cov_header(8, 8, b"name-without-nul"), Truncated)
   cov_expect_decoder_error(cov_header(8, 16, b"comment-without-nul"), Truncated)
   cov_expect_decoder_error(cov_header(8, 2, b"\xAA"), Truncated)
+  cov_expect_decoder_error(
+    cov_header(8, 2, Bytes::make(8, b'\xAA')),
+    ChecksumMismatch,
+  )
+}
+
+///|
+test "gzip coverage: multi-member FHCRC with empty FEXTRA" {
+  let first = @gzip.compress(b"first ")
+  let second_base = @gzip.compress(b"second")
+  let header = cov_header(8, 6, b"\x00\x00") // FEXTRA (xlen=0) | FHCRC
+  let hcrc = @crc32.checksum(header)
+  let hcrc_bytes : Bytes = [
+    (hcrc & 0xff).to_byte(),
+    ((hcrc >> 8) & 0xff).to_byte(),
+  ]
+  let second = cov_join([header, hcrc_bytes, cov_suffix(second_base, 10)])
+  @test.assert_eq(@gzip.decompress(cov_join([first, second])), b"first second")
 }
 
 ///|

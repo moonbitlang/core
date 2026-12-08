@@ -128,12 +128,6 @@ fn Decoder::finish_stream(self : Decoder) -> Unit {
 }
 
 ///|
-/// Read an unread buffered byte at a relative offset.
-fn Decoder::pending_at(self : Decoder, off : Int32) -> Byte {
-  self.pending[off]
-}
-
-///|
 // Borrow only when no older input must be joined. Residual input is owned
 // before the public step returns, so a small suffix never retains a caller's
 // arbitrarily large backing allocation between calls.
@@ -200,17 +194,17 @@ fn Decoder::next_header_mode(self : Decoder, done : Int32) -> DecMode {
 /// Parse a complete fixed 10-byte header.
 fn Decoder::finish_gzheader(self : Decoder) -> Unit raise GzipError {
   guard! self.available() >= 10
-  guard self.pending_at(0).to_int() == 0x1F &&
-    self.pending_at(1).to_int() == 0x8B else {
+  guard self.pending is [0x1F, 0x8B, method_byte, flg, _, _, _, _, _, _, ..] else {
     raise GzipError(InvalidHeader, "gzip: bad magic")
   }
-  guard self.pending_at(2).to_int() == 0x08 else {
+  guard method_byte == 0x08 else {
     raise GzipError(InvalidHeader, "gzip: unsupported compression method")
   }
-  self.flg = self.pending_at(3).to_int()
-  guard (self.flg & 0xE0) == 0 else {
+  let flg = flg.to_int()
+  guard (flg & 0xE0) == 0 else {
     raise GzipError(InvalidHeader, "gzip: reserved flags are set")
   }
+  self.flg = flg
   self.advance_header(10)
   self.mode = self.next_header_mode(0)
 }
@@ -237,26 +231,20 @@ fn Decoder::after_body_step(
 
 ///|
 /// Verify a complete CRC-32/ISIZE trailer and finish the member.
-fn Decoder::finish_member_trailer(self : Decoder) -> Unit raise GzipError {
-  guard! self.available() >= 8
+fn Decoder::finish_member_trailer(
+  self : Decoder,
+  expected_crc : UInt32,
+  expected_isize : UInt32,
+) -> Unit raise GzipError {
   self.flush_output_checksum()
-  guard self.crc.finish() == self.u32_le(0) else {
+  guard self.crc.finish() == expected_crc else {
     raise GzipError(ChecksumMismatch, "gzip: CRC-32 mismatch")
   }
-  guard self.osize == self.u32_le(4) else {
+  guard self.osize == expected_isize else {
     raise GzipError(LengthMismatch, "gzip: length mismatch")
   }
   self.advance(8)
   self.finish_stream()
-}
-
-///|
-/// Read a little-endian u32 from `pending` at `off`.
-fn Decoder::u32_le(self : Decoder, off : Int32) -> UInt32 {
-  self.pending_at(off).to_uint() |
-  (self.pending_at(off + 1).to_uint() << 8) |
-  (self.pending_at(off + 2).to_uint() << 16) |
-  (self.pending_at(off + 3).to_uint() << 24)
 }
 
 ///|
@@ -387,16 +375,14 @@ fn Decoder::step_active(
       }
       GzExtraLen => {
         consumed += self.fill_pending(input, consumed, input_end, 2)
-        guard self.available() >= 2 else {
+        guard self.pending is [u16le(xlen), ..] else {
           guard !self.ending else {
             raise GzipError(Truncated, "gzip: truncated")
           }
           return { status: NeedMoreInput, consumed, produced: op, }
         }
-        let xlen = self.pending_at(0).to_int() |
-          (self.pending_at(1).to_int() << 8)
         self.advance_header(2)
-        self.mode = GzExtra(xlen)
+        self.mode = GzExtra(xlen.reinterpret_as_int())
       }
       GzExtra(remaining) => {
         let take = remaining.min(input_end - consumed)
@@ -415,7 +401,7 @@ fn Decoder::step_active(
         }
         self.mode = self.next_header_mode(1)
       }
-      GzName => {
+      GzName | GzComment => {
         let remaining = input[consumed:input_end]
         match remaining.find(b"\x00") {
           Some(nul) => {
@@ -424,30 +410,8 @@ fn Decoder::step_active(
               self.header_crc.update(remaining[:take])
             }
             consumed += take
-            self.mode = self.next_header_mode(2)
-          }
-          None => {
-            if remaining.length() > 0 && (self.flg & 2) != 0 {
-              self.header_crc.update(remaining)
-            }
-            consumed = input_end
-            guard !self.ending else {
-              raise GzipError(Truncated, "gzip: truncated")
-            }
-            return { status: NeedMoreInput, consumed, produced: op, }
-          }
-        }
-      }
-      GzComment => {
-        let remaining = input[consumed:input_end]
-        match remaining.find(b"\x00") {
-          Some(nul) => {
-            let take = nul + 1
-            if (self.flg & 2) != 0 {
-              self.header_crc.update(remaining[:take])
-            }
-            consumed += take
-            self.mode = self.next_header_mode(3)
+            let done = if self.mode is GzName { 2 } else { 3 }
+            self.mode = self.next_header_mode(done)
           }
           None => {
             if remaining.length() > 0 && (self.flg & 2) != 0 {
@@ -463,14 +427,12 @@ fn Decoder::step_active(
       }
       GzHcrc => {
         consumed += self.fill_pending(input, consumed, input_end, 2)
-        guard self.available() >= 2 else {
+        guard self.pending is [u16le(expected), ..] else {
           guard !self.ending else {
             raise GzipError(Truncated, "gzip: truncated")
           }
           return { status: NeedMoreInput, consumed, produced: op, }
         }
-        let expected = self.pending_at(0).to_uint() |
-          (self.pending_at(1).to_uint() << 8)
         guard (self.header_crc.finish() & 0xffff) == expected else {
           raise GzipError(ChecksumMismatch, "gzip: header CRC-16 mismatch")
         }
@@ -499,13 +461,13 @@ fn Decoder::step_active(
       }
       GzTrailer => {
         consumed += self.fill_pending(input, consumed, input_end, 8)
-        guard self.available() >= 8 else {
+        guard self.pending is [u32le(expected_crc), u32le(expected_isize), ..] else {
           guard !self.ending else {
             raise GzipError(Truncated, "gzip: truncated")
           }
           return { status: NeedMoreInput, consumed, produced: op, }
         }
-        self.finish_member_trailer()
+        self.finish_member_trailer(expected_crc, expected_isize)
       }
       GzFinished => return { status: Done, consumed, produced: op, }
     }
@@ -516,9 +478,7 @@ fn Decoder::step_active(
 /// Consume header bytes while keeping FHCRC independent of the body checksum.
 fn Decoder::advance_header(self : Decoder, count : Int32) -> Unit {
   if (self.flg & 2) != 0 {
-    for i in 0..<count {
-      self.header_crc.update_byte(self.pending_at(i))
-    }
+    self.header_crc.update(self.pending[:count])
   }
   self.advance(count)
 }

@@ -42,25 +42,20 @@ async fn[R : @io.BinaryReader] StreamDecoder::start_next_member(
   self : StreamDecoder[R],
 ) -> Bool {
   guard self.multistream else { return false }
-  match self.inner.peek() {
-    None => false
-    Some(prefix) => {
-      guard prefix.length() > 0 && prefix[0].to_int() == 0x1F else {
-        return false
+  guard self.inner.peek() is Some(prefix) else { return false }
+  match prefix {
+    [0x1F, 0x8B, ..] => ()
+    [0x1F] => {
+      let prefix = self.inner.peek_at_least(2) catch {
+        UnexpectedEof => return false
+        err => raise err
       }
-      let prefix = if prefix.length() >= 2 {
-        prefix
-      } else {
-        self.inner.peek_at_least(2) catch {
-          UnexpectedEof => return false
-          err => raise err
-        }
-      }
-      guard prefix[1].to_int() == 0x8B else { return false }
-      self.core.reset()
-      true
+      guard prefix is [0x1F, 0x8B, ..] else { return false }
     }
+    _ => return false
   }
+  self.core.reset()
+  true
 }
 
 ///|
