@@ -45,32 +45,46 @@ fn write_escape(builder : StringBuilder, byte : Int32) -> Unit {
 /// `!*'()` unescaped: those five characters are reserved sub-delimiters in
 /// RFC 3986 and are escaped here.
 pub fn encode(text : StringView) -> String {
-  // An ASCII input that needs no escaping produces `text.length()` UTF-16 units.
+  // Fast path: when every character is RFC 3986 unreserved ASCII, return the
+  // input without allocating a builder (and zero-alloc when `text` spans the
+  // entire underlying string).
+  let (first_lit, first_rest) = lexmatch text {
+    (re"^[A-Za-z0-9._~\-]*" as lit, after=rest) =>
+      if rest.is_empty() {
+        return text.to_owned()
+      } else {
+        (lit, rest)
+      }
+  }
   let builder = StringBuilder(capacity=text.length())
-  let length = text.length()
+  builder.write_view(first_lit)
+  let length = first_rest.length()
   let mut i = 0
-  // Start of the pending run of unreserved characters, copied in one piece.
   let mut literal_start = 0
   while i < length {
-    let unit = text.unsafe_get(i).to_int()
+    let unit = first_rest[i].to_int()
     if unit < 0x80 {
       if is_unreserved(unit) {
         i += 1
         continue
       }
-      builder.write_view(text.unsafe_view(start=literal_start, end=i))
+      if i > literal_start {
+        builder.write_view(first_rest[literal_start:i])
+      }
       write_escape(builder, unit)
       i += 1
     } else {
-      builder.write_view(text.unsafe_view(start=literal_start, end=i))
+      if i > literal_start {
+        builder.write_view(first_rest[literal_start:i])
+      }
       if unit < 0x800 {
         write_escape(builder, 0xC0 | (unit >> 6))
         write_escape(builder, 0x80 | (unit & 0x3F))
         i += 1
       } else if unit.is_leading_surrogate() &&
         i + 1 < length &&
-        text.unsafe_get(i + 1).is_trailing_surrogate() {
-        let low = text.unsafe_get(i + 1).to_int()
+        first_rest[i + 1].is_trailing_surrogate() {
+        let low = first_rest[i + 1].to_int()
         let code_point = 0x10000 + ((unit - 0xD800) << 10) + (low - 0xDC00)
         write_escape(builder, 0xF0 | (code_point >> 18))
         write_escape(builder, 0x80 | ((code_point >> 12) & 0x3F))
@@ -95,7 +109,9 @@ pub fn encode(text : StringView) -> String {
     }
     literal_start = i
   }
-  builder.write_view(text.unsafe_view(start=literal_start, end=length))
+  if length > literal_start {
+    builder.write_view(first_rest[literal_start:length])
+  }
   builder.to_string()
 }
 
