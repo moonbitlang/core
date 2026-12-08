@@ -199,8 +199,8 @@ fn decode_numeric_char(cp : Int32) -> Char {
 #inline
 fn parse_dec_entity(digits : StringView) -> Char {
   let mut x = 0
-  for i in 0..<digits.length() {
-    x = x * 10 + (digits.at(i).to_int() - '0')
+  for digit in digits.code_units() {
+    x = x * 10 + (digit.to_int() - '0')
     if x > 0x10FFFF {
       return '\u{FFFD}'
     }
@@ -212,12 +212,11 @@ fn parse_dec_entity(digits : StringView) -> Char {
 #inline
 fn parse_hex_entity(digits : StringView) -> Char {
   let mut x = 0
-  for i in 0..<digits.length() {
-    let c = digits.at(i).to_int()
-    let d = match c {
-      '0'..<='9' => c - '0'
-      'A'..<='F' => c - 'A' + 10
-      _ => c - 'a' + 10
+  for digit in digits.code_units() {
+    let d = match digit {
+      '0'..<='9' => digit.to_int() - '0'
+      'A'..<='F' => digit.to_int() - 'A' + 10
+      _ => digit.to_int() - 'a' + 10
     }
     x = (x << 4) + d
     if x > 0x10FFFF {
