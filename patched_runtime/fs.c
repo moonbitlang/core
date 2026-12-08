@@ -409,6 +409,11 @@ HANDLE moonbit_rt_open_sync(
 #define STAT_CHANGE_TIME 0x0040
 #define STAT_CREATE_TIME 0x0080
 
+// Device ID of the target itself if it is a special file.
+// Currently this is for internal use inside `generic_stat` only,
+// hence not included in `STAT_SUPPORTED_PROPERTY_MASK`.
+#define STAT_SELF_DEVICE_ID 0x0100
+
 #define STAT_SUPPORTED_PROPERTY_MASK 0x00FF
 
 enum FileKind {
@@ -612,27 +617,105 @@ int32_t get_file_type_no_dir_check(HANDLE handle) {
 #endif
 
 #ifndef _WIN32
+/* The most obvious option for terminal detection is `isatty`, however:
+
+   - we support path based query, while `isatty` has no path based version.
+     `open` is unacceptable because it may trigger arbitrary side effect.
+
+   - `isatty` is usually implemented using an `ioctl`,
+     some handles, such as `O_PATH` handles, do not have permission for `ioctl`
+
+   Fortunately, the device number for terminals are usually static,
+   so here we use device number matching for terminal detection.
+   The strategy here is obviously not as complete as `isatty`,
+   but it should already cover the most important cases on modern system.
+ */
 static inline
-int32_t char_device_is_console(struct FileSpec *file) {
-  int fd;
-  if (file->kind == BY_HANDLE) {
-    fd = file->fd;
-  } else {
-    fd = openat(
-      file->path_spec.parent < 0 ? AT_FDCWD : file->path_spec.parent,
-      file->path_spec.path,
-      O_RDONLY | O_NONBLOCK | O_NOCTTY | O_CLOEXEC
-    );
-    if (fd < 0)
-      return -1;
+int32_t char_device_is_console(uint32_t dev_major, uint32_t dev_minor) {
+#ifdef __linux__
+
+  // https://www.kernel.org/doc/html/latest/admin-guide/devices.html
+  if (128 <= dev_major && dev_major < 144)
+    // fast path for Unix98 PTY master & slave
+    return 1;
+
+  switch (dev_major) {
+    case 0:
+      // fast path for memory char devices, such as `/dev/null`
+      return 0;
+
+    case 2:
+    case 3:
+      // legacy BSD pty master & slave
+      return dev_minor < 256;
+
+    case 4:
+      // virtual console & serial terminal
+      return dev_minor < 256;
+
+    case 5:
+      // `/dev/tty`, `/dev/console`, `/dev/ptmx` & `/dev/ttyprintk`
+      return dev_minor < 4;
+
+    // some other terminal devices with static device number range
+    case 166:
+    case 188:
+    case 216:
+    case 229:
+      return dev_minor < 256;
+
+    case 204:
+      return 64 <= dev_minor && dev_minor < 128;
+
+    default:
+      return 0;
   }
 
-  int32_t result = isatty(fd);
+#elif defined(__MACH__)
 
-  if (file->kind == BY_PATH)
-    close(fd);
+  static uint32_t pty_master_major = 0;
 
-  return result;
+  if (!pty_master_major) {
+    // Discover the major device number of PTY master dynamically
+    // to avoid dependency on kernel initialization order.
+    struct stat stat_obj;
+    if (stat("/dev/ptmx", &stat_obj) < 0)
+      return -1;
+
+    if (S_ISCHR(stat_obj.st_mode)) {
+      pty_master_major = major(stat_obj.st_rdev);
+    }
+  }
+
+  if (dev_major == pty_master_major || dev_major == pty_master_major + 1)
+    // PTY master & slave.
+    // Here the device number for the master is discovered dynamically
+    // and is hence always reliable.
+    // The device number of the slave is assumed to be `master + 1`,
+    // which should be the case in most realworld scenarios,
+    // because the slave is allocated immediately after the master at boot time.
+    return 1;
+
+  switch (dev_major) {
+    case 0:
+    case 2:
+      // system console and controlling terminal
+      return dev_minor == 0;
+
+    case 4:
+    case 5:
+      // legacy BSD pseudo terminals
+      return dev_minor < 256;
+
+    default:
+      return 0;
+  }
+
+#else
+
+  return 0;
+
+#endif
 }
 #endif
 
@@ -998,7 +1081,10 @@ exit:
             output->properties[offset++] = BlockDevice;
             break;
           case S_IFCHR: {
-            int32_t is_console = char_device_is_console(file);
+            int32_t is_console = char_device_is_console(
+              statx_info.stx_rdev_major,
+              statx_info.stx_rdev_minor
+            );
             if (is_console < 0)
               return -1;
             output->properties[offset++] = is_console ? Console : CharDevice;
@@ -1055,6 +1141,7 @@ exit:
     STAT_CHANGE_TIME,
     STAT_ACCESS_TIME,
     STAT_FILE_ID,
+    STAT_SELF_DEVICE_ID,
     STAT_FILE_SIZE 
   };
 
@@ -1071,6 +1158,7 @@ exit:
     { ATTR_CMN_MODTIME    , 0, sizeof(struct timespec) }, // STAT_MODIFY_TIME
     { ATTR_CMN_CHGTIME    , 0, sizeof(struct timespec) }, // STAT_CHANGE_TIME
     { ATTR_CMN_CRTIME     , 0, sizeof(struct timespec) }, // STAT_CREATE_TIME
+    { ATTR_FILE_DEVTYPE   , 3, sizeof(uint32_t)        }, // STAT_SELF_DEVICE_ID
   };
 
   char attr_buf[
@@ -1081,6 +1169,7 @@ exit:
     + sizeof(dev_t) // `STAT_DEVICE_ID`
     + sizeof(uint64_t) // `STAT_FILE_ID`
     + sizeof(struct timespec) * 4 // `STAT_{ACCESS,MODIFY,CHANGE,CREATE},_TIME`
+    + sizeof(uint32_t) // `STAT_SELF_DEVICE_ID`
   ];
 
   int offset_of_property[sizeof(attr_info) / sizeof(attr_info[0])];
@@ -1089,6 +1178,10 @@ exit:
   memset(&attr_list, 0, sizeof(attr_list));
   attr_list.bitmapcount = ATTR_BIT_MAP_COUNT;
   attr_list.commonattr = ATTR_CMN_RETURNED_ATTRS;
+
+  if (request & STAT_FILE_KIND)
+    // for terminal detection
+    request |= STAT_SELF_DEVICE_ID;
 
   for (
     int i = 0, offset = sizeof(uint32_t) + sizeof(attribute_set_t);
@@ -1160,7 +1253,10 @@ exit:
           output->properties[0] = BlockDevice;
           break;
         case S_IFCHR: {
-          int32_t is_console = char_device_is_console(file);
+          int32_t is_console = char_device_is_console(
+            major(stat_obj.st_rdev),
+            minor(stat_obj.st_rdev)
+          );
           if (is_console < 0)
             return -1;
           output->properties[0] = is_console ? Console : CharDevice;
@@ -1223,13 +1319,10 @@ exit:
           case VBLK:
             output->properties[offset++] = BlockDevice;
             break;
-          case VCHR: {
-            int32_t is_console = char_device_is_console(file);
-            if (is_console < 0)
-              return -1;
-            output->properties[offset++] = is_console ? Console : CharDevice;
+          case VCHR:
+            // terminal detection is handled via `STAT_SELF_DEVICE_ID`
+            output->properties[offset++] = CharDevice;
             break;
-          }
           default:
             output->properties[offset++] = UnknownFileKind;
             break;
@@ -1254,6 +1347,21 @@ exit:
       case STAT_CREATE_TIME:
         output->properties[offset++] = ((struct timespec*)attr)->tv_sec;
         output->properties[offset++] = ((struct timespec*)attr)->tv_nsec;
+        break;
+
+      case STAT_SELF_DEVICE_ID:
+        // currently `STAT_SELF_DEVICE_ID` is only used for terminal detection,
+        // and is disallowed in actual user input,
+        // so we never need to write it to the user buffer
+        output->returned_mask ^= STAT_SELF_DEVICE_ID;
+        if (output->properties[0] == CharDevice) {
+          uint32_t dev_id = *(uint32_t*)attr;
+          int32_t is_console = char_device_is_console(major(dev_id), minor(dev_id));
+          if (is_console < 0)
+            return -1;
+          if (is_console)
+            output->properties[0] = Console;
+        }
         break;
     }
   }
