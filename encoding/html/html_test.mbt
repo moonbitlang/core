@@ -280,3 +280,62 @@ test "non-zero StringView slices" {
   @test.assert_eq(lone_lo.length(), 1)
   @test.assert_eq(lone_lo.unsafe_get(0), 0xDE00)
 }
+
+///|
+test "decode unpaired surrogates in lexmatch and entity boundaries" {
+  let hi = "😀".unsafe_view(start=0, end=1).to_owned() // lone 0xD83D
+  let lo = "😀".unsafe_view(start=1, end=2).to_owned() // lone 0xDE00
+  // Lone surrogates directly after &, #, #x, digits, named/legacy/unknown entities, and ;.
+  let cases : ReadOnlyArray[(String, String)] = [
+    ("&" + hi + "&lt;", "&" + hi + "<"),
+    ("&" + lo + "&lt;", "&" + lo + "<"),
+    ("&#" + hi + "&lt;", "&#" + hi + "<"),
+    ("&#" + lo + "&lt;", "&#" + lo + "<"),
+    ("&#x" + hi + "&lt;", "&#x" + hi + "<"),
+    ("&#x" + lo + "&lt;", "&#x" + lo + "<"),
+    ("&#65" + hi + "&lt;", "A" + hi + "<"),
+    ("&#65" + lo + "&lt;", "A" + lo + "<"),
+    ("&#x41" + hi + "&lt;", "A" + hi + "<"),
+    ("&#x41" + lo + "&lt;", "A" + lo + "<"),
+    ("&copy" + hi + "&lt;", "©" + hi + "<"),
+    ("&copy" + lo + "&lt;", "©" + lo + "<"),
+    ("&foo" + hi + "&lt;", "&foo" + hi + "<"),
+    ("&foo" + lo + "&lt;", "&foo" + lo + "<"),
+    ("&amp;" + hi, "&" + hi),
+    ("&amp;" + lo, "&" + lo),
+    (hi + "&amp;" + lo, hi + "&" + lo),
+    (lo + "&amp;" + hi, lo + "&" + hi),
+    // Trailing lone surrogate after unmatched ampersand (no buffer allocated).
+    ("&" + hi, "&" + hi),
+    ("&" + lo, "&" + lo),
+    ("&foo" + hi, "&foo" + hi),
+    ("&foo" + lo, "&foo" + lo),
+  ]
+  for pair in cases {
+    let (input, expected) = pair
+    @test.assert_eq(@html.decode(input), expected)
+  }
+  // Direct decode on a non-zero unsafe_view whose boundary lone surrogates have
+  // their matching halves immediately outside the view in the backing string.
+  let paired_backing = "😀&amp;🚀"
+  let sliced_surr = @html.decode(paired_backing.unsafe_view(start=1, end=8))
+  @test.assert_eq(sliced_surr.length(), 3)
+  @test.assert_eq(sliced_surr.unsafe_get(0), 0xDE00)
+  @test.assert_eq(sliced_surr.unsafe_get(1), 0x26)
+  @test.assert_eq(sliced_surr.unsafe_get(2), 0xD83D)
+  // Additional spec boundary cases.
+  inspect(@html.decode("&#0x41;"), content="\u{FFFD}x41;")
+  inspect(@html.decode("&amp;;"), content="&;")
+  inspect(@html.decode("&#65;;"), content="A;")
+  inspect(@html.decode("&lt;&"), content="<&")
+  inspect(
+    @html.decode("&CounterClockwiseContourIntegral1;"),
+    content="&CounterClockwiseContourIntegral1;",
+  )
+  inspect(@html.decode("&zz;"), content="&zz;")
+  inspect(@html.decode("&zz"), content="&zz")
+  inspect(@html.decode("&#1114111;"), content="\u{10FFFF}")
+  inspect(@html.decode("&#1114112;"), content="\u{FFFD}")
+  inspect(@html.decode("&nbsp;"), content="\u{00A0}")
+  inspect(@html.decode("&nbsp"), content="\u{00A0}")
+}

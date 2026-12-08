@@ -105,22 +105,13 @@ pub fn encode(s : StringView) -> String {
 }
 
 ///|
-#inline
-fn is_ascii_alnum(c : UInt16) -> Bool {
-  (c >= 0x61 && c <= 0x7A) ||
-  (c >= 0x41 && c <= 0x5A) ||
-  (c >= 0x30 && c <= 0x39)
-}
-
-///|
+// Maps an ASCII letter ('A'..'Z' -> 0..25, 'a'..'z' -> 26..51) to its entity bucket.
 #inline
 fn letter_bucket(c : UInt16) -> Int32 {
-  if c >= 0x61 && c <= 0x7A {
+  if c >= 0x61 {
     c.to_int() - 0x61 + 26
-  } else if c >= 0x41 && c <= 0x5A {
-    c.to_int() - 0x41
   } else {
-    -1
+    c.to_int() - 0x41
   }
 }
 
@@ -149,20 +140,16 @@ fn compare_entity_suffix(
 ///|
 // Looks up an ASCII entity name (without leading '&' or trailing ';') in the
 // 52-bucket sorted table. Returns the packed value from `entity_values`, or 0
-// if not found. Caller must guarantee `len >= 2` and `0 <= bucket < 52`.
-fn lookup_named_entity(
-  data : String,
-  name_start : Int32,
-  len : Int32,
-  bucket : Int32,
-) -> Int32 {
+// if not found. Caller must guarantee `name.length() >= 2` and `0 <= bucket < 52`.
+fn lookup_named_entity(name : StringView, bucket : Int32) -> Int32 {
   let val_start = entity_bucket_starts[bucket].to_int()
   let val_end = entity_bucket_starts[bucket + 1].to_int()
   let count = val_end - val_start
   let off_base = val_start + bucket
   let bucket_bytes = entity_bucket_names[bucket]
-  let suffix_start = name_start + 1
-  let suffix_len = len - 1
+  let data = name.data()
+  let suffix_start = name.start_offset() + 1
+  let suffix_len = name.length() - 1
   let mut lo = 0
   let mut hi = count - 1
   while lo <= hi {
@@ -187,54 +174,62 @@ fn lookup_named_entity(
 // Fast path for the most frequent semicolon-terminated HTML entities.
 // Returns the decoded code point, or 0 if not one of the fast-path names.
 #inline
-fn lookup_common_entity(
-  data : String,
-  name_start : Int32,
-  len : Int32,
-  c0 : UInt16,
-) -> Int32 {
-  match len {
-    2 =>
-      if data.unsafe_get(name_start + 1) == 0x74 { // 't'
-        if c0 == 0x6C { // "lt"
-          0x3C
-        } else if c0 == 0x67 { // "gt"
-          0x3E
-        } else {
-          0
-        }
-      } else {
-        0
-      }
-    3 =>
-      if c0 == 0x61 &&
-        data.unsafe_get(name_start + 1) == 0x6D &&
-        data.unsafe_get(name_start + 2) == 0x70 { // "amp"
-        0x26
-      } else {
-        0
-      }
-    4 =>
-      if c0 == 0x71 &&
-        data.unsafe_get(name_start + 1) == 0x75 &&
-        data.unsafe_get(name_start + 2) == 0x6F &&
-        data.unsafe_get(name_start + 3) == 0x74 { // "quot"
-        0x22
-      } else if c0 == 0x61 &&
-        data.unsafe_get(name_start + 1) == 0x70 &&
-        data.unsafe_get(name_start + 2) == 0x6F &&
-        data.unsafe_get(name_start + 3) == 0x73 { // "apos"
-        0x27
-      } else if c0 == 0x6E &&
-        data.unsafe_get(name_start + 1) == 0x62 &&
-        data.unsafe_get(name_start + 2) == 0x73 &&
-        data.unsafe_get(name_start + 3) == 0x70 { // "nbsp"
-        0xA0
-      } else {
-        0
-      }
+fn lookup_common_entity(name : StringView) -> Int32 {
+  match name {
+    "lt" => 0x3C
+    "gt" => 0x3E
+    "amp" => 0x26
+    "quot" => 0x22
+    "apos" => 0x27
+    "nbsp" => 0xA0
     _ => 0
   }
+}
+
+///|
+#inline
+fn decode_numeric_char(cp : Int32) -> Char {
+  if cp >= 0x80 && cp <= 0x9F {
+    replacement_table[cp - 0x80]
+  } else if cp == 0 {
+    '\u{FFFD}'
+  } else {
+    cp.to_char().unwrap_or('\u{FFFD}')
+  }
+}
+
+///|
+#inline
+fn parse_dec_entity(digits : StringView) -> Char {
+  let mut x = 0
+  for i in 0..<digits.length() {
+    x = x * 10 + (digits.at(i).to_int() - 0x30)
+    if x > 0x10FFFF {
+      return '\u{FFFD}'
+    }
+  }
+  decode_numeric_char(x)
+}
+
+///|
+#inline
+fn parse_hex_entity(digits : StringView) -> Char {
+  let mut x = 0
+  for i in 0..<digits.length() {
+    let c = digits.at(i).to_int()
+    let d = if c <= 0x39 {
+      c - 0x30
+    } else if c <= 0x46 {
+      c - 0x37
+    } else {
+      c - 0x57
+    }
+    x = (x << 4) + d
+    if x > 0x10FFFF {
+      return '\u{FFFD}'
+    }
+  }
+  decode_numeric_char(x)
 }
 
 ///|
@@ -259,195 +254,101 @@ fn lookup_common_entity(
 /// }
 /// ```
 pub fn decode(s : StringView) -> String {
+  guard s.find_code_unit(0x26) is Some(first_amp) else { return s.to_owned() }
   let len = s.length()
-  guard s.find_code_unit(0x26) is Some(first_rel) else { return s.to_owned() }
-  let data = s.data()
-  let base = s.start_offset()
-  let end = base + len
   let mut buf : StringBuilder? = None
-  let mut last_copied = base
-  let mut amp = base + first_rel
+  let mut uncopied = s
+  let mut after_amp = s[first_amp + 1:]
   while true {
-    let mut next_search = amp + 1
-    if amp + 1 < end {
-      let c1 = data.unsafe_get(amp + 1)
-      if c1 == 0x23 { // '#'
-        let mut i = amp + 2
-        let mut hex = false
-        if i < end {
-          let c = data.unsafe_get(i)
-          if c == 0x78 || c == 0x58 { // 'x' or 'X'
-            hex = true
-            i += 1
+    let mut matched = 0
+    let next = lexmatch after_amp with longest {
+      (re"^#[xX]" + (re"[0-9A-Fa-f]+" as digits) + re";?", after=next) => {
+        matched = parse_hex_entity(digits).to_int()
+        next
+      }
+      (re"^#" + (re"[0-9]+" as digits) + re";?", after=next) => {
+        matched = parse_dec_entity(digits).to_int()
+        next
+      }
+      (re"^[A-Za-z][A-Za-z0-9]*" as name, after=after_name) => {
+        let mut has_semi = false
+        let after_semi = match after_name {
+          [';', .. tail] => {
+            has_semi = true
+            tail
           }
+          _ => after_name
         }
-        let digits_start = i
-        let mut x = 0
-        if hex {
-          while i < end {
-            let c = data.unsafe_get(i)
-            if c >= 0x30 && c <= 0x39 {
-              if x <= 0x10FFFF {
-                x = (x << 4) + (c.to_int() - 0x30)
+        let name_len = name.length()
+        let mut consumed = after_semi
+        if name_len >= 2 {
+          if has_semi && name_len <= 4 {
+            matched = lookup_common_entity(name)
+          }
+          if matched == 0 {
+            let bucket = letter_bucket(name.at(0))
+            if name_len <= LONGEST_ENTITY_NAME {
+              let val = lookup_named_entity(name, bucket)
+              if has_semi || (val & ENTITY_LEGACY_BIT) != 0 {
+                matched = val
               }
-              i += 1
-            } else if c >= 0x61 && c <= 0x66 {
-              if x <= 0x10FFFF {
-                x = (x << 4) + (c.to_int() - 0x57)
-              }
-              i += 1
-            } else if c >= 0x41 && c <= 0x46 {
-              if x <= 0x10FFFF {
-                x = (x << 4) + (c.to_int() - 0x37)
-              }
-              i += 1
-            } else {
-              break
             }
-          }
-        } else {
-          while i < end {
-            let c = data.unsafe_get(i)
-            if c >= 0x30 && c <= 0x39 {
-              if x <= 0x10FFFF {
-                x = x * 10 + (c.to_int() - 0x30)
-              }
-              i += 1
-            } else {
-              break
-            }
-          }
-        }
-        if i > digits_start {
-          if i < end && data.unsafe_get(i) == 0x3B { // ';'
-            i += 1
-          }
-          let ch : Char = if x >= 0x80 && x <= 0x9F {
-            replacement_table[x - 0x80]
-          } else if x == 0 || (x >= 0xD800 && x <= 0xDFFF) || x > 0x10FFFF {
-            '\u{FFFD}'
-          } else {
-            x.unsafe_to_char()
-          }
-          let b = match buf {
-            Some(existing) => existing
-            None => {
-              let created = StringBuilder(capacity=len)
-              buf = Some(created)
-              created
-            }
-          }
-          if amp > last_copied {
-            b.write_view(data.unsafe_view(start=last_copied, end=amp))
-          }
-          b.write_char(ch)
-          last_copied = i
-          next_search = i
-        } else {
-          // `data[amp + 1]` is '#' (not '&'), and optional 'x'/'X' is not '&'.
-          next_search = digits_start
-        }
-      } else {
-        let bucket = letter_bucket(c1)
-        if bucket >= 0 {
-          let name_start = amp + 1
-          let max_scan = if end - name_start <= LONGEST_ENTITY_NAME + 1 {
-            end
-          } else {
-            name_start + LONGEST_ENTITY_NAME + 1
-          }
-          let mut i = name_start + 1
-          while i < max_scan && is_ascii_alnum(data.unsafe_get(i)) {
-            i += 1
-          }
-          let alnum_len = i - name_start
-          let has_semi = alnum_len <= LONGEST_ENTITY_NAME &&
-            i < end &&
-            data.unsafe_get(i) == 0x3B
-          let mut matched = 0
-          let mut consumed_end = 0
-          if alnum_len >= 2 && alnum_len <= LONGEST_ENTITY_NAME {
-            if has_semi {
-              let fast = lookup_common_entity(data, name_start, alnum_len, c1)
-              if fast != 0 {
-                matched = fast
-                consumed_end = i + 1
+            if matched == 0 && name_len >= 3 {
+              let max_j = if name_len - 1 < LONGEST_LEGACY_ENTITY_NAME {
+                name_len - 1
               } else {
-                let val = lookup_named_entity(
-                  data, name_start, alnum_len, bucket,
-                )
-                if val != 0 {
+                LONGEST_LEGACY_ENTITY_NAME
+              }
+              for j = max_j; j >= 2; j = j - 1 {
+                let val = lookup_named_entity(name[:j], bucket)
+                if (val & ENTITY_LEGACY_BIT) != 0 {
                   matched = val
-                  consumed_end = i + 1
+                  consumed = after_amp[j:]
+                  break
                 }
               }
-            } else {
-              let val = lookup_named_entity(data, name_start, alnum_len, bucket)
-              if (val & ENTITY_LEGACY_BIT) != 0 {
-                matched = val
-                consumed_end = i
-              }
             }
-          }
-          if matched == 0 && alnum_len >= 3 {
-            let max_j = if alnum_len - 1 < LONGEST_LEGACY_ENTITY_NAME {
-              alnum_len - 1
-            } else {
-              LONGEST_LEGACY_ENTITY_NAME
-            }
-            for j = max_j; j >= 2; j = j - 1 {
-              let val = lookup_named_entity(data, name_start, j, bucket)
-              if (val & ENTITY_LEGACY_BIT) != 0 {
-                matched = val
-                consumed_end = name_start + j
-                break
-              }
-            }
-          }
-          if matched != 0 {
-            let b = match buf {
-              Some(existing) => existing
-              None => {
-                let created = StringBuilder(capacity=len)
-                buf = Some(created)
-                created
-              }
-            }
-            if amp > last_copied {
-              b.write_view(data.unsafe_view(start=last_copied, end=amp))
-            }
-            b.write_char((matched & ENTITY_CP1_MASK).unsafe_to_char())
-            let cp2_idx = (matched >> ENTITY_CP2_SHIFT) & ENTITY_CP2_MASK
-            if cp2_idx != 0 {
-              b.write_char(second_codepoints[cp2_idx])
-            }
-            last_copied = consumed_end
-            next_search = consumed_end
-          } else {
-            // None of the scanned alphanumeric chars (or trailing ';') is '&'.
-            next_search = if has_semi { i + 1 } else { i }
           }
         }
+        consumed
       }
+      _ => after_amp
     }
-    if next_search >= end {
-      break
-    }
-    if data.unsafe_get(next_search) == 0x26 {
-      amp = next_search
-    } else {
-      match
-        s.unsafe_view(start=next_search - base, end=len).find_code_unit(0x26) {
-        Some(rel) => amp = next_search + rel
-        None => break
+    if matched != 0 {
+      let b = match buf {
+        Some(existing) => existing
+        None => {
+          let created = StringBuilder(capacity=len)
+          buf = Some(created)
+          created
+        }
       }
+      let prefix_len = uncopied.length() - after_amp.length() - 1
+      if prefix_len > 0 {
+        b.write_view(uncopied[:prefix_len])
+      }
+      b.write_char((matched & ENTITY_CP1_MASK).unsafe_to_char())
+      let cp2_idx = (matched >> ENTITY_CP2_SHIFT) & ENTITY_CP2_MASK
+      if cp2_idx != 0 {
+        b.write_char(second_codepoints[cp2_idx])
+      }
+      uncopied = next
+    }
+    match next {
+      [] => break
+      ['&', .. tail] => after_amp = tail
+      _ =>
+        match next.find_code_unit(0x26) {
+          Some(rel) => after_amp = next[rel + 1:]
+          None => break
+        }
     }
   }
   match buf {
     None => s.to_owned()
     Some(b) => {
-      if end > last_copied {
-        b.write_view(data.unsafe_view(start=last_copied, end~))
+      if !uncopied.is_empty() {
+        b.write_view(uncopied)
       }
       b.to_string()
     }
