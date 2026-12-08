@@ -353,38 +353,29 @@ fn is_valid_ipv6_addr(s : StringView) -> Bool {
     if groups >= 8 {
       return false
     }
-    // Scan a hex group or possible trailing IPv4 address.
-    let seg_start = rest
-    let len = rest.length()
-    let mut hex_count = 0
-    while hex_count < len && hex_value(rest.unsafe_get(hex_count).to_int()) >= 0 {
-      hex_count += 1
-    }
-    rest = rest.unsafe_view(start=hex_count, end=len)
-    // Check if this segment is actually an embedded IPv4 address (contains '.').
-    if rest is ['.', ..] {
-      // IPv4 takes 2 groups (32 bits) and must be the remainder of the string.
-      if groups > 6 || !is_valid_ipv4(seg_start) {
-        return false
-      }
-      groups += 2
-      break
-    }
-    if hex_count == 0 || hex_count > 4 {
-      return false
-    }
-    groups += 1
-    match rest {
-      [] => break
-      [.. "::", .. tail] =>
-        if seen_double_colon {
-          return false
-        } else {
-          seen_double_colon = true
-          rest = tail
+    lexmatch rest {
+      (re"^[0-9A-Fa-f]{1,4}" + (re"::?|$" as sep), after=next) => {
+        groups += 1
+        match sep {
+          "::" =>
+            if seen_double_colon {
+              return false
+            } else {
+              seen_double_colon = true
+            }
+          ":" if next.is_empty() => return false
+          _ => ()
         }
-      [':', .. tail] if !tail.is_empty() => rest = tail
-      _ => return false
+        rest = next
+      }
+      _ => {
+        // IPv4 takes 2 groups (32 bits) and must be the remainder of the string.
+        if groups > 6 || !is_valid_ipv4(rest) {
+          return false
+        }
+        groups += 2
+        break
+      }
     }
   }
   if seen_double_colon {
@@ -401,16 +392,13 @@ fn is_valid_ipv6_literal(inner : StringView) -> Bool {
   if inner.is_empty() {
     return false
   }
-  match inner.find_code_unit('%') {
-    None => is_valid_ipv6_addr(inner)
-    Some(pct_idx) => {
+  lexmatch inner {
+    (re"%", before=addr, after=after_pct) => {
       // RFC 6874: zone delimiter MUST be "%25" followed by non-empty ZoneID.
-      guard inner.unsafe_view(start=pct_idx, end=inner.length())
-        is [.. "%25", .. zone] &&
-        !zone.is_empty() else {
+      guard after_pct is [.. "25", .. zone] && !zone.is_empty() else {
         return false
       }
-      if !is_valid_ipv6_addr(inner.unsafe_view(start=0, end=pct_idx)) {
+      if !is_valid_ipv6_addr(addr) {
         return false
       }
       // Validate ZoneID = 1*( unreserved / pct-encoded ), rejecting control bytes.
@@ -436,6 +424,7 @@ fn is_valid_ipv6_literal(inner : StringView) -> Bool {
       }
       true
     }
+    _ => is_valid_ipv6_addr(inner)
   }
 }
 
@@ -486,33 +475,27 @@ fn validate_host(host : StringView) -> Unit raise Malformed {
 fn parse_host_port(host_port : StringView) -> (String, UInt16?) raise Malformed {
   match host_port {
     [] => ("", None)
-    ['[', ..] => {
-      guard host_port.find_code_unit(']') is Some(close_idx) else {
-        raise InvalidIpLiteral
+    ['[', ..] =>
+      lexmatch host_port {
+        (re"^\[[^\]]*\]" as host, after=rest) => {
+          guard host is ['[', .. inner, ']'] && is_valid_ipv6_literal(inner) else {
+            raise InvalidIpLiteral
+          }
+          match rest {
+            [] => (host.to_owned(), None)
+            [':', .. port_part] => (host.to_owned(), parse_port_opt(port_part))
+            _ => raise InvalidPort
+          }
+        }
+        _ => raise InvalidIpLiteral
       }
-      let inner = host_port.unsafe_view(start=1, end=close_idx)
-      if !is_valid_ipv6_literal(inner) {
-        raise InvalidIpLiteral
-      }
-      let host = host_port.unsafe_view(start=0, end=close_idx + 1).to_owned()
-      match host_port.unsafe_view(start=close_idx + 1, end=host_port.length()) {
-        [] => (host, None)
-        [':', .. port_part] => (host, parse_port_opt(port_part))
-        _ => raise InvalidPort
-      }
-    }
     _ =>
-      match host_port.find_code_unit(':') {
-        Some(colon_idx) => {
-          let h = host_port.unsafe_view(start=0, end=colon_idx)
-          let p = host_port.unsafe_view(
-            start=colon_idx + 1,
-            end=host_port.length(),
-          )
+      lexmatch host_port {
+        (re":", before=h, after=p) => {
           validate_reg_name(h)
           (h.to_owned(), parse_port_opt(p))
         }
-        None => {
+        _ => {
           validate_reg_name(host_port)
           (host_port.to_owned(), None)
         }

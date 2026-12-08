@@ -70,11 +70,10 @@ pub impl @debug.Debug for Url with fn to_repr(self) {
 
 ///|
 fn first_segment_has_colon(path : StringView) -> Bool {
-  let end = match path.find_code_unit('/') {
-    Some(idx) => idx
-    None => path.length()
+  lexmatch path {
+    (re"^[^/:]*:", after=_) => true
+    _ => false
   }
-  path.unsafe_view(start=0, end~).contains_code_unit(':')
 }
 
 ///|
@@ -356,29 +355,22 @@ fn parse_authority_slow(
 ) -> ((String, String?)?, String, UInt16?) raise Malformed {
   try {
     let authority = raw.unsafe_view(start=auth_start, end=auth_end)
-    let (ui, host_part) = match authority.find_code_unit('@') {
-      None => (None, authority)
-      Some(at_idx) => {
-        let ui_view = authority.unsafe_view(start=0, end=at_idx)
-        let hp = authority.unsafe_view(start=at_idx + 1, end=authority.length())
-        let parsed_ui = match ui_view.find_code_unit(':') {
-          None => {
-            validate_userinfo_part(ui_view, allow_colon=false)
-            (ui_view.to_owned(), None)
-          }
-          Some(colon_idx) => {
-            let u = ui_view.unsafe_view(start=0, end=colon_idx)
-            let p = ui_view.unsafe_view(
-              start=colon_idx + 1,
-              end=ui_view.length(),
-            )
+    let (ui, host_part) = lexmatch authority {
+      (re"@", before=ui_view, after=hp) => {
+        let parsed_ui = lexmatch ui_view {
+          (re":", before=u, after=p) => {
             validate_userinfo_part(u, allow_colon=false)
             validate_userinfo_part(p, allow_colon=true)
             (u.to_owned(), Some(p.to_owned()))
           }
+          _ => {
+            validate_userinfo_part(ui_view, allow_colon=false)
+            (ui_view.to_owned(), None)
+          }
         }
         (Some(parsed_ui), hp)
       }
+      _ => (None, authority)
     }
     let (parsed_host, parsed_port) = parse_host_port(host_part)
     (ui, parsed_host, parsed_port)
@@ -584,64 +576,52 @@ fn remove_dot_segments_into(
   let mut has_slash = leading_slash
   while has_slash || !inp.is_empty() {
     if !has_slash {
-      match inp {
-        [.. "/", .. rest] => {
+      lexmatch inp {
+        (re"^/", after=rest) => {
           has_slash = true
           inp = rest
         }
-        [.. "../", .. rest] =>
-          // Step 2A: remove leading "../"
+        (re"^\.\.?/", after=rest) =>
+          // Step 2A: remove leading "./" or "../"
           inp = rest
-        [.. "./", .. rest] =>
-          // Step 2A: remove leading "./"
-          inp = rest
-        "." | ".." =>
+        re"^\.\.?$" =>
           // Step 2D: remove "." or ".."
           inp = ""
-        _ => {
+        (re"^[^/]*" as seg, after=rest) => {
           // Step 2E without leading '/': move first segment up to next '/'
-          let seg_end = match inp.find_code_unit('/') {
-            Some(rel) => rel
-            None => inp.length()
-          }
-          out.push((false, inp.unsafe_view(start=0, end=seg_end)))
-          inp = inp.unsafe_view(start=seg_end, end=inp.length())
+          out.push((false, seg))
+          inp = rest
         }
       }
+    } else if inp.is_empty() {
+      if stop_at_trailing_slash {
+        return true
+      }
+      out.push((true, ""))
+      has_slash = false
     } else {
       // Virtual input starts with '/' + inp.
-      match inp {
-        [] => {
-          if stop_at_trailing_slash {
-            return true
-          }
-          out.push((true, ""))
-          has_slash = false
-        }
-        [.. "../", .. rest] => {
+      lexmatch inp {
+        (re"^\.\./", after=rest) => {
           // Step 2C: "/../..." -> pop + "/..."
           ignore(out.pop())
           inp = rest
         }
-        [.. "./", .. rest] =>
+        (re"^\./", after=rest) =>
           // Step 2B: "/./..." -> "/..."
           inp = rest
-        ".." => {
+        re"^\.\.$" => {
           // Step 2C: "/.." -> pop + "/"
           ignore(out.pop())
           inp = ""
         }
-        "." =>
+        re"^\.$" =>
           // Step 2B: "/." -> "/"
           inp = ""
-        _ => {
+        (re"^[^/]*" as seg, after=rest) => {
           // Step 2E with leading '/': move '/' + segment up to next '/'
-          let seg_end = match inp.find_code_unit('/') {
-            Some(rel) => rel
-            None => inp.length()
-          }
-          out.push((true, inp.unsafe_view(start=0, end=seg_end)))
-          inp = inp.unsafe_view(start=seg_end, end=inp.length())
+          out.push((true, seg))
+          inp = rest
           has_slash = false
         }
       }
@@ -692,10 +672,8 @@ fn merge_and_remove_dot_segments(base : Url, ref_path : String) -> String {
     ignore(remove_dot_segments_into(out, ref_path, leading_slash=true))
     return join_segments(out)
   }
-  match base.path.rev_find_code_unit('/') {
-    None => remove_dot_segments(ref_path)
-    Some(last_slash) => {
-      let prefix = base.path.unsafe_view(start=0, end=last_slash + 1)
+  lexmatch base.path {
+    (re"^.*/" as prefix, after=_) => {
       if !prefix.contains_code_unit('.') && !ref_path.contains_code_unit('.') {
         let buf = StringBuilder(capacity=prefix.length() + ref_path.length())
         buf.write_view(prefix)
@@ -714,6 +692,7 @@ fn merge_and_remove_dot_segments(base : Url, ref_path : String) -> String {
       )
       join_segments(out)
     }
+    _ => remove_dot_segments(ref_path)
   }
 }
 
