@@ -108,10 +108,10 @@ pub fn encode(s : StringView) -> String {
 // Maps an ASCII letter ('A'..'Z' -> 0..25, 'a'..'z' -> 26..51) to its entity bucket.
 #inline
 fn letter_bucket(c : UInt16) -> Int32 {
-  if c >= 0x61 {
-    c.to_int() - 0x61 + 26
+  if c >= 'a' {
+    c.to_int() - 'a' + 26
   } else {
-    c.to_int() - 0x41
+    c.to_int() - 'A'
   }
 }
 
@@ -189,12 +189,10 @@ fn lookup_common_entity(name : StringView) -> Int32 {
 ///|
 #inline
 fn decode_numeric_char(cp : Int32) -> Char {
-  if cp >= 0x80 && cp <= 0x9F {
-    replacement_table[cp - 0x80]
-  } else if cp == 0 {
-    '\u{FFFD}'
-  } else {
-    cp.to_char().unwrap_or('\u{FFFD}')
+  match cp {
+    0x80..<=0x9F => replacement_table[cp - 0x80]
+    0 => '\u{FFFD}'
+    _ => cp.to_char().unwrap_or('\u{FFFD}')
   }
 }
 
@@ -203,7 +201,7 @@ fn decode_numeric_char(cp : Int32) -> Char {
 fn parse_dec_entity(digits : StringView) -> Char {
   let mut x = 0
   for i in 0..<digits.length() {
-    x = x * 10 + (digits.at(i).to_int() - 0x30)
+    x = x * 10 + (digits.at(i).to_int() - '0')
     if x > 0x10FFFF {
       return '\u{FFFD}'
     }
@@ -217,12 +215,10 @@ fn parse_hex_entity(digits : StringView) -> Char {
   let mut x = 0
   for i in 0..<digits.length() {
     let c = digits.at(i).to_int()
-    let d = if c <= 0x39 {
-      c - 0x30
-    } else if c <= 0x46 {
-      c - 0x37
-    } else {
-      c - 0x57
+    let d = match c {
+      '0'..<='9' => c - '0'
+      'A'..<='F' => c - 'A' + 10
+      _ => c - 'a' + 10
     }
     x = (x << 4) + d
     if x > 0x10FFFF {
@@ -254,7 +250,7 @@ fn parse_hex_entity(digits : StringView) -> Char {
 /// }
 /// ```
 pub fn decode(s : StringView) -> String {
-  guard s.find_code_unit(0x26) is Some(first_amp) else { return s.to_owned() }
+  guard s.find_code_unit('&') is Some(first_amp) else { return s.to_owned() }
   let len = s.length()
   let mut buf : StringBuilder? = None
   let mut uncopied = s
@@ -338,7 +334,7 @@ pub fn decode(s : StringView) -> String {
       [] => break
       ['&', .. tail] => after_amp = tail
       _ =>
-        match next.find_code_unit(0x26) {
+        match next.find_code_unit('&') {
           Some(rel) => after_amp = next[rel + 1:]
           None => break
         }
