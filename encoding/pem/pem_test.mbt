@@ -26,6 +26,16 @@ test "decode strips leading UTF-8 BOM" {
   guard! @pem.decode(input) is [block]
   inspect(block.label, content="CERTIFICATE")
   inspect(block.bytes, content="b\"hello\"")
+
+  // Leading BOM on a non-zero-offset BytesView slice
+  let padded = b"XXXX\xef\xbb\xbf-----BEGIN T-----\naGVsbG8=\n-----END T-----\nYYYY"
+  guard! @pem.decode(padded[4:padded.length() - 4]) is [sliced]
+  inspect(sliced.label, content="T")
+  inspect(sliced.bytes, content="b\"hello\"")
+
+  // Only one leading BOM is stripped; a second BOM leaves BEGIN not line-aligned
+  let double_bom = b"\xef\xbb\xbf\xef\xbb\xbf-----BEGIN T-----\naGVsbG8=\n-----END T-----\n"
+  @test.assert_eq(@pem.decode(double_bom).length(), 0)
 }
 
 ///|
@@ -63,6 +73,11 @@ test "decode end line without trailing newline" {
   guard! @pem.decode(input) is [block]
   inspect(block.label, content="T")
   inspect(block.bytes, content="b\"hello\"")
+
+  let input_ws = b"-----BEGIN T-----\naGVsbG8=\n-----END T-----  \t"
+  guard! @pem.decode(input_ws) is [block_ws]
+  inspect(block_ws.label, content="T")
+  inspect(block_ws.bytes, content="b\"hello\"")
 }
 
 ///|
@@ -160,6 +175,8 @@ test "decode base64 whitespace, RFC 1421 headers, and strictness" {
      b"-----BEGIN T-----\naGVs\x80bG8=\n-----END T-----\n",
     // Non-zero canonical pad bits (strict RFC 4648 §3.5)
      b"-----BEGIN T-----\nAB==\n-----END T-----\n",
+    // Blank line before header or colon on line 2 is not a line-1 RFC 1421 header
+     b"-----BEGIN T-----\n\nKey: Val\n-----END T-----\n", b"-----BEGIN T-----\naGVsbG8\nKey: Val\n-----END T-----\n",
   ]
   for input in bad_b64 {
     let msg = try {
@@ -175,9 +192,12 @@ test "decode base64 whitespace, RFC 1421 headers, and strictness" {
 ///|
 test "decode malformed boundaries raise Malformed" {
   let cases : Array[(Bytes, String)] = [
-    // CR-only line endings
+    // CR-only line endings and lone CR before trailing spaces
     (
       b"-----BEGIN T-----\raGVsbG8=\r-----END T-----\r", "encoding/pem: invalid BEGIN boundary",
+    ),
+    (
+      b"-----BEGIN T-----\r \naGVsbG8=\n-----END T-----\n", "encoding/pem: invalid BEGIN boundary",
     ),
     // Invalid END boundaries
     (
@@ -221,6 +241,11 @@ test "decode malformed boundaries raise Malformed" {
     ),
     (
       b"-----BEGIN A-----\n-----BEGIN A-----\naGVsbG8=\n-----END A----\n", "encoding/pem: unexpected BEGIN boundary before END",
+    ),
+    // Nested BEGIN takes precedence over RFC 1421 header on line 1
+    (
+      b"-----BEGIN T-----\nKey: Val\n-----BEGIN T-----\naGVsbG8=\n-----END T-----\n",
+      "encoding/pem: unexpected BEGIN boundary before END",
     ),
     // Missing closing dashes on BEGIN (Go TestMissingEndTrailer regression)
     (
