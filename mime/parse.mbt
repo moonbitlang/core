@@ -37,47 +37,35 @@ fn consume_value(v : StringView) -> (String, StringView)? {
       // MSIE-compatible unescaping).
       let mut cur = rest
       let mut buf : StringBuilder? = None
-      let mut lit_start = 0
       for ;; {
         lexmatch cur {
-          (re"[\"\\\r\n]" as ch, before=_, after=next) => {
-            let match_pos = rest.length() - next.length() - 1
-            match ch {
-              '"' => {
+          (re"\"|\\[()<>@,;:\\\"/\[\]?=]|[\r\n]" as tok, before=lit, after=next) =>
+            match tok {
+              "\"" => {
                 let value = match buf {
-                  None => rest[:match_pos].to_owned()
+                  None => lit.to_owned()
                   Some(b) => {
-                    if match_pos > lit_start {
-                      b.write_view(rest[lit_start:match_pos])
-                    }
+                    b.write_view(lit)
                     b.to_string()
                   }
                 }
                 return Some((value, next))
               }
-              '\\' =>
-                lexmatch next {
-                  (re"^[()<>@,;:\\\"/\[\]?=]" as escaped, after=after_esc) => {
-                    let b = match buf {
-                      Some(existing) => existing
-                      None => {
-                        let created = StringBuilder(capacity=match_pos + 16)
-                        buf = Some(created)
-                        created
-                      }
-                    }
-                    if match_pos > lit_start {
-                      b.write_view(rest[lit_start:match_pos])
-                    }
-                    b.write_char(escaped)
-                    cur = after_esc
-                    lit_start = rest.length() - after_esc.length()
+              ['\\', escaped] => {
+                let b = match buf {
+                  Some(existing) => existing
+                  None => {
+                    let created = StringBuilder(capacity=lit.length() + 16)
+                    buf = Some(created)
+                    created
                   }
-                  _ => cur = next
                 }
+                b.write_view(lit)
+                b.write_char(escaped)
+                cur = next
+              }
               _ => return None
             }
-          }
           _ => return None
         }
       }
@@ -115,35 +103,45 @@ fn consume_media_param(v : StringView) -> (String, String, StringView)? {
 /// malformed.
 fn percent_hex_unescape_into(s : StringView, out : Array[Byte]) -> Bool {
   let saved_len = out.length()
-  let len = s.length()
-  let mut i = 0
-  let mut lit_start = 0
-  while i < len {
-    if s[i] != '%' {
-      i += 1
-      continue
+  let mut cur = s
+  for ;; {
+    lexmatch cur {
+      (re"%", before=lit, after=next) => {
+        if !lit.is_empty() {
+          append_utf8(out, lit)
+        }
+        // Decode this escape and any immediately following `%XX` run.
+        let len = next.length()
+        let mut i = 0
+        for ;; {
+          if i + 2 > len {
+            out.truncate(saved_len)
+            return false
+          }
+          let hi = hex_value(next[i])
+          let lo = hex_value(next[i + 1])
+          if hi < 0 || lo < 0 {
+            out.truncate(saved_len)
+            return false
+          }
+          out.push(((hi << 4) | lo).to_byte())
+          i += 2
+          if i < len && next[i] == '%' {
+            i += 1
+          } else {
+            cur = next[i:]
+            break
+          }
+        }
+      }
+      _ => {
+        if !cur.is_empty() {
+          append_utf8(out, cur)
+        }
+        return true
+      }
     }
-    if i > lit_start {
-      append_utf8(out, s[lit_start:i])
-    }
-    if i + 2 >= len {
-      out.truncate(saved_len)
-      return false
-    }
-    let hi = hex_value(s[i + 1])
-    let lo = hex_value(s[i + 2])
-    if hi < 0 || lo < 0 {
-      out.truncate(saved_len)
-      return false
-    }
-    out.push(((hi << 4) | lo).to_byte())
-    i += 3
-    lit_start = i
   }
-  if lit_start < len {
-    append_utf8(out, s[lit_start:])
-  }
-  true
 }
 
 ///|
@@ -152,16 +150,10 @@ fn percent_hex_unescape_into(s : StringView, out : Array[Byte]) -> Bool {
 /// and returns the `value` slice.
 fn split_2231_header(v : StringView) -> StringView? {
   lexmatch v {
-    (re"'", before=charset, after=after_first) =>
-      lexmatch after_first {
-        (re"'", before=_, after=ext_val) =>
-          lexmatch charset {
-            re"^(?:[Uu][Tt][Ff]-8|[Uu][Ss]-[Aa][Ss][Cc][Ii\u{0130}][Ii\u{0130}])$" =>
-              Some(ext_val)
-            _ => None
-          }
-        _ => None
-      }
+    (
+      re"^(?:[Uu][Tt][Ff]-8|[Uu][Ss]-[Aa][Ss][Cc][Ii\u{0130}][Ii\u{0130}])'[^']*'",
+      after=ext_val,
+    ) => Some(ext_val)
     _ => None
   }
 }

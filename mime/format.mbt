@@ -21,29 +21,13 @@ fn write_percent_byte(buf : StringBuilder, b : Int32) -> Unit {
 
 ///|
 /// Writes `value` percent-encoded as UTF-8 per RFC 2231 section 7.
-/// Unpaired UTF-16 surrogates are encoded as U+FFFD (`%EF%BF%BD`).
 fn write_rfc2231_encoded(buf : StringBuilder, value : String) -> Unit {
-  for c in value {
-    let cp = c.to_int()
-    if cp < 0x80 {
-      if is_attr_char(cp.to_uint16()) {
-        buf.write_char(c)
-      } else {
-        write_percent_byte(buf, cp)
-      }
-    } else if cp < 0x800 {
-      write_percent_byte(buf, 0xC0 | (cp >> 6))
-      write_percent_byte(buf, 0x80 | (cp & 0x3F))
-    } else if cp < 0x10000 {
-      let scalar = if cp >= 0xD800 && cp <= 0xDFFF { 0xFFFD } else { cp }
-      write_percent_byte(buf, 0xE0 | (scalar >> 12))
-      write_percent_byte(buf, 0x80 | ((scalar >> 6) & 0x3F))
-      write_percent_byte(buf, 0x80 | (scalar & 0x3F))
+  for b in @utf8.encode(value) {
+    let c = b.to_int()
+    if is_attr_char(c.to_uint16()) {
+      buf.write_char(b.to_char())
     } else {
-      write_percent_byte(buf, 0xF0 | (cp >> 18))
-      write_percent_byte(buf, 0x80 | ((cp >> 12) & 0x3F))
-      write_percent_byte(buf, 0x80 | ((cp >> 6) & 0x3F))
-      write_percent_byte(buf, 0x80 | (cp & 0x3F))
+      write_percent_byte(buf, c)
     }
   }
 }

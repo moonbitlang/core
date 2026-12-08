@@ -13,54 +13,20 @@
 // limitations under the License.
 
 ///|
-// 128-bit bitmap for RFC 2045 tspecials:
-// "(" / ")" / "<" / ">" / "@" / "," / ";" / ":" / "\" / <"> / "/" / "[" / "]" / "?" / "="
-const TSPECIAL_LO : UInt64 = (1UL << 34) | // '"'
-  (1UL << 40) | // '('
-  (1UL << 41) | // ')'
-  (1UL << 44) | // ','
-  (1UL << 47) | // '/'
-  (1UL << 58) | // ':'
-  (1UL << 59) | // ';'
-  (1UL << 60) | // '<'
-  (1UL << 61) | // '='
-  (1UL << 62) | // '>'
-  (1UL << 63) // '?'
-
-///|
-const TSPECIAL_HI : UInt64 = (1UL << (64 - 64)) | // '@'
-  (1UL << (91 - 64)) | // '['
-  (1UL << (92 - 64)) | // '\\'
-  (1UL << (93 - 64)) // ']'
-
-///|
-// 128-bit bitmap for RFC 2045 token chars:
-// any US-ASCII char in 0x21..0x7E except tspecials.
-const TOKEN_LO : UInt64 = 0xFFFF_FFFE_0000_0000UL &
-  (TSPECIAL_LO ^ 0xFFFF_FFFF_FFFF_FFFFUL)
-
-///|
-const TOKEN_HI : UInt64 = 0x7FFF_FFFF_FFFF_FFFFUL &
-  (TSPECIAL_HI ^ 0xFFFF_FFFF_FFFF_FFFFUL)
-
-///|
-// 128-bit bitmap for RFC 2231 section 7 attr-char:
-// token char except '*', '\'', '%'.
-const ATTR_LO : UInt64 = TOKEN_LO &
-  (((1UL << 37) | (1UL << 39) | (1UL << 42)) ^ 0xFFFF_FFFF_FFFF_FFFFUL)
-
-///|
-const ATTR_HI : UInt64 = TOKEN_HI
-
-///|
 /// Reports whether `cu` is an RFC 2231 section 7 attr-char.
 fn is_attr_char(cu : UInt16) -> Bool {
-  if cu < 64 {
-    ((ATTR_LO >> cu.to_int()) & 1UL) != 0UL
-  } else if cu < 128 {
-    ((ATTR_HI >> (cu.to_int() - 64)) & 1UL) != 0UL
-  } else {
-    false
+  match cu {
+    '!'
+    | '#'
+    | '$'
+    | '&'
+    | '+'
+    | '-'
+    | '.'
+    | '0'..<='9'
+    | 'A'..<='Z'
+    | '^'..<='~' => true
+    _ => false
   }
 }
 
@@ -86,14 +52,11 @@ fn needs_encoding(s : StringView) -> Bool {
 ///|
 /// Returns the numeric value of an ASCII hex digit, or `-1` if not hex.
 fn hex_value(cu : UInt16) -> Int32 {
-  if cu >= '0' && cu <= '9' {
-    cu.to_int() - '0'
-  } else if cu >= 'a' && cu <= 'f' {
-    cu.to_int() - 'a' + 10
-  } else if cu >= 'A' && cu <= 'F' {
-    cu.to_int() - 'A' + 10
-  } else {
-    -1
+  match cu {
+    '0'..<='9' => cu.to_int() - '0'
+    'a'..<='f' => cu.to_int() - 'a' + 10
+    'A'..<='F' => cu.to_int() - 'A' + 10
+    _ => -1
   }
 }
 
@@ -195,26 +158,16 @@ fn lower_media_type_view(s : StringView) -> String {
 }
 
 ///|
-/// Appends the UTF-8 encoding of `s` to `out`, replacing unpaired UTF-16
-/// surrogates with U+FFFD.
+/// Appends the UTF-8 encoding of `s` to `out`.
 fn append_utf8(out : Array[Byte], s : StringView) -> Unit {
-  for c in s {
-    let cp = c.to_int()
-    if cp < 0x80 {
-      out.push(cp.to_byte())
-    } else if cp < 0x800 {
-      out.push((0xC0 | (cp >> 6)).to_byte())
-      out.push((0x80 | (cp & 0x3F)).to_byte())
-    } else if cp < 0x10000 {
-      let scalar = if cp >= 0xD800 && cp <= 0xDFFF { 0xFFFD } else { cp }
-      out.push((0xE0 | (scalar >> 12)).to_byte())
-      out.push((0x80 | ((scalar >> 6) & 0x3F)).to_byte())
-      out.push((0x80 | (scalar & 0x3F)).to_byte())
-    } else {
-      out.push((0xF0 | (cp >> 18)).to_byte())
-      out.push((0x80 | ((cp >> 12) & 0x3F)).to_byte())
-      out.push((0x80 | ((cp >> 6) & 0x3F)).to_byte())
-      out.push((0x80 | (cp & 0x3F)).to_byte())
+  for i in 0..<s.length() {
+    let cu = s[i]
+    if cu >= 0x80 {
+      for b in @utf8.encode(s[i:]) {
+        out.push(b)
+      }
+      return
     }
+    out.push(cu.to_byte())
   }
 }
