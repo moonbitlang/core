@@ -16,15 +16,16 @@
 /// A parsed RFC 3986 URL (technically, a URI reference).
 ///
 /// Every component is stored in its wire (percent-encoded) form, with `scheme`
-/// normalized to ASCII lowercase. Consequently:
+/// normalized to ASCII lowercase and `port` parsed as a `UInt16` (empty ports
+/// such as `http://x:/` normalize to `None` per RFC 3986 §6.2.3). Consequently:
 ///
 /// - `parse(u.to_string())` always produces an equal `Url`.
 /// - Presence of empty components is preserved faithfully (`http://x?` vs
 ///   `http://x`, `http://x#` vs `http://x`, `file:///p` vs `file:/p`).
 /// - Equality (`Eq`) and hashing (`Hash`) compare the wire-form components
-///   directly (after scheme lowercasing); they do not perform RFC 3986 §6
-///   normalization such as host case folding, default-port removal, or
-///   percent-encoding normalization.
+///   directly (after scheme lowercasing and port parsing); they do not perform
+///   RFC 3986 §6 normalization such as host case folding, default-port removal,
+///   or percent-encoding normalization.
 ///
 /// Security note: `Show::to_string` (and string interpolation `\{u}`) emits
 /// the full wire URL including any password in `userinfo`. Use `Url::redacted`
@@ -41,10 +42,12 @@ pub struct Url {
   scheme : String?
   /// Wire-form `(username, password)` pair if userinfo is present.
   userinfo : (String, String?)?
-  /// Wire-form host and optional port (for example `Some("example.com:8080")`),
-  /// `Some("")` for an empty authority (as in `file:///path`), or `None` when no
-  /// authority is present.
+  /// Wire-form RFC 3986 host without port (for example `Some("example.com")`
+  /// or `Some("[::1]")`), `Some("")` for an empty authority (as in
+  /// `file:///path`), or `None` when no authority is present.
   host : String?
+  /// Optional TCP/UDP port (`0..=65535`), or `None` when absent or empty.
+  port : UInt16?
   /// Wire-form path (always present; may be `""`).
   path : String
   /// Wire-form query without the leading `'?'`, or `None` when absent.
@@ -66,15 +69,30 @@ pub impl @debug.Debug for Url with fn to_repr(self) {
 }
 
 ///|
-/// Validates all components and structural RFC 3986 invariants, normalizing
-/// `scheme` to lowercase.
-fn build_url(
-  scheme : String?,
-  userinfo : (String, String?)?,
-  host : String?,
-  path : String,
-  query : String?,
-  fragment : String?,
+fn first_segment_has_colon(path : StringView) -> Bool {
+  let first = match path.split_once("/") {
+    Some((seg, _)) => seg
+    None => path
+  }
+  first.contains_char(':')
+}
+
+///|
+/// Constructs a validated RFC 3986 `Url` from wire-form components.
+///
+/// Raises `Malformed` if any component contains disallowed characters, invalid
+/// percent-escapes, or violates RFC 3986 structural invariants (such as
+/// `userinfo` or `port` without `host`, a non-empty relative path with a
+/// `host`, a `//` path without a `host`, or a `:` in the first path segment
+/// without a scheme). `scheme` is normalized to ASCII lowercase.
+pub fn Url::Url(
+  scheme? : String,
+  userinfo? : (String, String?),
+  host? : String,
+  port? : UInt16,
+  path~ : String = "",
+  query? : String,
+  fragment? : String,
 ) -> Url raise Malformed {
   let normalized_scheme = match scheme {
     None => None
@@ -93,9 +111,12 @@ fn build_url(
       }
     }
   }
+  if port is Some(_) && host is None {
+    raise PortWithoutHost
+  }
   match host {
     None => ()
-    Some(h) => validate_host_port(h)
+    Some(h) => validate_host(h)
   }
   validate_path_chars(path)
   // Enforce RFC 3986 §3.3 & §4.2 structural path invariants so `to_string`
@@ -122,114 +143,7 @@ fn build_url(
     None => ()
     Some(f) => validate_query_or_fragment(f, is_query=false)
   }
-  { scheme: normalized_scheme, userinfo, host, path, query, fragment, }
-}
-
-///|
-fn first_segment_has_colon(path : StringView) -> Bool {
-  let first = match path.split_once("/") {
-    Some((seg, _)) => seg
-    None => path
-  }
-  first.contains_char(':')
-}
-
-///|
-/// Constructs a validated RFC 3986 `Url` from wire-form components.
-///
-/// Raises `Malformed` if any component contains disallowed characters, invalid
-/// percent-escapes, or violates RFC 3986 structural invariants (such as
-/// `userinfo` without `host`, a non-empty relative path with a `host`, a `//`
-/// path without a `host`, or a `:` in the first path segment without a scheme).
-/// `scheme` is normalized to ASCII lowercase.
-pub fn Url::Url(
-  scheme? : String,
-  userinfo? : (String, String?),
-  host? : String,
-  path~ : String = "",
-  query? : String,
-  fragment? : String,
-) -> Url raise Malformed {
-  build_url(scheme, userinfo, host, path, query, fragment)
-}
-
-///|
-/// Returns a new `Url` with the specified components replaced and re-validated.
-///
-/// Omitted arguments keep their existing values. For optional components
-/// (`scheme`, `userinfo`, `host`, `query`, `fragment`), pass `Some(value)` to
-/// set or `None` to clear.
-pub fn Url::update(
-  self : Url,
-  scheme? : String?,
-  userinfo? : (String, String?)?,
-  host? : String?,
-  path? : String,
-  query? : String?,
-  fragment? : String?,
-) -> Url raise Malformed {
-  let next_scheme = match scheme {
-    None => self.scheme
-    Some(v) => v
-  }
-  let next_userinfo = match userinfo {
-    None => self.userinfo
-    Some(v) => v
-  }
-  let next_host = match host {
-    None => self.host
-    Some(v) => v
-  }
-  let next_path = match path {
-    None => self.path
-    Some(v) => v
-  }
-  let next_query = match query {
-    None => self.query
-    Some(v) => v
-  }
-  let next_fragment = match fragment {
-    None => self.fragment
-    Some(v) => v
-  }
-  build_url(
-    next_scheme, next_userinfo, next_host, next_path, next_query, next_fragment,
-  )
-}
-
-///|
-/// Returns the wire-form host without any port suffix and with IPv6 square
-/// brackets removed, or `None` if no authority is present.
-///
-/// Any percent-encoding (including an RFC 6874 `%25` zone delimiter) is kept
-/// in wire form; callers passing the hostname to a resolver or dialer should
-/// decode percent-escapes as needed. Numeric-looking reg-names such as `127.1`
-/// are returned verbatim without canonicalization.
-pub fn Url::hostname(self : Url) -> String? {
-  match self.host {
-    None => None
-    Some(h) => {
-      let (hostname, _) = split_host_port(h)
-      Some(hostname)
-    }
-  }
-}
-
-///|
-/// Returns the raw numeric port digits without the leading `':'`, or `None` if
-/// no non-empty port is present.
-///
-/// Per RFC 3986 §3.2.3 (`port = *DIGIT`), leading zeros and values above 65535
-/// are preserved verbatim; callers that need a TCP/UDP port number should parse
-/// and range-check the returned string.
-pub fn Url::port(self : Url) -> String? {
-  match self.host {
-    None => None
-    Some(h) => {
-      let (_, port) = split_host_port(h)
-      port
-    }
-  }
+  { scheme: normalized_scheme, userinfo, host, port, path, query, fragment, }
 }
 
 ///|
@@ -268,6 +182,13 @@ fn Url::write_url(
         }
       }
       logger.write_string(h)
+      match self.port {
+        None => ()
+        Some(p) => {
+          logger.write_char(':')
+          logger.write_object(p)
+        }
+      }
     }
   }
   logger.write_string(self.path)
@@ -368,7 +289,7 @@ pub fn parse(raw : StringView) -> Url raise Malformed {
     }
   }
   // 4. Parse optional `//authority` and `path`.
-  let (userinfo, host, path) = match hier.strip_prefix("//") {
+  let (userinfo, host, port, path) = match hier.strip_prefix("//") {
     Some(after_slashes) => {
       let (authority, path_view) = match after_slashes.find("/") {
         None => (after_slashes, ("" : StringView))
@@ -378,9 +299,9 @@ pub fn parse(raw : StringView) -> Url raise Malformed {
             after_slashes.unsafe_view(start=idx, end=after_slashes.length()),
           )
       }
-      let (ui, host_view) = match authority.split_once("@") {
+      let (ui, host_part) = match authority.split_once("@") {
         None => (None, authority)
-        Some((ui_view, host_part)) => {
+        Some((ui_view, hp)) => {
           let parsed_ui = match ui_view.split_once(":") {
             None => {
               validate_userinfo_part(ui_view, allow_colon=false)
@@ -392,22 +313,22 @@ pub fn parse(raw : StringView) -> Url raise Malformed {
               (u.to_owned(), Some(p.to_owned()))
             }
           }
-          (Some(parsed_ui), host_part)
+          (Some(parsed_ui), hp)
         }
       }
-      validate_host_port(host_view)
+      let (parsed_host, parsed_port) = parse_host_port(host_part)
       validate_path_chars(path_view)
-      (ui, Some(host_view.to_owned()), path_view.to_owned())
+      (ui, Some(parsed_host), parsed_port, path_view.to_owned())
     }
     None => {
       if scheme is None && first_segment_has_colon(hier) {
         raise InvalidPath
       }
       validate_path_chars(hier)
-      (None, None, hier.to_owned())
+      (None, None, None, hier.to_owned())
     }
   }
-  { scheme, userinfo, host, path, query, fragment, }
+  { scheme, userinfo, host, port, path, query, fragment, }
 }
 
 ///|
@@ -500,13 +421,14 @@ fn merge_paths(base : Url, ref_path : String) -> String {
 ///   and does not fold percent-encoded `%2E`/`%2e` into dots.
 /// - Same-authority relative references inherit `self.userinfo` per §5.2.2.
 pub fn Url::resolve_reference(self : Url, reference : Url) -> Url {
-  let (t_scheme, t_userinfo, t_host, raw_path, t_query) = match
+  let (t_scheme, t_userinfo, t_host, t_port, raw_path, t_query) = match
     reference.scheme {
     Some(s) =>
       (
         Some(s),
         reference.userinfo,
         reference.host,
+        reference.port,
         remove_dot_segments(reference.path),
         reference.query,
       )
@@ -517,6 +439,7 @@ pub fn Url::resolve_reference(self : Url, reference : Url) -> Url {
             self.scheme,
             reference.userinfo,
             Some(h),
+            reference.port,
             remove_dot_segments(reference.path),
             reference.query,
           )
@@ -535,7 +458,7 @@ pub fn Url::resolve_reference(self : Url, reference : Url) -> Url {
               reference.query,
             )
           }
-          (self.scheme, self.userinfo, self.host, p, q)
+          (self.scheme, self.userinfo, self.host, self.port, p, q)
         }
       }
   }
@@ -555,6 +478,7 @@ pub fn Url::resolve_reference(self : Url, reference : Url) -> Url {
     scheme: t_scheme,
     userinfo: t_userinfo,
     host: t_host,
+    port: t_port,
     path: t_path,
     query: t_query,
     fragment: reference.fragment,

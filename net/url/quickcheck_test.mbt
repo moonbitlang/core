@@ -183,8 +183,8 @@ fn gen_host(state : @splitmix.RandomState) -> String {
   match state.next_positive_int() % 6 {
     0 => ""
     1 => "[::1]"
-    2 => "[fe80::1%25en0]:8080"
-    3 => "[::ffff:192.0.2.1]:443"
+    2 => "[fe80::1%25en0]"
+    3 => "[::ffff:192.0.2.1]"
     4 => {
       let buf = StringBuilder()
       let n = 1 + state.next_positive_int() % 6
@@ -193,18 +193,19 @@ fn gen_host(state : @splitmix.RandomState) -> String {
           unreserved_chars[state.next_positive_int() % unreserved_chars.length()],
         )
       }
-      if state.next_positive_int() % 2 == 0 {
-        buf.write_char(':')
-        let digits = state.next_positive_int() % 5
-        for _ in 0..<digits {
-          buf.write_char(
-            ('0'.to_int() + state.next_positive_int() % 10).unsafe_to_char(),
-          )
-        }
-      }
       buf.to_string()
     }
-    _ => "hello.%E4%B8%96%E7%95%8C.com:80"
+    _ => "hello.%E4%B8%96%E7%95%8C.com"
+  }
+}
+
+///|
+fn gen_port(state : @splitmix.RandomState) -> UInt16? {
+  match state.next_positive_int() % 4 {
+    0 => None
+    1 => Some(0)
+    2 => Some(65535)
+    _ => Some((state.next_positive_int() % 65536).to_uint16())
   }
 }
 
@@ -263,6 +264,10 @@ impl @quickcheck.Arbitrary for GenUrl with fn arbitrary(size, state) {
   } else {
     Some(gen_host(state))
   }
+  let port : UInt16? = match host {
+    None => None
+    Some(_) => gen_port(state)
+  }
   let user_tokens : ReadOnlyArray[String] = ["a", "0", "-", "%20", "%40", "!"]
   let userinfo : (String, String?)? = match host {
     None => None
@@ -294,7 +299,7 @@ impl @quickcheck.Arbitrary for GenUrl with fn arbitrary(size, state) {
     1 => Some("")
     _ => Some(gen_from_tokens(qf_tokens, 4, state))
   }
-  GenUrl(try! Url(scheme?, userinfo?, host?, path~, query?, fragment?))
+  GenUrl(try! Url(scheme?, userinfo?, host?, port?, path~, query?, fragment?))
 }
 
 ///|
@@ -302,17 +307,66 @@ impl @shrink.Shrink for GenUrl with fn shrink(self) {
   let u = self.0
   let out : Array[GenUrl] = []
   if u.fragment is Some(_) {
-    out.push(GenUrl(u.update(fragment=None))) catch {
+    out.push(
+      GenUrl(
+        Url(
+          scheme?=u.scheme,
+          userinfo?=u.userinfo,
+          host?=u.host,
+          port?=u.port,
+          path=u.path,
+          query?=u.query,
+        ),
+      ),
+    ) catch {
       _ => ()
     }
   }
   if u.query is Some(_) {
-    out.push(GenUrl(u.update(query=None))) catch {
+    out.push(
+      GenUrl(
+        Url(
+          scheme?=u.scheme,
+          userinfo?=u.userinfo,
+          host?=u.host,
+          port?=u.port,
+          path=u.path,
+          fragment?=u.fragment,
+        ),
+      ),
+    ) catch {
       _ => ()
     }
   }
   if u.userinfo is Some(_) {
-    out.push(GenUrl(u.update(userinfo=None))) catch {
+    out.push(
+      GenUrl(
+        Url(
+          scheme?=u.scheme,
+          host?=u.host,
+          port?=u.port,
+          path=u.path,
+          query?=u.query,
+          fragment?=u.fragment,
+        ),
+      ),
+    ) catch {
+      _ => ()
+    }
+  }
+  if u.port is Some(_) {
+    out.push(
+      GenUrl(
+        Url(
+          scheme?=u.scheme,
+          userinfo?=u.userinfo,
+          host?=u.host,
+          path=u.path,
+          query?=u.query,
+          fragment?=u.fragment,
+        ),
+      ),
+    ) catch {
       _ => ()
     }
   }
@@ -328,7 +382,16 @@ impl @quickcheck.Arbitrary for GenAbsUrl with fn arbitrary(size, state) {
   let g : GenUrl = @quickcheck.Arbitrary::arbitrary(size, state)
   let u = match g.0.scheme {
     Some(_) => g.0
-    None => try! g.0.update(scheme=Some("http"))
+    None =>
+      try! Url(
+        scheme="http",
+        userinfo?=g.0.userinfo,
+        host?=g.0.host,
+        port?=g.0.port,
+        path=g.0.path,
+        query?=g.0.query,
+        fragment?=g.0.fragment,
+      )
   }
   GenAbsUrl(u)
 }
@@ -421,7 +484,14 @@ test "property: resolve_reference algebraic and RFC 3986 invariants" {
       }
       // 3. Resolving empty reference gives base without its fragment.
       let empty = try! @url.Url()
-      let base_no_frag = try! base.update(fragment=None)
+      let base_no_frag = try! @url.Url(
+        scheme?=base.scheme,
+        userinfo?=base.userinfo,
+        host?=base.host,
+        port?=base.port,
+        path=base.path,
+        query?=base.query,
+      )
       if base.resolve_reference(empty) != base_no_frag {
         return false
       }

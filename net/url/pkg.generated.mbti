@@ -24,19 +24,17 @@ pub struct Url {
   scheme : String?
   userinfo : (String, String?)?
   host : String?
+  port : UInt16?
   path : String
   query : String?
   fragment : String?
 }
-pub fn Url::Url(scheme? : String, userinfo? : (String, String?), host? : String, path? : String, query? : String, fragment? : String) -> Self raise Malformed
+pub fn Url::Url(scheme? : String, userinfo? : (String, String?), host? : String, port? : UInt16, path? : String, query? : String, fragment? : String) -> Self raise Malformed
 pub fn Url::equal(Self, Self) -> Bool
 pub fn Url::hash(Self) -> Int32
-pub fn Url::hostname(Self) -> String?
-pub fn Url::port(Self) -> String?
 pub fn Url::redacted(Self) -> String
 pub fn Url::resolve_reference(Self, Self) -> Self
 pub fn Url::to_string(Self) -> String
-pub fn Url::update(Self, scheme? : String?, userinfo? : (String, String?)?, host? : String?, path? : String, query? : String?, fragment? : String?) -> Self raise Malformed
 pub impl Show for Url
 pub impl @debug.Debug for Url
 

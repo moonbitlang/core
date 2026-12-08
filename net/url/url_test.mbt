@@ -69,11 +69,11 @@ test "parse basic URLs and round-trip" {
     ("#frag", "#frag"),
     ("http://192.168.0.1/", "http://192.168.0.1/"),
     ("http://192.168.0.1:8080/", "http://192.168.0.1:8080/"),
-    ("http://192.168.0.2:/foo", "http://192.168.0.2:/foo"),
+    ("http://192.168.0.2:/foo", "http://192.168.0.2/foo"),
     ("http://[fe80::1]/", "http://[fe80::1]/"),
     ("http://[fe80::1]:8080/", "http://[fe80::1]:8080/"),
     (
-      "http://[2b01:e34:ef40:7730:8e70:5aff:fefe:edac]:/foo", "http://[2b01:e34:ef40:7730:8e70:5aff:fefe:edac]:/foo",
+      "http://[2b01:e34:ef40:7730:8e70:5aff:fefe:edac]:/foo", "http://[2b01:e34:ef40:7730:8e70:5aff:fefe:edac]/foo",
     ),
     ("http://[fe80::1%25en0]/", "http://[fe80::1%25en0]/"),
     ("http://[fe80::1%25en0]:8080/", "http://[fe80::1%25en0]:8080/"),
@@ -129,39 +129,43 @@ test "parse distinguishes empty vs absent components" {
   let with_empty_host = @url.parse("file:///p")
   let without_host = @url.parse("file:/p")
   debug_inspect(with_empty_host.host, content="Some(\"\")")
-  debug_inspect(with_empty_host.hostname(), content="Some(\"\")")
+  debug_inspect(with_empty_host.port, content="None")
   debug_inspect(without_host.host, content="None")
-  debug_inspect(without_host.hostname(), content="None")
-  debug_inspect(without_host.port(), content="None")
+  debug_inspect(without_host.port, content="None")
   assert_true(with_empty_host != without_host)
 
   // Pattern matching on read-only Url fields
-  guard empty_p is { scheme: Some("http"), host: Some("x"), path: "", .. } else {
+  guard empty_p
+    is { scheme: Some("http"), host: Some("x"), port: None, path: "", .. } else {
     fail("expected Url pattern match")
   }
 }
 
 ///|
-test "parse hostname and port" {
-  let cases : ReadOnlyArray[(String, String?, String?)] = [
-    ("http://foo.com:80", Some("foo.com"), Some("80")),
+test "parse host and port" {
+  let cases : ReadOnlyArray[(String, String?, UInt16?)] = [
+    ("http://foo.com:80", Some("foo.com"), Some(80)),
+    ("http://foo.com:0", Some("foo.com"), Some(0)),
+    ("http://foo.com:65535", Some("foo.com"), Some(65535)),
+    ("http://foo.com:0000080", Some("foo.com"), Some(80)),
     ("http://foo.com", Some("foo.com"), None),
     ("http://foo.com:", Some("foo.com"), None),
     ("http://FOO.COM", Some("FOO.COM"), None),
-    ("http://1.2.3.4:80", Some("1.2.3.4"), Some("80")),
-    ("http://[1:2:3:4::]:80", Some("1:2:3:4::"), Some("80")),
-    ("http://[::1]:80", Some("::1"), Some("80")),
-    ("http://[::1]", Some("::1"), None),
-    ("http://[::1]:", Some("::1"), None),
-    ("http://[fe80::1%25en0]:8080/", Some("fe80::1%25en0"), Some("8080")),
+    ("http://1.2.3.4:80", Some("1.2.3.4"), Some(80)),
+    ("http://127.1:00080/a", Some("127.1"), Some(80)),
+    ("http://[1:2:3:4::]:80", Some("[1:2:3:4::]"), Some(80)),
+    ("http://[::1]:80", Some("[::1]"), Some(80)),
+    ("http://[::1]", Some("[::1]"), None),
+    ("http://[::1]:", Some("[::1]"), None),
+    ("http://[fe80::1%25en0]:8080/", Some("[fe80::1%25en0]"), Some(8080)),
     ("file:///etc/hosts", Some(""), None),
     ("mailto:a@b", None, None),
   ]
   for item in cases {
     let (raw, want_host, want_port) = item
     let u = @url.parse(raw)
-    assert_eq(u.hostname(), want_host)
-    assert_eq(u.port(), want_port)
+    assert_eq(u.host, want_host)
+    assert_eq(u.port, want_port)
   }
 }
 
@@ -189,6 +193,11 @@ test "parse rejects malformed URLs with expected reasons" {
     // Host & IP-literal errors
     ("http://[::1]:namedport", "net/url: invalid port after host"),
     ("http://x:namedport", "net/url: invalid port after host"),
+    ("http://example.com:65536/", "net/url: invalid port after host"),
+    (
+      "http://example.com:99999999999999999999/", "net/url: invalid port after host",
+    ),
+    ("http://[::1]:65536/", "net/url: invalid port after host"),
     ("http://[::1]a", "net/url: invalid port after host"),
     ("http://[::1]%23", "net/url: invalid port after host"),
     ("http://[::1]:%38%30", "net/url: invalid port after host"),
@@ -238,20 +247,12 @@ test "parse rejects malformed URLs with expected reasons" {
 }
 
 ///|
-test "parse numeric reg-names and raw RFC 3986 ports" {
-  let u1 = @url.parse("http://127.1:0000080/a")
-  debug_inspect(u1.hostname(), content="Some(\"127.1\")")
-  debug_inspect(u1.port(), content="Some(\"0000080\")")
-  let u2 = @url.parse("http://example.com:99999999999999999999/")
-  debug_inspect(u2.port(), content="Some(\"99999999999999999999\")")
-}
-
-///|
-test "Url constructor and update invariants" {
+test "Url constructor invariants" {
   let u = @url.Url(
     scheme="HTTPS",
     userinfo=("alice", Some("s3cr3t")),
-    host="example.com:443",
+    host="example.com",
+    port=443,
     path="/a/b",
     query="x=1",
     fragment="top",
@@ -259,49 +260,66 @@ test "Url constructor and update invariants" {
   inspect(u, content="https://alice:s3cr3t@example.com:443/a/b?x=1#top")
   assert_eq(u, @url.parse(u.to_string()))
 
-  // Update individual components and clear optional ones
-  let u2 = u.update(query=Some("y=2"), fragment=None)
+  // Derive modified copies via Url(...) with optional field forwarding
+  let u2 = @url.Url(
+    scheme?=u.scheme,
+    userinfo?=u.userinfo,
+    host?=u.host,
+    port?=u.port,
+    path=u.path,
+    query="y=2",
+  )
   inspect(u2, content="https://alice:s3cr3t@example.com:443/a/b?y=2")
 
-  let u3 = u2.update(userinfo=None, path="/v2")
+  let u3 = @url.Url(
+    scheme?=u2.scheme,
+    host?=u2.host,
+    port?=u2.port,
+    path="/v2",
+    query?=u2.query,
+  )
   inspect(u3, content="https://example.com:443/v2?y=2")
 
-  let u4 = u3.update(scheme=None, host=None, query=None)
+  let u4 = @url.Url(path=u3.path)
   inspect(u4, content="/v2")
 
-  // Clearing host while userinfo is present fails
-  assert_malformed_msg("net/url: userinfo requires a host", () => {
-    ignore(u.update(host=None))
-  })
-  // Setting host on a relative-path URL fails
-  let rel = @url.parse("a/b")
-  assert_malformed_msg("net/url: invalid path", () => {
-    ignore(rel.update(host=Some("example.com")))
-  })
-  // Constructing with userinfo but no host fails
+  // Constructing with userinfo or port but no host fails
   assert_malformed_msg("net/url: userinfo requires a host", () => {
     ignore(@url.Url(userinfo=("a", None)))
+  })
+  assert_malformed_msg("net/url: port requires a host", () => {
+    ignore(@url.Url(port=8080))
+  })
+  // Setting host on a relative path fails
+  let rel = @url.parse("a/b")
+  assert_malformed_msg("net/url: invalid path", () => {
+    ignore(@url.Url(host="example.com", path=rel.path))
   })
   // Constructing with ':' in username fails
   assert_malformed_msg("net/url: invalid userinfo", () => {
     ignore(@url.Url(userinfo=("a:b", None), host="example.com"))
   })
-  // Bad hosts in constructor
+  // Bad hosts in constructor (including embedded `:port`)
   assert_malformed_msg("net/url: invalid host", () => {
     ignore(@url.Url(host="a/b"))
   })
   assert_malformed_msg("net/url: invalid host", () => {
     ignore(@url.Url(host="u@h"))
   })
+  assert_malformed_msg("net/url: invalid host", () => {
+    ignore(@url.Url(host="1:2"))
+  })
   assert_malformed_msg("net/url: invalid IP-literal in host", () => {
     ignore(@url.Url(host="[::1"))
+  })
+  assert_malformed_msg("net/url: invalid IP-literal in host", () => {
+    ignore(@url.Url(host="[::1]:80"))
   })
   assert_malformed_msg("net/url: invalid host", () => {
     ignore(@url.Url(host="a\nb"))
   })
-  let numeric_host_port = @url.Url(host="1:2")
-  debug_inspect(numeric_host_port.hostname(), content="Some(\"1\")")
-  debug_inspect(numeric_host_port.port(), content="Some(\"2\")")
+  let ipv6_url = @url.Url(scheme="http", host="[::1]", port=8080, path="/")
+  inspect(ipv6_url, content="http://[::1]:8080/")
   // Non-empty relative path with host fails
   assert_malformed_msg("net/url: invalid path", () => {
     ignore(@url.Url(scheme="http", host="example.com", path="search"))
