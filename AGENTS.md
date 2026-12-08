@@ -34,6 +34,14 @@ Each package has its files and blackbox test files (common, ending in `_test.mbt
 - When writing tests, you are encouraged to use `inspect` and run `moon test --update` to update the snapshots, only use assertions
   like `assert_eq` when you are in some loops where each snapshot may vary. You can use `moon coverage analyze > uncovered.log` to see which parts of your code are not covered by tests.
 
+- Prefer range pattern matching (`match c { '0'..<='9' => ..., 'A'..<='F' => ..., ... }`) over chained `if/else if` range comparisons.
+
+# `String` / `StringView` UTF-16 invariant
+
+- Standard library code assumes `String` and `StringView` values are **well-formed UTF-16** (no unpaired surrogates, and `StringView` boundaries do not split a surrogate pair).
+- All safe constructors and slicing operations must maintain this invariant. Do not add defensive unpaired-surrogate handling or workarounds in ordinary string/text APIs that assume valid `String`/`StringView` inputs (only low-level UTF-16/decoding boundaries that explicitly convert raw bytes or code units need to handle ill-formed surrogates).
+- Because `String`/`StringView` are well-formed UTF-16, idiomatic `StringView` pattern matching (`[c, .. rest]`), `lexscan`, and `lexmatch` can be used directly without extra surrogate guards.
+
 # Trait-method promotion (`extend`)
 
 When a type `impl`s a trait, the trait's methods can be *promoted* to inherent
