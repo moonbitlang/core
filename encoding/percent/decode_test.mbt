@@ -251,12 +251,43 @@ test "decode_lossy replaces invalid escaped UTF-8 with U+FFFD" {
   inspect(@percent.decode_lossy("%41%%42"), content="A%B")
   inspect(@percent.decode_lossy("%C3%%A9"), content="\u{FFFD}%\u{FFFD}")
   inspect(@percent.decode_lossy("%20%E1%80%41"), content=" \u{FFFD}A")
-  // Strict decode rejecting invalid UTF-8 on the single-run fast path.
+  // Strict decode rejecting invalid UTF-8 and malformed escapes.
   assert_true(malformed_input("%80") is Some(_))
   assert_true(malformed_input("%C0%AF") is Some(_))
   assert_true(malformed_input("%ED%A0%80") is Some(_))
   assert_true(malformed_input("%41%2") is Some(_))
   assert_true(malformed_input("%C3%A9%2%41") is Some(_))
+  assert_true(malformed_input("%F0") is Some(_))
+  assert_true(malformed_input("%F0%9F") is Some(_))
+  assert_true(malformed_input("%F0%9F%8C") is Some(_))
+  assert_true(malformed_input("%F0%9F%8C%41") is Some(_))
+  assert_true(malformed_input("%F0%80%80%AF") is Some(_))
+  // Truncated / mixed multi-byte UTF-8 runs in decode_lossy.
+  inspect(@percent.decode_lossy("%F0"), content="\u{FFFD}")
+  inspect(@percent.decode_lossy("%F0%9F"), content="\u{FFFD}")
+  inspect(@percent.decode_lossy("%F0%9F%8C"), content="\u{FFFD}")
+  inspect(@percent.decode_lossy("%F0%9F%8C%41"), content="\u{FFFD}A")
+  inspect(
+    @percent.decode_lossy("%F0%9F%8C%F0%9F%8C%99"),
+    content="\u{FFFD}🌙",
+  )
+  inspect(@percent.decode_lossy("%E4%B8%E4%B8%AD"), content="\u{FFFD}中")
+  inspect(@percent.decode_lossy("%C3%C3%A9"), content="\u{FFFD}é")
+  inspect(@percent.decode_lossy("%C3%A9%80%41"), content="é\u{FFFD}A")
+  inspect(@percent.decode_lossy("%E4%B8%2"), content="\u{FFFD}%2")
+  inspect(@percent.decode_lossy("%E4%B8%zz"), content="\u{FFFD}%zz")
+  inspect(
+    @percent.decode_lossy("%E0%80%80%41"),
+    content="\u{FFFD}\u{FFFD}\u{FFFD}A",
+  )
+  inspect(
+    @percent.decode_lossy("%ED%A0%80%41"),
+    content="\u{FFFD}\u{FFFD}\u{FFFD}A",
+  )
+  inspect(
+    @percent.decode_lossy("%F0%80%80%AF"),
+    content="\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}",
+  )
   // Leading ASCII escapes followed by UTF-8 bytes in the same escape run.
   inspect(@percent.decode("%20%C3%A9"), content=" é")
   inspect(@percent.decode("a%20%C3%A9b"), content="a éb")
