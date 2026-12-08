@@ -21,18 +21,17 @@ const ESCAPE_MASK : Int32 = 0x14000031
 ///|
 #inline
 fn needs_escape(c : UInt16) -> Bool {
-  let d = (c - 34).to_int()
-  d <= 28 && ((ESCAPE_MASK >> d) & 1) != 0
+  c is ('\"'..<='>') && ((ESCAPE_MASK >> (c - '\"').to_int()) & 1) != 0
 }
 
 ///|
 #inline
 fn write_escaped_char(buf : StringBuilder, c : UInt16) -> Unit {
   match c {
-    0x26 => buf <+ "&amp;"
-    0x27 => buf <+ "&#39;"
-    0x3C => buf <+ "&lt;"
-    0x3E => buf <+ "&gt;"
+    '&' => buf <+ "&amp;"
+    '\'' => buf <+ "&#39;"
+    '<' => buf <+ "&lt;"
+    '>' => buf <+ "&gt;"
     _ => buf <+ "&#34;"
   }
 }
@@ -176,12 +175,12 @@ fn lookup_named_entity(name : StringView, bucket : Int32) -> Int32 {
 #inline
 fn lookup_common_entity(name : StringView) -> Int32 {
   match name {
-    "lt" => 0x3C
-    "gt" => 0x3E
-    "amp" => 0x26
-    "quot" => 0x22
-    "apos" => 0x27
-    "nbsp" => 0xA0
+    "lt" => '<'
+    "gt" => '>'
+    "amp" => '&'
+    "quot" => '"'
+    "apos" => '\''
+    "nbsp" => '\u{A0}'
     _ => 0
   }
 }
@@ -200,8 +199,8 @@ fn decode_numeric_char(cp : Int32) -> Char {
 #inline
 fn parse_dec_entity(digits : StringView) -> Char {
   let mut x = 0
-  for i in 0..<digits.length() {
-    x = x * 10 + (digits.at(i).to_int() - '0')
+  for digit in digits.code_units() {
+    x = x * 10 + (digit.to_int() - '0')
     if x > 0x10FFFF {
       return '\u{FFFD}'
     }
@@ -213,12 +212,11 @@ fn parse_dec_entity(digits : StringView) -> Char {
 #inline
 fn parse_hex_entity(digits : StringView) -> Char {
   let mut x = 0
-  for i in 0..<digits.length() {
-    let c = digits.at(i).to_int()
-    let d = match c {
-      '0'..<='9' => c - '0'
-      'A'..<='F' => c - 'A' + 10
-      _ => c - 'a' + 10
+  for digit in digits.code_units() {
+    let d = match digit {
+      '0'..<='9' => digit.to_int() - '0'
+      'A'..<='F' => digit.to_int() - 'A' + 10
+      _ => digit.to_int() - 'a' + 10
     }
     x = (x << 4) + d
     if x > 0x10FFFF {
