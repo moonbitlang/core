@@ -102,6 +102,9 @@ elementary function formulas originally from the Cephes Math Library Release
 2.8, Copyright 1984, 1987, 1989, 1992, 2000 by Stephen L. Moshier, freely
 redistributable without warranty).
 
+File `net/url/url_test.mbt` includes test vectors adapted from Go's `net/url`
+package (`src/net/url/url_test.go`, Copyright 2009 The Go Authors).
+
 License from Golang:
 Copyright 2009 The Go Authors.
 
