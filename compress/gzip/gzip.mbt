@@ -114,14 +114,6 @@ fn crc32_cancellable(
 }
 
 ///|
-fn u32_le(data : BytesView, off : Int32) -> UInt32 {
-  data[off].to_uint() |
-  (data[off + 1].to_uint() << 8) |
-  (data[off + 2].to_uint() << 16) |
-  (data[off + 3].to_uint() << 24)
-}
-
-///|
 /// Header: magic, CM=8 (deflate), FLG=0, MTIME=0, XFL=0, OS=255 (unknown).
 let gzip_header : Bytes = b"\x1f\x8b\x08\x00\x00\x00\x00\x00\x00\xff"
 
@@ -213,18 +205,17 @@ pub fn compress(
 }
 
 ///|
-/// Inflate the raw DEFLATE member starting at `input[q:]` with the in-memory
+/// Inflate the raw DEFLATE member starting at `body_input` with the in-memory
 /// decoder, which ignores what follows the member's final block; afterwards
-/// The consumed count locates the 8-byte trailer. The caller reuses one
+/// the consumed count locates the 8-byte trailer. The caller reuses one
 /// decoder across members.
 fn inflate_member(
-  input : BytesView,
-  q : Int32,
+  body_input : BytesView,
   decoder : @flate.Decompressor,
   max_output_bytes : Int32,
   cancelled : (() -> Bool)?,
 ) -> @flate.Decompressed raise GzipError {
-  decoder.decompress(input[q:], mode=Prefix, max_output_bytes~, cancelled?) catch {
+  decoder.decompress(body_input, mode=Prefix, max_output_bytes~, cancelled?) catch {
     // All remaining input was handed over, yet the stream did not end.
     InflateError(Truncated, _) => raise GzipError(Truncated, "gzip: truncated")
     err => raise wrap_inflate_error(err)
@@ -232,100 +223,99 @@ fn inflate_member(
 }
 
 ///|
-/// Whether the bytes at `p` begin a gzip member: the magic pair, with a
-/// truncated second byte treated as a (still-to-be-validated) member start so
-/// the caller reports `Truncated` rather than ending the stream.
-fn gunzip_member_magic(input : BytesView, p : Int32, n : Int32) -> Bool {
-  input[p].to_int() == 0x1F && (p + 1 >= n || input[p + 1].to_int() == 0x8B)
-}
-
-///|
-/// Skip a NUL-terminated header field, returning the offset one past the NUL.
-/// An unterminated field (bounded by the input end) still consumes its bytes;
-/// the caller's truncated-input check rejects it.
+/// Skip a NUL-terminated header field, returning the slice past the NUL.
 fn gunzip_skip_nul_terminated(
   input : BytesView,
-  q : Int32,
   cancelled : (() -> Bool)?,
-) -> Int32 raise GzipError {
-  let mut q = q
-  while q < input.length() && input[q].to_int() != 0 {
-    if (q & 4095) == 0 {
-      check_cancelled(cancelled)
+) -> BytesView raise GzipError {
+  let chunk = if cancelled is Some(_) { 4096 } else { input.length() }
+  let mut start = 0
+  while start < input.length() {
+    check_cancelled(cancelled)
+    let end = start + (input.length() - start).min(chunk)
+    if input[start:end].find(b"\x00") is Some(nul) {
+      return input[start + nul + 1:]
     }
-    q = q + 1
+    start = end
   }
-  q + 1
+  raise GzipError(Truncated, "gzip: truncated")
 }
 
 ///|
-/// Offset one past the optional header fields (FEXTRA, FNAME, FCOMMENT, FHCRC)
-/// gated by the FLG bits.
-fn gunzip_optional_fields_end(
+/// Skip the optional header fields (FEXTRA, FNAME, FCOMMENT, FHCRC) gated by
+/// the FLG bits and return the remaining slice starting at the DEFLATE body.
+fn gunzip_skip_optional_fields(
   input : BytesView,
-  q : Int32,
+  rest : BytesView,
   flg : Int32,
   cancelled : (() -> Bool)?,
-) -> Int32 raise GzipError {
-  let header_start = q - 10
-  let mut q = q
+) -> BytesView raise GzipError {
+  let mut rest = rest
   if (flg & 4) != 0 { // FEXTRA
-    let xlen = input[q].to_int() | (input[q + 1].to_int() << 8)
-    q = q + 2 + xlen
+    guard rest is [u16le(xlen), .. after_xlen] &&
+      after_xlen.length() >= xlen.reinterpret_as_int() else {
+      raise GzipError(Truncated, "gzip: truncated")
+    }
+    rest = after_xlen[xlen.reinterpret_as_int():]
   }
   if (flg & 8) != 0 { // FNAME (NUL-terminated)
-    q = gunzip_skip_nul_terminated(input, q, cancelled)
+    rest = gunzip_skip_nul_terminated(rest, cancelled)
   }
   if (flg & 16) != 0 { // FCOMMENT (NUL-terminated)
-    q = gunzip_skip_nul_terminated(input, q, cancelled)
+    rest = gunzip_skip_nul_terminated(rest, cancelled)
   }
   if (flg & 2) != 0 { // FHCRC
-    guard q <= input.length() - 2 else {
+    guard rest is [u16le(expected), .. after_hcrc] else {
       raise GzipError(Truncated, "gzip: truncated header CRC")
     }
-    let expected = input[q].to_uint() | (input[q + 1].to_uint() << 8)
-    guard (crc32_cancellable(input[header_start:q], cancelled) & 0xffff) ==
+    let header_len = input.length() - rest.length()
+    guard (crc32_cancellable(input[:header_len], cancelled) & 0xffff) ==
       expected else {
       raise GzipError(ChecksumMismatch, "gzip: header CRC-16 mismatch")
     }
-    q = q + 2
+    rest = after_hcrc
   }
-  q
+  rest
 }
 
 ///|
-/// Decode one member at `p`: fixed header, optional fields, DEFLATE payload,
-/// and trailer verification. Returns the payload and the offset of the next
-/// member (one past the trailer).
+/// Decode one member: fixed header, optional fields, DEFLATE payload,
+/// and trailer verification. Returns the payload and the remaining bytes
+/// immediately past the trailer.
 fn gunzip_decode_member(
   input : BytesView,
-  p : Int32,
-  n : Int32,
   decoder : @flate.Decompressor,
   max_output_bytes : Int32,
   cancelled : (() -> Bool)?,
-) -> (Bytes, Int32) raise GzipError {
-  guard n - p >= 18 else { raise GzipError(Truncated, "gzip: truncated") }
-  guard input[p + 2].to_int() == 0x08 else {
+) -> (Bytes, BytesView) raise GzipError {
+  guard input.length() >= 18 else {
+    raise GzipError(Truncated, "gzip: truncated")
+  }
+  guard! input is [0x1F, 0x8B, method_byte, flg, _, _, _, _, _, _, .. rest]
+  guard method_byte == 0x08 else {
     raise GzipError(InvalidHeader, "gzip: unsupported compression method")
   }
-  let flg = input[p + 3].to_int()
+  let flg = flg.to_int()
   guard (flg & 0xE0) == 0 else {
     raise GzipError(InvalidHeader, "gzip: reserved flags are set")
   }
-  let q = gunzip_optional_fields_end(input, p + 10, flg, cancelled)
-  guard q <= n - 8 else { raise GzipError(Truncated, "gzip: truncated") }
-  let result = inflate_member(input, q, decoder, max_output_bytes, cancelled)
+  let body_input = gunzip_skip_optional_fields(input, rest, flg, cancelled)
+  guard body_input.length() >= 8 else {
+    raise GzipError(Truncated, "gzip: truncated")
+  }
+  let result = inflate_member(body_input, decoder, max_output_bytes, cancelled)
   let payload = result.data
-  let trailer = q + result.consumed
-  guard trailer <= n - 8 else { raise GzipError(Truncated, "gzip: truncated") }
-  guard crc32_cancellable(payload, cancelled) == u32_le(input, trailer) else {
+  guard body_input[result.consumed:]
+    is [u32le(expected_crc), u32le(expected_isize), .. next] else {
+    raise GzipError(Truncated, "gzip: truncated")
+  }
+  guard crc32_cancellable(payload, cancelled) == expected_crc else {
     raise GzipError(ChecksumMismatch, "gzip: CRC-32 mismatch")
   }
-  guard payload.length().reinterpret_as_uint() == u32_le(input, trailer + 4) else {
+  guard payload.length().reinterpret_as_uint() == expected_isize else {
     raise GzipError(LengthMismatch, "gzip: length mismatch")
   }
-  (payload, trailer + 8)
+  (payload, next)
 }
 
 ///|
@@ -346,26 +336,30 @@ pub fn decompress(
     raise GzipError(InvalidArgument, "max_output_bytes must be non-negative")
   }
   check_cancelled(cancelled)
-  let n = input.length()
-  guard n >= 18 else { raise GzipError(Truncated, "gzip: input too short") }
+  guard input.length() >= 18 else {
+    raise GzipError(Truncated, "gzip: input too short")
+  }
   let out = @buffer.Buffer()
   let decoder = @flate.Decompressor()
-  let mut p = 0
+  let mut rest = input
+  let mut first_member = true
   let mut total = 0
   for ;; {
     // Stop once no further member begins: clean end or trailing garbage. A
-    // complete magic prefix does begin another member, however, so it must be
-    // decoded or reported as truncated rather than silently discarded.
-    guard p < n else { break }
-    guard gunzip_member_magic(input, p, n) else {
-      guard p == 0 else { break }
-      raise GzipError(InvalidHeader, "gzip: bad magic")
+    // complete magic prefix (or lone 0x1F at EOF) begins another member,
+    // however, so it must be decoded or reported as truncated rather than
+    // silently discarded.
+    match rest {
+      [] => break
+      [0x1F, 0x8B, ..] | [0x1F] => ()
+      _ => {
+        guard first_member else { break }
+        raise GzipError(InvalidHeader, "gzip: bad magic")
+      }
     }
     check_cancelled(cancelled)
-    let (payload, next_p) = gunzip_decode_member(
-      input,
-      p,
-      n,
+    let (payload, next) = gunzip_decode_member(
+      rest,
       decoder,
       limit - total,
       cancelled,
@@ -383,7 +377,7 @@ pub fn decompress(
     total += payload.length()
     // The usual file is one member and nothing else: its payload is the
     // result, with no joining buffer to copy it through.
-    if p == 0 && next_p == n {
+    if first_member && next.is_empty() {
       return payload
     }
     if cancelled is Some(_) {
@@ -397,7 +391,8 @@ pub fn decompress(
     } else {
       out.write_bytesview(payload)
     }
-    p = next_p
+    rest = next
+    first_member = false
   }
   check_cancelled(cancelled)
   out.to_bytes()
