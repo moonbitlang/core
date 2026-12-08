@@ -15,8 +15,8 @@
 ///|
 fn write_pct_escape(builder : StringBuilder, byte : Int32) -> Unit {
   builder.write_char('%')
-  builder.write_char(HEX_UPPER[(byte >> 4) & 0x0F].to_char())
-  builder.write_char(HEX_UPPER[byte & 0x0F].to_char())
+  builder.write_char(HEX_UPPER.unsafe_get((byte >> 4) & 0x0F).to_char())
+  builder.write_char(HEX_UPPER.unsafe_get(byte & 0x0F).to_char())
 }
 
 ///|
@@ -30,7 +30,7 @@ fn write_query_component(builder : StringBuilder, text : StringView) -> Unit {
   while i < len {
     let unit = text.unsafe_get(i).to_int()
     if unit < 128 {
-      if (ascii_class[unit] & FLAG_UNRESERVED) != 0 {
+      if (ascii_class.unsafe_get(unit).to_int() & FLAG_UNRESERVED) != 0 {
         i += 1
         continue
       }
@@ -82,23 +82,6 @@ fn write_query_component(builder : StringBuilder, text : StringView) -> Unit {
 }
 
 ///|
-/// Reads a continuation byte `%XX` (must be in `0x80..=0xBF`) at `text[i..i+3]`.
-fn read_pct_cont(
-  text : StringView,
-  i : Int32,
-  len : Int32,
-) -> Int32 raise Malformed {
-  if i >= len || text.unsafe_get(i) != '%' {
-    raise InvalidEscape
-  }
-  let b = read_pct_byte(text, i, len)
-  if (b & 0xC0) != 0x80 {
-    raise InvalidEscape
-  }
-  b & 0x3F
-}
-
-///|
 /// Decodes an `application/x-www-form-urlencoded` query component back to text
 /// without intermediate byte buffers.
 fn decode_query_component(text : StringView) -> String raise Malformed {
@@ -131,34 +114,16 @@ fn decode_query_component(text : StringView) -> String raise Malformed {
       if b0 < 0x80 {
         b.write_char(b0.unsafe_to_char())
         i += 3
-      } else if b0 >= 0xC2 && b0 <= 0xDF {
-        let c1 = read_pct_cont(text, i + 3, len)
-        let cp = ((b0 & 0x1F) << 6) | c1
-        b.write_char(cp.unsafe_to_char())
-        i += 6
-      } else if b0 >= 0xE0 && b0 <= 0xEF {
-        let c1 = read_pct_cont(text, i + 3, len)
-        let c2 = read_pct_cont(text, i + 6, len)
-        let cp = ((b0 & 0x0F) << 12) | (c1 << 6) | c2
-        // Reject overlong 3-byte sequences (< 0x800) and UTF-16 surrogates.
-        if cp < 0x800 || (cp >= 0xD800 && cp <= 0xDFFF) {
-          raise InvalidEscape
-        }
-        b.write_char(cp.unsafe_to_char())
-        i += 9
-      } else if b0 >= 0xF0 && b0 <= 0xF4 {
-        let c1 = read_pct_cont(text, i + 3, len)
-        let c2 = read_pct_cont(text, i + 6, len)
-        let c3 = read_pct_cont(text, i + 9, len)
-        let cp = ((b0 & 0x07) << 18) | (c1 << 12) | (c2 << 6) | c3
-        // Reject overlong 4-byte sequences (< 0x10000) and > U+10FFFF.
-        if cp < 0x10000 || cp > 0x10FFFF {
-          raise InvalidEscape
-        }
-        b.write_char(cp.unsafe_to_char())
-        i += 12
       } else {
-        raise InvalidEscape
+        let cp = read_pct_utf8_non_ascii(
+          text,
+          i,
+          len,
+          b0,
+          invalid_utf8_err=false,
+        )
+        b.write_char(cp.unsafe_to_char())
+        i += pct_utf8_len(b0)
       }
     }
     literal_start = i

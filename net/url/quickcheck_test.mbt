@@ -572,3 +572,129 @@ test "property: decode_query fuzzing never panics and re-encodes cleanly" {
     count=400,
   )
 }
+
+///|
+/// Textbook RFC 3986 §5.2.4 `remove_dot_segments` operating on Strings, used as
+/// an independent reference oracle for `resolve_reference`.
+fn oracle_remove_dot_segments(input : String) -> String {
+  let mut inp : StringView = input
+  let out : Array[String] = []
+  while !inp.is_empty() {
+    if inp.has_prefix("../") {
+      inp = inp.unsafe_view(start=3, end=inp.length())
+    } else if inp.has_prefix("./") {
+      inp = inp.unsafe_view(start=2, end=inp.length())
+    } else if inp.has_prefix("/./") {
+      inp = "/" + inp.unsafe_view(start=3, end=inp.length()).to_owned()
+    } else if inp == "/." {
+      inp = "/"
+    } else if inp.has_prefix("/../") {
+      ignore(out.pop())
+      inp = "/" + inp.unsafe_view(start=4, end=inp.length()).to_owned()
+    } else if inp == "/.." {
+      ignore(out.pop())
+      inp = "/"
+    } else if inp == "." || inp == ".." {
+      inp = ""
+    } else {
+      let search_start = if inp.has_prefix("/") { 1 } else { 0 }
+      let rest = inp.unsafe_view(start=search_start, end=inp.length())
+      let seg_end = match rest.find_code_unit('/') {
+        Some(rel) => search_start + rel
+        None => inp.length()
+      }
+      out.push(inp.unsafe_view(start=0, end=seg_end).to_owned())
+      inp = inp.unsafe_view(start=seg_end, end=inp.length())
+    }
+  }
+  let buf = StringBuilder()
+  for seg in out {
+    buf.write_string(seg)
+  }
+  buf.to_string()
+}
+
+///|
+#derive(@debug.Debug)
+priv struct DotPath(String)
+
+///|
+let dot_path_tokens : ReadOnlyArray[String] = [
+  "a", "b", "c", ".", "..", ".a", "a.", "..b", "",
+]
+
+///|
+impl @quickcheck.Arbitrary for DotPath with fn arbitrary(size, state) {
+  let n = 1 +
+    state.next_positive_int() % (if size < 1 { 1 } else { size.min(6) })
+  let buf = StringBuilder()
+  for i in 0..<n {
+    if i > 0 {
+      buf.write_char('/')
+    }
+    buf.write_string(
+      dot_path_tokens[state.next_positive_int() % dot_path_tokens.length()],
+    )
+  }
+  DotPath(buf.to_string())
+}
+
+///|
+impl @quickcheck.Shrink for DotPath with fn shrink(_) {
+  Iter::empty()
+}
+
+///|
+test "property: resolve_reference matches RFC 3986 merge + remove_dot_segments oracle" {
+  @quickcheck.check(
+    (pair : (Bool, DotPath, DotPath)) => {
+      let (has_host, base_dp, ref_dp) = pair
+      let base_path = if has_host {
+        if base_dp.0.is_empty() {
+          ""
+        } else {
+          "/" + base_dp.0
+        }
+      } else if base_dp.0.has_prefix("//") {
+        "a/" + base_dp.0
+      } else {
+        base_dp.0
+      }
+      let ref_path = if ref_dp.0.has_prefix("//") {
+        "x/" + ref_dp.0
+      } else {
+        ref_dp.0
+      }
+      let base = try! @url.Url(
+        scheme="http",
+        host?=if has_host { Some("a") } else { None },
+        path=base_path,
+      )
+      let reference = try! @url.Url(path=ref_path)
+      let resolved = base.resolve_reference(reference)
+      let raw_expected = if ref_path.is_empty() {
+        base_path
+      } else if ref_path.has_prefix("/") {
+        oracle_remove_dot_segments(ref_path)
+      } else {
+        let merged = if has_host && base_path.is_empty() {
+          "/" + ref_path
+        } else {
+          match base_path.rev_find_code_unit('/') {
+            Some(idx) =>
+              base_path.unsafe_view(start=0, end=idx + 1).to_owned() + ref_path
+            None => ref_path
+          }
+        }
+        oracle_remove_dot_segments(merged)
+      }
+      let expected = if !has_host && raw_expected.has_prefix("//") {
+        "/." + raw_expected
+      } else {
+        raw_expected
+      }
+      resolved.path == expected
+    },
+    count=500,
+  )
+}

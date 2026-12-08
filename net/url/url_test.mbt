@@ -88,6 +88,9 @@ test "parse basic URLs and round-trip" {
       "http://hello.%E4%B8%96%E7%95%8C.com/foo", "http://hello.%E4%B8%96%E7%95%8C.com/foo",
     ),
     (
+      "http://%C3%A9.%F0%9F%8C%99.example/foo", "http://%C3%A9.%F0%9F%8C%99.example/foo",
+    ),
+    (
       "http://rest.rsc.io/foo%2fbar/baz%2Fquux?alt=media", "http://rest.rsc.io/foo%2fbar/baz%2Fquux?alt=media",
     ),
     ("http://example.com//foo", "http://example.com//foo"),
@@ -177,6 +180,13 @@ test "parse rejects malformed URLs with expected reasons" {
     ("http\r://foo.com/", "net/url: invalid control character in URL"),
     ("http://foo\u{007f}.com/", "net/url: invalid control character in URL"),
     ("http://foo.com/\u{0000}", "net/url: invalid control character in URL"),
+    ("://foo.com\n", "net/url: invalid control character in URL"),
+    ("http://foo.com:99999/a\nb", "net/url: invalid control character in URL"),
+    ("http://user^@foo.com/\n", "net/url: invalid control character in URL"),
+    (
+      "http://user^:pass@foo.com/\n", "net/url: invalid control character in URL",
+    ),
+    ("1a:b\n", "net/url: invalid control character in URL"),
     // Missing scheme / invalid first-segment colon
     ("://foo.com", "net/url: missing protocol scheme"),
     (":foo", "net/url: missing protocol scheme"),
@@ -206,6 +216,19 @@ test "parse rejects malformed URLs with expected reasons" {
     ("http://%25/", "net/url: invalid percent-encoding escape"),
     ("http://%FF/", "net/url: invalid UTF-8 in percent-encoded sequence"),
     ("http://%C0%AF/", "net/url: invalid UTF-8 in percent-encoded sequence"),
+    ("http://%C2/", "net/url: invalid UTF-8 in percent-encoded sequence"),
+    ("http://%C2a/", "net/url: invalid UTF-8 in percent-encoded sequence"),
+    ("http://%C2%C2/", "net/url: invalid UTF-8 in percent-encoded sequence"),
+    ("http://%E0%80%AF/", "net/url: invalid UTF-8 in percent-encoded sequence"),
+    ("http://%ED%A0%80/", "net/url: invalid UTF-8 in percent-encoded sequence"),
+    (
+      "http://%F0%80%80%AF/", "net/url: invalid UTF-8 in percent-encoded sequence",
+    ),
+    (
+      "http://%F4%90%80%80/", "net/url: invalid UTF-8 in percent-encoded sequence",
+    ),
+    ("http://%C2%41/", "net/url: invalid percent-encoding escape"),
+    ("http://%C2%zz/", "net/url: invalid percent-encoding escape"),
     ("http://a b.com/", "net/url: invalid host"),
     ("http://[192.168.0.1]/", "net/url: invalid IP-literal in host"),
     ("http://[192.168.0.1]:8080/", "net/url: invalid IP-literal in host"),
@@ -229,7 +252,10 @@ test "parse rejects malformed URLs with expected reasons" {
     ("https://[1:2:3:]", "net/url: invalid IP-literal in host"),
     ("https://[:1]", "net/url: invalid IP-literal in host"),
     ("https://[0:0::test.com]:80", "net/url: invalid IP-literal in host"),
+    ("http://[1:2x]/", "net/url: invalid IP-literal in host"),
+    ("http://[bad%25en0]/", "net/url: invalid IP-literal in host"),
     ("http://hello.世界.com/foo", "net/url: invalid host"),
+    ("http://example.com/🌙", "net/url: invalid path"),
     // Path, query, fragment errors
     ("http://example.com/a b", "net/url: invalid path"),
     ("http://example.com/a%2", "net/url: invalid percent-encoding escape"),
@@ -320,6 +346,8 @@ test "Url constructor invariants" {
   })
   let ipv6_url = @url.Url(scheme="http", host="[::1]", port=8080, path="/")
   inspect(ipv6_url, content="http://[::1]:8080/")
+  let port0_url = @url.Url(scheme="http", host="example.com", port=0, path="/")
+  inspect(port0_url, content="http://example.com:0/")
   // Non-empty relative path with host fails
   assert_malformed_msg("net/url: invalid path", () => {
     ignore(@url.Url(scheme="http", host="example.com", path="search"))
@@ -339,10 +367,66 @@ test "Url constructor invariants" {
   let ok_rel = @url.Url(path="here/this:that")
   inspect(ok_rel, content="here/this:that")
   assert_eq(ok_rel, @url.parse("here/this:that"))
-  // Empty scheme is invalid
+  // Empty or invalid schemes and components in constructor
   assert_malformed_msg("net/url: invalid scheme", () => {
     ignore(@url.Url(scheme=""))
   })
+  assert_malformed_msg("net/url: invalid scheme", () => {
+    ignore(@url.Url(scheme="1http"))
+  })
+  assert_malformed_msg("net/url: invalid scheme", () => {
+    ignore(@url.Url(scheme="ht_tp"))
+  })
+  assert_malformed_msg("net/url: invalid IP-literal in host", () => {
+    ignore(@url.Url(host="[bad]"))
+  })
+  assert_malformed_msg("net/url: invalid path", () => {
+    ignore(@url.Url(path="/a b"))
+  })
+  assert_malformed_msg("net/url: invalid query", () => {
+    ignore(@url.Url(query="a b"))
+  })
+  assert_malformed_msg("net/url: invalid fragment", () => {
+    ignore(@url.Url(fragment="a b"))
+  })
+  // Parsing a non-zero-offset StringView slice
+  let padded = "xxxhttps://example.com:8080/a?b=1#cxxx"
+  let sliced = @url.parse(padded[3:35])
+  inspect(sliced, content="https://example.com:8080/a?b=1#c")
+  // Show::output writes full URL to a Logger
+  let out_buf = StringBuilder()
+  Show::output(u, out_buf)
+  assert_eq(
+    out_buf.to_string(),
+    "https://alice:s3cr3t@example.com:443/a/b?x=1#top",
+  )
+}
+
+///|
+test "parse rejects unpaired UTF-16 surrogates without panicking" {
+  let lead = String::from_array([(0xD800).unsafe_to_char()])
+  let trail = String::from_array([(0xDC00).unsafe_to_char()])
+  let cases : ReadOnlyArray[(String, String)] = [
+    (trail, "net/url: invalid path"),
+    (lead, "net/url: invalid path"),
+    ("http://" + trail, "net/url: invalid host"),
+    ("http://a:" + trail, "net/url: invalid port after host"),
+    ("http:" + trail, "net/url: invalid path"),
+    ("http://a/x" + trail, "net/url: invalid path"),
+    ("http://a/?" + trail, "net/url: invalid query"),
+    ("http://a/#" + trail, "net/url: invalid fragment"),
+  ]
+  for pair in cases {
+    let (raw, expected) = pair
+    assert_malformed_msg(expected, () => ignore(@url.parse(raw)))
+  }
+  // Unpaired surrogates in encode_query are replaced with U+FFFD (%EF%BF%BD).
+  inspect(@url.encode_query([("k", lead)]), content="k=%EF%BF%BD")
+  inspect(@url.encode_query([("k", trail)]), content="k=%EF%BF%BD")
+  inspect(
+    @url.encode_query([("k", lead + lead + trail)]),
+    content="k=%EF%BF%BD%F0%90%80%80",
+  )
 }
 
 ///|
@@ -452,6 +536,15 @@ test "resolve_reference additional edge cases" {
     ("foo:/a", ".//evil.com", "foo:/.//evil.com"),
     ("a/b", "../b:c", "/b:c"),
     ("a", "./b:c", "./b:c"),
+    // Base paths containing dot segments merged with relative references
+    ("http://a/b/./c", "d", "http://a/b/d"),
+    ("http://a/b/../c", "d", "http://a/d"),
+    ("http://a/b/./c", "../d", "http://a/d"),
+    ("http://a/b/../c", ".", "http://a/"),
+    ("http://a//c", "..", "http://a/"),
+    ("./c", "d", "d"),
+    ("../c", "d", "d"),
+    ("a/../c", "d", "/d"),
   ]
   for item in cases {
     let (base_s, ref_s, expected) = item
@@ -485,6 +578,23 @@ test "encode_query and decode_query component edge cases" {
     @url.decode_query("k=1%41%4a%6F&m=a+b%20c"),
     content="[(\"k\", \"1AJo\"), (\"m\", \"a b c\")]",
   )
+  // Valid UTF-8 boundary sequences in decode_query
+  let utf8_valid : ReadOnlyArray[(String, String)] = [
+    ("%00", "\u{0000}"),
+    ("%7F", "\u{007F}"),
+    ("%C2%80", "\u{0080}"),
+    ("%DF%BF", "\u{07FF}"),
+    ("%E0%A0%80", "\u{0800}"),
+    ("%ED%9F%BF", "\u{D7FF}"),
+    ("%EE%80%80", "\u{E000}"),
+    ("%EF%BF%BF", "\u{FFFF}"),
+    ("%F0%90%80%80", "\u{10000}"),
+    ("%F4%8F%BF%BF", "\u{10FFFF}"),
+  ]
+  for pair in utf8_valid {
+    let (encoded, expected) = pair
+    assert_eq(@url.decode_query("k=" + encoded), [("k", expected)])
+  }
   // Malformed escapes and invalid UTF-8 raise Malformed
   let bad : ReadOnlyArray[(String, String)] = [
     ("k=%", "net/url: invalid percent-encoding escape"),
@@ -492,9 +602,28 @@ test "encode_query and decode_query component edge cases" {
     ("k=%1", "net/url: invalid percent-encoding escape"),
     ("k=123%45%6", "net/url: invalid percent-encoding escape"),
     ("k=%zzzzz", "net/url: invalid percent-encoding escape"),
+    ("k=%80", "net/url: invalid percent-encoding escape"),
+    ("k=%BF", "net/url: invalid percent-encoding escape"),
     ("k=%FF", "net/url: invalid percent-encoding escape"),
+    ("k=%C0%80", "net/url: invalid percent-encoding escape"),
     ("k=%C0%AF", "net/url: invalid percent-encoding escape"),
+    ("k=%C1%BF", "net/url: invalid percent-encoding escape"),
+    ("k=%C2", "net/url: invalid percent-encoding escape"),
+    ("k=%C2a", "net/url: invalid percent-encoding escape"),
+    ("k=%C2+", "net/url: invalid percent-encoding escape"),
+    ("k=%C2%41", "net/url: invalid percent-encoding escape"),
+    ("k=%C2%7F", "net/url: invalid percent-encoding escape"),
+    ("k=%C2%C0", "net/url: invalid percent-encoding escape"),
+    ("k=%E4%B8", "net/url: invalid percent-encoding escape"),
+    ("k=%E0%80%AF", "net/url: invalid percent-encoding escape"),
+    ("k=%E0%9F%BF", "net/url: invalid percent-encoding escape"),
     ("k=%ED%A0%80", "net/url: invalid percent-encoding escape"),
+    ("k=%ED%BF%BF", "net/url: invalid percent-encoding escape"),
+    ("k=%F0%9F%8C", "net/url: invalid percent-encoding escape"),
+    ("k=%F0%80%80%AF", "net/url: invalid percent-encoding escape"),
+    ("k=%F0%8F%BF%BF", "net/url: invalid percent-encoding escape"),
+    ("k=%F4%90%80%80", "net/url: invalid percent-encoding escape"),
+    ("k=%F5%80%80%80", "net/url: invalid percent-encoding escape"),
   ]
   for pair in bad {
     let (q, expected) = pair
