@@ -21,8 +21,7 @@ const ESCAPE_MASK : Int32 = 0x14000031
 ///|
 #inline
 fn needs_escape(c : UInt16) -> Bool {
-  let d = (c - '\"').to_int()
-  d <= '>'.to_int() - '\"'.to_int() && ((ESCAPE_MASK >> d) & 1) != 0
+  c is ('\"'..<='>') && ((ESCAPE_MASK >> (c - '\"').to_int()) & 1) != 0
 }
 
 ///|
