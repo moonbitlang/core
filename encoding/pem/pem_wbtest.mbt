@@ -27,6 +27,18 @@ test "get_line matches Go encoding/pem TestGetLine" {
     (b"\t abc\nd", b"\t abc", b"d"),
     (b"abc\n\t d", b"abc", b"\t d"),
     (b"abc\nd\t ", b"abc", b"d\t "),
+    (b"", b"", b""),
+    (b"\r", b"\r", b""),
+    (b"abc\t ", b"abc", b""),
+    (b"  \t ", b"", b""),
+    (b"abc  \r\nd", b"abc", b"d"),
+    (b"abc\r \nd", b"abc\r", b"d"),
+    (b"abc \r \nd", b"abc \r", b"d"),
+    (b"abc\r  ", b"abc\r", b""),
+    (b"abc\r\r\nd", b"abc\r", b"d"),
+    (b"abc \r\r\nd", b"abc \r", b"d"),
+    (b"abc \r", b"abc \r", b""),
+    (b"\x00\xff \r\nd", b"\x00\xff", b"d"),
   ]
   for tc in cases {
     let (input, want_line, want_rest) = tc
@@ -35,6 +47,16 @@ test "get_line matches Go encoding/pem TestGetLine" {
     @test.assert_eq(rest, want_rest)
     @test.assert_eq(consumed, input.length() - rest.length())
   }
+  let sliced_eof = b"xxxabc\t yyy"[3:8]
+  let (line, rest, consumed) = get_line(sliced_eof)
+  @test.assert_eq(line, b"abc")
+  @test.assert_eq(rest, b"")
+  @test.assert_eq(consumed, 5)
+  let sliced_nl = b"xxxabc  \r\ndyyy"[3:11]
+  let (line2, rest2, consumed2) = get_line(sliced_nl)
+  @test.assert_eq(line2, b"abc")
+  @test.assert_eq(rest2, b"d")
+  @test.assert_eq(consumed2, 7)
 }
 
 ///|
@@ -73,6 +95,31 @@ test "RFC 7468 §3 label validation matches across bytes and string" {
   for tc in invalid {
     let (bs, s) = tc
     @test.assert_eq(is_valid_label_bytes(bs), false)
+    @test.assert_eq(is_valid_label_str(s), false)
+  }
+  // Exhaustive single-byte check across 0x00..=0xFF (and ASCII 0x00..=0x7F for strings)
+  for b in 0..<256 {
+    let expected = b >= 0x21 && b <= 0x7E && b != 0x2D
+    @test.assert_eq(is_valid_label_bytes(Bytes::make(1, b.to_byte())), expected)
+    if b < 128 {
+      @test.assert_eq(
+        is_valid_label_str(b.unsafe_to_char().to_string()),
+        expected,
+      )
+    }
+  }
+  // Non-ASCII and unpaired UTF-16 surrogates must be rejected
+  let lone_high = "😀".unsafe_substring(start=0, end=1)
+  let lone_low = "😀".unsafe_substring(start=1, end=2)
+  for
+    s in [
+      "café",
+      "😀",
+      lone_high,
+      lone_low,
+      "A" + lone_high + "B",
+      "A" + lone_low + "B",
+    ] {
     @test.assert_eq(is_valid_label_str(s), false)
   }
 }
