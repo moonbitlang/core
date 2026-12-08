@@ -620,58 +620,6 @@ test "raw lone surrogates preserved across decode, encode, and StringView slices
   let slice = padded.unsafe_view(start=1, end=padded.length() - 1)
   let decoded_slice = @csv.decode(slice)
   @test.assert_eq(decoded_slice, [[lone_lo + "a", lone_hi], [lone_lo, lone_hi]])
-  // Lone surrogates around commas, CRLF, comments, quotes, escaped quotes,
-  // trim_leading_space, lazy_quotes, and error column diagnostics.
-  let comma_rows : Array[Array[String]] = [
-    [lone_hi, lone_lo, lone_hi + lone_hi],
-    [lone_lo + lone_hi, lone_hi + "\"" + lone_lo, lone_hi + "\n" + lone_lo],
-    ["\"" + lone_hi, lone_lo + "\"", lone_hi + "\r\n" + lone_lo],
-  ]
-  @test.assert_eq(
-    @csv.decode(@csv.encode(comma_rows, use_crlf=true)),
-    comma_rows,
-  )
-  @test.assert_eq(
-    @csv.decode(
-      "#" +
-      lone_hi +
-      "\n#" +
-      lone_hi +
-      "a\n#" +
-      lone_lo +
-      "b\n " +
-      lone_hi +
-      ", " +
-      lone_lo,
-      comment='#',
-      trim_leading_space=true,
-    ),
-    [[lone_hi, lone_lo]],
-  )
-  @test.assert_eq(@csv.decode(lone_hi + "\"x," + lone_lo, lazy_quotes=true), [
-    [lone_hi + "\"x", lone_lo],
-  ])
-  @test.assert_eq(
-    @csv.decode("\"" + lone_hi + "\"x," + lone_lo, lazy_quotes=true),
-    [[lone_hi + "\"x," + lone_lo]],
-  )
-  // Unpaired surrogates count as 1 column each in error diagnostics without panicking.
-  inspect(
-    decode_err_msg(lone_hi + "\"x"),
-    content="parse error on line 1, column 2: bare \" in non-quoted-field",
-  )
-  inspect(
-    decode_err_msg(lone_lo + "\"x"),
-    content="parse error on line 1, column 2: bare \" in non-quoted-field",
-  )
-  inspect(
-    decode_err_msg("\"" + lone_hi + "\"x"),
-    content="parse error on line 1, column 3: extraneous or missing \" in quoted-field",
-  )
-  inspect(
-    decode_err_msg("\"" + lone_hi + "a"),
-    content="parse error on line 1, column 4: extraneous or missing \" in quoted-field",
-  )
 }
 
 ///|

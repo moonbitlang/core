@@ -25,23 +25,10 @@ const CR_CU : UInt16 = 0x000D
 const MAX_INIT_ROW_CAP : Int32 = 256
 
 ///|
-/// Computes the 1-based Unicode character column immediately after `prefix`.
-/// Called only on error paths; counts unpaired surrogates as one column each
-/// without aborting.
-fn column_of(prefix : StringView) -> Int32 {
-  let mut col : Int32 = 1
-  for _ in prefix {
-    col += 1
-  }
-  col
-}
-
-///|
 /// Computes the 1-based Unicode character column of `offset` relative to
 /// `line_view`. Called only on error paths.
 fn column_at(line_view : StringView, offset : Int32) -> Int32 {
-  let (prefix, _) = line_view.split_at(offset - line_view.start_offset())
-  column_of(prefix)
+  line_view.data().char_length(start=line_view.start_offset(), end=offset) + 1
 }
 
 ///|
@@ -76,21 +63,12 @@ fn push_quoted_field(
 /// Trims leading Unicode whitespace from a field without consuming `\n` or
 /// `\r\n` record terminators.
 fn trim_leading_field_space(s : StringView) -> StringView {
-  let len = s.length()
-  let mut i : Int32 = 0
-  while i < len {
-    let cu = s[i]
-    if cu == LF_CU ||
-      (cu == CR_CU && i + 1 < len && s[i + 1] == LF_CU) ||
-      !is_space_cu(cu) {
-      break
+  for rest = s {
+    match rest {
+      ['\n', ..] | [.. "\r\n", ..] => break rest
+      [c, .. next] if c.is_whitespace() => continue next
+      _ => break rest
     }
-    i += 1
-  }
-  if i == 0 {
-    s
-  } else {
-    s.split_at(i).1
   }
 }
 
@@ -134,25 +112,23 @@ pub fn decode(
   if !valid_delim(delimiter) {
     abort("encoding/csv: invalid field delimiter")
   }
-  let comment_str : StringView? = match comment {
-    None => None
-    Some(ch) => {
-      if ch == delimiter || !valid_delim(ch) {
-        abort("encoding/csv: invalid comment delimiter")
-      }
-      Some(ch.to_string())
-    }
+  if comment is Some(ch) && (ch == delimiter || !valid_delim(ch)) {
+    abort("encoding/csv: invalid comment delimiter")
   }
   let is_comma = delimiter == ','
-  let delim_str : StringView = if is_comma {
-    ","
+  let delim_code = delimiter.to_int()
+  let delim_is_bmp = delim_code <= 0xFFFF
+  let delim_cu : UInt16 = if delim_is_bmp {
+    delim_code.to_uint16()
   } else {
-    delimiter.to_string()
+    (0xD800 + ((delim_code - 0x10000) >> 10)).to_uint16()
   }
-  let delim_len = delim_str.length()
-  let delim_is_bmp = delim_len == 1
-  let delim_cu = delim_str[0]
-  let delim_lo : UInt16 = if delim_is_bmp { 0 } else { delim_str[1] }
+  let delim_lo : UInt16 = if delim_is_bmp {
+    0
+  } else {
+    (0xDC00 + ((delim_code - 0x10000) & 0x3FF)).to_uint16()
+  }
+  let delim_len : Int32 = if delim_is_bmp { 1 } else { 2 }
   let mut rest = input
   let mut line_num : Int32 = 0
   let mut expected_fields : Int32? = match fields_per_record {
@@ -172,7 +148,7 @@ pub fn decode(
       _ => ()
     }
     // Skip comment lines (matched before `trim_leading_space`).
-    if comment_str is Some(c_str) && rest.strip_prefix(c_str) is Some(after_c) {
+    if comment is Some(c) && rest is [ch, .. after_c] && ch == c {
       rest = lexmatch after_c {
         (re"\n", before=_, after=next) => next
         _ => ""
@@ -219,7 +195,7 @@ pub fn decode(
                   let seg_chunk = if seg.start_offset() == scan.start_offset() {
                     chunk
                   } else {
-                    seg.split_at(quote_offset - seg.start_offset()).0
+                    seg[:quote_offset - seg.start_offset()]
                   }
                   match after {
                     [',', .. next] if is_comma => {
@@ -249,8 +225,7 @@ pub fn decode(
                       rest = ""
                       break parse_fields~
                     }
-                    _ if !is_comma &&
-                      after.strip_prefix(delim_str) is Some(next) => {
+                    [c, .. next] if !is_comma && c == delimiter => {
                       push_quoted_field(record, buf, use_buf, seg_chunk)
                       cur = next
                       continue parse_fields~
@@ -282,7 +257,7 @@ pub fn decode(
                   raise Malformed(
                     start_line~,
                     line=line_num,
-                    column=column_of(line_view),
+                    column=line_view.char_length() + 1,
                     kind=Quote,
                   )
                 }
@@ -361,27 +336,28 @@ pub fn decode(
                 hit_delim = true
                 break
               }
-              if cu == LF_CU {
-                next_rest = cur.split_at(i + 1).1
-                break
+              match cu {
+                LF_CU => {
+                  next_rest = cur[i + 1:]
+                  break
+                }
+                CR_CU if i + 1 < len && cur[i + 1] == LF_CU => {
+                  next_rest = cur[i + 2:]
+                  break
+                }
+                QUOTE_CU if !lazy_quotes =>
+                  raise Malformed(
+                    start_line~,
+                    line=line_num,
+                    column=column_at(line_view, cur.start_offset() + i),
+                    kind=BareQuote,
+                  )
+                _ => i += 1
               }
-              if cu == CR_CU && i + 1 < len && cur[i + 1] == LF_CU {
-                next_rest = cur.split_at(i + 2).1
-                break
-              }
-              if !lazy_quotes && cu == QUOTE_CU {
-                raise Malformed(
-                  start_line~,
-                  line=line_num,
-                  column=column_at(line_view, cur.start_offset() + i),
-                  kind=BareQuote,
-                )
-              }
-              i += 1
             }
-            record.push(view_to_string(cur.split_at(i).0))
+            record.push(view_to_string(cur[:i]))
             if hit_delim {
-              cur = cur.split_at(i + delim_len).1
+              cur = cur[i + delim_len:]
               continue parse_fields~
             }
             rest = next_rest
