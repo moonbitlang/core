@@ -62,6 +62,14 @@ test "String clamped bounds agree with enumerated UTF-16 boundaries" {
           let result = text.clamped_view(start~, end?)
           assert_eq(result.start_offset(), lo)
           assert_eq(result.length(), expected_length)
+          // Verify the scalar offset helpers agree on both whole strings and subviews.
+          let helper_lo = source.unsafe_clamp_start_offset(base, limit, start)
+          let helper_hi = match end {
+            None => limit
+            Some(e) => source.unsafe_clamp_end_offset(base, helper_lo, limit, e)
+          }
+          assert_eq(helper_lo, base + lo)
+          assert_eq(helper_hi - helper_lo, expected_length)
           for i in 0..<expected_length {
             assert_eq(
               result.code_unit_at(i),

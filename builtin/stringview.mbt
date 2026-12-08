@@ -771,6 +771,70 @@ pub fn StringView::get_view(
 }
 
 ///|
+/// Clamps a view-relative `start` offset into `[base, end_bound]` and snaps it
+/// forward past a split UTF-16 surrogate pair, returning the resulting absolute
+/// offset in `self`.
+///
+/// Precondition: `0 <= base <= end_bound <= self.length()`.
+/// Used by `String::clamped_view`, `StringView::clamped_view`, and compiler
+/// lowering for `%string.clamped_view` / `%stringview.clamped_view`.
+#doc(hidden)
+pub fn String::unsafe_clamp_start_offset(
+  self : String,
+  base : Int32,
+  end_bound : Int32,
+  start : Int32,
+) -> Int32 {
+  let len = end_bound - base
+  if start <= 0 {
+    base
+  } else if start >= len {
+    end_bound
+  } else {
+    let pos = base + start
+    if self.unsafe_get(pos).is_trailing_surrogate() &&
+      self.unsafe_get(pos - 1).is_leading_surrogate() {
+      pos + 1
+    } else {
+      pos
+    }
+  }
+}
+
+///|
+/// Clamps a view-relative `end` offset into `[lo, end_bound]` and snaps it
+/// backward before a split UTF-16 surrogate pair, returning the resulting
+/// absolute offset in `self`.
+///
+/// Precondition: `0 <= base <= lo <= end_bound <= self.length()`.
+/// Used by `String::clamped_view`, `StringView::clamped_view`, and compiler
+/// lowering for `%string.clamped_view` / `%stringview.clamped_view`.
+#doc(hidden)
+pub fn String::unsafe_clamp_end_offset(
+  self : String,
+  base : Int32,
+  lo : Int32,
+  end_bound : Int32,
+  end : Int32,
+) -> Int32 {
+  let rel_lo = lo - base
+  let len = end_bound - base
+  if end <= rel_lo {
+    lo
+  } else if end >= len {
+    end_bound
+  } else {
+    let pos = base + end
+    if self.unsafe_get(pos).is_trailing_surrogate() &&
+      self.unsafe_get(pos - 1).is_leading_surrogate() {
+      pos - 1
+    } else {
+      pos
+    }
+  }
+}
+
+///|
 /// Returns the largest well-formed view contained in the requested range.
 /// Total: out-of-range offsets are clamped to the string, an offset that
 /// would split a surrogate pair is snapped inward (`start` forward, `end`
@@ -802,6 +866,7 @@ pub fn StringView::get_view(
 // runs the body; drop `#warnings` once a released compiler knows it.
 #intrinsic("%string.clamped_view")
 #warnings("-unknown_intrinsic")
+#inline
 #alias("_[_:_]")
 pub fn String::clamped_view(
   self : String,
@@ -809,30 +874,10 @@ pub fn String::clamped_view(
   end? : Int32,
 ) -> StringView {
   let len = self.length()
-  // Container bounds need no surrogate check; only interior offsets can split a pair.
-  let lo = if start <= 0 {
-    0
-  } else if start >= len {
-    len
-  } else if self.unsafe_get(start).is_trailing_surrogate() &&
-    self.unsafe_get(start - 1).is_leading_surrogate() {
-    start + 1
-  } else {
-    start
-  }
+  let lo = self.unsafe_clamp_start_offset(0, len, start)
   let hi = match end {
     None => len
-    Some(e) =>
-      if e <= lo {
-        lo
-      } else if e >= len {
-        len
-      } else if self.unsafe_get(e).is_trailing_surrogate() &&
-        self.unsafe_get(e - 1).is_leading_surrogate() {
-        e - 1
-      } else {
-        e
-      }
+    Some(e) => self.unsafe_clamp_end_offset(0, lo, len, e)
   }
   self.unsafe_view(start=lo, end=hi)
 }
@@ -860,41 +905,22 @@ pub fn String::clamped_view(
 // runs the body; drop `#warnings` once a released compiler knows it.
 #intrinsic("%stringview.clamped_view")
 #warnings("-unknown_intrinsic")
+#inline
 #alias("_[_:_]")
 pub fn StringView::clamped_view(
   self : StringView,
   start~ : Int32 = 0,
   end? : Int32,
 ) -> StringView {
-  let len = self.length()
   let str = self.str()
   let base = self.start()
-  // Container bounds need no surrogate check; only interior offsets can split a pair.
-  let lo = if start <= 0 {
-    0
-  } else if start >= len {
-    len
-  } else if str.unsafe_get(base + start).is_trailing_surrogate() &&
-    str.unsafe_get(base + start - 1).is_leading_surrogate() {
-    start + 1
-  } else {
-    start
-  }
+  let end_bound = self.end()
+  let lo = str.unsafe_clamp_start_offset(base, end_bound, start)
   let hi = match end {
-    None => len
-    Some(e) =>
-      if e <= lo {
-        lo
-      } else if e >= len {
-        len
-      } else if str.unsafe_get(base + e).is_trailing_surrogate() &&
-        str.unsafe_get(base + e - 1).is_leading_surrogate() {
-        e - 1
-      } else {
-        e
-      }
+    None => end_bound
+    Some(e) => str.unsafe_clamp_end_offset(base, lo, end_bound, e)
   }
-  str.unsafe_view(start=base + lo, end=base + hi)
+  str.unsafe_view(start=lo, end=hi)
 }
 
 ///|
