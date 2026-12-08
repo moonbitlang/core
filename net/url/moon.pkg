@@ -2,11 +2,11 @@ import {
   "moonbitlang/core/buffer",
   "moonbitlang/core/builtin",
   "moonbitlang/core/debug",
+  "moonbitlang/core/encoding/percent",
   "moonbitlang/core/encoding/utf8",
 }
 
 import {
-  "moonbitlang/core/encoding/percent",
   "moonbitlang/core/quickcheck",
   "moonbitlang/core/quickcheck/shrink",
   "moonbitlang/core/quickcheck/splitmix",

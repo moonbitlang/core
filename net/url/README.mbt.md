@@ -102,10 +102,10 @@ test "query encoding and decoding" {
 
 ## Notes and Edge Cases
 
-- **Wire-form storage:** All components (`userinfo`, `host`, `hostname`, `path`,
-  `query`, `fragment`) are kept in wire form; only `scheme` is normalized to
-  ASCII lowercase. `Eq` and `Hash` compare wire-form components directly rather
-  than performing RFC 3986 §6 equivalence.
+- **Wire-form storage:** All stored fields (`userinfo`, `host`, `path`, `query`,
+  `fragment`) and `hostname()` are kept in wire form; only `scheme` is
+  normalized to ASCII lowercase. `Eq` and `Hash` compare wire-form components
+  directly rather than performing RFC 3986 §6 equivalence.
 - **Credentials in logs:** `Show::to_string` (and `\{u}` string interpolation)
   includes the password so serialization round-trips. Use `u.redacted()` or
   `@debug.Debug` when logging URLs. `redacted()` masks only the password in

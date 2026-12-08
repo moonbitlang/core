@@ -102,13 +102,11 @@ fn build_url(
   // always round-trips through `parse` without authority or scheme confusion.
   match host {
     Some(_) =>
-      if path.length() > 0 && path.unsafe_get(0) != '/' {
+      if !path.is_empty() && !path.has_prefix("/") {
         raise InvalidPath
       }
     None => {
-      if path.length() >= 2 &&
-        path.unsafe_get(0) == '/' &&
-        path.unsafe_get(1) == '/' {
+      if path.has_prefix("//") {
         raise InvalidPath
       }
       if normalized_scheme is None && first_segment_has_colon(path) {
@@ -129,19 +127,11 @@ fn build_url(
 
 ///|
 fn first_segment_has_colon(path : StringView) -> Bool {
-  let len = path.length()
-  let mut i = 0
-  while i < len {
-    let cu = path.unsafe_get(i)
-    if cu == '/' {
-      return false
-    }
-    if cu == ':' {
-      return true
-    }
-    i += 1
+  let first = match path.split_once("/") {
+    Some((seg, _)) => seg
+    None => path
   }
-  false
+  first.contains_char(':')
 }
 
 ///|
@@ -315,21 +305,6 @@ pub fn Url::redacted(self : Url) -> String {
 }
 
 ///|
-/// Finds the first index of `target` in `s`, or `-1` if absent.
-fn index_of_char(s : StringView, target : Char) -> Int32 {
-  let len = s.length()
-  let t = target.to_int()
-  let mut i = 0
-  while i < len {
-    if s.unsafe_get(i).to_int() == t {
-      return i
-    }
-    i += 1
-  }
-  -1
-}
-
-///|
 /// Splits a leading `scheme:` if present per RFC 3986 §3.1.
 /// Returns `(Some(lowercased_scheme), rest)` or `(None, s)`.
 /// Raises `MissingScheme` if `s` begins with `':'`.
@@ -375,75 +350,62 @@ pub fn parse(raw : StringView) -> Url raise Malformed {
     raise InvalidControlChar
   }
   // 1. Split off optional `#fragment`.
-  let (before_frag, fragment) = match index_of_char(raw, '#') {
-    -1 => (raw, None)
-    idx => {
-      let frag = raw.unsafe_view(start=idx + 1, end=raw.length())
+  let (before_frag, fragment) = match raw.split_once("#") {
+    None => (raw, None)
+    Some((before, frag)) => {
       validate_query_or_fragment(frag, is_query=false)
-      (raw.unsafe_view(start=0, end=idx), Some(frag.to_owned()))
+      (before, Some(frag.to_owned()))
     }
   }
   // 2. Split off optional leading `scheme:`.
   let (scheme, after_scheme) = split_scheme(before_frag)
   // 3. Split off optional `?query`.
-  let (hier, query) = match index_of_char(after_scheme, '?') {
-    -1 => (after_scheme, None)
-    idx => {
-      let q = after_scheme.unsafe_view(start=idx + 1, end=after_scheme.length())
+  let (hier, query) = match after_scheme.split_once("?") {
+    None => (after_scheme, None)
+    Some((before, q)) => {
       validate_query_or_fragment(q, is_query=true)
-      (after_scheme.unsafe_view(start=0, end=idx), Some(q.to_owned()))
+      (before, Some(q.to_owned()))
     }
   }
   // 4. Parse optional `//authority` and `path`.
-  let hier_len = hier.length()
-  let (userinfo, host, path) = if hier_len >= 2 &&
-    hier.unsafe_get(0) == '/' &&
-    hier.unsafe_get(1) == '/' {
-    let after_slashes = hier.unsafe_view(start=2, end=hier_len)
-    let (authority, path_view) = match index_of_char(after_slashes, '/') {
-      -1 => (after_slashes, ("" : StringView))
-      idx =>
-        (
-          after_slashes.unsafe_view(start=0, end=idx),
-          after_slashes.unsafe_view(start=idx, end=after_slashes.length()),
-        )
-    }
-    let (ui, host_view) = match index_of_char(authority, '@') {
-      -1 => (None, authority)
-      at_idx => {
-        let ui_view = authority.unsafe_view(start=0, end=at_idx)
-        let host_part = authority.unsafe_view(
-          start=at_idx + 1,
-          end=authority.length(),
-        )
-        let parsed_ui = match index_of_char(ui_view, ':') {
-          -1 => {
-            validate_userinfo_part(ui_view, allow_colon=false)
-            (ui_view.to_owned(), None)
-          }
-          colon_idx => {
-            let u = ui_view.unsafe_view(start=0, end=colon_idx)
-            let p = ui_view.unsafe_view(
-              start=colon_idx + 1,
-              end=ui_view.length(),
-            )
-            validate_userinfo_part(u, allow_colon=false)
-            validate_userinfo_part(p, allow_colon=true)
-            (u.to_owned(), Some(p.to_owned()))
-          }
-        }
-        (Some(parsed_ui), host_part)
+  let (userinfo, host, path) = match hier.strip_prefix("//") {
+    Some(after_slashes) => {
+      let (authority, path_view) = match after_slashes.find("/") {
+        None => (after_slashes, ("" : StringView))
+        Some(idx) =>
+          (
+            after_slashes.unsafe_view(start=0, end=idx),
+            after_slashes.unsafe_view(start=idx, end=after_slashes.length()),
+          )
       }
+      let (ui, host_view) = match authority.split_once("@") {
+        None => (None, authority)
+        Some((ui_view, host_part)) => {
+          let parsed_ui = match ui_view.split_once(":") {
+            None => {
+              validate_userinfo_part(ui_view, allow_colon=false)
+              (ui_view.to_owned(), None)
+            }
+            Some((u, p)) => {
+              validate_userinfo_part(u, allow_colon=false)
+              validate_userinfo_part(p, allow_colon=true)
+              (u.to_owned(), Some(p.to_owned()))
+            }
+          }
+          (Some(parsed_ui), host_part)
+        }
+      }
+      validate_host_port(host_view)
+      validate_path_chars(path_view)
+      (ui, Some(host_view.to_owned()), path_view.to_owned())
     }
-    validate_host_port(host_view)
-    validate_path_chars(path_view)
-    (ui, Some(host_view.to_owned()), path_view.to_owned())
-  } else {
-    if scheme is None && first_segment_has_colon(hier) {
-      raise InvalidPath
+    None => {
+      if scheme is None && first_segment_has_colon(hier) {
+        raise InvalidPath
+      }
+      validate_path_chars(hier)
+      (None, None, hier.to_owned())
     }
-    validate_path_chars(hier)
-    (None, None, hier.to_owned())
   }
   { scheme, userinfo, host, path, query, fragment, }
 }
@@ -451,58 +413,46 @@ pub fn parse(raw : StringView) -> Url raise Malformed {
 ///|
 /// RFC 3986 §5.2.4 `remove_dot_segments`.
 fn remove_dot_segments(path : StringView) -> String {
-  if index_of_char(path, '.') < 0 {
+  if !path.contains_char('.') {
     return path.to_owned()
   }
   let out : Array[StringView] = []
   let mut inp = path
-  while inp.length() > 0 {
-    let len = inp.length()
-    if len >= 3 &&
-      inp.unsafe_get(0) == '.' &&
-      inp.unsafe_get(1) == '.' &&
-      inp.unsafe_get(2) == '/' {
+  while !inp.is_empty() {
+    if inp.strip_prefix("../") is Some(rest) {
       // Step 2A: remove leading "../"
-      inp = inp.unsafe_view(start=3, end=len)
-    } else if len >= 2 && inp.unsafe_get(0) == '.' && inp.unsafe_get(1) == '/' {
+      inp = rest
+    } else if inp.strip_prefix("./") is Some(rest) {
       // Step 2A: remove leading "./"
-      inp = inp.unsafe_view(start=2, end=len)
-    } else if len >= 3 &&
-      inp.unsafe_get(0) == '/' &&
-      inp.unsafe_get(1) == '.' &&
-      inp.unsafe_get(2) == '/' {
+      inp = rest
+    } else if inp.has_prefix("/./") {
       // Step 2B: replace leading "/./" with "/"
-      inp = inp.unsafe_view(start=2, end=len)
-    } else if len == 2 && inp.unsafe_get(0) == '/' && inp.unsafe_get(1) == '.' {
+      inp = inp.unsafe_view(start=2, end=inp.length())
+    } else if inp == "/." {
       // Step 2B: replace "/." with "/"
-      inp = inp.unsafe_view(start=0, end=1)
-    } else if len >= 4 &&
-      inp.unsafe_get(0) == '/' &&
-      inp.unsafe_get(1) == '.' &&
-      inp.unsafe_get(2) == '.' &&
-      inp.unsafe_get(3) == '/' {
+      inp = "/"
+    } else if inp.has_prefix("/../") {
       // Step 2C: replace leading "/../" with "/" and pop last output segment
-      inp = inp.unsafe_view(start=3, end=len)
+      inp = inp.unsafe_view(start=3, end=inp.length())
       ignore(out.pop())
-    } else if len == 3 &&
-      inp.unsafe_get(0) == '/' &&
-      inp.unsafe_get(1) == '.' &&
-      inp.unsafe_get(2) == '.' {
+    } else if inp == "/.." {
       // Step 2C: replace "/.." with "/" and pop last output segment
-      inp = inp.unsafe_view(start=0, end=1)
+      inp = "/"
       ignore(out.pop())
-    } else if (len == 1 && inp.unsafe_get(0) == '.') ||
-      (len == 2 && inp.unsafe_get(0) == '.' && inp.unsafe_get(1) == '.') {
+    } else if inp == "." || inp == ".." {
       // Step 2D: remove "." or ".."
       inp = ""
     } else {
       // Step 2E: move first path segment (including initial '/' if any) to output
-      let mut i = if inp.unsafe_get(0) == '/' { 1 } else { 0 }
-      while i < len && inp.unsafe_get(i) != '/' {
-        i += 1
+      let search_start = if inp.has_prefix("/") { 1 } else { 0 }
+      let len = inp.length()
+      let seg_end = match
+        inp.unsafe_view(start=search_start, end=len).find("/") {
+        Some(rel) => search_start + rel
+        None => len
       }
-      out.push(inp.unsafe_view(start=0, end=i))
-      inp = inp.unsafe_view(start=i, end=len)
+      out.push(inp.unsafe_view(start=0, end=seg_end))
+      inp = inp.unsafe_view(start=seg_end, end=len)
     }
   }
   let mut total = 0
@@ -519,27 +469,18 @@ fn remove_dot_segments(path : StringView) -> String {
 ///|
 /// RFC 3986 §5.2.3 `merge`.
 fn merge_paths(base : Url, ref_path : String) -> String {
-  if base.host is Some(_) && base.path.length() == 0 {
+  if base.host is Some(_) && base.path.is_empty() {
     return "/" + ref_path
   }
-  let len = base.path.length()
-  let mut last_slash = -1
-  let mut i = len - 1
-  while i >= 0 {
-    if base.path.unsafe_get(i) == '/' {
-      last_slash = i
-      break
+  match base.path.rev_find("/") {
+    None => ref_path
+    Some(last_slash) => {
+      let prefix = base.path.unsafe_view(start=0, end=last_slash + 1)
+      let buf = StringBuilder(capacity=prefix.length() + ref_path.length())
+      buf.write_view(prefix)
+      buf.write_string(ref_path)
+      buf.to_string()
     }
-    i -= 1
-  }
-  if last_slash < 0 {
-    ref_path
-  } else {
-    let prefix = base.path.unsafe_view(start=0, end=last_slash + 1)
-    let buf = StringBuilder(capacity=prefix.length() + ref_path.length())
-    buf.write_view(prefix)
-    buf.write_string(ref_path)
-    buf.to_string()
   }
 }
 
@@ -580,13 +521,13 @@ pub fn Url::resolve_reference(self : Url, reference : Url) -> Url {
             reference.query,
           )
         None => {
-          let (p, q) = if reference.path.length() == 0 {
+          let (p, q) = if reference.path.is_empty() {
             let next_q = match reference.query {
               Some(rq) => Some(rq)
               None => self.query
             }
             (self.path, next_q)
-          } else if reference.path.unsafe_get(0) == '/' {
+          } else if reference.path.has_prefix("/") {
             (remove_dot_segments(reference.path), reference.query)
           } else {
             (
@@ -602,9 +543,7 @@ pub fn Url::resolve_reference(self : Url, reference : Url) -> Url {
   let t_path = match t_host {
     Some(_) => raw_path
     None =>
-      if raw_path.length() >= 2 &&
-        raw_path.unsafe_get(0) == '/' &&
-        raw_path.unsafe_get(1) == '/' {
+      if raw_path.has_prefix("//") {
         "/." + raw_path
       } else if t_scheme is None && first_segment_has_colon(raw_path) {
         "./" + raw_path

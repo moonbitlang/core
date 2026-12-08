@@ -474,9 +474,9 @@ test "encode_query and decode_query component edge cases" {
     ("k=%1", "net/url: invalid percent-encoding escape"),
     ("k=123%45%6", "net/url: invalid percent-encoding escape"),
     ("k=%zzzzz", "net/url: invalid percent-encoding escape"),
-    ("k=%FF", "net/url: invalid UTF-8 in percent-encoded sequence"),
-    ("k=%C0%AF", "net/url: invalid UTF-8 in percent-encoded sequence"),
-    ("k=%ED%A0%80", "net/url: invalid UTF-8 in percent-encoded sequence"),
+    ("k=%FF", "net/url: invalid percent-encoding escape"),
+    ("k=%C0%AF", "net/url: invalid percent-encoding escape"),
+    ("k=%ED%A0%80", "net/url: invalid percent-encoding escape"),
   ]
   for pair in bad {
     let (q, expected) = pair
@@ -526,7 +526,7 @@ test "encode_query and decode_query" {
     (";a=1&b=2", "net/url: invalid semicolon separator in query"),
     ("%gh&%ij", "net/url: invalid percent-encoding escape"),
     ("k=%zz", "net/url: invalid percent-encoding escape"),
-    ("k=%FF", "net/url: invalid UTF-8 in percent-encoded sequence"),
+    ("k=%FF", "net/url: invalid percent-encoding escape"),
   ]
   for pair in bad_queries {
     let (q, expected) = pair
@@ -597,7 +597,7 @@ test "Eq, Hash, and Malformed Show" {
     err => inspect(err, content="net/url: invalid semicolon separator in query")
   }
   try {
-    ignore(@url.decode_query("k=%FF"))
+    ignore(@url.parse("http://%FF/"))
     fail("expected InvalidUtf8")
   } catch {
     err =>

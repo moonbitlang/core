@@ -13,9 +13,6 @@
 // limitations under the License.
 
 ///|
-const HEX_UPPER : Bytes = b"0123456789ABCDEF"
-
-///|
 fn hex_value(cu : Int32) -> Int32 {
   match cu {
     '0'..<='9' => cu - '0'
@@ -73,55 +70,24 @@ fn is_ctl(cu : Int32) -> Bool {
 
 ///|
 fn contains_ctl(s : StringView) -> Bool {
-  let len = s.length()
-  let mut i = 0
-  while i < len {
-    if is_ctl(s.unsafe_get(i).to_int()) {
-      return true
-    }
-    i += 1
-  }
-  false
+  s.any(c => c < ' ' || c == '\u{007F}')
 }
 
 ///|
 /// Validates a scheme per RFC 3986 §3.1 and returns its ASCII-lowercased form.
 fn validate_and_lower_scheme(s : StringView) -> String raise Malformed {
   let len = s.length()
-  if len == 0 {
+  if len == 0 || !is_alpha(s.unsafe_get(0).to_int()) {
     raise InvalidScheme
   }
-  let first = s.unsafe_get(0).to_int()
-  if !is_alpha(first) {
-    raise InvalidScheme
-  }
-  let mut has_upper = first >= 'A' && first <= 'Z'
   let mut i = 1
   while i < len {
-    let cu = s.unsafe_get(i).to_int()
-    if !is_scheme_char(cu) {
+    if !is_scheme_char(s.unsafe_get(i).to_int()) {
       raise InvalidScheme
-    }
-    if cu >= 'A' && cu <= 'Z' {
-      has_upper = true
     }
     i += 1
   }
-  if !has_upper {
-    return s.to_owned()
-  }
-  let buf = StringBuilder(capacity=len)
-  let mut j = 0
-  while j < len {
-    let cu = s.unsafe_get(j).to_int()
-    if cu >= 'A' && cu <= 'Z' {
-      buf.write_char((cu + 32).unsafe_to_char())
-    } else {
-      buf.write_char(cu.unsafe_to_char())
-    }
-    j += 1
-  }
-  buf.to_string()
+  s.to_lower().to_owned()
 }
 
 ///|
@@ -144,11 +110,10 @@ fn read_pct_byte(
 }
 
 ///|
-/// Validates wire-form userinfo subcomponent (`allow_colon = false` for
-/// username so it cannot split into a password, `true` for password).
-fn validate_userinfo_part(
+fn validate_pct_chars(
   s : StringView,
-  allow_colon~ : Bool,
+  allowed : (Int32) -> Bool,
+  on_invalid : Malformed,
 ) -> Unit raise Malformed {
   let len = s.length()
   let mut i = 0
@@ -157,32 +122,32 @@ fn validate_userinfo_part(
     if cu == '%' {
       ignore(read_pct_byte(s, i, len))
       i += 3
-    } else if is_unreserved(cu) ||
-      is_sub_delim(cu) ||
-      (allow_colon && cu == ':') {
+    } else if allowed(cu) {
       i += 1
     } else {
-      raise InvalidUserinfo
+      raise on_invalid
     }
   }
 }
 
 ///|
+/// Validates wire-form userinfo subcomponent (`allow_colon = false` for
+/// username so it cannot split into a password, `true` for password).
+fn validate_userinfo_part(
+  s : StringView,
+  allow_colon~ : Bool,
+) -> Unit raise Malformed {
+  validate_pct_chars(
+    s,
+    cu => is_unreserved(cu) || is_sub_delim(cu) || (allow_colon && cu == ':'),
+    InvalidUserinfo,
+  )
+}
+
+///|
 /// Validates wire-form path characters: *( pchar / "/" ).
 fn validate_path_chars(s : StringView) -> Unit raise Malformed {
-  let len = s.length()
-  let mut i = 0
-  while i < len {
-    let cu = s.unsafe_get(i).to_int()
-    if cu == '%' {
-      ignore(read_pct_byte(s, i, len))
-      i += 3
-    } else if is_pchar_unencoded(cu) || cu == '/' {
-      i += 1
-    } else {
-      raise InvalidPath
-    }
-  }
+  validate_pct_chars(s, cu => is_pchar_unencoded(cu) || cu == '/', InvalidPath)
 }
 
 ///|
@@ -191,35 +156,21 @@ fn validate_query_or_fragment(
   s : StringView,
   is_query~ : Bool,
 ) -> Unit raise Malformed {
-  let len = s.length()
-  let mut i = 0
-  while i < len {
-    let cu = s.unsafe_get(i).to_int()
-    if cu == '%' {
-      ignore(read_pct_byte(s, i, len))
-      i += 3
-    } else if is_pchar_unencoded(cu) || cu == '/' || cu == '?' {
-      i += 1
-    } else if is_query {
-      raise InvalidQuery
+  validate_pct_chars(
+    s,
+    cu => is_pchar_unencoded(cu) || cu == '/' || cu == '?',
+    if is_query {
+      InvalidQuery
     } else {
-      raise InvalidFragment
-    }
-  }
+      InvalidFragment
+    },
+  )
 }
 
 ///|
 /// Validates port digits (after ':'), matching RFC 3986 `port = *DIGIT`.
 fn is_valid_port_digits(s : StringView) -> Bool {
-  let len = s.length()
-  let mut i = 0
-  while i < len {
-    if !is_digit(s.unsafe_get(i).to_int()) {
-      return false
-    }
-    i += 1
-  }
-  true
+  s.all(c => c >= '0' && c <= '9')
 }
 
 ///|
@@ -345,97 +296,74 @@ fn is_valid_ipv6_addr(s : StringView) -> Bool {
 /// Validates the inner content of an RFC 3986 + RFC 6874 IP-literal `[...]`,
 /// i.e., `IPv6address [ "%25" ZoneID ]`.
 fn is_valid_ipv6_literal(inner : StringView) -> Bool {
-  let len = inner.length()
-  if len == 0 {
+  if inner.is_empty() {
     return false
   }
-  // Find first '%' if any.
-  let mut pct_idx = -1
-  let mut i = 0
-  while i < len {
-    if inner.unsafe_get(i) == '%' {
-      pct_idx = i
-      break
-    }
-    i += 1
-  }
-  if pct_idx < 0 {
-    return is_valid_ipv6_addr(inner)
-  }
-  // RFC 6874: zone delimiter MUST be "%25" followed by non-empty ZoneID.
-  if pct_idx + 3 >= len ||
-    inner.unsafe_get(pct_idx + 1) != '2' ||
-    inner.unsafe_get(pct_idx + 2) != '5' {
-    return false
-  }
-  if !is_valid_ipv6_addr(inner.unsafe_view(start=0, end=pct_idx)) {
-    return false
-  }
-  // Validate ZoneID = 1*( unreserved / pct-encoded ), rejecting control bytes.
-  let mut j = pct_idx + 3
-  while j < len {
-    let cu = inner.unsafe_get(j).to_int()
-    if cu == '%' {
-      if j + 2 >= len {
+  match inner.split_once("%") {
+    None => is_valid_ipv6_addr(inner)
+    Some((addr, after_pct)) => {
+      // RFC 6874: zone delimiter MUST be "%25" followed by non-empty ZoneID.
+      guard after_pct.strip_prefix("25") is Some(zone) && !zone.is_empty() else {
         return false
       }
-      let hi = hex_value(inner.unsafe_get(j + 1).to_int())
-      let lo = hex_value(inner.unsafe_get(j + 2).to_int())
-      if hi < 0 || lo < 0 {
+      if !is_valid_ipv6_addr(addr) {
         return false
       }
-      let b = (hi << 4) | lo
-      if is_ctl(b) {
-        return false
+      // Validate ZoneID = 1*( unreserved / pct-encoded ), rejecting control bytes.
+      let len = zone.length()
+      let mut j = 0
+      while j < len {
+        let cu = zone.unsafe_get(j).to_int()
+        if cu == '%' {
+          if j + 2 >= len {
+            return false
+          }
+          let hi = hex_value(zone.unsafe_get(j + 1).to_int())
+          let lo = hex_value(zone.unsafe_get(j + 2).to_int())
+          if hi < 0 || lo < 0 {
+            return false
+          }
+          let b = (hi << 4) | lo
+          if is_ctl(b) {
+            return false
+          }
+          j += 3
+        } else if is_unreserved(cu) {
+          j += 1
+        } else {
+          return false
+        }
       }
-      j += 3
-    } else if is_unreserved(cu) {
-      j += 1
-    } else {
-      return false
+      true
     }
   }
-  true
 }
 
 ///|
 /// Validates a wire-form host (with optional `:port`):
 /// - `[IPv6address[%25ZoneID]][:port]`
-/// - `reg-name[:port]` (where `%XX` is only allowed for non-ASCII bytes >= 0x80)
+/// - `reg-name[:port]` (where `%XX` is only allowed for valid non-ASCII UTF-8)
 fn validate_host_port(host : StringView) -> Unit raise Malformed {
-  let len = host.length()
-  if len == 0 {
+  if host.is_empty() {
     return
   }
-  if host.unsafe_get(0) == '[' {
-    let mut close_idx = -1
-    let mut i = 1
-    while i < len {
-      if host.unsafe_get(i) == ']' {
-        close_idx = i
-        break
-      }
-      i += 1
-    }
-    if close_idx < 0 {
+  if host.strip_prefix("[") is Some(rest) {
+    guard rest.split_once("]") is Some((inner, after)) else {
       raise InvalidIpLiteral
     }
-    let inner = host.unsafe_view(start=1, end=close_idx)
     if !is_valid_ipv6_literal(inner) {
       raise InvalidIpLiteral
     }
-    let after = close_idx + 1
-    if after < len {
-      if host.unsafe_get(after) != ':' {
-        raise InvalidPort
-      }
-      if !is_valid_port_digits(host.unsafe_view(start=after + 1, end=len)) {
+    if !after.is_empty() {
+      guard after.strip_prefix(":") is Some(port_digits) &&
+        is_valid_port_digits(port_digits) else {
         raise InvalidPort
       }
     }
     return
   }
   // Non-bracketed host: scan reg-name and optional `:port`.
+  let len = host.length()
   let mut i = 0
   while i < len {
     let cu = host.unsafe_get(i).to_int()
@@ -474,33 +402,24 @@ fn validate_host_port(host : StringView) -> Unit raise Malformed {
 ///|
 /// Splits a validated host[:port] into (hostname_without_brackets, port_if_non_empty).
 fn split_host_port(host : String) -> (String, String?) {
-  let len = host.length()
-  if len == 0 {
+  if host.is_empty() {
     return ("", None)
   }
-  if host.unsafe_get(0) == '[' {
-    let mut close_idx = 1
-    while close_idx < len && host.unsafe_get(close_idx) != ']' {
-      close_idx += 1
-    }
-    let hostname = host.unsafe_view(start=1, end=close_idx).to_owned()
-    if close_idx + 2 < len && host.unsafe_get(close_idx + 1) == ':' {
-      let port = host.unsafe_view(start=close_idx + 2, end=len).to_owned()
-      return (hostname, Some(port))
-    }
-    return (hostname, None)
-  }
-  let mut i = 0
-  while i < len {
-    if host.unsafe_get(i) == ':' {
-      let hostname = host.unsafe_view(start=0, end=i).to_owned()
-      if i + 1 < len {
-        let port = host.unsafe_view(start=i + 1, end=len).to_owned()
-        return (hostname, Some(port))
+  if host.strip_prefix("[") is Some(rest) {
+    match rest.split_once("]") {
+      Some((inner, after)) => {
+        let port = match after.strip_prefix(":") {
+          Some(p) if !p.is_empty() => Some(p.to_owned())
+          _ => None
+        }
+        return (inner.to_owned(), port)
       }
-      return (hostname, None)
+      None => return (host, None)
     }
-    i += 1
   }
-  (host, None)
+  match host.split_once(":") {
+    Some((name, p)) =>
+      (name.to_owned(), if p.is_empty() { None } else { Some(p.to_owned()) })
+    None => (host, None)
+  }
 }
