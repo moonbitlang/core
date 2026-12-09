@@ -113,6 +113,69 @@ fn write_indent(
 }
 
 ///|
+fn is_json_number(text : StringView) -> Bool {
+  let len = text.length()
+  let mut i = 0
+  if i < len && text.get_char(i) is Some('-') {
+    i += 1
+  }
+  if i >= len {
+    return false
+  }
+  match text.get_char(i) {
+    Some('0') => i += 1
+    Some('1'..<='9') => {
+      i += 1
+      while i < len {
+        match text.get_char(i) {
+          Some('0'..<='9') => i += 1
+          _ => break
+        }
+      }
+    }
+    _ => return false
+  }
+  if i < len && text.get_char(i) is Some('.') {
+    i += 1
+    let start = i
+    while i < len {
+      match text.get_char(i) {
+        Some('0'..<='9') => i += 1
+        _ => break
+      }
+    }
+    if i == start {
+      return false
+    }
+  }
+  if i < len {
+    match text.get_char(i) {
+      Some(c) if c == 'e' || c == 'E' => {
+        i += 1
+        if i < len {
+          match text.get_char(i) {
+            Some('+' | '-') => i += 1
+            _ => ()
+          }
+        }
+        let start = i
+        while i < len {
+          match text.get_char(i) {
+            Some('0'..<='9') => i += 1
+            _ => break
+          }
+        }
+        if i == start {
+          return false
+        }
+      }
+      _ => ()
+    }
+  }
+  i == len
+}
+
+///|
 /// Internal stack frame used by iterative stringify to avoid recursion
 priv enum WriteFrame {
   Array(Array[Json], mut i~ : Int32) // (arr, index)
@@ -325,14 +388,14 @@ pub fn Json::stringify(
           }
           Number(n, repr~) =>
             match repr {
-              None =>
+              Some(r) if is_json_number(r) => buf.write_string(r)
+              _ =>
                 if !n.is_finite() {
                   // Reuse Double's ToJson encoding and the string branch above.
                   continue Some(Json(n))
                 } else {
                   buf.write_object(n)
                 }
-              Some(r) => buf.write_string(r)
             }
           True => buf <+ "true"
           False => buf <+ "false"
