@@ -108,7 +108,7 @@ fn parse_path(
 fn starts_incomplete_root(text : String) -> Bool {
   let chars = collect_chars(text)
   fn separator(index : Int32) -> Bool {
-    index < chars.length() && (chars[index] == '/' || chars[index] == '\\')
+    index < chars.length() && chars[index] is ('/' | '\\')
   }
 
   if !(separator(0) && separator(1)) {
@@ -123,7 +123,7 @@ fn starts_incomplete_root(text : String) -> Bool {
 fn windows_root(text : String) -> (String, String)? {
   let chars = collect_chars(text)
   fn separator(index : Int32) -> Bool {
-    index < chars.length() && (chars[index] == '/' || chars[index] == '\\')
+    index < chars.length() && chars[index] is ('/' | '\\')
   }
 
   fn from(index : Int32) -> String {
@@ -163,10 +163,7 @@ fn windows_root(text : String) -> (String, String)? {
   // own working directory, which only the operating system knows.
   if chars.length() >= 2 &&
     chars[1] == ':' &&
-    (
-      (chars[0] >= 'A' && chars[0] <= 'Z') ||
-      (chars[0] >= 'a' && chars[0] <= 'z')
-    ) {
+    chars[0] is ('A'..<='Z' | 'a'..<='z') {
     if separator(2) {
       return Some(("\{chars[0]}:/", from(3)))
     }
@@ -506,13 +503,7 @@ pub async fn glob(pattern : String, cwd~ : String = ".") -> Array[String] {
 /// `Array::sort` on strings orders by length first, which would list
 /// "plain.txt" before "od d*name.txt". A shell does not.
 fn compare_code_units(left : String, right : String) -> Int32 {
-  let shared = left.length().min(right.length())
-  for index in 0..<shared {
-    if left[index] != right[index] {
-      return if left[index] < right[index] { -1 } else { 1 }
-    }
-  }
-  left.length() - right.length()
+  left[:].lexical_compare(right)
 }
 
 ///|
@@ -740,11 +731,9 @@ async fn is_directory(path : String) -> Bool {
 ///|
 /// Swap the case of an ASCII letter, leaving everything else alone.
 fn flip_case(candidate : Char) -> Char {
-  if candidate >= 'a' && candidate <= 'z' {
-    (candidate.to_int() - 32).unsafe_to_char()
-  } else if candidate >= 'A' && candidate <= 'Z' {
-    (candidate.to_int() + 32).unsafe_to_char()
-  } else {
-    candidate
+  match candidate {
+    'a'..<='z' => (candidate.to_int() - ('a' - 'A')).unsafe_to_char()
+    'A'..<='Z' => (candidate.to_int() + ('a' - 'A')).unsafe_to_char()
+    _ => candidate
   }
 }
