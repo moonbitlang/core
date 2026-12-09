@@ -13,13 +13,13 @@
 // limitations under the License.
 
 ///|
-const QUOTE_CU : UInt16 = 0x0022
+const QUOTE_CU : UInt16 = '"'
 
 ///|
-const LF_CU : UInt16 = 0x000A
+const LF_CU : UInt16 = '\n'
 
 ///|
-const CR_CU : UInt16 = 0x000D
+const CR_CU : UInt16 = '\r'
 
 ///|
 const MAX_INIT_ROW_CAP : Int32 = 256

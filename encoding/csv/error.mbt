@@ -85,19 +85,19 @@ fn valid_delim(ch : Char) -> Bool {
 /// (identical to `Char::is_whitespace`, since every Unicode White_Space code
 /// point lies in the BMP).
 fn is_space_cu(cu : UInt16) -> Bool {
-  if cu <= 0x0020 {
-    cu == 0x0020 || (cu >= 0x0009 && cu <= 0x000D)
-  } else if cu > 0x3000 {
+  if cu <= ' ' {
+    cu == ' ' || (cu >= '\t' && cu <= '\r')
+  } else if cu > '\u{3000}' {
     false
   } else {
-    cu == 0x0085 ||
-    cu == 0x00A0 ||
-    cu == 0x1680 ||
-    (cu >= 0x2000 && cu <= 0x200A) ||
-    cu == 0x2028 ||
-    cu == 0x2029 ||
-    cu == 0x202F ||
-    cu == 0x205F ||
-    cu == 0x3000
+    cu == '\u{85}' ||
+    cu == '\u{A0}' ||
+    cu == '\u{1680}' ||
+    (cu >= '\u{2000}' && cu <= '\u{200A}') ||
+    cu == '\u{2028}' ||
+    cu == '\u{2029}' ||
+    cu == '\u{202F}' ||
+    cu == '\u{205F}' ||
+    cu == '\u{3000}'
   }
 }
