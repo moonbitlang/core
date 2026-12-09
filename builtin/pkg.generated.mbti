@@ -631,6 +631,7 @@ pub fn String::trim_space(String) -> StringView
 pub fn String::trim_start(String, chars? : StringView) -> StringView
 #deprecated
 pub fn String::unsafe_char_at(String, Int32) -> Char
+#unsafe
 pub fn String::unsafe_range_equal(String, start~ : Int32, String, other_start~ : Int32, len~ : Int32) -> Bool
 #unsafe
 pub fn String::unsafe_substring(String, start~ : Int32, end~ : Int32) -> String
@@ -764,6 +765,7 @@ pub fn[T, K : Compare] FixedArray::sort_by_key(Self[T], (T) -> K) -> Unit
 pub fn[T : Compare] FixedArray::stable_sort(Self[T]) -> Unit
 pub fn[T] FixedArray::stable_sort_by(Self[T], (T, T) -> Int32) -> Unit
 pub fn[T] FixedArray::swap(Self[T], Int32, Int32) -> Unit
+#unsafe
 pub fn[A] FixedArray::unsafe_blit(Self[A], Int32, Self[A], Int32, Int32) -> Unit
 #unsafe
 pub fn[T] FixedArray::unsafe_mut_view(Self[T], start~ : Int32, end~ : Int32) -> MutArrayView[T]
@@ -902,6 +904,7 @@ pub fn Bytes::to_array(Bytes) -> Array[Byte]
 pub fn Bytes::to_fixedarray(Bytes, len? : Int32) -> FixedArray[Byte]
 #label_migration(len, alias=length, msg="Use len= instead")
 pub fn Bytes::to_unchecked_string(Bytes, offset? : Int32, len? : Int32) -> String
+#unsafe
 pub fn Bytes::unsafe_range_equal(Bytes, start~ : Int32, Bytes, other_start~ : Int32, len~ : Int32) -> Bool
 #unsafe
 pub fn Bytes::unsafe_view(Bytes, start~ : Int32, end~ : Int32) -> BytesView
@@ -1036,6 +1039,7 @@ pub fn[T : Eq] Array::strip_suffix(Self[T], ArrayView[T]) -> ArrayView[T]?
 pub fn[T] Array::suffixes(Self[T], include_empty? : Bool) -> Iter[ArrayView[T]]
 pub fn[T] Array::swap(Self[T], Int32, Int32) -> Unit
 pub fn[A] Array::truncate(Self[A], Int32) -> Unit
+#unsafe
 pub fn[A] Array::unsafe_blit_fixed(Self[A], Int32, FixedArray[A], Int32, Int32) -> Unit
 #unsafe
 pub fn[T] Array::unsafe_get(Self[T], Int32) -> T
@@ -1528,6 +1532,7 @@ pub fn StringView::trim_start(Self, chars? : Self) -> Self
 pub fn StringView::unsafe_charcode_at(Self, Int32) -> Int32
 #unsafe
 pub fn StringView::unsafe_get(Self, Int32) -> UInt16
+#unsafe
 pub fn StringView::unsafe_range_equal(Self, start~ : Int32, Self, other_start~ : Int32, len~ : Int32) -> Bool
 #unsafe
 pub fn StringView::unsafe_view(Self, start~ : Int32, end~ : Int32) -> Self

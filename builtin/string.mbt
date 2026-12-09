@@ -253,6 +253,7 @@ pub fn String::range_equal(
 /// `#cfg(not(target="wasm"))` from the scalar definition below.
 #cfg(target="wasm")
 #intrinsic("%string.unsafe_range_equal")
+#unsafe
 pub fn String::unsafe_range_equal(
   self : String,
   start~ : Int32,
@@ -287,6 +288,7 @@ pub fn String::unsafe_range_equal(
 /// Use `range_equal` to check the range bounds.
 #cfg(not(target="wasm"))
 #intrinsic("%string.unsafe_range_equal")
+#unsafe
 pub fn String::unsafe_range_equal(
   self : String,
   start~ : Int32,
