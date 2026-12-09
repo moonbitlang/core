@@ -29,10 +29,3 @@ pub const MIN_VALUE = -2147483648
 /// Minimum value of an integer.
 #deprecated("Use `MIN_VALUE` instead")
 pub let min_value = -2147483648
-
-///|
-/// Return absolute value.
-#deprecated("Use Int::abs instead")
-pub fn abs(x : Int32) -> Int32 {
-  Int32::abs(x)
-}

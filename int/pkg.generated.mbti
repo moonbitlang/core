@@ -7,9 +7,6 @@ pub const MAX_VALUE : Int32 = 2147483647
 pub const MIN_VALUE : Int32 = -2147483648
 
 #deprecated
-pub fn abs(Int32) -> Int32
-
-#deprecated
 pub let max_value : Int32
 
 #deprecated
