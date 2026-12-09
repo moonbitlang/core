@@ -102,7 +102,7 @@ test "unsafe_view preserves every valid raw UTF-16 range" {
         ] {
         assert_eq(result.length(), end - start)
         for i in 0..<result.length() {
-          assert_eq(result.code_unit_at(i), text.code_unit_at(start + i))
+          assert_eq(result[i], text[start + i])
         }
       }
       assert_eq(nested.unsafe_view(start~, end~).start_offset(), 2 + start)

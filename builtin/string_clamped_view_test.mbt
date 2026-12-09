@@ -23,10 +23,10 @@ test "String clamped bounds agree with enumerated UTF-16 boundaries" {
       let boundaries = [0]
       let mut pos = 0
       while pos < len {
-        let unit = text.code_unit_at(pos)
+        let unit = text[pos]
         pos += if unit.is_leading_surrogate() &&
           pos + 1 < len &&
-          text.code_unit_at(pos + 1).is_trailing_surrogate() {
+          text[pos + 1].is_trailing_surrogate() {
           2
         } else {
           1
@@ -71,10 +71,7 @@ test "String clamped bounds agree with enumerated UTF-16 boundaries" {
           assert_eq(helper_lo, base + lo)
           assert_eq(helper_hi - helper_lo, expected_length)
           for i in 0..<expected_length {
-            assert_eq(
-              result.code_unit_at(i),
-              source.code_unit_at(base + lo + i),
-            )
+            assert_eq(result[i], source[base + lo + i])
           }
         }
       }

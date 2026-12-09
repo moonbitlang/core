@@ -75,8 +75,8 @@ fn decode_scalar(text : StringView) -> Bytes raise Malformed {
   }
   let buffer = @buffer.Buffer(capacity=text.length() / 2)
   for i in 0..<(text.length() / 2) {
-    let hi = hex_value(text.code_unit_at(i * 2).to_int())
-    let lo = hex_value(text.code_unit_at(i * 2 + 1).to_int())
+    let hi = hex_value(text[i * 2].to_int())
+    let lo = hex_value(text[i * 2 + 1].to_int())
     guard hi >= 0 && lo >= 0 else { raise Malformed(text) }
     buffer.write_byte(((hi << 4) | lo).to_byte())
   }

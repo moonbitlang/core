@@ -23,10 +23,10 @@ test "StringView clamped bounds agree with enumerated UTF-16 boundaries" {
       let boundaries = [0]
       let mut pos = 0
       while pos < len {
-        let unit = view.code_unit_at(pos)
+        let unit = view[pos]
         pos += if unit.is_leading_surrogate() &&
           pos + 1 < len &&
-          view.code_unit_at(pos + 1).is_trailing_surrogate() {
+          view[pos + 1].is_trailing_surrogate() {
           2
         } else {
           1
@@ -63,10 +63,7 @@ test "StringView clamped bounds agree with enumerated UTF-16 boundaries" {
           assert_eq(result.start_offset(), base + lo)
           assert_eq(result.length(), expected_length)
           for i in 0..<expected_length {
-            assert_eq(
-              result.code_unit_at(i),
-              source.code_unit_at(base + lo + i),
-            )
+            assert_eq(result[i], source[base + lo + i])
           }
         }
       }

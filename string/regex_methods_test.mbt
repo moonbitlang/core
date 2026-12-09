@@ -16,12 +16,12 @@
 fn has_unpaired_surrogate(str : StringView) -> Bool {
   let mut index = 0
   while index < str.length() {
-    let code_unit = str.code_unit_at(index)
+    let code_unit = str[index]
     if code_unit.is_leading_surrogate() {
       if index + 1 >= str.length() {
         return true
       }
-      if !str.code_unit_at(index + 1).is_trailing_surrogate() {
+      if !str[index + 1].is_trailing_surrogate() {
         return true
       }
       index += 2
