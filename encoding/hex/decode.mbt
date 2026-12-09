@@ -70,15 +70,19 @@ pub fn decode(text : StringView) -> Bytes raise Malformed {
 /// the differential tests and the fast path's rejections, but it is the
 /// implementation everywhere else.
 fn decode_scalar(text : StringView) -> Bytes raise Malformed {
-  if text.length() % 2 != 0 {
-    raise Malformed(text)
-  }
   let buffer = @buffer.Buffer(capacity=text.length() / 2)
-  for i in 0..<(text.length() / 2) {
-    let hi = hex_value(text.code_unit_at(i * 2).to_int())
-    let lo = hex_value(text.code_unit_at(i * 2 + 1).to_int())
-    guard hi >= 0 && lo >= 0 else { raise Malformed(text) }
-    buffer.write_byte(((hi << 4) | lo).to_byte())
+  for rest = text.code_units() {
+    match rest {
+      [] => break
+      [hi, lo, .. rest] => {
+        let hv = hex_value(hi.to_int())
+        let lv = hex_value(lo.to_int())
+        guard hv >= 0 && lv >= 0 else { raise Malformed(text) }
+        buffer.write_byte(((hv << 4) | lv).to_byte())
+        continue rest
+      }
+      [_] => raise Malformed(text)
+    }
   }
   buffer.to_bytes()
 }
