@@ -1,0 +1,47 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbitlang/core/archive/tar"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn read_all(BytesView, max_entries? : Int32, max_total_bytes? : Int64) -> Archive raise TarError
+
+pub fn write(Archive) -> Bytes raise TarError
+
+// Errors
+#derive(@debug.Debug)
+type TarError
+pub fn TarError::to_string(Self) -> String
+pub impl Show for TarError
+
+// Types and methods
+type Archive
+pub fn Archive::Archive() -> Self
+pub fn Archive::entries(Self) -> ArrayView[Entry]
+pub fn Archive::get(Self, StringView) -> BytesView?
+pub fn Archive::insert(Self, Entry) -> Unit
+
+type Entry
+pub fn Entry::Entry(name~ : String, data? : BytesView, entry_type? : EntryType, mode? : Int32, mtime? : Int64, link_name? : String) -> Self
+pub fn Entry::data(Self) -> BytesView
+pub fn Entry::entry_type(Self) -> EntryType
+pub fn Entry::link_name(Self) -> String
+pub fn Entry::mode(Self) -> Int32
+pub fn Entry::mtime(Self) -> Int64
+pub fn Entry::name(Self) -> String
+
+#non_exhaustive
+#derive(Eq, @debug.Debug)
+pub(all) enum EntryType {
+  Regular
+  Directory
+  Symlink
+  Hardlink
+}
+pub fn EntryType::equal(Self, Self) -> Bool
+
+// Type aliases
+
+// Traits
