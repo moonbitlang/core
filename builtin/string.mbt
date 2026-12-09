@@ -147,6 +147,7 @@ pub fn String::char_length(
 ///|
 /// Unsafe variant of `substring`.
 #intrinsic("%string.substring")
+#unsafe
 pub fn String::unsafe_substring(
   str : String,
   start~ : Int32,
