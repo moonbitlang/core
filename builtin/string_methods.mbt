@@ -208,6 +208,106 @@ pub fn String::rev_find_code_unit(self : String, code : UInt16) -> Int32? {
 }
 
 ///|
+/// Returns the UTF-16 code-unit offset, relative to the beginning of this view,
+/// of the last character that satisfies the given predicate. If no such
+/// character is found, it returns None.
+#locals(pred)
+pub fn StringView::rev_find_by(
+  self : StringView,
+  pred : (Char) -> Bool raise?,
+) -> Int32? raise? {
+  let str = self.str()
+  let start = self.start()
+  for index = self.end() - 1; index >= start; {
+    let c1 = str.unsafe_get(index)
+    if c1.is_trailing_surrogate() && index > start {
+      let c2 = str.unsafe_get(index - 1)
+      if c2.is_leading_surrogate() {
+        let char_start = index - 1
+        if pred(code_point_of_surrogate_pair(c2.to_int(), c1.to_int())) {
+          break Some(char_start - start)
+        }
+        continue char_start - 1
+      }
+    }
+    if pred(c1.unsafe_to_char()) {
+      break Some(index - start)
+    }
+    continue index - 1
+  } nobreak {
+    None
+  }
+}
+
+///|
+/// Returns the UTF-16 code-unit offset, relative to the beginning of this
+/// string, of the last character that satisfies the given predicate. If no
+/// such character is found, it returns None.
+pub fn String::rev_find_by(
+  self : String,
+  pred : (Char) -> Bool raise?,
+) -> Int32? raise? {
+  self[:].rev_find_by(pred)
+}
+
+///|
+test "rev_find_by" {
+  assert_true("hello".rev_find_by(c => c == 'o') == Some(4))
+  assert_true("hello".rev_find_by(c => c == 'l') == Some(3))
+  assert_true("hello".rev_find_by(c => c == 'h') == Some(0))
+  assert_true("hello".rev_find_by(c => c == 'z') == None)
+  assert_true("".rev_find_by(c => c == 'a') == None)
+  assert_true("hello123".rev_find_by(c => c is ('0'..<='9')) == Some(7))
+  assert_true("a/b\\c".rev_find_by(c => c is ('/' | '\\')) == Some(3))
+  assert_true("αβγβ".rev_find_by(c => c == 'β') == Some(3))
+}
+
+///|
+test "rev_find_by returns UTF-16 code-unit offsets" {
+  assert_true("😀X".rev_find_by(c => c == 'X') == Some(2))
+  assert_true("😀X".rev_find_by(c => c == '😀') == Some(0))
+  assert_true("😀😁😂".rev_find_by(c => c == '😂') == Some(4))
+  assert_true("😀😁😂".rev_find_by(c => c == '😁') == Some(2))
+  assert_true("😀/".rev_find_by(c => c != '/') == Some(0))
+  let view = "a😀Xz"[1:4]
+  assert_true(view.rev_find_by(c => c == 'X') == Some(2))
+  assert_true(view.rev_find_by(c => c == '😀') == Some(0))
+  assert_true("abc"[2:2].rev_find_by(_ => true) == None)
+  let lone_lead = String::from_array([(0xD800).unsafe_to_char()])
+  let lone_trail = String::from_array([(0xDC00).unsafe_to_char()])
+  assert_true(
+    (lone_lead + "a").rev_find_by(c => c == (0xD800).unsafe_to_char()) ==
+    Some(0),
+  )
+  assert_true(
+    ("a" + lone_trail).rev_find_by(c => c == (0xDC00).unsafe_to_char()) ==
+    Some(1),
+  )
+  let split_trail = "😀".unsafe_view(start=1, end=2)
+  assert_true(
+    split_trail.rev_find_by(c => c == (0xDE00).unsafe_to_char()) == Some(0),
+  )
+}
+
+///|
+test "rev_find_by with raise" {
+  try
+    ignore(
+      "hello".rev_find_by(c => {
+        if c == 'l' {
+          raise Failure("found l")
+        }
+        false
+      }),
+    )
+  catch {
+    e => assert_true(e is Failure("found l"))
+  } noraise {
+    _ => fail("expected rev_find_by to raise")
+  }
+}
+
+///|
 test "rev_find" {
   assert_true("hello".rev_find("o") == Some(4))
   assert_true("hello".rev_find("l") == Some(3))

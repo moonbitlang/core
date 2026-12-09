@@ -17,11 +17,7 @@ pub using @error {type ResolveError}
 
 ///|
 fn last_win_sep(path : StringView) -> Int32? {
-  match (path.rev_find_code_unit('/'), path.rev_find_code_unit('\\')) {
-    (None, None) => None
-    (Some(a), None) | (None, Some(a)) => Some(a)
-    (Some(a), Some(b)) => Some(if a > b { a } else { b })
-  }
+  path.rev_find_by(c => c is ('/' | '\\'))
 }
 
 ///|
