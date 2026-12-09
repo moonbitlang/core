@@ -89,7 +89,7 @@ fn get_line(data : BytesView) -> (BytesView, BytesView, Int32) {
 /// `label = [ labelchar *( [ "-" / SP ] labelchar ) ]`
 /// where `labelchar = %x21-2C / %x2E-7E` (printable ASCII except `'-'`).
 fn is_valid_label_bytes(data : BytesView) -> Bool {
-  data =~ reb"^(?:[\x21-\x2c\x2e-\x7e](?:[\- ]?[\x21-\x2c\x2e-\x7e])*)?$"
+  data =~ reb"^(?:[!-,.-~](?:[\- ]?[!-,.-~])*)?$"
 }
 
 ///|
@@ -97,7 +97,7 @@ fn is_valid_label_bytes(data : BytesView) -> Bool {
 /// `label = [ labelchar *( [ "-" / SP ] labelchar ) ]`
 /// where `labelchar = %x21-2C / %x2E-7E` (printable ASCII except `'-'`).
 fn is_valid_label_str(label : StringView) -> Bool {
-  label =~ re"^(?:[\u{21}-\u{2c}\u{2e}-\u{7e}](?:[\- ]?[\u{21}-\u{2c}\u{2e}-\u{7e}])*)?$"
+  label =~ re"^(?:[!-,.-~](?:[\- ]?[!-,.-~])*)?$"
 }
 
 ///|
