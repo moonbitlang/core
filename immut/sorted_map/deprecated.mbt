@@ -13,14 +13,6 @@
 // limitations under the License.
 
 ///|
-/// Function `elems`.
-#deprecated("Use `values` instead")
-#coverage.skip
-pub fn[K, V] SortedMap::elems(self : SortedMap[K, V]) -> Array[V] {
-  self.values().collect()
-}
-
-///|
 /// Parses a JSON value into a `SortedMap`.
 #as_free_fn(deprecated="Use `@json.from_json` instead")
 #deprecated("Use `@json.from_json` instead")
