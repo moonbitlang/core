@@ -70,6 +70,10 @@ pub fn decode(text : StringView) -> Bytes raise Malformed {
 /// the differential tests and the fast path's rejections, but it is the
 /// implementation everywhere else.
 fn decode_scalar(text : StringView) -> Bytes raise Malformed {
+  // Fail odd lengths before allocating the output buffer.
+  if text.length() % 2 != 0 {
+    raise Malformed(text)
+  }
   let buffer = @buffer.Buffer(capacity=text.length() / 2)
   for rest = text.code_units() {
     match rest {
