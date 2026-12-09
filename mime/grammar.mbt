@@ -44,7 +44,7 @@ fn is_token(s : StringView) -> Bool {
 /// Matches Go's `mime` rule: any character outside `0x20..0x7E` except `'\t'`.
 fn needs_encoding(s : StringView) -> Bool {
   lexmatch s {
-    re"^[\t\u{20}-\u{7E}]*$" => false
+    re"^[\t -~]*$" => false
     _ => true
   }
 }
@@ -160,8 +160,7 @@ fn lower_media_type_view(s : StringView) -> String {
 ///|
 /// Appends the UTF-8 encoding of `s` to `out`.
 fn append_utf8(out : Array[Byte], s : StringView) -> Unit {
-  for i in 0..<s.length() {
-    let cu = s[i]
+  for i, cu in s.code_units() {
     if cu >= 0x80 {
       for b in @utf8.encode(s[i:]) {
         out.push(b)
