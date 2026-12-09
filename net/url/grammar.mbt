@@ -77,14 +77,13 @@ fn is_unreserved(cu : Int32) -> Bool {
 
 ///|
 fn is_ctl(cu : Int32) -> Bool {
-  cu < 0x20 || cu == 0x7F
+  cu < ' ' || cu == '\u{7F}'
 }
 
 ///|
 fn contains_ctl(s : StringView) -> Bool {
-  for i in 0..<s.length() {
-    let cu = s[i].to_int()
-    if cu < 0x20 || cu == 0x7F {
+  for cu in s.code_units() {
+    if is_ctl(cu.to_int()) {
       return true
     }
   }
@@ -295,12 +294,12 @@ fn parse_port_opt(s : StringView) -> UInt16? raise Malformed {
     return None
   }
   let mut val = 0
-  for i in 0..<s.length() {
-    let cu = s.unsafe_get(i).to_int()
-    if cu < '0' || cu > '9' {
+  for cu in s.code_units() {
+    let d = cu.to_int()
+    if d < '0' || d > '9' {
       raise InvalidPort
     }
-    val = val * 10 + (cu - '0')
+    val = val * 10 + (d - '0')
     if val > 65535 {
       raise InvalidPort
     }
