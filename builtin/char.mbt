@@ -85,7 +85,7 @@ pub fn Char::is_ascii_digit(self : Self) -> Bool {
 /// Checks if the value is an ASCII graphic character:
 /// U+0021 '!' ..= U+007E '~'
 pub fn Char::is_ascii_graphic(self : Self) -> Bool {
-  self is ('\u{21}'..<='\u{7E}')
+  self is ('!'..<='~')
 }
 
 ///|
@@ -118,11 +118,7 @@ pub fn Char::is_ascii_octdigit(self : Self) -> Bool {
 /// - U+005B ..= U+0060 [ \ ] ^ _ `
 /// - U+007B ..= U+007E { | } ~
 pub fn Char::is_ascii_punctuation(self : Self) -> Bool {
-  self
-  is ('\u{21}'..<='\u{2F}'
-  | '\u{3A}'..<='\u{40}'
-  | '\u{5B}'..<='\u{60}'
-  | '\u{7B}'..<='\u{7E}')
+  self is ('!'..<='/' | ':'..<='@' | '['..<='`' | '{'..<='~')
 }
 
 ///|
@@ -136,13 +132,13 @@ pub fn Char::is_ascii_uppercase(self : Self) -> Bool {
 /// Checks if the value is an ASCII whitespace character:
 /// U+0020 SPACE, U+0009 HORIZONTAL TAB, U+000A LINE FEED, U+000B VERTICAL TAB, U+000C FORM FEED, or U+000D CARRIAGE RETURN.
 pub fn Char::is_ascii_whitespace(self : Self) -> Bool {
-  self is ('\u{09}'..<='\u{0D}' | ' ')
+  self is ('\t'..<='\r' | ' ')
 }
 
 ///|
 /// Returns true if this char has the general category for control codes.
 pub fn Char::is_control(self : Self) -> Bool {
-  self is ('\u0000'..<='\u001F' | '\u007F'..<='\u009F')
+  self is ('\u{0}'..<='\u{1F}' | '\u{7F}'..<='\u{9F}')
 }
 
 ///|
@@ -150,13 +146,12 @@ pub fn Char::is_control(self : Self) -> Bool {
 /// 
 /// panic if the radix is invalid.
 pub fn Char::is_digit(self : Self, radix : UInt32) -> Bool {
-  let v = self.to_uint()
   match radix {
-    2..<=10 => v >= 48 && v <= radix + 47
+    2..<=10 => self is ('0'..<='9') && self.to_uint() - '0'.to_uint() < radix
     11..<=36 =>
-      (v >= 48 && v <= 57) ||
-      (v >= 65 && v <= radix + 54) ||
-      (v >= 97 && v <= radix + 86)
+      (self is ('0'..<='9') && self.to_uint() - '0'.to_uint() < radix) ||
+      (self is ('A'..<='Z') && self.to_uint() - 'A'.to_uint() + 10 < radix) ||
+      (self is ('a'..<='z') && self.to_uint() - 'a'.to_uint() + 10 < radix)
     _ => panic()
   }
 }
@@ -164,19 +159,19 @@ pub fn Char::is_digit(self : Self, radix : UInt32) -> Bool {
 ///|
 /// Returns true if this char has the White_Space property.
 pub fn Char::is_whitespace(self : Self) -> Bool {
-  if self <= '\u{20}' {
+  if self <= ' ' {
     return self.is_ascii_whitespace()
   }
   self
-  is ('\u0085'
-  | '\u00A0'
-  | '\u1680'
-  | '\u2000'..<='\u200A'
-  | '\u2028'
-  | '\u2029'
-  | '\u202F'
-  | '\u205F'
-  | '\u3000')
+  is ('\u{85}'
+  | '\u{A0}'
+  | '\u{1680}'
+  | '\u{2000}'..<='\u{200A}'
+  | '\u{2028}'
+  | '\u{2029}'
+  | '\u{202F}'
+  | '\u{205F}'
+  | '\u{3000}')
 }
 
 ///|
