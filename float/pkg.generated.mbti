@@ -2,9 +2,6 @@
 package "moonbitlang/core/float"
 
 // Values
-#deprecated
-pub fn default() -> Float
-
 pub let infinity : Float
 
 pub let max_value : Float
@@ -22,7 +19,6 @@ pub let not_a_number : Float
 // Types and methods
 pub type Float
 pub fn Float::Float(Float) -> Float
-#as_free_fn(deprecated)
 pub fn Float::abs(Float) -> Float
 pub fn Float::add(Float, Float) -> Float
 #as_free_fn
@@ -52,9 +48,6 @@ pub fn Float::min(Float, Float) -> Float
 pub fn Float::mod(Float, Float) -> Float
 pub fn Float::mul(Float, Float) -> Float
 pub fn Float::neg(Float) -> Float
-#as_free_fn(deprecated)
-#deprecated
-pub fn Float::pow(Float, Float) -> Float
 pub fn Float::reinterpret_as_int(Float) -> Int32
 pub fn Float::reinterpret_as_uint(Float) -> UInt32
 pub fn Float::reinterpret_from_int(Int32) -> Float
