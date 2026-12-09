@@ -138,14 +138,4 @@ pub fn Float::Float(self : Float) -> Float = "%identity"
 ///   inspect(@float.not_a_number.abs().is_nan(), content="true")
 /// }
 /// ```
-#as_free_fn(deprecated)
 pub fn Float::abs(self : Float) -> Float = "%f32.abs"
-
-///|
-/// Returns the default value for `Float` type, which is `0.0`.
-///
-/// Returns a float value of `0.0`.
-#deprecated
-pub fn default() -> Float {
-  0.0
-}

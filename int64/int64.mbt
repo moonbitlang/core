@@ -29,19 +29,3 @@ pub const MIN_VALUE = -9223372036854775808L
 /// Min value constant for this type.
 #deprecated("Use `MIN_VALUE` instead")
 pub let min_value = -9223372036854775808L
-
-///|
-/// same as `Int::to_int64`
-#deprecated("Use `x.to_int64()` (`Int::to_int64`) instead")
-#doc(hidden)
-pub fn from_int(i : Int32) -> Int64 {
-  i.to_int64()
-}
-
-///|
-/// Return absolute value.
-#deprecated("Use Int64::abs instead")
-#doc(hidden)
-pub fn abs(x : Int64) -> Int64 {
-  Int64::abs(x)
-}

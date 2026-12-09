@@ -13,35 +13,6 @@
 // limitations under the License.
 
 ///|
-/// Function `rev_fold`.
-#deprecated("use `_.to_array().rev_fold(...)` instead")
-pub fn[A, B] List::rev_fold(self : List[A], init~ : B, f : (B, A) -> B) -> B {
-  let xs = self.to_array()
-  xs.rev_iter().fold(init~, f)
-}
-
-///|
-/// Function `rev_foldi`.
-#deprecated("use `_.rev().foldi(...)` instead")
-pub fn[A, B] List::rev_foldi(
-  self : List[A],
-  init~ : B,
-  f : (Int32, B, A) -> B,
-) -> B {
-  self.rev().foldi(init~, (i, b, a) => f(i, b, a))
-}
-
-///|
-/// Function `tail`.
-#deprecated("use `unsafe_tail` instead")
-pub fn[A] List::tail(self : List[A]) -> List[A] {
-  match self {
-    Empty => Empty
-    More(_, tail~) => tail
-  }
-}
-
-///|
 /// Parses a JSON value into a `List`.
 #as_free_fn(deprecated="Use `@json.from_json` instead")
 #deprecated("Use `@json.from_json` instead")

@@ -62,31 +62,15 @@ pub enum Json {
 }
 pub fn[T : ToJson] Json::Json(T) -> Self
 pub fn Json::array(Array[Self]) -> Self
-#deprecated
-pub fn Json::as_array(Self) -> Array[Self]?
-#deprecated
-pub fn Json::as_bool(Self) -> Bool?
-#deprecated
-pub fn Json::as_null(Self) -> Unit?
-#deprecated
-pub fn Json::as_number(Self) -> Double?
-#deprecated
-pub fn Json::as_object(Self) -> Map[String, Self]?
-#deprecated
-pub fn Json::as_string(Self) -> String?
 pub fn Json::boolean(Bool) -> Self
 pub fn Json::empty_object() -> Self
 pub fn Json::equal(Self, Self) -> Bool
-#deprecated
-pub fn Json::item(Self, Int32) -> Self?
 pub fn Json::null() -> Self
 pub fn Json::number(Double, repr? : String) -> Self
 pub fn Json::object(Map[String, Self]) -> Self
 pub fn Json::string(String) -> Self
 pub fn Json::stringify(Self, escape_slash? : Bool, indent? : Int32, replacer? : Replacer) -> String
 pub fn Json::transform(Self, Replacer) -> Self
-#deprecated
-pub fn Json::value(Self, String) -> Self?
 pub impl Default for Json
 pub impl Eq for Json
 #deprecated
