@@ -103,8 +103,17 @@ async fn Ttyd::call(self : Ttyd, name : String, params~ : Json) -> Json {
 }
 
 ///|
-async fn Ttyd::enter_raw_mode(self : Ttyd) -> Unit {
-  self.call("enter_raw_mode", params={}) |> ignore()
+async fn Ttyd::enter_raw_mode(
+  self : Ttyd,
+  output_processing? : @tty.OutputProcessing,
+) -> Unit {
+  let params : Json = match output_processing {
+    None => {}
+    Some(Raw) => { "output_processing": "raw" }
+    Some(TranslateNewline) => { "output_processing": "translate_newline" }
+    Some(@tty.OutputProcessing::..) => fail("unexpected OutputProcessing")
+  }
+  self.call("enter_raw_mode", params~) |> ignore()
 }
 
 ///|
@@ -453,6 +462,37 @@ async test "@io.Writer writes bytes as is under raw mode" {
     ttyd.write(text)
     guard ttyd.pty.read_exactly(text.length()) == text else {
       fail("@io.Writer fails to write text as is under raw mode")
+    }
+  }
+}
+
+///|
+async test "raw mode with TranslateNewline translates newlines without other output processing" {
+  with_ttyd() <| ttyd => {
+    ttyd.enter_raw_mode(output_processing=TranslateNewline)
+    if @async.platform is Windows {
+      ttyd.drain_output()
+    }
+    // Input is still raw: no line buffering and no echo.
+    let input = b"\x1b[A"
+    ttyd.send_input(input)
+    assert_eq(ttyd.read_exactly(input.length()), input)
+    if !(@async.platform is Windows) {
+      let output = @async.with_timeout_opt(200, () => ttyd.pty.read_some())
+      if output is Some(output) {
+        fail("raw mode echos back something: \{@debug.Repr(output)}")
+      }
+      // Output translates `\n` to `\r\n` and does not expand `\t` (e.g. macOS OXTABS).
+      ttyd.write(b"hello,\nworld!\t!")
+      assert_eq(ttyd.pty.read_exactly(16), b"hello,\r\nworld!\t!")
+      // Switching back to `Raw` disables output post-processing again.
+      ttyd.enter_raw_mode(output_processing=Raw)
+      ttyd.write(b"foo\nbar")
+      assert_eq(ttyd.pty.read_exactly(7), b"foo\nbar")
+    } else {
+      ttyd.enter_raw_mode(output_processing=Raw)
+      ttyd.send_input(b"x")
+      assert_eq(ttyd.read_exactly(1), b"x")
     }
   }
 }

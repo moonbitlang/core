@@ -269,6 +269,14 @@ const IMAXBEL : UInt64 = 0x2000
 const OPOST : UInt64 = 0x1
 
 ///|
+let onlcr : UInt64 = match @event_loop.platform {
+  Linux => 0x4
+  MacOS => 0x2
+  Windows => 0
+  @env_util.Platform::.. => panic()
+}
+
+///|
 /// `c_cflag` flags of `termios`
 let csize : UInt64 = match @event_loop.platform {
   Linux => 0x30
@@ -413,11 +421,32 @@ const ENABLE_VIRTUAL_TERMINAL_PROCESSING : UInt64 = 0x4
 const DISABLE_NEWLINE_AUTO_RETURN : UInt64 = 0x8
 
 ///|
+/// How `Tty::enter_raw_mode()` configures terminal output processing.
+///
+/// - `Raw`: disable output post-processing (`OPOST` on Unix; set
+///   `DISABLE_NEWLINE_AUTO_RETURN` on Windows). Callers must emit `\r\n`
+///   explicitly for line breaks.
+/// - `TranslateNewline`: translate `\n` to `\r\n` on output without other
+///   post-processing (`OPOST | ONLCR` on Unix; clear
+///   `DISABLE_NEWLINE_AUTO_RETURN` on Windows), while keeping VT output
+///   enabled on Windows.
+#derive(@debug.Debug)
+#non_exhaustive
+pub(all) enum OutputProcessing {
+  Raw
+  TranslateNewline
+}
+
+///|
 /// The raw mode of `self`: no echo, no line buffering,
-/// no signals from keys and no output post-processing, as `cfmakeraw` in C.
+/// no signals from keys and, when `output_processing` is `Raw`, no output
+/// post-processing, as `cfmakeraw` in C.
 /// Reads return as soon as one byte is available.
 /// On Windows it also turns on VT input and output.
-fn State::make_raw(self : State) -> State {
+fn State::make_raw(
+  self : State,
+  output_processing~ : OutputProcessing,
+) -> State {
   let raw = self.copy()
   match @event_loop.platform {
     Linux => {
@@ -431,7 +460,10 @@ fn State::make_raw(self : State) -> State {
         ICRNL |
         ixon
       raw.set_flag(0, raw.flag(0) & iflag_clear.lnot())
-      raw.set_flag(1, raw.flag(1) & OPOST.lnot())
+      match output_processing {
+        Raw => raw.set_flag(1, raw.flag(1) & OPOST.lnot())
+        TranslateNewline => raw.set_flag(1, OPOST | onlcr)
+      }
       raw.set_flag(2, (raw.flag(2) & (csize | parenb).lnot()) | cs8)
       raw.set_flag(
         3,
@@ -454,7 +486,10 @@ fn State::make_raw(self : State) -> State {
         ixon |
         IGNPAR
       raw.set_flag(0, (raw.flag(0) & iflag_clear.lnot()) | IGNBRK)
-      raw.set_flag(1, raw.flag(1) & OPOST.lnot())
+      match output_processing {
+        Raw => raw.set_flag(1, raw.flag(1) & OPOST.lnot())
+        TranslateNewline => raw.set_flag(1, OPOST | onlcr)
+      }
       raw.set_flag(2, (raw.flag(2) & (csize | parenb).lnot()) | cs8 | cread)
       let lflag_clear = ECHO |
         echoe |
@@ -479,13 +514,14 @@ fn State::make_raw(self : State) -> State {
         ENABLE_EXTENDED_FLAGS |
         ENABLE_VIRTUAL_TERMINAL_INPUT
       raw.set_flag(0, (raw.flag(0) & clear.lnot()) | set)
-      raw.set_flag(
-        1,
-        raw.flag(1) |
+      let base_output = raw.flag(1) |
         ENABLE_PROCESSED_OUTPUT |
-        ENABLE_VIRTUAL_TERMINAL_PROCESSING |
-        DISABLE_NEWLINE_AUTO_RETURN,
-      )
+        ENABLE_VIRTUAL_TERMINAL_PROCESSING
+      let output = match output_processing {
+        Raw => base_output | DISABLE_NEWLINE_AUTO_RETURN
+        TranslateNewline => base_output & DISABLE_NEWLINE_AUTO_RETURN.lnot()
+      }
+      raw.set_flag(1, output)
     }
     @env_util.Platform::.. => panic()
   }
@@ -558,11 +594,19 @@ fn Tty::set_state(self : Tty, state : State) -> Unit raise {
 
 ///|
 /// Enter raw mode derived from the state saved by the first `open()`.
-/// This operation is idempotent. Repeated calls apply the same raw mode and
-/// preserve the saved state. Coordinate mode changes on the shared terminal.
+/// This operation is idempotent. Repeated calls apply the requested raw mode
+/// derived from the saved state and preserve that saved state. Coordinate mode
+/// changes on the shared terminal.
+///
+/// By default, `output_processing` is `Raw`, disabling output post-processing.
+/// Pass `output_processing=TranslateNewline` to translate `\n` to `\r\n` on
+/// output without other post-processing, useful for inline CLIs.
 /// Restore early with `leave_raw_mode`, or let event loop cleanup restore it.
-pub fn Tty::enter_raw_mode(self : Tty) -> Unit raise {
-  self.set_state(self.original_state.make_raw())
+pub fn Tty::enter_raw_mode(
+  self : Tty,
+  output_processing~ : OutputProcessing = Raw,
+) -> Unit raise {
+  self.set_state(self.original_state.make_raw(output_processing~))
 }
 
 ///|
