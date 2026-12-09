@@ -18,7 +18,7 @@
 fn skip_space(v : StringView) -> StringView {
   lexmatch v {
     (
-      re"^[\u{09}-\u{0D} \u{0085}\u{00A0}\u{1680}\u{2000}-\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}]+",
+      re"^[\t-\r \u{0085}\u{00A0}\u{1680}\u{2000}-\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}]+",
       after=rest,
     ) => rest
     _ => v
