@@ -37,10 +37,8 @@ const FLAG_QF : Int32 = 8
 /// - `query`/`fragment` (unencoded): `path / "?"`
 let ascii_class : Bytes = Bytes::makei(128, c => {
   let mut flags = 0
-  let is_alnum = (c >= 'a' && c <= 'z') ||
-    (c >= 'A' && c <= 'Z') ||
-    (c >= '0' && c <= '9')
-  let is_unres = is_alnum || c == '-' || c == '.' || c == '_' || c == '~'
+  let is_alnum = c is ('a'..<='z' | 'A'..<='Z' | '0'..<='9')
+  let is_unres = is_alnum || c is ('-' | '.' | '_' | '~')
   let is_sub = match c {
     '!' | '$' | '&' | '\'' | '(' | ')' | '*' | '+' | ',' | ';' | '=' => true
     _ => false
