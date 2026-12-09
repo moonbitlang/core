@@ -17,13 +17,11 @@ pub using @error {type ResolveError}
 
 ///|
 fn last_win_sep(path : StringView) -> Int32? {
-  for i = path.length() - 1; i >= 0; i = i - 1 {
-    let ch = path.unsafe_get(i)
-    if ch == '/' || ch == '\\' {
-      return Some(i)
-    }
+  match (path.rev_find_code_unit('/'), path.rev_find_code_unit('\\')) {
+    (None, None) => None
+    (Some(a), None) | (None, Some(a)) => Some(a)
+    (Some(a), Some(b)) => Some(if a > b { a } else { b })
   }
-  None
 }
 
 ///|
