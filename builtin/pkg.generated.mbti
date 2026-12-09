@@ -631,7 +631,9 @@ pub fn String::trim_start(String, chars? : StringView) -> StringView
 #deprecated
 pub fn String::unsafe_char_at(String, Int32) -> Char
 pub fn String::unsafe_range_equal(String, start~ : Int32, String, other_start~ : Int32, len~ : Int32) -> Bool
+#unsafe
 pub fn String::unsafe_substring(String, start~ : Int32, end~ : Int32) -> String
+#unsafe
 pub fn String::unsafe_view(String, start~ : Int32, end~ : Int32) -> StringView
 #deprecated
 pub fn String::view(String, start_offset? : Int32, end_offset? : Int32) -> StringView
@@ -762,7 +764,9 @@ pub fn[T : Compare] FixedArray::stable_sort(Self[T]) -> Unit
 pub fn[T] FixedArray::stable_sort_by(Self[T], (T, T) -> Int32) -> Unit
 pub fn[T] FixedArray::swap(Self[T], Int32, Int32) -> Unit
 pub fn[A] FixedArray::unsafe_blit(Self[A], Int32, Self[A], Int32, Int32) -> Unit
+#unsafe
 pub fn[T] FixedArray::unsafe_mut_view(Self[T], start~ : Int32, end~ : Int32) -> MutArrayView[T]
+#unsafe
 pub fn[T] FixedArray::unsafe_view(Self[T], start~ : Int32, end~ : Int32) -> ArrayView[T]
 pub fn FixedArray::unsafe_write_uint16_be(Self[Byte], Int32, UInt16) -> Unit
 pub fn FixedArray::unsafe_write_uint16_le(Self[Byte], Int32, UInt16) -> Unit
@@ -836,6 +840,7 @@ pub fn[T] ReadOnlyArray::search_by(Self[T], (T) -> Bool raise?) -> Int32? raise?
 pub fn[T : Eq] ReadOnlyArray::strip_prefix(Self[T], ArrayView[T]) -> ArrayView[T]?
 pub fn[T : Eq] ReadOnlyArray::strip_suffix(Self[T], ArrayView[T]) -> ArrayView[T]?
 pub fn[T] ReadOnlyArray::suffixes(Self[T], include_empty? : Bool) -> Iter[ArrayView[T]]
+#unsafe
 pub fn[T] ReadOnlyArray::unsafe_view(Self[T], start~ : Int32, end~ : Int32) -> ArrayView[T]
 pub fn[T] ReadOnlyArray::windows(Self[T], Int32) -> Array[ArrayView[T]]
 pub impl[T : Compare] Compare for ReadOnlyArray[T]
@@ -898,6 +903,7 @@ pub fn Bytes::to_string(Bytes) -> String
 #label_migration(len, alias=length, msg="Use len= instead")
 pub fn Bytes::to_unchecked_string(Bytes, offset? : Int32, len? : Int32) -> String
 pub fn Bytes::unsafe_range_equal(Bytes, start~ : Int32, Bytes, other_start~ : Int32, len~ : Int32) -> Bool
+#unsafe
 pub fn Bytes::unsafe_view(Bytes, start~ : Int32, end~ : Int32) -> BytesView
 pub impl Add for Bytes
 pub impl Compare for Bytes
@@ -1033,9 +1039,11 @@ pub fn[A] Array::truncate(Self[A], Int32) -> Unit
 pub fn[A] Array::unsafe_blit_fixed(Self[A], Int32, FixedArray[A], Int32, Int32) -> Unit
 #unsafe
 pub fn[T] Array::unsafe_get(Self[T], Int32) -> T
+#unsafe
 pub fn[T] Array::unsafe_mut_view(Self[T], start~ : Int32, end~ : Int32) -> MutArrayView[T]
 #unsafe
 pub fn[T] Array::unsafe_set(Self[T], Int32, T) -> Unit
+#unsafe
 pub fn[T] Array::unsafe_view(Self[T], start~ : Int32, end~ : Int32) -> ArrayView[T]
 pub fn[T1, T2] Array::unzip(Self[(T1, T2)]) -> (Self[T1], Self[T2])
 pub fn[T] Array::windows(Self[T], Int32) -> Self[ArrayView[T]]
@@ -1113,6 +1121,7 @@ pub fn[T : Eq] ArrayView::strip_suffix(Self[T], Self[T]) -> Self[T]?
 pub fn[T] ArrayView::suffixes(Self[T], include_empty? : Bool) -> Iter[Self[T]]
 #alias(to_array, deprecated)
 pub fn[T] ArrayView::to_owned(Self[T]) -> Array[T]
+#unsafe
 pub fn[T] ArrayView::unsafe_view(Self[T], start~ : Int32, end~ : Int32) -> Self[T]
 pub fn[T1, T2] ArrayView::unzip(Self[(T1, T2)]) -> (Array[T1], Array[T2])
 pub fn[T] ArrayView::windows(Self[T], Int32) -> Array[Self[T]]
@@ -1299,9 +1308,11 @@ pub fn[T] MutArrayView::start_offset(Self[T]) -> Int32
 pub fn[T] MutArrayView::to_owned(Self[T]) -> Array[T]
 #unsafe
 pub fn[T] MutArrayView::unsafe_get(Self[T], Int32) -> T
+#unsafe
 pub fn[T] MutArrayView::unsafe_mut_view(Self[T], start~ : Int32, end~ : Int32) -> Self[T]
 #unsafe
 pub fn[T] MutArrayView::unsafe_set(Self[T], Int32, T) -> Unit
+#unsafe
 pub fn[T] MutArrayView::unsafe_view(Self[T], start~ : Int32, end~ : Int32) -> ArrayView[T]
 pub impl[T : Compare] Compare for MutArrayView[T]
 pub impl[T : Eq] Eq for MutArrayView[T]
@@ -1371,6 +1382,7 @@ pub fn[T] UninitializedArray::make(Int32) -> Self[T]
 pub fn[T] UninitializedArray::make_and_blit(Self[T], allocate_len~ : Int32, len~ : Int32, src_offset? : Int32, dst_offset? : Int32) -> Self[T]
 #alias("_[_]=_")
 pub fn[T] UninitializedArray::set(Self[T], Int32, T) -> Unit
+#unsafe
 pub fn[T] UninitializedArray::unsafe_view(Self[T], start~ : Int32, end~ : Int32) -> ArrayView[T]
 
 pub type BytesView
@@ -1410,6 +1422,7 @@ pub fn BytesView::to_fixedarray(Self) -> FixedArray[Byte]
 #alias(to_bytes, deprecated)
 pub fn BytesView::to_owned(Self) -> Bytes
 pub fn BytesView::to_string(Self) -> String
+#unsafe
 pub fn BytesView::unsafe_view(Self, start~ : Int32, end~ : Int32) -> Self
 pub impl Compare for BytesView
 pub impl Eq for BytesView
@@ -1516,6 +1529,7 @@ pub fn StringView::unsafe_charcode_at(Self, Int32) -> Int32
 #unsafe
 pub fn StringView::unsafe_get(Self, Int32) -> UInt16
 pub fn StringView::unsafe_range_equal(Self, start~ : Int32, Self, other_start~ : Int32, len~ : Int32) -> Bool
+#unsafe
 pub fn StringView::unsafe_view(Self, start~ : Int32, end~ : Int32) -> Self
 #deprecated
 pub fn StringView::view(Self, start_offset? : Int32, end_offset? : Int32) -> Self
