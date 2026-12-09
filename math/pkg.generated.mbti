@@ -79,15 +79,6 @@ pub fn log10(Double) -> Double
 
 pub fn log2(Double) -> Double
 
-#deprecated
-pub fn[T : Compare] maximum(T, T) -> T
-
-#deprecated
-pub fn[T : Compare] minimum(T, T) -> T
-
-#deprecated
-pub let pi : Double
-
 pub fn pow(Double, Double) -> Double
 
 pub fn powf(Float, Float) -> Float
