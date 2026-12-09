@@ -99,9 +99,7 @@ pub fn decode(
 fn count_trailing_padding(text : StringView) -> Int32 {
   let len = text.length()
   let mut pad = 0
-  while pad < 8 &&
-        pad < len &&
-        text.unsafe_get(len - 1 - pad) == b'='.to_uint16() {
+  while pad < 8 && pad < len && text.unsafe_get(len - 1 - pad) == '=' {
     pad += 1
   }
   pad
@@ -120,8 +118,8 @@ fn decode_scalar(
   let capacity = if ignore_whitespace {
     let mut data_chars = 0
     let mut has_padding = false
-    for i in 0..<len {
-      match base32_value(text.unsafe_get(i).to_int(), hex) {
+    for code_unit in text.code_units() {
+      match base32_value(code_unit.to_int(), hex) {
         WHITESPACE => ()
         PADDING => has_padding = true
         INVALID_CHAR => raise Malformed("encoding/base32: invalid character")
@@ -165,8 +163,8 @@ fn decode_scalar(
   let mut count = 0
   let mut pad_count = 0
   let mut in_padding = false
-  for i in 0..<len {
-    match base32_value(text.unsafe_get(i).to_int(), hex) {
+  for code_unit in text.code_units() {
+    match base32_value(code_unit.to_int(), hex) {
       WHITESPACE =>
         if ignore_whitespace {
           continue
