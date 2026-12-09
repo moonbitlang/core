@@ -162,6 +162,20 @@ DECLARE_VOID_NT_FUNCTION(
   PRTL_RELATIVE_NAME_U RelativeName
 )
 
+typedef struct _FILE_FS_DEVICE_INFORMATION {
+  ULONG DeviceType;
+  ULONG Characteristics;
+} FILE_FS_DEVICE_INFORMATION;
+
+DECLARE_NT_FUNCTION_WITH_STATUS(
+  NtQueryVolumeInformationFile, (FileHandle, IoStatusBlock, FsInformation, Length, FsInformationClass),
+  HANDLE FileHandle,
+  PIO_STATUS_BLOCK IoStatusBlock,
+  PVOID FsInformation,
+  ULONG Length,
+  DWORD FsInformationClass
+)
+
 #endif // #ifdef _WIN32
 
 
@@ -555,10 +569,7 @@ int size_of_property[] = {
 static inline
 int32_t get_file_type_no_dir_check(HANDLE handle) {
   IO_STATUS_BLOCK io_status;
-  struct {
-    ULONG DeviceType;
-    ULONG Characteristics;
-  } device_info;
+  FILE_FS_DEVICE_INFORMATION device_info;
   NTSTATUS nt_status = NtQueryVolumeInformationFile(
     handle,
     &io_status,
