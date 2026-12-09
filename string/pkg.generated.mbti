@@ -56,9 +56,6 @@ pub impl BitOr for Regex
 pub impl @debug.Debug for Regex
 
 // Type aliases
-#deprecated
-pub using @builtin {type StringView as View}
-
 pub using @builtin {trait ToStringView}
 
 // Traits
