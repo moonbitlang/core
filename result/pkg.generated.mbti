@@ -2,11 +2,6 @@
 package "moonbitlang/core/result"
 
 // Values
-#deprecated
-pub fn[T, E] err(E) -> Result[T, E]
-
-#deprecated
-pub fn[T, E] ok(T) -> Result[T, E]
 
 // Errors
 
