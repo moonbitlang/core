@@ -18,10 +18,17 @@ pub(all) enum Event {
   Resize
 }
 
+#non_exhaustive
+#derive(@debug.Debug)
+pub(all) enum OutputProcessing {
+  Raw
+  TranslateNewline
+}
+
 type Tty
 pub async fn Tty::drop_all(Self) -> Int64 raise @io.ReaderError
 pub async fn Tty::drop_exactly(Self, Int32) -> Unit raise @io.ReaderError
-pub fn Tty::enter_raw_mode(Self) -> Unit raise
+pub fn Tty::enter_raw_mode(Self, output_processing? : OutputProcessing) -> Unit raise
 pub fn Tty::leave_raw_mode(Self) -> Unit raise
 pub async fn Tty::peek(Self) -> BytesView? raise @io.ReaderError
 pub async fn Tty::peek_at_least(Self, Int32) -> BytesView raise @io.ReaderError
