@@ -75,17 +75,19 @@ fn decode_scalar(text : StringView) -> Bytes raise Malformed {
     raise Malformed(text)
   }
   let buffer = @buffer.Buffer(capacity=text.length() / 2)
-  for rest = text.code_units() {
-    match rest {
-      [] => break
-      [hi, lo, .. rest] => {
+  // Walk code units directly so backends can lower `%stringview.code_units`
+  // without materializing an ArrayView for pair slicing.
+  let mut pending : UInt16? = None
+  for cu in text.code_units() {
+    match pending {
+      None => pending = Some(cu)
+      Some(hi) => {
         let hv = hex_value(hi.to_int())
-        let lv = hex_value(lo.to_int())
+        let lv = hex_value(cu.to_int())
         guard hv >= 0 && lv >= 0 else { raise Malformed(text) }
         buffer.write_byte(((hv << 4) | lv).to_byte())
-        continue rest
+        pending = None
       }
-      [_] => raise Malformed(text)
     }
   }
   buffer.to_bytes()
