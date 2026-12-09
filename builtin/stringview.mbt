@@ -390,7 +390,7 @@ pub fn StringView::range_equal(
 /// Violating these requirements causes undefined behavior.
 ///
 /// Use `range_equal` to check the range bounds.
-#internal(unsafe, "Undefined behavior if a range is out of bounds.")
+#unsafe
 pub fn StringView::unsafe_range_equal(
   self : StringView,
   start~ : Int32,

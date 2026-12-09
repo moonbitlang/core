@@ -38,6 +38,7 @@
 #owned(dst, src)
 #intrinsic("%fixedarray.copy")
 #coverage.skip
+#unsafe
 pub fn[A] FixedArray::unsafe_blit(
   dst : FixedArray[A],
   dst_offset : Int32,

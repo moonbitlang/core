@@ -45,8 +45,8 @@
 /// }
 /// ```
 ///
-#internal(unsafe, "Panic if the indices or length are out of bounds")
 #doc(hidden)
+#unsafe
 pub fn[A] Array::unsafe_blit(
   dst : Array[A],
   dst_offset : Int32,
@@ -91,6 +91,7 @@ pub fn[A] Array::unsafe_blit(
 ///   @debug.debug_inspect(dst, content="[0, 1, 2, 0, 0]")
 /// }
 /// ```
+#unsafe
 pub fn[A] Array::unsafe_blit_fixed(
   dst : Array[A],
   dst_offset : Int32,

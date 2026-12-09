@@ -595,6 +595,7 @@ pub fn BytesView::unsafe_read_uint16_be(
 #borrow(self, other)
 #cfg(target="wasm")
 #intrinsic("%bytes.unsafe_range_equal")
+#unsafe
 pub fn Bytes::unsafe_range_equal(
   self : Bytes,
   start~ : Int32,
@@ -626,6 +627,7 @@ pub fn Bytes::unsafe_range_equal(
 #borrow(self, other)
 #cfg(not(target="wasm"))
 #intrinsic("%bytes.unsafe_range_equal")
+#unsafe
 pub fn Bytes::unsafe_range_equal(
   self : Bytes,
   start~ : Int32,
