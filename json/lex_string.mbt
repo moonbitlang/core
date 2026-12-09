@@ -169,7 +169,7 @@ fn ParseContext::lex_escape(ctx : ParseContext) -> Char raise ParseError {
   ctx.offset = i + 1
   match escape {
     'b' => '\b'
-    'f' => '\u{0C}'
+    'f' => '\f'
     'n' => '\n'
     'r' => '\r'
     't' => '\t'

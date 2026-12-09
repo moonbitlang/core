@@ -75,7 +75,7 @@ fn ParseContext::lex_string_slow_reference(
         flush(ctx.offset - 1)
         match ctx.read_char() {
           Some('b') => buf.write_char('\b')
-          Some('f') => buf.write_char('\u{0C}')
+          Some('f') => buf.write_char('\f')
           Some('n') => buf.write_char('\n')
           Some('r') => buf.write_char('\r')
           Some('t') => buf.write_char('\t')
