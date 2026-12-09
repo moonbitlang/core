@@ -598,6 +598,7 @@ pub fn String::rev(String) -> String
 pub fn String::rev_after(String, StringView) -> StringView?
 pub fn String::rev_before(String, StringView) -> StringView?
 pub fn String::rev_find(String, StringView) -> Int32?
+pub fn String::rev_find_by(String, (Char) -> Bool raise?) -> Int32? raise?
 pub fn String::rev_find_code_unit(String, UInt16) -> Int32?
 pub fn[A] String::rev_fold(String, init~ : A, (A, Char) -> A raise?) -> A raise?
 #alias(rev_iterator, deprecated)
@@ -1494,6 +1495,7 @@ pub fn StringView::rev(Self) -> String
 pub fn StringView::rev_after(Self, Self) -> Self?
 pub fn StringView::rev_before(Self, Self) -> Self?
 pub fn StringView::rev_find(Self, Self) -> Int32?
+pub fn StringView::rev_find_by(Self, (Char) -> Bool raise?) -> Int32? raise?
 pub fn StringView::rev_find_code_unit(Self, UInt16) -> Int32?
 pub fn[A] StringView::rev_fold(Self, init~ : A, (A, Char) -> A raise?) -> A raise?
 #alias(rev_iterator, deprecated)
