@@ -325,9 +325,8 @@ fn UrlScanner::fail_remaining(
 
 ///|
 fn lower_if_needed(s : StringView) -> String {
-  for i in 0..<s.length() {
-    let cu = s.unsafe_get(i).to_int()
-    if cu >= 'A' && cu <= 'Z' {
+  for cu in s.code_units() {
+    if cu is ('A'..<='Z') {
       return s.to_lower().to_owned()
     }
   }
