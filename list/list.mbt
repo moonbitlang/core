@@ -28,7 +28,6 @@
 /// }
 /// ```
 #as_free_fn
-#as_free_fn(construct, deprecated="Use cons instead")
 #owned(head, tail)
 pub fn[A] List::cons(head : A, tail : List[A]) -> List[A] {
   More(head, tail~)
