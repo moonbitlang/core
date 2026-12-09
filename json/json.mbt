@@ -518,7 +518,7 @@ fn write_escape(buf : StringBuilder, code : UInt16) -> Unit {
     '\r' => buf <+ "\\r"
     '\b' => buf <+ "\\b"
     '\t' => buf <+ "\\t"
-    0x0C => buf <+ "\\f"
+    '\f' => buf <+ "\\f"
     _ => buf <+ "\\u00\{code.to_byte().to_hex()}"
   }
 }

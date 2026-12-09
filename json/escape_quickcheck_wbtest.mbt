@@ -47,7 +47,7 @@ fn adversarial_unit(seed : Int32) -> UInt16 {
     3 => '\n'
     4 => 0x1F
     5 => ' '
-    6 => 0x0C
+    6 => '\f'
     7 => 0xD800
     8 => 0xDFFF
     9 => 0xFFFF
@@ -84,17 +84,17 @@ fn valid_adversarial_string(seeds : Array[Int32]) -> String {
 fn model_escape(str : String, escape_slash : Bool) -> String {
   let buf = StringBuilder(capacity=str.length())
   for code in str.code_units() {
-    match code.to_int() {
-      0x22 => buf <+ "\\\""
-      0x5C => buf <+ "\\\\"
-      0x2F => buf.write_string(if escape_slash { "\\/" } else { "/" })
-      0x08 => buf <+ "\\b"
-      0x09 => buf <+ "\\t"
-      0x0A => buf <+ "\\n"
-      0x0C => buf <+ "\\f"
-      0x0D => buf <+ "\\r"
+    match code {
+      '"' => buf <+ "\\\""
+      '\\' => buf <+ "\\\\"
+      '/' => buf.write_string(if escape_slash { "\\/" } else { "/" })
+      '\b' => buf <+ "\\b"
+      '\t' => buf <+ "\\t"
+      '\n' => buf <+ "\\n"
+      '\f' => buf <+ "\\f"
+      '\r' => buf <+ "\\r"
       c =>
-        if c < 0x20 {
+        if c < ' ' {
           buf <+ "\\u00\{c.to_byte().to_hex()}"
         } else {
           buf.write_char(code.unsafe_to_char())
