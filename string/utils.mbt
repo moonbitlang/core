@@ -14,14 +14,14 @@
 
 ///|
 test "is_leading_surrogate" {
-  inspect("🤣".code_unit_at(0).is_leading_surrogate(), content="true")
-  inspect("🤣".code_unit_at(1).is_leading_surrogate(), content="false")
+  inspect("🤣"[0].is_leading_surrogate(), content="true")
+  inspect("🤣"[1].is_leading_surrogate(), content="false")
 }
 
 ///|
 test "is_trailing_surrogate" {
-  inspect("🤣".code_unit_at(0).is_trailing_surrogate(), content="false")
-  inspect("🤣".code_unit_at(1).is_trailing_surrogate(), content="true")
+  inspect("🤣"[0].is_trailing_surrogate(), content="false")
+  inspect("🤣"[1].is_trailing_surrogate(), content="true")
 }
 
 ///|

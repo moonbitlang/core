@@ -982,7 +982,7 @@ test "StringView add" {
 test "panic view access out of bounds" {
   let str = "Hello"
   let view = str.exact_view(start=0, end=5)
-  view.code_unit_at(5) |> ignore
+  view[5] |> ignore
 }
 
 ///|

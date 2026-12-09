@@ -111,7 +111,7 @@ fn StringBuilder::write_arg_with_windows_escape(
 
   builder.write_char('"')
   while index < arg.length() {
-    match arg.code_unit_at(index) {
+    match arg[index] {
       0 =>
         // truncate on NUL in input to prevent argv injection
         break

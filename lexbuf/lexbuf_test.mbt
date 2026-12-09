@@ -107,10 +107,10 @@ test "Lexbuf preserves UTF-16 captures within a chunk" {
   lexbuf.__advance(4)
   let head = lexbuf.__get_stringview(0, 2)
   inspect(head.length(), content="2")
-  inspect(head.code_unit_at(1).to_int(), content="55357")
+  inspect(head[1].to_int(), content="55357")
   let tail = lexbuf.__get_stringview(2, 4)
   inspect(tail.length(), content="2")
-  inspect(tail.code_unit_at(0).to_int(), content="56832")
+  inspect(tail[0].to_int(), content="56832")
 }
 
 ///|
