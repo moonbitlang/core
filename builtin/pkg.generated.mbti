@@ -900,7 +900,6 @@ pub fn Bytes::strip_suffix(Bytes, BytesView) -> BytesView?
 pub fn Bytes::to_array(Bytes) -> Array[Byte]
 #label_migration(len, fill=false)
 pub fn Bytes::to_fixedarray(Bytes, len? : Int32) -> FixedArray[Byte]
-pub fn Bytes::to_string(Bytes) -> String
 #label_migration(len, alias=length, msg="Use len= instead")
 pub fn Bytes::to_unchecked_string(Bytes, offset? : Int32, len? : Int32) -> String
 pub fn Bytes::unsafe_range_equal(Bytes, start~ : Int32, Bytes, other_start~ : Int32, len~ : Int32) -> Bool
@@ -1422,7 +1421,6 @@ pub fn BytesView::to_array(Self) -> Array[Byte]
 pub fn BytesView::to_fixedarray(Self) -> FixedArray[Byte]
 #alias(to_bytes, deprecated)
 pub fn BytesView::to_owned(Self) -> Bytes
-pub fn BytesView::to_string(Self) -> String
 #unsafe
 pub fn BytesView::unsafe_view(Self, start~ : Int32, end~ : Int32) -> Self
 pub impl Compare for BytesView

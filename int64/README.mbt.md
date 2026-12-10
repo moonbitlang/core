@@ -37,15 +37,14 @@ test "binary conversion" {
   le_buf.write_int64_le(x)
   let le_bytes = le_buf.to_bytes()
 
-  // Convert to String for inspection
   inspect(
-    be_bytes.to_string(),
+    be_bytes,
     content=(
       #|b"\x00\x00\x00\x00\x00\x00\x01\x02"
     ),
   )
   inspect(
-    le_bytes.to_string(),
+    le_bytes,
     content=(
       #|b"\x02\x01\x00\x00\x00\x00\x00\x00"
     ),

@@ -58,7 +58,7 @@ test "byte conversions" {
   buf.write_int_be(num)
   let be_bytes = buf.contents()
   inspect(
-    be_bytes.to_string(),
+    be_bytes,
     content=(
       #|b"\x00\x00\x01\x02"
     ),
@@ -69,7 +69,7 @@ test "byte conversions" {
   buf.write_int_le(num)
   let le_bytes = buf.contents()
   inspect(
-    le_bytes.to_string(),
+    le_bytes,
     content=(
       #|b"\x02\x01\x00\x00"
     ),
@@ -97,13 +97,13 @@ test "method syntax" {
   buf.write_int_le(n)
   let le = buf.contents()
   inspect(
-    be.to_string(),
+    be,
     content=(
       #|b"\xff\xff\xff\xd6"
     ),
   )
   inspect(
-    le.to_string(),
+    le,
     content=(
       #|b"\xd6\xff\xff\xff"
     ),
