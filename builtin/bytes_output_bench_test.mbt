@@ -17,7 +17,7 @@ let bytes_output_binary : Bytes = Bytes::makei(100000, i => i.to_byte())
 
 ///|
 test "bench Bytes Show binary n=100000" (it : @bench.T) {
-  it.bench(fn() { it.keep(bytes_output_binary.to_string()) })
+  it.bench(fn() { it.keep(Show::to_string(bytes_output_binary)) })
 }
 
 ///|

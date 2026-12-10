@@ -639,13 +639,13 @@ test "Show for Bytes" {
 ///|
 test "Show for BytesView" {
   inspect(
-    b"abcdefg"[1:5].to_string(),
+    Show::to_string(b"abcdefg"[1:5]),
     content=(
       #|b"bcde"
     ),
   )
   inspect(
-    b"\x00\xff\x63"[:].to_string(),
+    Show::to_string(b"\x00\xff\x63"[:]),
     content=(
       #|b"\x00\xffc"
     ),

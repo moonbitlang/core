@@ -247,9 +247,6 @@ pub extend Bytes with Eq::{equal}
 pub extend Bytes with Hash::{hash}
 
 ///|
-pub extend Bytes with Show::{to_string}
-
-///|
 pub extend BytesView with Compare::{compare}
 
 ///|
@@ -257,9 +254,6 @@ pub extend BytesView with Eq::{equal}
 
 ///|
 pub extend BytesView with Hash::{hash}
-
-///|
-pub extend BytesView with Show::{to_string}
 
 ///|
 pub extend Char with Compare::{compare}
@@ -880,6 +874,11 @@ pub extend Bytes with Eq::{not_equal}
 pub extend Bytes with Hash::{hash_combine}
 
 ///|
+#deprecated("`Bytes` has no canonical string form; use `@encoding/utf8.decode` for text, `@encoding/hex.encode` for hex, or `Show::to_string` / `@debug.Debug` for inspection", skip_current_package=true)
+#doc(hidden)
+pub extend Bytes with Show::{to_string}
+
+///|
 #deprecated("Use `!=` instead", skip_current_package=true)
 #doc(hidden)
 pub extend BytesView with Eq::{not_equal}
@@ -888,6 +887,11 @@ pub extend BytesView with Eq::{not_equal}
 #deprecated("Use `Hash::hash_combine` instead", skip_current_package=true)
 #doc(hidden)
 pub extend BytesView with Hash::{hash_combine}
+
+///|
+#deprecated("`BytesView` has no canonical string form; use `@encoding/utf8.decode` for text, `@encoding/hex.encode` for hex, or `Show::to_string` / `@debug.Debug` for inspection", skip_current_package=true)
+#doc(hidden)
+pub extend BytesView with Show::{to_string}
 
 ///|
 #deprecated("Use `Default::default` instead", skip_current_package=true)
