@@ -993,6 +993,58 @@ pub fn StringView::split_at(
 }
 
 ///|
+/// Validates a view-relative `start` offset against `[base, end_bound]` and
+/// rejects splitting a UTF-16 surrogate pair, returning the resulting absolute
+/// offset in `self`.
+///
+/// Precondition: `0 <= base <= end_bound <= self.length()`, and `base` /
+/// `end_bound` lie on UTF-16 character boundaries in `self`.
+/// Used by `String::exact_view`, `StringView::exact_view`, and compiler
+/// lowering for `%string.view` / `%stringview.view`.
+#doc(hidden)
+pub fn String::unsafe_exact_start_offset(
+  self : String,
+  base : Int32,
+  end_bound : Int32,
+  start : Int32,
+) -> Int32 {
+  let len = end_bound - base
+  guard! start >= 0 && start <= len
+  let pos = base + start
+  if start > 0 && start < len {
+    guard! !self.unsafe_get(pos).is_trailing_surrogate()
+  }
+  pos
+}
+
+///|
+/// Validates a view-relative `end` offset against `[lo, end_bound]` and
+/// rejects splitting a UTF-16 surrogate pair, returning the resulting absolute
+/// offset in `self`.
+///
+/// Precondition: `0 <= base <= lo <= end_bound <= self.length()`, and `base`,
+/// `lo`, `end_bound` lie on UTF-16 character boundaries in `self`.
+/// Used by `String::exact_view`, `StringView::exact_view`, and compiler
+/// lowering for `%string.view` / `%stringview.view`.
+#doc(hidden)
+pub fn String::unsafe_exact_end_offset(
+  self : String,
+  base : Int32,
+  lo : Int32,
+  end_bound : Int32,
+  end : Int32,
+) -> Int32 {
+  let rel_lo = lo - base
+  let len = end_bound - base
+  guard! end >= rel_lo && end <= len
+  let pos = base + end
+  if end > rel_lo && end < len {
+    guard! !self.unsafe_get(pos).is_trailing_surrogate()
+  }
+  pos
+}
+
+///|
 /// Creates a view of a string with proper UTF-16 boundary validation.
 ///
 /// # Parameters
@@ -1031,6 +1083,11 @@ pub fn StringView::split_at(
 ///   inspect(view2, content="World")
 /// }
 /// ```
+// `moonc v1.0.0-rc2+ca74ebe6d` does not know `%string.view` yet and
+// runs the body; drop `#warnings` once a released compiler knows it.
+#intrinsic("%string.view")
+#warnings("-unknown_intrinsic")
+#inline
 #alias(sub, deprecated="Use `exact_view` instead")
 pub fn String::exact_view(
   self : String,
@@ -1038,17 +1095,12 @@ pub fn String::exact_view(
   end? : Int32,
 ) -> StringView {
   let len = self.length()
-  let end = match end {
-    Some(end) | (None with end = len) => end
+  let lo = self.unsafe_exact_start_offset(0, len, start)
+  let hi = match end {
+    None => len
+    Some(e) => self.unsafe_exact_end_offset(0, lo, len, e)
   }
-  guard! start >= 0 && start <= end && end <= len
-  if start < len {
-    guard! !self.unsafe_get(start).is_trailing_surrogate()
-  }
-  if end < len {
-    guard! !self.unsafe_get(end).is_trailing_surrogate()
-  }
-  self.unsafe_view(start~, end~)
+  self.unsafe_view(start=lo, end=hi)
 }
 
 ///|
@@ -1090,34 +1142,26 @@ pub fn String::exact_view(
 ///   inspect(view2, content="rl")
 /// }
 /// ```
+// `moonc v1.0.0-rc2+ca74ebe6d` does not know `%stringview.view` yet and
+// runs the body; drop `#warnings` once a released compiler knows it.
+#intrinsic("%stringview.view")
+#warnings("-unknown_intrinsic")
+#inline
 #alias(sub, deprecated="Use `exact_view` instead")
 pub fn StringView::exact_view(
   self : StringView,
   start~ : Int32 = 0,
   end? : Int32,
 ) -> StringView {
-  let str_len = self.str().length()
-
-  // Calculate absolute positions in the original string
-  let abs_end = match end {
-    None => self.end()
-    Some(end) => self.start() + end
+  let str = self.str()
+  let base = self.start()
+  let end_bound = self.end()
+  let lo = str.unsafe_exact_start_offset(base, end_bound, start)
+  let hi = match end {
+    None => end_bound
+    Some(e) => str.unsafe_exact_end_offset(base, lo, end_bound, e)
   }
-  let abs_start = self.start() + start
-
-  // Validate bounds against the original string
-  guard! abs_start >= self.start() &&
-    abs_start <= abs_end &&
-    abs_end <= self.end()
-
-  // Check for surrogate pair boundaries
-  if abs_start < str_len {
-    guard! !self.str().unsafe_get(abs_start).is_trailing_surrogate()
-  }
-  if abs_end < str_len {
-    guard! !self.str().unsafe_get(abs_end).is_trailing_surrogate()
-  }
-  self.str().unsafe_view(start=abs_start, end=abs_end)
+  str.unsafe_view(start=lo, end=hi)
 }
 
 ///|
