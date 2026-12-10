@@ -820,11 +820,6 @@ pub extend Array with Eq::{not_equal}
 pub extend Array with Hash::{hash_combine}
 
 ///|
-#deprecated("Use `@debug.Debug` instead of `Show` for collections", skip_current_package=true)
-#doc(hidden)
-pub extend Array with Show::{to_string}
-
-///|
 #deprecated("Use `!=` instead", skip_current_package=true)
 #doc(hidden)
 pub extend ArrayView with Eq::{not_equal}
@@ -833,11 +828,6 @@ pub extend ArrayView with Eq::{not_equal}
 #deprecated("Use `Hash::hash_combine` instead", skip_current_package=true)
 #doc(hidden)
 pub extend ArrayView with Hash::{hash_combine}
-
-///|
-#deprecated("Use `@debug.Debug` instead of `Show` for collections", skip_current_package=true)
-#doc(hidden)
-pub extend ArrayView with Show::{to_string}
 
 ///|
 #deprecated("Use `Default::default` instead", skip_current_package=true)
@@ -935,11 +925,6 @@ pub extend FixedArray with Eq::{not_equal}
 pub extend FixedArray with Hash::{hash_combine}
 
 ///|
-#deprecated("Use `@debug.Debug` instead of `Show` for collections", skip_current_package=true)
-#doc(hidden)
-pub extend FixedArray with Show::{to_string}
-
-///|
 #deprecated("Use `Default::default` instead", skip_current_package=true)
 #doc(hidden)
 pub extend Int32 with Default::{default}
@@ -970,11 +955,6 @@ pub extend Int64 with Eq::{not_equal}
 pub extend Int64 with Hash::{hash_combine}
 
 ///|
-#deprecated("Use `@debug.Debug` instead of `Show` for collections", skip_current_package=true)
-#doc(hidden)
-pub extend Iter with Show::{to_string}
-
-///|
 #deprecated("Use `Default::default` instead", skip_current_package=true)
 #doc(hidden)
 pub extend Map with Default::{default}
@@ -985,11 +965,6 @@ pub extend Map with Default::{default}
 pub extend Map with Eq::{not_equal}
 
 ///|
-#deprecated("Use `@debug.Debug` instead of `Show` for collections", skip_current_package=true)
-#doc(hidden)
-pub extend Map with Show::{to_string}
-
-///|
 #deprecated("Use `!=` instead", skip_current_package=true)
 #doc(hidden)
 pub extend MutArrayView with Eq::{not_equal}
@@ -998,11 +973,6 @@ pub extend MutArrayView with Eq::{not_equal}
 #deprecated("Use `Hash::hash_combine` instead", skip_current_package=true)
 #doc(hidden)
 pub extend MutArrayView with Hash::{hash_combine}
-
-///|
-#deprecated("Use `@debug.Debug` instead of `Show` for collections", skip_current_package=true)
-#doc(hidden)
-pub extend MutArrayView with Show::{to_string}
 
 ///|
 #deprecated("Use `Default::default` instead", skip_current_package=true)
@@ -1033,11 +1003,6 @@ pub extend ReadOnlyArray with Eq::{not_equal}
 #deprecated("Use `Hash::hash_combine` instead", skip_current_package=true)
 #doc(hidden)
 pub extend ReadOnlyArray with Hash::{hash_combine}
-
-///|
-#deprecated("Use `@debug.Debug` instead of `Show` for collections", skip_current_package=true)
-#doc(hidden)
-pub extend ReadOnlyArray with Show::{to_string}
 
 ///|
 #deprecated("Use `!=` instead", skip_current_package=true)

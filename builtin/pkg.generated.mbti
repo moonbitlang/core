@@ -780,8 +780,6 @@ pub impl[T : Compare] Compare for FixedArray[T]
 pub impl[X] Default for FixedArray[X]
 pub impl[T : Eq] Eq for FixedArray[T]
 pub impl[T : Hash] Hash for FixedArray[T]
-#deprecated
-pub impl[X : Show] Show for FixedArray[X]
 
 pub type ReadOnlyArray[T]
 #alias(every)
@@ -848,8 +846,6 @@ pub impl[T : Compare] Compare for ReadOnlyArray[T]
 pub impl[T] Default for ReadOnlyArray[T]
 pub impl[T : Eq] Eq for ReadOnlyArray[T]
 pub impl[T : Hash] Hash for ReadOnlyArray[T]
-#deprecated
-pub impl[T : Show] Show for ReadOnlyArray[T]
 
 pub type Bytes
 pub fn Bytes::add(Bytes, Bytes) -> Bytes
@@ -1056,8 +1052,6 @@ pub impl[T : Compare] Compare for Array[T]
 pub impl[T] Default for Array[T]
 pub impl[T : Eq] Eq for Array[T]
 pub impl[T : Hash] Hash for Array[T]
-#deprecated
-pub impl[X : Show] Show for Array[X]
 
 type ArrayView[T]
 pub fn[T] ArrayView::add(Self[T], Self[T]) -> Self[T]
@@ -1132,8 +1126,6 @@ pub impl[T] Add for ArrayView[T]
 pub impl[T : Compare] Compare for ArrayView[T]
 pub impl[T : Eq] Eq for ArrayView[T]
 pub impl[A : Hash] Hash for ArrayView[A]
-#deprecated
-pub impl[X : Show] Show for ArrayView[X]
 
 pub type FuncRef[T]
 
@@ -1208,8 +1200,6 @@ pub fn[X] Iter::to_array(Self[X]) -> Array[X]
 #alias(combine)
 pub fn[X, Y] Iter::zip(Self[X], Self[Y]) -> Self[(X, Y)]
 pub impl[T] Add for Iter[T]
-#deprecated
-pub impl[X : Show] Show for Iter[X]
 
 #alias(Iterator2, deprecated)
 pub(all) struct Iter2[X, Y](Iter[(X, Y)])
@@ -1273,8 +1263,6 @@ pub fn[K : Hash + Eq, V] Map::update_or_default(Self[K, V], K, V, (V) -> V raise
 pub fn[K, V] Map::values(Self[K, V]) -> Iter[V]
 pub impl[K, V] Default for Map[K, V]
 pub impl[K : Hash + Eq, V : Eq] Eq for Map[K, V]
-#deprecated
-pub impl[K : Show, V : Show] Show for Map[K, V]
 
 type MutArrayView[T]
 #alias("_[_]")
@@ -1318,8 +1306,6 @@ pub fn[T] MutArrayView::unsafe_view(Self[T], start~ : Int32, end~ : Int32) -> Ar
 pub impl[T : Compare] Compare for MutArrayView[T]
 pub impl[T : Eq] Eq for MutArrayView[T]
 pub impl[A : Hash] Hash for MutArrayView[A]
-#deprecated
-pub impl[X : Show] Show for MutArrayView[X]
 
 pub(all) enum Result[T, E] {
   Err(E)

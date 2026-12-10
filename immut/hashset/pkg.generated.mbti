@@ -42,8 +42,6 @@ pub fn[A] HashSet::length(Self[A]) -> Int32
 pub fn[A : Eq + Hash] HashSet::remove(Self[A], A) -> Self[A]
 pub fn[K : Eq] HashSet::union(Self[K], Self[K]) -> Self[K]
 pub impl[A : Hash] Hash for HashSet[A]
-#deprecated
-pub impl[A : Show] Show for HashSet[A]
 pub impl[K : @debug.Debug] @debug.Debug for HashSet[K]
 
 // Type aliases
