@@ -228,3 +228,39 @@ test "Mixed endianness comparison" {
   inspect(le_16, content="13330") // 0x3412U16
   inspect(be_16, content="4660") // 0x1234U16
 }
+
+///|
+#warnings("+unsafe_operation")
+test "unsafe_read_uint and unsafe_write_uint with #trust_unsafe" {
+  // Safety: buffer has 8 bytes and all reads/writes start at index 0.
+  let buf : FixedArray[Byte] = FixedArray::make(8, b'\x00')
+  #trust_unsafe
+  {
+    buf.unsafe_write_uint64_le(0, 0x0807060504030201UL)
+    buf.unsafe_write_uint64_be(0, 0x0102030405060708UL)
+    buf.unsafe_write_uint32_le(0, 0x04030201U)
+    buf.unsafe_write_uint32_be(0, 0x01020304U)
+    buf.unsafe_write_uint16_le(0, 0x0201)
+    buf.unsafe_write_uint16_be(0, 0x0102)
+  }
+  let data : Bytes = b"\x01\x02\x03\x04\x05\x06\x07\x08"
+  #trust_unsafe
+  {
+    inspect(data.unsafe_read_uint64_le(0), content="578437695752307201")
+    inspect(data.unsafe_read_uint64_be(0), content="72623859790382856")
+    inspect(data.unsafe_read_uint32_le(0), content="67305985")
+    inspect(data.unsafe_read_uint32_be(0), content="16909060")
+    inspect(data.unsafe_read_uint16_le(0), content="513")
+    inspect(data.unsafe_read_uint16_be(0), content="258")
+  }
+  let view = data[:]
+  #trust_unsafe
+  {
+    inspect(view.unsafe_read_uint64_le(0), content="578437695752307201")
+    inspect(view.unsafe_read_uint64_be(0), content="72623859790382856")
+    inspect(view.unsafe_read_uint32_le(0), content="67305985")
+    inspect(view.unsafe_read_uint32_be(0), content="16909060")
+    inspect(view.unsafe_read_uint16_le(0), content="513")
+    inspect(view.unsafe_read_uint16_be(0), content="258")
+  }
+}
