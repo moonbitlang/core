@@ -771,11 +771,17 @@ pub fn[A] FixedArray::unsafe_blit(Self[A], Int32, Self[A], Int32, Int32) -> Unit
 pub fn[T] FixedArray::unsafe_mut_view(Self[T], start~ : Int32, end~ : Int32) -> MutArrayView[T]
 #unsafe
 pub fn[T] FixedArray::unsafe_view(Self[T], start~ : Int32, end~ : Int32) -> ArrayView[T]
+#unsafe
 pub fn FixedArray::unsafe_write_uint16_be(Self[Byte], Int32, UInt16) -> Unit
+#unsafe
 pub fn FixedArray::unsafe_write_uint16_le(Self[Byte], Int32, UInt16) -> Unit
+#unsafe
 pub fn FixedArray::unsafe_write_uint32_be(Self[Byte], Int32, UInt32) -> Unit
+#unsafe
 pub fn FixedArray::unsafe_write_uint32_le(Self[Byte], Int32, UInt32) -> Unit
+#unsafe
 pub fn FixedArray::unsafe_write_uint64_be(Self[Byte], Int32, UInt64) -> Unit
+#unsafe
 pub fn FixedArray::unsafe_write_uint64_le(Self[Byte], Int32, UInt64) -> Unit
 pub impl[T] Add for FixedArray[T]
 pub impl[T : Compare] Compare for FixedArray[T]
