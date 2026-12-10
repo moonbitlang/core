@@ -1,0 +1,122 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbitlang/core/mime/multipart"
+
+import {
+  "moonbitlang/core/async/io",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn boundary_from_content_type(StringView) -> String raise MultipartError
+
+pub fn choose_boundary(ArrayView[Part]) -> String
+
+pub fn content_type(boundary~ : StringView, subtype? : StringView) -> String raise MultipartError
+
+pub fn encode(ArrayView[Part], boundary~ : StringView) -> Bytes raise MultipartError
+
+pub fn parse(BytesView, boundary~ : StringView, limits? : Limits) -> Array[Part] raise MultipartError
+
+// Errors
+#derive(@debug.Debug)
+type MultipartError
+pub fn MultipartError::kind(Self) -> MultipartErrorKind
+pub fn MultipartError::offset(Self) -> Int32?
+pub fn MultipartError::to_string(Self) -> String
+pub impl Show for MultipartError
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum DecodeEvent {
+  NeedMoreInput
+  PartStart(Header)
+  Body(BytesView)
+  PartEnd
+  Done
+}
+pub fn DecodeEvent::equal(Self, Self) -> Bool
+
+type Decoder
+pub fn Decoder::Decoder(boundary~ : StringView, limits? : Limits) -> Self raise MultipartError
+pub fn Decoder::is_finished(Self) -> Bool
+pub fn Decoder::step(Self, BytesView, eof? : Bool) -> (Int32, DecodeEvent) raise MultipartError
+
+type Header
+pub fn Header::Header(ArrayView[(String, String)]) -> Self
+pub fn Header::contains(Self, StringView) -> Bool
+pub fn Header::equal(Self, Self) -> Bool
+pub fn Header::filename(Self) -> String?
+pub fn Header::form_name(Self) -> String?
+pub fn Header::get(Self, StringView) -> String?
+pub fn Header::get_all(Self, StringView) -> ArrayView[String]
+pub fn Header::is_empty(Self) -> Bool
+pub fn Header::iter(Self) -> Iter[(String, String)]
+pub fn Header::length(Self) -> Int32
+pub fn Header::raw_filename(Self) -> String?
+pub impl Eq for Header
+pub impl @debug.Debug for Header
+
+#derive(Eq, @debug.Debug)
+pub struct Limits {
+  max_parts : Int32
+  max_headers : Int32
+  max_header_bytes : Int32
+}
+pub fn Limits::Limits(max_parts? : Int32, max_headers? : Int32, max_header_bytes? : Int32) -> Self
+pub fn Limits::equal(Self, Self) -> Bool
+
+#non_exhaustive
+#derive(Eq, @debug.Debug)
+pub(all) enum MultipartErrorKind {
+  InvalidInput
+  Malformed
+  UnexpectedEof
+  LimitExceeded
+  BoundaryCollision
+}
+pub fn MultipartErrorKind::equal(Self, Self) -> Bool
+
+pub struct Part {
+  headers : Header
+  body : BytesView
+}
+pub fn Part::Part(headers? : Header, body~ : BytesView) -> Self
+pub fn Part::filename(Self) -> String?
+pub fn Part::form_field(name~ : StringView, value~ : StringView) -> Self
+pub fn Part::form_file(name~ : StringView, filename~ : StringView, content_type? : StringView, body~ : BytesView) -> Self
+pub fn Part::form_name(Self) -> String?
+
+pub struct PartReader[R] {
+  headers : Header
+  // private fields
+}
+pub async fn[R : @io.BinaryReader] PartReader::drop_all(Self[R]) -> Int64 raise @io.ReaderError
+pub async fn[R : @io.BinaryReader] PartReader::drop_exactly(Self[R], Int32) -> Unit raise @io.ReaderError
+pub fn[R] PartReader::filename(Self[R]) -> String?
+pub fn[R] PartReader::form_name(Self[R]) -> String?
+pub async fn[R : @io.BinaryReader] PartReader::peek(Self[R]) -> BytesView? raise @io.ReaderError
+pub async fn[R : @io.BinaryReader] PartReader::peek_at_least(Self[R], Int32) -> BytesView raise @io.ReaderError
+pub async fn[R : @io.BinaryReader] PartReader::peek_exactly(Self[R], Int32) -> BytesView raise @io.ReaderError
+pub async fn[R : @io.BinaryReader] PartReader::peek_until(Self[R], BytesView, include_delimiter? : Bool) -> BytesView? raise @io.ReaderError
+pub async fn[R : @io.BinaryReader] PartReader::read(Self[R]) -> Bytes? raise @io.ReaderError
+pub async fn[R : @io.BinaryReader] PartReader::read_all(Self[R]) -> Bytes raise @io.ReaderError
+pub async fn[R : @io.BinaryReader] PartReader::read_at_least(Self[R], Int32) -> Bytes raise @io.ReaderError
+pub async fn[R : @io.BinaryReader] PartReader::read_exactly(Self[R], Int32) -> Bytes raise @io.ReaderError
+pub async fn[R : @io.BinaryReader] PartReader::read_into(Self[R], MutArrayView[Byte]) -> Int32 raise @io.ReaderError
+pub async fn[R : @io.BinaryReader] PartReader::read_until(Self[R], BytesView, include_delimiter? : Bool) -> Bytes? raise @io.ReaderError
+pub impl[R : @io.BinaryReader] @io.BinaryReader for PartReader[R]
+
+type StreamReader[R]
+pub fn[R] StreamReader::StreamReader(R, boundary~ : StringView, limits? : Limits) -> Self[R] raise MultipartError
+pub async fn[R : @io.BinaryReader] StreamReader::next_part(Self[R]) -> PartReader[R]?
+
+type StreamWriter[W]
+pub fn[W] StreamWriter::StreamWriter(W, boundary~ : StringView) -> Self[W] raise MultipartError
+pub async fn[W : @io.BinaryWriter] StreamWriter::close(Self[W]) -> Unit
+pub async fn[W : @io.BinaryWriter] StreamWriter::write_field(Self[W], name~ : StringView, value~ : StringView) -> Unit
+pub async fn[W : @io.BinaryWriter] StreamWriter::write_file(Self[W], name~ : StringView, filename~ : StringView, content_type? : StringView, body~ : &@io.BinaryReader) -> Unit
+pub async fn[W : @io.BinaryWriter] StreamWriter::write_part(Self[W], headers? : Header, body~ : &@io.BinaryReader) -> Unit
+
+// Type aliases
+
+// Traits
