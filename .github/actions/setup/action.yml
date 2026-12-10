@@ -33,3 +33,8 @@ runs:
       shell: bash
       run: |
         moon update
+
+    - name: patch runtime
+      shell: bash
+      run: |
+        cp patched_runtime/fs.c ~/.moon/lib/runtime/
