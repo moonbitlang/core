@@ -208,7 +208,7 @@ test "mul" {
   let b = @bigint.BigInt::from_int64(123456789012345678L)
   let c = a * b
   inspect(c.to_string(), content="121932631137021794322511812221002896")
-  let b = @bigint.BigInt::from_int(0)
+  let b = @bigint.BigInt(0)
   let c = a * b
   inspect(c.to_string(), content="0")
   let a = @bigint.parse_bigint("987654321098765432987654321098765432")
@@ -356,7 +356,7 @@ test "div" {
   inspect(c.to_string(), content="-1")
   let c = a % b
   inspect(c.to_string(), content="0")
-  let b = @bigint.BigInt::from_int(42)
+  let b = @bigint.BigInt(42)
   let c = a / b
   inspect(
     c.to_string(),
@@ -473,9 +473,9 @@ test "decimal_string" {
 
 ///|
 test "from_int" {
-  let a = @bigint.BigInt::from_int(1234567899)
+  let a = @bigint.BigInt(1234567899)
   inspect(a.to_string(), content="1234567899")
-  let b = @bigint.BigInt::from_int(-1234567890)
+  let b = @bigint.BigInt(-1234567890)
   inspect(b.to_string(), content="-1234567890")
 }
 
@@ -499,8 +499,8 @@ test "compare" {
 /// `compare` returns exactly -1, 0 or 1 on every backend, including when the
 /// operands have different limb counts (#4335).
 test "compare operands with different limb counts" {
-  let big = @bigint.BigInt::from_int(1) << 70
-  let huge = @bigint.BigInt::from_int(1) << 200
+  let big = @bigint.BigInt(1) << 70
+  let huge = @bigint.BigInt(1) << 200
   inspect(big.compare(0N), content="1")
   inspect(0N.compare(big), content="-1")
   inspect(huge.compare(1N), content="1")
@@ -887,9 +887,9 @@ test "bitwise ops depend on value, not construction history" {
 
 ///|
 test "to_int" {
-  let a = @bigint.BigInt::from_int(1234567899)
+  let a = @bigint.BigInt(1234567899)
   inspect(a.to_int(), content="1234567899")
-  let b = @bigint.BigInt::from_int(-1234567890)
+  let b = @bigint.BigInt(-1234567890)
   inspect(b.to_int(), content="-1234567890")
   let max = 2N.pow(32) - 1
   inspect(max.to_int(), content="-1")
@@ -900,7 +900,7 @@ test "to_int" {
 test "to_uint" {
   let a = @bigint.BigInt::from_uint(1234567899)
   inspect(a.to_uint(), content="1234567899")
-  let b = @bigint.BigInt::from_int(-1234567890)
+  let b = @bigint.BigInt(-1234567890)
   inspect(b.to_uint(), content="3060399406")
   let max = 2N.pow(32) - 1
   inspect(max.to_uint(), content="4294967295")
@@ -1342,7 +1342,7 @@ test "default" {
 
 ///|
 test "BigInt bit ops" {
-  let small = @bigint.BigInt::from_int(1)
+  let small = @bigint.BigInt(1)
   let big = @bigint.parse_bigint("123456789012345678901234567891")
   inspect(small.land(big).to_string(), content="1")
   inspect(small.lor(big).to_string(), content="123456789012345678901234567891")
@@ -1357,7 +1357,7 @@ test "BigInt bit_length negative multi-limb" {
 
 ///|
 test "BigInt bit_length zero" {
-  inspect(@bigint.BigInt::from_int(0).bit_length(), content="0")
+  inspect(@bigint.BigInt(0).bit_length(), content="0")
 }
 
 ///|

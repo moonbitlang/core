@@ -28,13 +28,13 @@
 // approximations with the implementation.
 
 ///|
-let big_one : @bigint.BigInt = @bigint.BigInt::from_int(1)
+let big_one : @bigint.BigInt = BigInt(1)
 
 ///|
-let big_two : @bigint.BigInt = @bigint.BigInt::from_int(2)
+let big_two : @bigint.BigInt = BigInt(2)
 
 ///|
-let big_ten : @bigint.BigInt = @bigint.BigInt::from_int(10)
+let big_ten : @bigint.BigInt = BigInt(10)
 
 ///|
 /// `round(a / b)` to nearest, ties to even. `b` must be positive.

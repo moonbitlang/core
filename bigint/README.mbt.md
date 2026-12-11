@@ -14,7 +14,7 @@ test "creating bigint values" {
   inspect(big1, content="12345678901234567890")
 
   // From regular integers
-  let big2 = @bigint.BigInt::from_int(42)
+  let big2 = @bigint.BigInt(42)
   inspect(big2, content="42")
 
   // From Int64 values
@@ -50,15 +50,15 @@ test "arithmetic operations" {
   inspect(diff, content="864197532086419753208641975320")
 
   // Multiplication
-  let product = @bigint.BigInt::from_int(123) * @bigint.BigInt::from_int(456)
+  let product = @bigint.BigInt(123) * BigInt(456)
   inspect(product, content="56088")
 
   // Division
-  let quotient = @bigint.BigInt::from_int(1000) / @bigint.BigInt::from_int(7)
+  let quotient = @bigint.BigInt(1000) / BigInt(7)
   inspect(quotient, content="142")
 
   // Modulo
-  let remainder = @bigint.BigInt::from_int(1000) % @bigint.BigInt::from_int(7)
+  let remainder = @bigint.BigInt(1000) % BigInt(7)
   inspect(remainder, content="6")
 
   // Negation
@@ -203,7 +203,7 @@ test "byte conversions" {
   inspect(from_bytes == big, content="true")
 
   // Convert with specific length
-  let fixed_length = @bigint.BigInt::from_int(255).to_octets(length=4)
+  let fixed_length = @bigint.BigInt(255).to_octets(length=4)
   inspect(fixed_length.length(), content="4")
 
   // Negative numbers

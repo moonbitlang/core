@@ -17,11 +17,11 @@ test "trivial property" {
   let a = BigInt::from_int64(0L)
   let b = -a
   @test.assert_eq(a, b)
-  let a = BigInt::from_int(65537)
+  let a = BigInt(65537)
   let b = BigInt::from_int64(65537)
   @test.assert_eq(a, b)
-  let a = BigInt::from_int(65537)
-  let b = BigInt::from_int(65536)
+  let a = BigInt(65537)
+  let b = BigInt(65536)
   inspect(a / b, content="1")
 }
 
@@ -170,7 +170,7 @@ test "mul" {
   let c = a * b
   check_invariant(c)
   inspect(c, content="121932631137021794322511812221002896")
-  let b = BigInt::from_int(0)
+  let b = BigInt(0)
   let c = a * b
   check_invariant(c)
   inspect(c, content="0")
@@ -307,7 +307,7 @@ test "div" {
   let c = a % b
   check_invariant(c)
   inspect(c, content="0")
-  let b = BigInt::from_int(42)
+  let b = BigInt(42)
   let c = a / b
   check_invariant(c)
   inspect(
@@ -318,7 +318,7 @@ test "div" {
   check_invariant(c)
   inspect(c, content="-18")
   let a = BigInt::from_int64(1L << 17)
-  let b = BigInt::from_int(3)
+  let b = BigInt(3)
   let c = a / b
   check_invariant(c)
   inspect(c, content="43690")
@@ -396,10 +396,10 @@ test "parse_bigint radix 16 with leading zeros" {
 
 ///|
 test "from_int" {
-  let a = BigInt::from_int(1234567899)
+  let a = BigInt(1234567899)
   check_invariant(a)
   inspect(a, content="1234567899")
-  let b = BigInt::from_int(-1234567890)
+  let b = BigInt(-1234567890)
   check_invariant(b)
   inspect(b, content="-1234567890")
 }
