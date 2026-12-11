@@ -930,6 +930,45 @@ test "to_uint64" {
 }
 
 ///|
+test "is_zero, equal_int, and equal_uint boundary equivalence" {
+  let bigs : ReadOnlyArray[@bigint.BigInt] = [
+    0N,
+    -0N,
+    1N,
+    -1N,
+    42N,
+    -42N,
+    2147483647N,
+    -2147483648N,
+    2147483648N,
+    -2147483649N,
+    4294967295N,
+    -4294967295N,
+    4294967296N,
+    -4294967296N,
+    2N.pow(32) + 42N,
+    -(2N.pow(32) + 42N),
+    2N.pow(64),
+    -2N.pow(64),
+    2N.pow(64) + 42N,
+    -(2N.pow(64) + 42N),
+  ]
+  let ints : ReadOnlyArray[Int32] = [0, 1, -1, 42, -42, 2147483647, -2147483648]
+  let uints : ReadOnlyArray[UInt32] = [
+    0U, 1U, 42U, 2147483647U, 2147483648U, 4294967295U,
+  ]
+  for b in bigs {
+    assert_eq(b.is_zero(), b == 0N)
+    for x in ints {
+      assert_eq(b.equal_int(x), b == @bigint.BigInt::from_int(x))
+    }
+    for x in uints {
+      assert_eq(b.equal_uint(x), b == @bigint.BigInt::from_uint(x))
+    }
+  }
+}
+
+///|
 test "equal_int" {
   assert_true(@bigint.BigInt::equal_int(1N, 1))
   assert_true(@bigint.BigInt::equal_int(-1N, -1))
