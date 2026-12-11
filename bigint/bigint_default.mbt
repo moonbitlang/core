@@ -144,9 +144,9 @@ let one : BigInt = { limbs: FixedArray::make(1, 1U), sign: Positive, len: 1, }
 ///
 /// ```mbt check
 /// test {
-///   let big = @bigint.BigInt::from_int(42)
+///   let big = @bigint.BigInt(42)
 ///   inspect(big, content="42")
-///   let neg = @bigint.BigInt::from_int(-42)
+///   let neg = @bigint.BigInt(-42)
 ///   inspect(neg, content="-42")
 /// }
 /// ```

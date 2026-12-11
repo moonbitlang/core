@@ -129,8 +129,8 @@ test "mul_single_limb boundaries" {
 
 ///|
 test "add coverage for max(self_len, other_len)" {
-  let a = BigInt::from_int(123456789)
-  let b = BigInt::from_int(987654321)
+  let a = BigInt(123456789)
+  let b = BigInt(987654321)
   let result = a + b
   inspect(a.len, content="1")
   inspect(b.len, content="1")
@@ -139,8 +139,8 @@ test "add coverage for max(self_len, other_len)" {
 
 ///|
 test "sub coverage for max(self_len, other_len)" {
-  let a = BigInt::from_int(987654321)
-  let b = BigInt::from_int(123456789)
+  let a = BigInt(987654321)
+  let b = BigInt(123456789)
   let result = a - b
   inspect(a.len, content="1")
   inspect(b.len, content="1")
