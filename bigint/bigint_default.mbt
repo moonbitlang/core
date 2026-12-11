@@ -927,6 +927,84 @@ pub fn BigInt::is_zero(self : BigInt) -> Bool {
 }
 
 ///|
+/// Tests whether a `BigInt` value is equal to an `Int64` value.
+///
+/// Parameters:
+///
+/// * `self` : The `BigInt` value to compare.
+/// * `other` : The `Int64` value to compare against.
+///
+/// Returns `true` if the `BigInt` and `Int64` represent the same numerical
+/// value, `false` otherwise.
+///
+/// Example:
+///
+/// ```mbt check
+/// test {
+///   let big = @bigint.BigInt::from_int64(9223372036854775807L) // Int64 max value
+///   inspect(big.equal_int64(9223372036854775807L), content="true")
+///   inspect(big.equal_int64(42L), content="false")
+///   let overflow = 9223372036854775808N // Beyond Int64 range
+///   inspect(overflow.equal_int64(9223372036854775807L), content="false")
+/// }
+/// ```
+///
+#inline
+pub fn BigInt::equal_int64(self : BigInt, other : Int64) -> Bool {
+  if other >= 0L {
+    if self.sign is Positive {
+      let mag = other.reinterpret_as_uint64()
+      let hi = (mag >> 32).to_uint()
+      let lo = mag.to_uint()
+      if hi == 0U {
+        self.len == 1 && self.limbs.unsafe_get(0) == lo
+      } else {
+        self.len == 2 &&
+        self.limbs.unsafe_get(0) == lo &&
+        self.limbs.unsafe_get(1) == hi
+      }
+    } else {
+      false
+    }
+  } else if self.sign is Negative {
+    let mag = 0UL - other.reinterpret_as_uint64()
+    let hi = (mag >> 32).to_uint()
+    let lo = mag.to_uint()
+    if hi == 0U {
+      self.len == 1 && self.limbs.unsafe_get(0) == lo
+    } else {
+      self.len == 2 &&
+      self.limbs.unsafe_get(0) == lo &&
+      self.limbs.unsafe_get(1) == hi
+    }
+  } else {
+    false
+  }
+}
+
+///|
+/// Tests whether a `BigInt` value is equal to a `UInt64` value.
+///
+/// This is a convenience helper mirroring `equal_int`/`equal_int64` and avoids
+/// forcing callers to construct a temporary `BigInt` manually.
+#inline
+pub fn BigInt::equal_uint64(self : BigInt, other : UInt64) -> Bool {
+  if self.sign is Positive {
+    let hi = (other >> 32).to_uint()
+    let lo = other.to_uint()
+    if hi == 0U {
+      self.len == 1 && self.limbs.unsafe_get(0) == lo
+    } else {
+      self.len == 2 &&
+      self.limbs.unsafe_get(0) == lo &&
+      self.limbs.unsafe_get(1) == hi
+    }
+  } else {
+    false
+  }
+}
+
+///|
 /// Compares two arbitrary-precision integers and returns their relative order.
 ///
 /// Parameters:

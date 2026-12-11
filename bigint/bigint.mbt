@@ -115,37 +115,6 @@ pub fn BigInt::equal_int(self : BigInt, other : Int32) -> Bool {
 }
 
 ///|
-/// Tests whether a `BigInt` value is equal to an `Int64` value.
-///
-/// This function performs an efficient equality check by first verifying if the
-/// `BigInt` can be represented as an `Int64` without overflow. If it can be
-/// converted, it then compares the converted value with the given `Int64`.
-///
-/// Parameters:
-///
-/// * `self` : The `BigInt` value to compare.
-/// * `other` : The `Int64` value to compare against.
-///
-/// Returns `true` if the `BigInt` and `Int64` represent the same numerical
-/// value, `false` otherwise.
-///
-/// Example:
-///
-/// ```mbt check
-/// test {
-///   let big = @bigint.BigInt::from_int64(9223372036854775807L) // Int64 max value
-///   inspect(big.equal_int64(9223372036854775807L), content="true")
-///   inspect(big.equal_int64(42L), content="false")
-///   let overflow = 9223372036854775808N // Beyond Int64 range
-///   inspect(overflow.equal_int64(9223372036854775807L), content="false")
-/// }
-/// ```
-///
-pub fn BigInt::equal_int64(self : BigInt, other : Int64) -> Bool {
-  can_convert_to_int64(self) && self.to_int64() == other
-}
-
-///|
 /// Tests whether a `BigInt` value is equal to a `UInt` value.
 ///
 /// This is a convenience helper mirroring `equal_int`/`equal_int64` and avoids
@@ -155,19 +124,6 @@ pub fn BigInt::equal_uint(self : BigInt, other : UInt32) -> Bool {
     false
   } else {
     self.to_uint() == other
-  }
-}
-
-///|
-/// Tests whether a `BigInt` value is equal to a `UInt64` value.
-///
-/// This is a convenience helper mirroring `equal_int`/`equal_int64` and avoids
-/// forcing callers to construct a temporary `BigInt` manually.
-pub fn BigInt::equal_uint64(self : BigInt, other : UInt64) -> Bool {
-  if is_neg(self) || self.bit_length() > 64 {
-    false
-  } else {
-    self.to_uint64() == other
   }
 }
 

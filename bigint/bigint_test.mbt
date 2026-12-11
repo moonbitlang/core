@@ -1043,6 +1043,50 @@ test "equal_uint and equal_uint64" {
 }
 
 ///|
+test "equal_int64 and equal_uint64 boundary equivalence" {
+  let bigs : ReadOnlyArray[@bigint.BigInt] = [
+    0N,
+    -0N,
+    1N,
+    -1N,
+    42N,
+    -42N,
+    4294967295N,
+    -4294967295N,
+    4294967296N,
+    -4294967296N,
+    9223372036854775807N,
+    -9223372036854775808N,
+    9223372036854775808N,
+    -9223372036854775809N,
+    18446744073709551615N,
+    -18446744073709551615N,
+    18446744073709551616N,
+    -18446744073709551616N,
+    2N.pow(64) + 42N,
+    -(2N.pow(64) + 42N),
+    2N.pow(64) + 4294967296N,
+    -(2N.pow(64) + 4294967296N),
+  ]
+  let int64s : ReadOnlyArray[Int64] = [
+    0L, 1L, -1L, 42L, -42L, 4294967295L, -4294967295L, 4294967296L, -4294967296L,
+    9223372036854775807L, -9223372036854775808L,
+  ]
+  let uint64s : ReadOnlyArray[UInt64] = [
+    0UL, 1UL, 42UL, 4294967295UL, 4294967296UL, 9223372036854775807UL, 9223372036854775808UL,
+    18446744073709551615UL,
+  ]
+  for b in bigs {
+    for x in int64s {
+      assert_eq(b.equal_int64(x), b == @bigint.BigInt::from_int64(x))
+    }
+    for x in uint64s {
+      assert_eq(b.equal_uint64(x), b == @bigint.BigInt::from_uint64(x))
+    }
+  }
+}
+
+///|
 test "compare_int" {
   // Test with zero
   assert_eq(@bigint.BigInt::compare_int(0N, 0), 0)
