@@ -335,6 +335,16 @@ pub extern "js" fn BigInt::is_zero(self : BigInt) -> Bool =
   #|(x) => x === 0n
 
 ///|
+/// Tests equality between a `BigInt` and an `Int` value.
+pub extern "js" fn BigInt::equal_int(self : BigInt, other : Int32) -> Bool =
+  #|(x, y) => x === BigInt(y)
+
+///|
+/// Tests whether a `BigInt` value is equal to a `UInt` value.
+pub extern "js" fn BigInt::equal_uint(self : BigInt, other : UInt32) -> Bool =
+  #|(x, y) => x === BigInt(y >>> 0)
+
+///|
 extern "js" fn BigInt::op_neg_ffi(self : BigInt) -> BigInt =
   #|(x) => -x
 

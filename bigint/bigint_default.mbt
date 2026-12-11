@@ -922,8 +922,54 @@ pub impl Shr for BigInt with fn shr(self : BigInt, n : Int32) -> BigInt {
 ///   inspect((-1N).is_zero(), content="false")
 /// }
 /// ```
+#inline
 pub fn BigInt::is_zero(self : BigInt) -> Bool {
-  self.len == 1 && self.limbs[0] == 0
+  self.len == 1 && self.limbs.unsafe_get(0) == 0U
+}
+
+///|
+/// Tests equality between a `BigInt` and an `Int` value.
+///
+/// Parameters:
+///
+/// * `self` : The `BigInt` value to compare.
+/// * `other` : The `Int` value to compare against.
+///
+/// Returns `true` if the `BigInt` and `Int` represent the same numerical value,
+/// `false` otherwise.
+///
+/// Example:
+///
+/// ```mbt check
+/// test {
+///   let big = 42N
+///   inspect(big.equal_int(42), content="true")
+///   inspect(big.equal_int(41), content="false")
+///   let large = 9223372036854775808N // Beyond Int64 range
+///   inspect(large.equal_int(42), content="false")
+/// }
+/// ```
+///
+#inline
+pub fn BigInt::equal_int(self : BigInt, other : Int32) -> Bool {
+  self.len == 1 &&
+  (if other >= 0 {
+    self.sign is Positive &&
+    self.limbs.unsafe_get(0) == other.reinterpret_as_uint()
+  } else {
+    self.sign is Negative &&
+    self.limbs.unsafe_get(0) == 0U - other.reinterpret_as_uint()
+  })
+}
+
+///|
+/// Tests whether a `BigInt` value is equal to a `UInt` value.
+///
+/// This is a convenience helper mirroring `equal_int`/`equal_int64` and avoids
+/// forcing callers to construct a temporary `BigInt` manually.
+#inline
+pub fn BigInt::equal_uint(self : BigInt, other : UInt32) -> Bool {
+  self.len == 1 && self.sign is Positive && self.limbs.unsafe_get(0) == other
 }
 
 ///|

@@ -111,8 +111,32 @@ pub fn BigInt::from_int(n : Int32) -> BigInt {
 
 ///|
 /// Returns whether this integer is zero.
+#inline
 pub fn BigInt::is_zero(self : BigInt) -> Bool {
   self.len == 1 && self.limbs.unsafe_get(0) == 0
+}
+
+///|
+/// Tests equality between a `BigInt` and an `Int` value.
+#inline
+pub fn BigInt::equal_int(self : BigInt, other : Int32) -> Bool {
+  self.len == 1 &&
+  (if other >= 0 {
+    self.sign is Positive &&
+    self.limbs.unsafe_get(0) == other.reinterpret_as_uint().to_uint64()
+  } else {
+    self.sign is Negative &&
+    self.limbs.unsafe_get(0) == (0U - other.reinterpret_as_uint()).to_uint64()
+  })
+}
+
+///|
+/// Tests equality between a `BigInt` and a `UInt` value.
+#inline
+pub fn BigInt::equal_uint(self : BigInt, other : UInt32) -> Bool {
+  self.len == 1 &&
+  self.sign is Positive &&
+  self.limbs.unsafe_get(0) == other.to_uint64()
 }
 
 ///|
