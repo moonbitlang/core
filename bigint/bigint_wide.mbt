@@ -116,6 +116,27 @@ pub fn BigInt::is_zero(self : BigInt) -> Bool {
 }
 
 ///|
+/// Tests equality between a `BigInt` and an `Int64` value.
+#inline
+pub fn BigInt::equal_int64(self : BigInt, other : Int64) -> Bool {
+  self.len == 1 &&
+  (if other >= 0L {
+    self.sign is Positive &&
+    self.limbs.unsafe_get(0) == other.reinterpret_as_uint64()
+  } else {
+    self.sign is Negative &&
+    self.limbs.unsafe_get(0) == 0UL - other.reinterpret_as_uint64()
+  })
+}
+
+///|
+/// Tests equality between a `BigInt` and a `UInt64` value.
+#inline
+pub fn BigInt::equal_uint64(self : BigInt, other : UInt64) -> Bool {
+  self.len == 1 && self.sign is Positive && self.limbs.unsafe_get(0) == other
+}
+
+///|
 fn BigInt::with_sign(self : BigInt, sign : Sign) -> BigInt {
   if self.is_zero() {
     self
