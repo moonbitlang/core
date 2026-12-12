@@ -10,6 +10,7 @@
 - Added the `hash/crc32` and `hash/adler32` packages, publishing the CRC-32 and Adler-32 implementations previously kept in `internal/checksum` (#5070).
 - Added `@percent.encode_bytes` and `@percent.decode_to_bytes` for percent-encoding raw bytes, including non-UTF-8 payloads.
 - Added Node.js support for `@os_error.OsError`, preserving libuv error codes and mapping common system errors to portable `Kind` values.
+- Added `Double::fma`, a fused multiply-add with a single rounding. Native backends call the C library's `fma`; wasm, wasm-gc and JS use an exact software implementation.
 
 - Added `unsafe_view(start~, end~)` for built-in arrays, bytes, strings, and their views. It skips validation and requires valid bounds. `clamped_view` remains the named form of bracket slicing, `exact_view` remains strict, and legacy `view` behavior is preserved. String `view` deprecation awaits compiler migration.
 

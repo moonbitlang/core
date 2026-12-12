@@ -477,6 +477,7 @@ pub fn Double::convert_uint64(UInt64) -> Double
 pub fn Double::div(Double, Double) -> Double
 pub fn Double::equal(Double, Double) -> Bool
 pub fn Double::floor(Double) -> Double
+pub fn Double::fma(Double, Double, Double) -> Double
 #deprecated
 pub fn Double::from_int(Int32) -> Double
 pub fn Double::hash(Double) -> Int32
