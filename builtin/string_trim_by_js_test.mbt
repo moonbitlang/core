@@ -17,10 +17,13 @@ extern "js" fn js_trim(s : String) -> String =
   #|(s) => s.trim()
 
 ///|
-test "trim_whitespace agrees with String.prototype.trim" {
+test "trim_by expresses String.prototype.trim" {
+  let js_space = (c : Char) => {
+    (c.is_whitespace() && c != '\u{85}') || c == '\u{FEFF}'
+  }
   for code in 0..<0x10000 {
     guard code.to_char() is Some(c) else { continue }
     let s = "\{c}a\{c}b\{c}"
-    assert_eq(s.trim_whitespace().to_owned(), js_trim(s))
+    assert_eq(s.trim_by(js_space).to_owned(), js_trim(s))
   }
 }

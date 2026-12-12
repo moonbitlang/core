@@ -46,7 +46,7 @@ options(
     "panic_test.mbt": [ "not", "native", "llvm" ],
     "panic_wbtest.mbt": [ "not", "native", "llvm" ],
     "string_find_js.mbt": [ "js" ],
-    "string_trim_whitespace_js_test.mbt": [ "js" ],
+    "string_trim_by_js_test.mbt": [ "js" ],
     "stringbuilder_buffer.mbt": [ "not", "js" ],
     "stringbuilder_buffer_wbtest.mbt": [ "not", "js" ],
     "stringbuilder_concat.mbt": [ "js" ],
