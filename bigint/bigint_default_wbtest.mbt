@@ -199,6 +199,82 @@ test "from_octets assumes 32-bit limbs" {
 }
 
 ///|
+test "recursive division dispatch accounts for quotient width" {
+  @debug.debug_inspect(
+    [
+      use_recursive_division(2047, 2047),
+      use_recursive_division(2048, 2048),
+      use_recursive_division(2049, 2048),
+      use_recursive_division(2050, 2048),
+      use_recursive_division(4096, 2048),
+      use_recursive_division(4097, 4096),
+      use_recursive_division(4099, 4096),
+    ],
+    content="[false, false, false, true, true, false, true]",
+  )
+}
+
+///|
+/// Exact roundtrip `(q * d + r) / d == q` across the default backend's
+/// recursive-division threshold, with adversarial divisor patterns: a sparse
+/// divisor (zero low half, so the refinement product is zero), a minimal
+/// normalized top limb, and all-ones limbs. The 4096-limb case recurses a
+/// second level because its half-size divisor is still at the threshold.
+test "recursive division across the default threshold" {
+  let sizes : Array[(Int32, Int32)] = [
+    (2047, 3),
+    (2048, 3),
+    (2049, 3),
+    (2048, 2200),
+    (4096, 4200),
+  ]
+  for size in sizes {
+    let (divisor_limbs, quotient_limbs) = size
+    let divisors : Array[BigInt] = [
+      (1N << (32 * divisor_limbs - 1)) + 1N,
+      1N << (32 * divisor_limbs - 1),
+      (1N << (32 * divisor_limbs)) - 1N,
+    ]
+    let quotients : Array[BigInt] = [
+      (1N << (32 * quotient_limbs - 1)) + 1N,
+      (1N << (32 * quotient_limbs)) - 1N,
+    ]
+    for divisor in divisors {
+      @test.assert_eq(divisor.len, divisor_limbs)
+      for quotient in quotients {
+        for remainder in ([0N, 1N, divisor - 1N] : Array[BigInt]) {
+          let dividend = quotient * divisor + remainder
+          let (q, r) = dividend.div_rem(divisor)
+          check_invariant(q)
+          check_invariant(r)
+          @test.assert_eq(q, quotient)
+          @test.assert_eq(r, remainder)
+          @test.assert_eq(dividend / divisor, quotient)
+          @test.assert_eq(dividend % divisor, remainder)
+        }
+      }
+    }
+  }
+  // Signed operands keep the truncated sign rules on the recursive path.
+  let divisor = (1N << (32 * 2048 - 1)) + 1N
+  let quotient = (1N << (32 * 2200)) - 1N
+  let remainder = divisor - 1N
+  let dividend = quotient * divisor + remainder
+  for
+    (a, b, expected_q, expected_r) in [
+      (-dividend, divisor, -quotient, -remainder),
+      (dividend, -divisor, -quotient, remainder),
+      (-dividend, -divisor, quotient, -remainder),
+    ] {
+    let (q, r) = a.div_rem(b)
+    check_invariant(q)
+    check_invariant(r)
+    @test.assert_eq(q, expected_q)
+    @test.assert_eq(r, expected_r)
+  }
+}
+
+///|
 test "decimal_limb_capacity holds every decimal input" {
   // An input of `len` digits is less than 10^len, which needs at most
   // ceil(len * log2(10)) bits. 3.321928095 > log2(10) = 3.32192809488...,

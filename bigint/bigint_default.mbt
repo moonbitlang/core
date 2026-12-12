@@ -606,7 +606,7 @@ pub fn BigInt::div_rem(self : BigInt, other : BigInt) -> (BigInt, BigInt) {
   }
   let a = if self.sign == Negative { -self } else { self }
   let b = if other.sign == Negative { -other } else { other }
-  let (q, r) = a.grade_school_div(b)
+  let (q, r) = a.div_mod_mag(b)
   (
     if self.sign == other.sign {
       q
