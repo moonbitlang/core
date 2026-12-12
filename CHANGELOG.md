@@ -15,6 +15,7 @@
 
 - Added `@cmp.Bound` (`Included`, `Excluded`, `Unbounded`) and `SortedMap::range_bounds`, `rev_range_bounds` and `rev_range` for bounded iteration.
 - Added `eprintln` for writing a line to standard error (#4222).
+- Added `Double::minimum` and `Double::maximum` with IEEE 754-2019 semantics: a NaN argument gives NaN, and `-0.0` orders below `0.0`. They agree with JavaScript's `Math.min` and `Math.max`. `Double::min` and `Double::max` are unchanged.
 - Added the `encoding/percent` package for RFC 3986 URI-component encoding, strict decoding, and lossy decoding (#4214).
 - Added ordered navigation to `@sorted_map.SortedMap`: `first`, `last`, `pop_first`, `pop_last`, the nearest-key queries `first_ge`, `first_gt`, `last_le` and `last_lt`, and reverse iteration with `rev_iter`, `rev_iter2`, `rev_keys` and `rev_values`.
 
