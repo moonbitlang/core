@@ -908,6 +908,7 @@ pub fn Bytes::strip_suffix(Bytes, BytesView) -> BytesView?
 pub fn Bytes::to_array(Bytes) -> Array[Byte]
 #label_migration(len, fill=false)
 pub fn Bytes::to_fixedarray(Bytes, len? : Int32) -> FixedArray[Byte]
+#unsafe
 #label_migration(len, alias=length, msg="Use len= instead")
 pub fn Bytes::to_unchecked_string(Bytes, offset? : Int32, len? : Int32) -> String
 #unsafe
@@ -1382,10 +1383,13 @@ pub impl Show for StringBuilder
 
 type UninitializedArray[T]
 #alias("_[_]")
+#unsafe
 pub fn[T] UninitializedArray::at(Self[T], Int32) -> T
 #alias("_[_:_]")
+#unsafe
 pub fn[T] UninitializedArray::clamped_view(Self[T], start? : Int32, end? : Int32) -> ArrayView[T]
 #alias(sub, deprecated)
+#unsafe
 pub fn[T] UninitializedArray::exact_view(Self[T], start? : Int32, end? : Int32) -> ArrayView[T]
 pub fn[A] UninitializedArray::length(Self[A]) -> Int32
 pub fn[T] UninitializedArray::make(Int32) -> Self[T]

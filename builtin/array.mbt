@@ -28,6 +28,7 @@ struct Array[T] {
 /// Prefer `Array::makei` unless the initializing loop cannot be expressed as
 /// a function of the index.
 #doc(hidden)
+#unsafe
 pub fn[T] Array::unsafe_make_uninit(len : Int32) -> Array[T] {
   { buf: UninitializedArray::make(len), len, }
 }
