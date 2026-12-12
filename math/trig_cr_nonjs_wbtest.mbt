@@ -10,7 +10,9 @@
 // distributed under the License is distributed on an "AS IS" BASIS,
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
-// limitations under the License.// Tests of the correctly rounded sin, cos, asin, acos and atan2. The
+// limitations under the License.
+
+// Tests of the correctly rounded sin, cos, asin, acos and atan2. The
 // expected results were computed independently, by a Python program in
 // 420-bit integer arithmetic that agrees with Chrome's correctly rounded
 // functions (from llvm-libc).

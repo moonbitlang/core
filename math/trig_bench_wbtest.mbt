@@ -10,7 +10,9 @@
 // distributed under the License is distributed on an "AS IS" BASIS,
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
-// limitations under the License.// Benchmarks of sin, cos, asin, acos and atan2. On the backends other than
+// limitations under the License.
+
+// Benchmarks of sin, cos, asin, acos and atan2. On the backends other than
 // JavaScript they are correctly rounded; `trig_bench_fdlibm_wbtest.mbt`
 // benchmarks the fdlibm code they replaced, and on the native backend
 // `trig_bench_native_wbtest.mbt` the C library's sin and cos, which it

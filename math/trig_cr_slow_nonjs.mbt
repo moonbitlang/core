@@ -10,7 +10,9 @@
 // distributed under the License is distributed on an "AS IS" BASIS,
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
-// limitations under the License.// The slow paths of the correctly rounded trigonometric functions: the
+// limitations under the License.
+
+// The slow paths of the correctly rounded trigonometric functions: the
 // function is evaluated in fixed point with `@bigint.BigInt`, with `wp`
 // fractional bits, and rounded if the result is far enough from a midpoint
 // between two doubles; otherwise the precision is doubled. Known worst

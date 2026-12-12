@@ -10,7 +10,9 @@
 // distributed under the License is distributed on an "AS IS" BASIS,
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
-// limitations under the License.// The fdlibm sin, cos, asin, acos and atan2 that the correctly rounded
+// limitations under the License.
+
+// The fdlibm sin, cos, asin, acos and atan2 that the correctly rounded
 // functions replaced on the backends other than JavaScript, kept as a
 // baseline for the benchmarks in `trig_bench_wbtest.mbt`.
 
@@ -48,22 +50,35 @@ test "bench fdlibm atan2, 1024 argument pairs" (it : @bench.T) {
 test "fdlibm is within an ulp of the correctly rounded functions" {
   // The benchmark's baseline computes the same functions: fdlibm's error is
   // below one ulp, so it agrees with the correctly rounded result or is its
-  // neighbour.
-  let near = (a : Double, b : Double) => {
-    (a.reinterpret_as_int64() - b.reinterpret_as_int64()).abs() <= 1L
-  }
-  let mut far = 0
-  for x in bench_inputs(-10.0, 10.0) {
-    let u = x / 10.0
-    if !near(sin(x), fdlibm_sin(x)) ||
-      !near(cos(x), fdlibm_cos(x)) ||
-      !near(asin(u), fdlibm_asin(u)) ||
-      !near(acos(u), fdlibm_acos(u)) ||
-      !near(atan2(x, u), fdlibm_atan2(x, u)) {
-      far += 1
+  // neighbour. Report the first few disagreements of each function.
+  let report = StringBuilder()
+  let counts = FixedArray::make(5, 0)
+  let check = (
+    f : Int32,
+    name : String,
+    arg : String,
+    got : Double,
+    baseline : Double,
+  ) => {
+    let distance = (got.reinterpret_as_int64() - baseline.reinterpret_as_int64()).abs()
+    if distance > 1L {
+      counts[f] += 1
+      if counts[f] <= 3 {
+        report.write_string(
+          "\{name}(\{arg}) = \{got}, fdlibm gives \{baseline}\n",
+        )
+      }
     }
   }
-  inspect(far, content="0")
+  for x in bench_inputs(-10.0, 10.0) {
+    let u = x / 10.0
+    check(0, "sin", x.to_string(), sin(x), fdlibm_sin(x))
+    check(1, "cos", x.to_string(), cos(x), fdlibm_cos(x))
+    check(2, "asin", u.to_string(), asin(u), fdlibm_asin(u))
+    check(3, "acos", u.to_string(), acos(u), fdlibm_acos(u))
+    check(4, "atan2", "\{x}, \{u}", atan2(x, u), fdlibm_atan2(x, u))
+  }
+  inspect(report.to_string(), content="")
 }
 
 ///|

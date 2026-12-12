@@ -10,7 +10,9 @@
 // distributed under the License is distributed on an "AS IS" BASIS,
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
-// limitations under the License.// Correctly rounded sin, cos, asin, acos and atan2 for the backends whose
+// limitations under the License.
+
+// Correctly rounded sin, cos, asin, acos and atan2 for the backends whose
 // `Math` is not the host's.
 //
 // Each function follows Ziv's strategy, as llvm-libc and CORE-MATH do. A
