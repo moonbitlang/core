@@ -86,7 +86,7 @@ fn fdlibm_sin(x : Double) -> Double {
   if !x.is_finite() {
     return @double.not_a_number
   }
-  let y = [0.0, 0.0]
+  let y = Array::make(2, 0.0)
   let z = 0.0
   if x.abs() <= PI_OVER_4 {
     return fdlibm_kernel_sin(x, z, 0)
@@ -106,7 +106,7 @@ fn fdlibm_cos(x : Double) -> Double {
   if !x.is_finite() {
     return @double.not_a_number
   }
-  let y = [0.0, 0.0]
+  let y = Array::make(2, 0.0)
   let z = 0.0
   if x.abs() <= PI_OVER_4 {
     return fdlibm_kernel_cos(x, z)
