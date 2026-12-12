@@ -23,6 +23,8 @@ options(
     "assert_debug_test.mbt": [ "debug" ],
     "assert_release.mbt": [ "not", "debug" ],
     "assert_release_test.mbt": [ "not", "debug" ],
+    "double_minimum.mbt": [ "not", "js" ],
+    "double_minimum_js.mbt": [ "js" ],
     "double_mod_js.mbt": [ "js" ],
     "double_mod_nonjs.mbt": [ "not", "js" ],
     "double_pow_js.mbt": [ "js" ],

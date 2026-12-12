@@ -276,3 +276,53 @@ test "pow keeps the low-order correction term" {
   inspect(5.0.pow(-4.0), content="0.0016")
   inspect(20.0.pow(-4.0), content="0.00000625")
 }
+
+///|
+test "minimum and maximum" {
+  let nan = @double.not_a_number
+  inspect(2.0.minimum(1.0), content="1")
+  inspect(2.0.maximum(1.0), content="2")
+  inspect(1.0 / (-0.0).minimum(0.0), content="-Infinity")
+  inspect(1.0 / 0.0.minimum(-0.0), content="-Infinity")
+  inspect(1.0 / (-0.0).maximum(0.0), content="Infinity")
+  inspect(1.0 / 0.0.maximum(-0.0), content="Infinity")
+  inspect(nan.minimum(1.0), content="NaN")
+  inspect(1.0.minimum(nan), content="NaN")
+  inspect(nan.maximum(1.0), content="NaN")
+  inspect(1.0.maximum(nan), content="NaN")
+  inspect(nan.minimum(nan), content="NaN")
+  inspect(@double.neg_infinity.maximum(@double.infinity), content="Infinity")
+  inspect(@double.neg_infinity.minimum(@double.infinity), content="-Infinity")
+  // The existing `min` and `max` are unchanged.
+  inspect(nan.min(1.0), content="1")
+  inspect(1.0.max(nan), content="1")
+}
+
+///|
+test "minimum and maximum follow the order of the values" {
+  let values : Array[Double] = [
+    @double.neg_infinity,
+    @double.min_value,
+    -1.5,
+    -@double.min_positive,
+    -5.0e-324,
+    -0.0,
+    0.0,
+    5.0e-324,
+    @double.min_positive,
+    1.5,
+    @double.max_value,
+    @double.infinity,
+  ]
+  let bits = (x : Double) => x.reinterpret_as_uint64()
+  // `values` is sorted, with -0.0 before 0.0.
+  for i, a in values {
+    for j, b in values {
+      let (lo, hi) = if i <= j { (a, b) } else { (b, a) }
+      assert_eq(bits(a.minimum(b)), bits(lo))
+      assert_eq(bits(a.maximum(b)), bits(hi))
+      assert_true(a.minimum(@double.not_a_number).is_nan())
+      assert_true(@double.not_a_number.maximum(b).is_nan())
+    }
+  }
+}
