@@ -146,12 +146,13 @@ File `float/exp.mbt`, `float/log.mbt`, `double/mod_nonjs.mbt` and `double/scalbn
 - `math/hyperbolic.mbt` is adapted from `src/math/sinh.c`, `src/math/cosh.c`,
 `src/math/tanh.c`, `src/math/asinh.c`, `src/math/acosh.c`, and `src/math/atanh.c`.
 - The scaling in `math/hypot.mbt` is adapted from `src/math/hypot.c`.
+- `builtin/double_fma_soft.mbt` is adapted from `src/math/fma.c`.
 
 `float/log.mbt` and `float/exp.mbt` files are Copyright (c) 2017-2018 Arm Limited and licensed under the MIT
 license.
 
-`math/hypot.mbt` includes code Copyright (c) 2005-2020 Rich Felker, et al.,
-licensed under the MIT license.
+`math/hypot.mbt` and `builtin/double_fma_soft.mbt` include code Copyright (c)
+2005-2020 Rich Felker, et al., licensed under the MIT license.
 
 Here is a copy of MIT license:
 

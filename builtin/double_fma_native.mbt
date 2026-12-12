@@ -13,6 +13,4 @@
 // limitations under the License.
 
 ///|
-
-///|
 extern "C" fn fused_multiply_add(x : Double, y : Double, z : Double) -> Double = "fma"
