@@ -409,7 +409,7 @@ test "acos double - negative values coverage" {
   inspect(@math.acos(-0.1), content="1.6709637479564565")
   inspect(@math.acos(-0.3), content="1.8754889808102941")
   inspect(@math.acos(-0.5), content="2.0943951023931957")
-  inspect(@math.acos(-0.7), content="2.34619382340565")
+  inspect(@math.acos(-0.75), content="2.4188584057763776")
   inspect(@math.acos(-0.9), content="2.6905658417935308")
 
   // Test edge case close to -1
