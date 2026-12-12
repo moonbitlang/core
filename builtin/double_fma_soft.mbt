@@ -10,7 +10,9 @@
 // distributed under the License is distributed on an "AS IS" BASIS,
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
-// limitations under the License.// A software fused multiply-add for the backends without a native one. It
+// limitations under the License.
+
+// A software fused multiply-add for the backends without a native one. It
 // is a port of musl's `fma` (src/math/fma.c, MIT license), which computes
 // the exact product in 128-bit integer arithmetic, adds the aligned addend
 // with a sticky bit, and rounds once.
