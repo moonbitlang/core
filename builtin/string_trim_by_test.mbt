@@ -62,9 +62,96 @@ test "trim_by with Char::is_whitespace" {
 }
 
 ///|
-test "trim_by propagates errors from the predicate" {
-  let r = Ok("ab".trim_by(c => if c == 'b' { fail("stop") } else { c == 'a' })) catch {
-    e => Err(e)
+/// Trims `s` with `trim` and a predicate that removes `x`, and shows the
+/// result next to the characters the predicate was called on, in order.
+fn trim_calls(
+  s : StringView,
+  trim : (StringView, (Char) -> Bool) -> StringView,
+) -> String {
+  let seen = StringBuilder()
+  let result = trim(s, c => {
+    seen.write_char(c)
+    c == 'x'
+  })
+  "\{result} | \{seen.to_string()}"
+}
+
+///|
+test "trim_by calls the predicate at most once per character" {
+  let both = (s : StringView, p : (Char) -> Bool) => s.trim_by(p)
+  inspect(trim_calls("a", both), content="a | a")
+  inspect(trim_calls("xxa", both), content="a | xxa")
+  inspect(trim_calls("axx", both), content="a | axx")
+  inspect(trim_calls("xxaxx", both), content="a | xxaxx")
+  inspect(trim_calls("xaybx", both), content="ayb | xaxb")
+  inspect(trim_calls("xx", both), content=" | xx")
+  inspect(trim_calls("", both), content=" | ")
+}
+
+///|
+test "trim_start_by and trim_end_by call the predicate in order" {
+  let start = (s : StringView, p : (Char) -> Bool) => s.trim_start_by(p)
+  let end = (s : StringView, p : (Char) -> Bool) => s.trim_end_by(p)
+  inspect(trim_calls("xxaxx", start), content="axx | xxa")
+  inspect(trim_calls("xxaxx", end), content="xxa | xxa")
+  inspect(trim_calls("xx", start), content=" | xx")
+  inspect(trim_calls("xx", end), content=" | xx")
+  inspect(trim_calls("", start), content=" | ")
+  inspect(trim_calls("", end), content=" | ")
+}
+
+///|
+test "trim_by stays inside the view" {
+  let s = "xxabxx"
+  let x = (c : Char) => c == 'x'
+  inspect(s[1:5].trim_by(x), content="ab")
+  inspect(s[1:5].trim_by(x).start_offset(), content="2")
+  inspect(s[1:5].trim_start_by(x), content="abx")
+  inspect(s[1:5].trim_end_by(x), content="xab")
+  inspect(s[2:4].trim_by(x), content="ab")
+  inspect(s[2:4].trim_start_by(x).start_offset(), content="2")
+  inspect(s[1:2].trim_by(x), content="")
+  // Characters outside the view are never passed to the predicate.
+  let never = (_ : Char) => fail("called outside the view")
+  inspect(s[3:3].trim_by(never), content="")
+  inspect(s[3:3].trim_start_by(never), content="")
+  inspect(s[3:3].trim_end_by(never), content="")
+  inspect("".trim_by(never), content="")
+}
+
+///|
+/// Runs `f` and shows the message of the `Failure` it raises.
+fn raised(f : () -> StringView raise) -> String {
+  try f() catch {
+    Failure(msg) => msg
+    _ => "another error"
+  } noraise {
+    v => "no error, returned \{v}"
   }
-  inspect(r is Err(_), content="true")
+}
+
+///|
+test "trim functions propagate the predicate's error" {
+  let fail_on = (bad : Char) => {
+    (c : Char) => {
+      if c == bad {
+        raise Failure("stop at \{bad}")
+      }
+      c == 'x'
+    }
+  }
+  inspect(raised(() => "xa".trim_start_by(fail_on('a'))), content="stop at a")
+  inspect(raised(() => "ax".trim_end_by(fail_on('a'))), content="stop at a")
+  // In the leading pass of trim_by, and in the trailing one.
+  inspect(raised(() => "xay".trim_by(fail_on('a'))), content="stop at a")
+  inspect(raised(() => "xay".trim_by(fail_on('y'))), content="stop at y")
+  let v = "zxayz"[1:4]
+  inspect(raised(() => v.trim_by(fail_on('y'))), content="stop at y")
+  inspect(raised(() => v.trim_start_by(fail_on('a'))), content="stop at a")
+  inspect(raised(() => v.trim_end_by(fail_on('y'))), content="stop at y")
+  // A predicate that does not raise on the characters it sees.
+  inspect(
+    raised(() => v.trim_by(fail_on('z'))),
+    content="no error, returned ay",
+  )
 }
