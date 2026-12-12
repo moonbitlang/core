@@ -16,7 +16,7 @@
 - Added `@cmp.Bound` (`Included`, `Excluded`, `Unbounded`) and `SortedMap::range_bounds`, `rev_range_bounds` and `rev_range` for bounded iteration.
 - Added `eprintln` for writing a line to standard error (#4222).
 - Added the `encoding/percent` package for RFC 3986 URI-component encoding, strict decoding, and lossy decoding (#4214).
-- Added `String::trim_whitespace` and `StringView::trim_whitespace`, which remove the Unicode white space and line terminators that JavaScript's `String.prototype.trim` removes. `trim()` with its default `chars` still removes only `"\t\n\r "`.
+- Added `trim_by`, `trim_start_by` and `trim_end_by` to `String` and `StringView`. They remove leading or trailing characters that satisfy a predicate, for example `s.trim_by(Char::is_whitespace)` to trim Unicode white space.
 - Added ordered navigation to `@sorted_map.SortedMap`: `first`, `last`, `pop_first`, `pop_last`, the nearest-key queries `first_ge`, `first_gt`, `last_le` and `last_lt`, and reverse iteration with `rev_iter`, `rev_iter2`, `rev_keys` and `rev_values`.
 
 #### Changed

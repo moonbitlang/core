@@ -623,13 +623,15 @@ pub fn String::to_string_view(String) -> StringView
 pub fn String::to_upper(String) -> String
 #label_migration(chars, alias=char_set)
 pub fn String::trim(String, chars? : StringView) -> StringView
+pub fn String::trim_by(String, (Char) -> Bool raise?) -> StringView raise?
 #label_migration(chars, alias=char_set)
 pub fn String::trim_end(String, chars? : StringView) -> StringView
+pub fn String::trim_end_by(String, (Char) -> Bool raise?) -> StringView raise?
 #deprecated
 pub fn String::trim_space(String) -> StringView
 #label_migration(chars, alias=char_set)
 pub fn String::trim_start(String, chars? : StringView) -> StringView
-pub fn String::trim_whitespace(String) -> StringView
+pub fn String::trim_start_by(String, (Char) -> Bool raise?) -> StringView raise?
 #deprecated
 pub fn String::unsafe_char_at(String, Int32) -> Char
 #unsafe
@@ -1533,13 +1535,15 @@ pub fn StringView::to_string_view(Self) -> Self
 pub fn StringView::to_upper(Self) -> Self
 #label_migration(chars, alias=char_set)
 pub fn StringView::trim(Self, chars? : Self) -> Self
+pub fn StringView::trim_by(Self, (Char) -> Bool raise?) -> Self raise?
 #label_migration(chars, alias=char_set)
 pub fn StringView::trim_end(Self, chars? : Self) -> Self
+pub fn StringView::trim_end_by(Self, (Char) -> Bool raise?) -> Self raise?
 #deprecated
 pub fn StringView::trim_space(Self) -> Self
 #label_migration(chars, alias=char_set)
 pub fn StringView::trim_start(Self, chars? : Self) -> Self
-pub fn StringView::trim_whitespace(Self) -> Self
+pub fn StringView::trim_start_by(Self, (Char) -> Bool raise?) -> Self raise?
 #deprecated
 pub fn StringView::unsafe_charcode_at(Self, Int32) -> Int32
 #unsafe
