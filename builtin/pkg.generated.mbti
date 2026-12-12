@@ -629,6 +629,7 @@ pub fn String::trim_end(String, chars? : StringView) -> StringView
 pub fn String::trim_space(String) -> StringView
 #label_migration(chars, alias=char_set)
 pub fn String::trim_start(String, chars? : StringView) -> StringView
+pub fn String::trim_whitespace(String) -> StringView
 #deprecated
 pub fn String::unsafe_char_at(String, Int32) -> Char
 #unsafe
@@ -1538,6 +1539,7 @@ pub fn StringView::trim_end(Self, chars? : Self) -> Self
 pub fn StringView::trim_space(Self) -> Self
 #label_migration(chars, alias=char_set)
 pub fn StringView::trim_start(Self, chars? : Self) -> Self
+pub fn StringView::trim_whitespace(Self) -> Self
 #deprecated
 pub fn StringView::unsafe_charcode_at(Self, Int32) -> Int32
 #unsafe
