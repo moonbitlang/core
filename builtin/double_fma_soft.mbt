@@ -21,7 +21,7 @@
 /// A finite nonzero double as `m * 2^e`, with `m` holding the significand
 /// shifted left by one so that its top ten bits and its lowest bit are
 /// clear. Zero, infinity and NaN get exponents of at least
-/// `fma_zero_inf_nan`.
+/// `FMA_ZERO_INF_NAN`.
 #valtype
 priv struct FmaNum {
   m : UInt64

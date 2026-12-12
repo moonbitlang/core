@@ -13,8 +13,6 @@
 // limitations under the License.
 
 ///|
-
-///|
 test "fma special values" {
   let inf = @double.infinity
   let nan = @double.not_a_number

@@ -13,8 +13,6 @@
 // limitations under the License.
 
 ///|
-
-///|
 /// Returns `self * factor + addend` computed with a single rounding: the
 /// fused multiply-add of IEEE 754.
 ///
