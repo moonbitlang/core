@@ -22,6 +22,7 @@
 
 #### Changed
 
+- Improved `BigInt` division on the default (32-bit limb) backend with recursive wide-digit division for large operands (#951).
 - **BREAKING**: `@base64.decode_lossy` now defaults to `ignore_whitespace=true` so it can decode line-wrapped input. Pass `ignore_whitespace=false` to stop at the first space, tab, CR, or LF.
 - **BREAKING**: `StringBuilder` capacity hints now count UTF-16 code units instead of bytes (#3627). Remove byte-count multipliers from existing hints. The default hint is 8; an explicit 0 requests an empty initial buffer. Negative hints now abort on every backend.
 - **BREAKING**: `Double::min`, `Double::max`, `Float::min` and `Float::max` now follow IEEE 754-2019 `minimum` and `maximum`, as JavaScript's `Math.min` and WebAssembly's `f64.min` do: a NaN argument gives NaN instead of being skipped, and `-0.0` is less than `0.0` whatever the argument order. To keep skipping NaNs, test for them first: `if x.is_nan() { acc } else { acc.max(x) }`.
