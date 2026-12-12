@@ -36,11 +36,14 @@ test "unsafe_blit and unsafe_range_equal with #trust_unsafe" {
     usrc[i] = i + 1
     udst[i] = 0
   }
+  // Safety: all 3 slots of `udst` were initialized above.
   #trust_unsafe
-  UninitializedArray::unsafe_blit(udst, 1, usrc, 0, 2)
-  inspect(udst[0], content="0")
-  inspect(udst[1], content="1")
-  inspect(udst[2], content="2")
+  {
+    UninitializedArray::unsafe_blit(udst, 1, usrc, 0, 2)
+    inspect(udst[0], content="0")
+    inspect(udst[1], content="1")
+    inspect(udst[2], content="2")
+  }
   let b1 = b"abcdef"
   let b2 = b"xxcdyy"
   #trust_unsafe

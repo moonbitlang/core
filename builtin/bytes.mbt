@@ -18,8 +18,8 @@
 /// Notice that this will make the `Bytes` object to be a view of the original
 /// byte sequence, so any modification to the original byte sequence will be
 /// reflected in the `Bytes` object.
-#internal(unsafe, "Creating mutable Bytes")
 #doc(hidden)
+#unsafe
 pub fn FixedArray::unsafe_reinterpret_as_bytes(
   self : FixedArray[Byte],
 ) -> Bytes = "%identity"
@@ -78,6 +78,7 @@ fn unsafe_sub_string(
 /// Note this function does not validate the encoding of the byte sequence,
 /// it simply copy the bytes into a new String.
 #label_migration(len, alias=length, msg="Use len= instead")
+#unsafe
 pub fn Bytes::to_unchecked_string(
   self : Bytes,
   offset~ : Int32 = 0,

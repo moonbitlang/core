@@ -35,6 +35,7 @@ pub fn[T] UninitializedArray::make(size : Int32) -> UninitializedArray[T] = "%fi
 ///
 /// Returns the element at the specified index.
 #alias("_[_]")
+#unsafe
 pub fn[T] UninitializedArray::at(
   self : UninitializedArray[T],
   index : Int32,
@@ -86,6 +87,7 @@ fn[T] UninitializedArray::unsafe_set(
 /// Panics if the indices are out of bounds or if `start` is greater
 /// than `end`.
 #alias(sub, deprecated="Use `exact_view` instead")
+#unsafe
 pub fn[T] UninitializedArray::exact_view(
   self : UninitializedArray[T],
   start~ : Int32 = 0,
@@ -120,6 +122,7 @@ pub fn[T] UninitializedArray::exact_view(
 /// }
 /// ```
 #alias("_[_:_]")
+#unsafe
 pub fn[T] UninitializedArray::clamped_view(
   self : UninitializedArray[T],
   start~ : Int32 = 0,
