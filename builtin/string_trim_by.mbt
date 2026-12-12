@@ -44,6 +44,9 @@ pub fn StringView::trim_start_by(
 /// Returns a view of the string without the leading characters that satisfy
 /// `pred`.
 ///
+/// `pred` is called on the characters from the start, once each, until one
+/// fails it or the string runs out.
+///
 /// Example:
 ///
 /// ```mbt check
@@ -93,6 +96,9 @@ pub fn StringView::trim_end_by(
 /// Returns a view of the string without the trailing characters that satisfy
 /// `pred`.
 ///
+/// `pred` is called on the characters from the end, once each, until one
+/// fails it or the string runs out.
+///
 /// Example:
 ///
 /// ```mbt check
@@ -140,10 +146,11 @@ pub fn StringView::trim_by(
 ) -> StringView raise? {
   for view = self {
     match view {
-      [c, .. rest] if pred(c) => continue rest
-      [_, .. rest] => {
-        // The first character of `view` stays, so trim only what follows it
-        // and never test it again.
+      [c, .. rest] => {
+        if pred(c) {
+          continue rest
+        }
+        // `c` stays, so trim only what follows it and never test it again.
         let tail = for tail = rest {
           match tail {
             [.. init, c] if pred(c) => continue init
@@ -168,7 +175,7 @@ pub fn StringView::trim_by(
 ///
 /// For instance, JavaScript's `String.prototype.trim` removes the Unicode
 /// White_Space characters except U+0085 NEXT LINE, plus U+FEFF (the byte
-/// order mark):
+/// order mark).
 ///
 /// Example:
 ///
