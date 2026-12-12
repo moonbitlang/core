@@ -250,12 +250,15 @@ test "Double::min and Double::max" {
 
 ///|
 test "Double::min and Double::max with NaN" {
-  @test.assert_eq(@double.not_a_number.min(1.0), 1.0)
-  @test.assert_eq(1.0.min(@double.not_a_number), 1.0)
-  @test.assert_eq(@double.not_a_number.max(1.0), 1.0)
-  @test.assert_eq(1.0.max(@double.not_a_number), 1.0)
-  assert_true(@double.not_a_number.min(@double.not_a_number).is_nan())
-  assert_true(@double.not_a_number.max(@double.not_a_number).is_nan())
+  let nan = @double.not_a_number
+  assert_true(nan.min(1.0).is_nan())
+  assert_true(1.0.min(nan).is_nan())
+  assert_true(nan.max(1.0).is_nan())
+  assert_true(1.0.max(nan).is_nan())
+  assert_true(nan.min(nan).is_nan())
+  assert_true(nan.max(nan).is_nan())
+  assert_true(nan.min(@double.neg_infinity).is_nan())
+  assert_true(nan.max(@double.infinity).is_nan())
 }
 
 ///|
@@ -278,28 +281,7 @@ test "pow keeps the low-order correction term" {
 }
 
 ///|
-test "minimum and maximum" {
-  let nan = @double.not_a_number
-  inspect(2.0.minimum(1.0), content="1")
-  inspect(2.0.maximum(1.0), content="2")
-  inspect(1.0 / (-0.0).minimum(0.0), content="-Infinity")
-  inspect(1.0 / 0.0.minimum(-0.0), content="-Infinity")
-  inspect(1.0 / (-0.0).maximum(0.0), content="Infinity")
-  inspect(1.0 / 0.0.maximum(-0.0), content="Infinity")
-  inspect(nan.minimum(1.0), content="NaN")
-  inspect(1.0.minimum(nan), content="NaN")
-  inspect(nan.maximum(1.0), content="NaN")
-  inspect(1.0.maximum(nan), content="NaN")
-  inspect(nan.minimum(nan), content="NaN")
-  inspect(@double.neg_infinity.maximum(@double.infinity), content="Infinity")
-  inspect(@double.neg_infinity.minimum(@double.infinity), content="-Infinity")
-  // The existing `min` and `max` are unchanged.
-  inspect(nan.min(1.0), content="1")
-  inspect(1.0.max(nan), content="1")
-}
-
-///|
-test "minimum and maximum follow the order of the values" {
+test "Double::min and Double::max follow the order of the values" {
   let values : Array[Double] = [
     @double.neg_infinity,
     @double.min_value,
@@ -319,10 +301,10 @@ test "minimum and maximum follow the order of the values" {
   for i, a in values {
     for j, b in values {
       let (lo, hi) = if i <= j { (a, b) } else { (b, a) }
-      assert_eq(bits(a.minimum(b)), bits(lo))
-      assert_eq(bits(a.maximum(b)), bits(hi))
-      assert_true(a.minimum(@double.not_a_number).is_nan())
-      assert_true(@double.not_a_number.maximum(b).is_nan())
+      assert_eq(bits(a.min(b)), bits(lo))
+      assert_eq(bits(a.max(b)), bits(hi))
+      assert_true(a.min(@double.not_a_number).is_nan())
+      assert_true(@double.not_a_number.max(b).is_nan())
     }
   }
 }

@@ -488,9 +488,7 @@ pub fn Double::is_neg_inf(Double) -> Bool
 pub fn Double::is_pos_inf(Double) -> Bool
 pub fn Double::lerp(Double, target~ : Double, t~ : Double) -> Double
 pub fn Double::max(Double, Double) -> Double
-pub fn Double::maximum(Double, Double) -> Double
 pub fn Double::min(Double, Double) -> Double
-pub fn Double::minimum(Double, Double) -> Double
 pub fn Double::mod(Double, Double) -> Double
 pub fn Double::mul(Double, Double) -> Double
 pub fn Double::neg(Double) -> Double
