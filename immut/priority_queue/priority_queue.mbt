@@ -408,22 +408,6 @@ pub fn[A] PriorityQueue::length(self : PriorityQueue[A]) -> Int32 {
 }
 
 ///|
-#deprecated("Use @debug.Debug instead of Show for debugging purposes. See https://github.com/moonbitlang/core/blob/main/debug/README.mbt.md")
-pub impl[A : Show + Compare] Show for PriorityQueue[A]
-
-///|
-pub impl[A : Show + Compare] Show for PriorityQueue[A] with fn output(
-  self,
-  logger,
-) {
-  logger.write_iter(
-    self.iter(),
-    prefix="@immut/priority_queue.from_array([",
-    suffix="])",
-  )
-}
-
-///|
 pub impl[A : Compare] Eq for PriorityQueue[A] with fn equal(self, other) {
   physical_equal(self, other) ||
   (self.length() == other.length() && self.to_array() == other.to_array())

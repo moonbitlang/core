@@ -665,34 +665,6 @@ pub fn[V : Compare] SortedSet::from_iter(iter : Iter[V]) -> SortedSet[V] {
 }
 
 ///|
-/// Outputs the set's string representation to a logger.
-#deprecated("Use @debug.Debug instead of Show for debugging purposes. See https://github.com/moonbitlang/core/blob/main/debug/README.mbt.md")
-pub impl[V : Show] Show for SortedSet[V]
-
-///|
-/// Outputs the set's string representation to a logger.
-pub impl[V : Show] Show for SortedSet[V] with fn output(self, logger) {
-  logger.write_iter(self.iter(), prefix="@sorted_set.from_array([", suffix="])")
-}
-
-///|
-#deprecated("Use @debug.Debug instead of Show for debugging purposes. See https://github.com/moonbitlang/core/blob/main/debug/README.mbt.md")
-impl[T : Show] Show for Node[T]
-
-///|
-impl[T : Show] Show for Node[T] with fn output(self, logger) {
-  fn count(root : Node[T]?) -> Int32 {
-    match root {
-      None => 0
-      Some(root) => count(root.left) + count(root.right) + 1
-    }
-  }
-
-  let x = { root: Some(self), size: count(Some(self)), }
-  logger.write_iter(x.iter())
-}
-
-///|
 /// Returns an iterator over elements in the range `[low, high]` (inclusive).
 ///
 /// If the set is structurally modified (elements added or removed, or the set
@@ -1073,40 +1045,52 @@ test "union" {
 }
 
 ///|
-#warnings("-deprecated")
 test "split_member" {
+  fn node_values(root : Node[Int32]?) -> Array[Int32]? {
+    match root {
+      None => None
+      Some(_) => Some({ root, size: 0, }.to_array())
+    }
+  }
+
   let { left: l, found, right: r, } = split_member(
-    from_array([7, 2, 9, 4, 5, 6, 3, 8, 1]).root,
+    SortedSet([7, 2, 9, 4, 5, 6, 3, 8, 1]).root,
     5,
   )
   inspect(found, content="true")
-  inspect(l, content="Some([1, 2, 3, 4])")
-  inspect(r, content="Some([6, 7, 8, 9])")
+  @debug.debug_inspect(node_values(l), content="Some([1, 2, 3, 4])")
+  @debug.debug_inspect(node_values(r), content="Some([6, 7, 8, 9])")
   let { left: l, found, right: r, } = split_member(
-    from_array([7, 2, 9, 4, 5, 6, 3, 8, 1]).root,
+    SortedSet([7, 2, 9, 4, 5, 6, 3, 8, 1]).root,
     0,
   )
   inspect(found, content="false")
-  inspect(l, content="None")
-  inspect(r, content="Some([1, 2, 3, 4, 5, 6, 7, 8, 9])")
+  @debug.debug_inspect(node_values(l), content="None")
+  @debug.debug_inspect(
+    node_values(r),
+    content="Some([1, 2, 3, 4, 5, 6, 7, 8, 9])",
+  )
   let { left: l, found, right: r, } = split_member(
-    from_array([7, 2, 9, 4, 5, 6, 3, 8, 1]).root,
+    SortedSet([7, 2, 9, 4, 5, 6, 3, 8, 1]).root,
     10,
   )
   inspect(found, content="false")
-  inspect(l, content="Some([1, 2, 3, 4, 5, 6, 7, 8, 9])")
-  inspect(r, content="None")
+  @debug.debug_inspect(
+    node_values(l),
+    content="Some([1, 2, 3, 4, 5, 6, 7, 8, 9])",
+  )
+  @debug.debug_inspect(node_values(r), content="None")
   let { left: l, found, right: r, } = split_member(
-    from_array([7, 2, 9, 4, 5, 6, 3, 8, 1]).root,
+    SortedSet([7, 2, 9, 4, 5, 6, 3, 8, 1]).root,
     4,
   )
   inspect(found, content="true")
-  inspect(l, content="Some([1, 2, 3])")
-  inspect(r, content="Some([5, 6, 7, 8, 9])")
-  let { left: l, found, right: r, } = split_member(from_array([]).root, 7)
+  @debug.debug_inspect(node_values(l), content="Some([1, 2, 3])")
+  @debug.debug_inspect(node_values(r), content="Some([5, 6, 7, 8, 9])")
+  let { left: l, found, right: r, } = split_member(SortedSet([]).root, 7)
   inspect(found, content="false")
-  inspect(l, content="None")
-  inspect(r, content="None")
+  @debug.debug_inspect(node_values(l), content="None")
+  @debug.debug_inspect(node_values(r), content="None")
 }
 
 ///|

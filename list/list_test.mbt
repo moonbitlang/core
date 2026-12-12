@@ -652,34 +652,6 @@ test "iter_map_fold" {
 }
 
 ///|
-#warnings("-deprecated")
-test "Show::output for a non-empty list" {
-  let buf = StringBuilder(capacity=100)
-  let list = @list.List([1, 2, 3, 4, 5])
-  Show::output(list, buf)
-  debug_inspect(
-    buf,
-    content=(
-      #|"@list.from_array([1, 2, 3, 4, 5])"
-    ),
-  )
-}
-
-///|
-#warnings("-deprecated")
-test "Show::output for an empty list" {
-  let buf = StringBuilder(capacity=100)
-  let list : @list.List[Int32] = List([])
-  Show::output(list, buf)
-  debug_inspect(
-    buf,
-    content=(
-      #|"@list.from_array([])"
-    ),
-  )
-}
-
-///|
 test "List::to_json with non-empty list" {
   let list = @list.List([1, 2, 3, 4, 5])
   @json.json_inspect(ToJson::to_json(list), content=[1, 2, 3, 4, 5])

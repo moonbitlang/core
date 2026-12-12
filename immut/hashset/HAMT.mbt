@@ -620,19 +620,6 @@ pub fn[A : Eq + Hash] HashSet::from_iter(iter : Iter[A]) -> HashSet[A] {
 }
 
 ///|
-#deprecated("Use @debug.Debug instead of Show for debugging purposes. See https://github.com/moonbitlang/core/blob/main/debug/README.mbt.md")
-pub impl[A : Show] Show for HashSet[A]
-
-///|
-pub impl[A : Show] Show for HashSet[A] with fn output(self, logger) {
-  logger.write_iter(
-    self.iter(),
-    prefix="@immut/hashset.from_array([",
-    suffix="])",
-  )
-}
-
-///|
 /// Creates a hash set from an array of values.
 #as_free_fn(deprecated="Use @immut/hashset.HashSet([...]) instead")
 #alias(of, deprecated="Use @immut/hashset.HashSet([...]) instead")
