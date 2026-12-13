@@ -77,6 +77,7 @@ pub fn AsyncBytesLexbuf::__eof_reached(self : AsyncBytesLexbuf) -> Bool {
 /// `position` must be in the currently buffered half-open range. Generated
 /// `lexscan` code calls this only after checking against `__buffer_end`.
 #doc(hidden)
+#unsafe
 pub fn AsyncBytesLexbuf::__unsafe_code_unit_at(
   self : AsyncBytesLexbuf,
   position : Int32,

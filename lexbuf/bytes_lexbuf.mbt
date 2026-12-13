@@ -71,6 +71,7 @@ pub fn BytesLexbuf::__eof_reached(self : BytesLexbuf) -> Bool {
 /// `position` must be in the currently buffered half-open range. Generated
 /// `lexscan` code calls this only after checking against `__buffer_end`.
 #doc(hidden)
+#unsafe
 pub fn BytesLexbuf::__unsafe_code_unit_at(
   self : BytesLexbuf,
   position : Int32,
