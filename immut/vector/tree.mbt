@@ -60,12 +60,11 @@
 /// - `compute_sizes` — the general case; requires every child full **and**
 ///   radix.
 /// - `new_branch_left` — only for a full leaf, and it builds the whole spine.
-/// - `radix_append_sizes` — only when a full leaf was appended, and only from
-///   an already-radix node.
+/// - `append_right_leaf` replacing the last child — only when the replacement
+///   is itself radix and the parent was already radix.
+/// - `append_right_leaf` adding a sibling or growing a root — only when the
+///   old last child is full and radix and the appended leaf is full.
 /// - `from_leaves` — builds nothing but radix nodes, top to bottom.
-/// - `append_right_leaf`'s fresh root — only when `self` is already radix and
-///   the appended leaf is full; it checks both inline instead of going through
-///   `radix_append_sizes`.
 /// - `rebalance`'s non-`top` wrapper — the one unchecked site. It is safe only
 ///   because the wrapper never escapes: the calling frame feeds it straight to
 ///   `tri_merge`, which keeps the child and drops the wrapper. See the comment
