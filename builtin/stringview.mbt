@@ -780,6 +780,7 @@ pub fn StringView::get_view(
 /// Used by `String::clamped_view`, `StringView::clamped_view`, and compiler
 /// lowering for `%string.clamped_view` / `%stringview.clamped_view`.
 #doc(hidden)
+#unsafe
 pub fn String::unsafe_clamp_start_offset(
   self : String,
   base : Int32,
@@ -811,6 +812,7 @@ pub fn String::unsafe_clamp_start_offset(
 /// Used by `String::clamped_view`, `StringView::clamped_view`, and compiler
 /// lowering for `%string.clamped_view` / `%stringview.clamped_view`.
 #doc(hidden)
+#unsafe
 pub fn String::unsafe_clamp_end_offset(
   self : String,
   base : Int32,
@@ -1003,6 +1005,7 @@ pub fn StringView::split_at(
 /// Used by `String::exact_view`, `StringView::exact_view`, and compiler
 /// lowering for `%string.view` / `%stringview.view`.
 #doc(hidden)
+#unsafe
 pub fn String::unsafe_exact_start_offset(
   self : String,
   base : Int32,
@@ -1028,6 +1031,7 @@ pub fn String::unsafe_exact_start_offset(
 /// Used by `String::exact_view`, `StringView::exact_view`, and compiler
 /// lowering for `%string.view` / `%stringview.view`.
 #doc(hidden)
+#unsafe
 pub fn String::unsafe_exact_end_offset(
   self : String,
   base : Int32,

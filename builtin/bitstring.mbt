@@ -34,6 +34,7 @@ fn UInt64::extend_sign(self : UInt64, len : Int32) -> Int64 {
 /// Extract a single bit.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ArrayView::unsafe_extract_bit(
   bs : ArrayView[Byte],
   offset : Int32,
@@ -49,6 +50,7 @@ pub fn ArrayView::unsafe_extract_bit(
 /// Extract a single bit.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ArrayView::unsafe_extract_bit_signed(
   bs : ArrayView[Byte],
   offset : Int32,
@@ -65,6 +67,7 @@ pub fn ArrayView::unsafe_extract_bit_signed(
 /// Extract [2..8] bits.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ArrayView::unsafe_extract_byte(
   bs : ArrayView[Byte],
   offset : Int32,
@@ -103,6 +106,7 @@ pub fn ArrayView::unsafe_extract_byte(
 ///
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ArrayView::unsafe_extract_uint_le(
   bs : ArrayView[Byte],
   offset : Int32,
@@ -160,6 +164,7 @@ fn ArrayView::unsafe_extract_uint_le_slow(
 ///
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ArrayView::unsafe_extract_uint_be(
   bs : ArrayView[Byte],
   offset : Int32,
@@ -224,6 +229,7 @@ fn ArrayView::unsafe_extract_uint_be_slow(
 ///
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ArrayView::unsafe_extract_uint64_le(
   bs : ArrayView[Byte],
   offset : Int32,
@@ -300,6 +306,7 @@ fn ArrayView::unsafe_extract_uint64_le_slow(
 ///
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ArrayView::unsafe_extract_uint64_be(
   bs : ArrayView[Byte],
   offset : Int32,
@@ -388,6 +395,7 @@ fn ArrayView::unsafe_extract_uint64_be_slow(
 /// aligned to bytes.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ArrayView::unsafe_extract_bytesview(
   bs : ArrayView[Byte],
   offset : Int32,
@@ -402,6 +410,7 @@ pub fn ArrayView::unsafe_extract_bytesview(
 /// Extract [2..8] bits as a signed integer.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ArrayView::unsafe_extract_byte_signed(
   bs : ArrayView[Byte],
   offset : Int32,
@@ -415,6 +424,7 @@ pub fn ArrayView::unsafe_extract_byte_signed(
 /// Extract [9..32] bits as a signed integer.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ArrayView::unsafe_extract_int_le(
   bs : ArrayView[Byte],
   offset : Int32,
@@ -428,6 +438,7 @@ pub fn ArrayView::unsafe_extract_int_le(
 /// Extract [9..32] bits as a signed integer.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ArrayView::unsafe_extract_int_be(
   bs : ArrayView[Byte],
   offset : Int32,
@@ -441,6 +452,7 @@ pub fn ArrayView::unsafe_extract_int_be(
 /// Extract [33..64] bits as a signed integer.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ArrayView::unsafe_extract_int64_le(
   bs : ArrayView[Byte],
   offset : Int32,
@@ -454,6 +466,7 @@ pub fn ArrayView::unsafe_extract_int64_le(
 /// Extract [33..64] bits as a signed integer.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ArrayView::unsafe_extract_int64_be(
   bs : ArrayView[Byte],
   offset : Int32,
@@ -472,6 +485,7 @@ pub fn ArrayView::unsafe_extract_int64_be(
 /// Extract one bit starting at `offset`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Array::unsafe_extract_bit(
   bs : Array[Byte],
   offset : Int32,
@@ -486,6 +500,7 @@ pub fn Array::unsafe_extract_bit(
 /// Extract one bit starting at `offset` as a signed value.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Array::unsafe_extract_bit_signed(
   bs : Array[Byte],
   offset : Int32,
@@ -500,6 +515,7 @@ pub fn Array::unsafe_extract_bit_signed(
 /// Extract `len` bits (2..8) as `UInt`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Array::unsafe_extract_byte(
   bs : Array[Byte],
   offset : Int32,
@@ -514,6 +530,7 @@ pub fn Array::unsafe_extract_byte(
 /// Extract `len` bits (2..8) as a signed `Int`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Array::unsafe_extract_byte_signed(
   bs : Array[Byte],
   offset : Int32,
@@ -528,6 +545,7 @@ pub fn Array::unsafe_extract_byte_signed(
 /// Extract bit field (9..32 bits), little-endian.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Array::unsafe_extract_uint_le(
   bs : Array[Byte],
   offset : Int32,
@@ -542,6 +560,7 @@ pub fn Array::unsafe_extract_uint_le(
 /// Extract bit field (9..32 bits), big-endian.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Array::unsafe_extract_uint_be(
   bs : Array[Byte],
   offset : Int32,
@@ -556,6 +575,7 @@ pub fn Array::unsafe_extract_uint_be(
 /// Extract bit field (9..32 bits) as signed, little-endian.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Array::unsafe_extract_int_le(
   bs : Array[Byte],
   offset : Int32,
@@ -570,6 +590,7 @@ pub fn Array::unsafe_extract_int_le(
 /// Extract bit field (9..32 bits) as signed, big-endian.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Array::unsafe_extract_int_be(
   bs : Array[Byte],
   offset : Int32,
@@ -584,6 +605,7 @@ pub fn Array::unsafe_extract_int_be(
 /// Extract bit field (33..64 bits), little-endian.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Array::unsafe_extract_uint64_le(
   bs : Array[Byte],
   offset : Int32,
@@ -598,6 +620,7 @@ pub fn Array::unsafe_extract_uint64_le(
 /// Extract bit field (33..64 bits), big-endian.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Array::unsafe_extract_uint64_be(
   bs : Array[Byte],
   offset : Int32,
@@ -612,6 +635,7 @@ pub fn Array::unsafe_extract_uint64_be(
 /// Extract bit field (33..64 bits) as signed, little-endian.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Array::unsafe_extract_int64_le(
   bs : Array[Byte],
   offset : Int32,
@@ -626,6 +650,7 @@ pub fn Array::unsafe_extract_int64_le(
 /// Extract bit field (33..64 bits) as signed, big-endian.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Array::unsafe_extract_int64_be(
   bs : Array[Byte],
   offset : Int32,
@@ -640,6 +665,7 @@ pub fn Array::unsafe_extract_int64_be(
 /// Extract a sub-view by bit range.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Array::unsafe_extract_bytesview(
   bs : Array[Byte],
   offset : Int32,
@@ -656,6 +682,7 @@ pub fn Array::unsafe_extract_bytesview(
 /// Forward to `ArrayView::unsafe_extract_bit` for fixed arrays.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn FixedArray::unsafe_extract_bit(
   bs : FixedArray[Byte],
   offset : Int32,
@@ -668,6 +695,7 @@ pub fn FixedArray::unsafe_extract_bit(
 /// Forward to `ArrayView::unsafe_extract_bit_signed` for fixed arrays.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn FixedArray::unsafe_extract_bit_signed(
   bs : FixedArray[Byte],
   offset : Int32,
@@ -680,6 +708,7 @@ pub fn FixedArray::unsafe_extract_bit_signed(
 /// Forward to `ArrayView::unsafe_extract_byte` for fixed arrays.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn FixedArray::unsafe_extract_byte(
   bs : FixedArray[Byte],
   offset : Int32,
@@ -692,6 +721,7 @@ pub fn FixedArray::unsafe_extract_byte(
 /// Forward to `ArrayView::unsafe_extract_byte_signed` for fixed arrays.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn FixedArray::unsafe_extract_byte_signed(
   bs : FixedArray[Byte],
   offset : Int32,
@@ -704,6 +734,7 @@ pub fn FixedArray::unsafe_extract_byte_signed(
 /// Forward to `ArrayView::unsafe_extract_uint_le` for fixed arrays.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn FixedArray::unsafe_extract_uint_le(
   bs : FixedArray[Byte],
   offset : Int32,
@@ -716,6 +747,7 @@ pub fn FixedArray::unsafe_extract_uint_le(
 /// Forward to `ArrayView::unsafe_extract_uint_be` for fixed arrays.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn FixedArray::unsafe_extract_uint_be(
   bs : FixedArray[Byte],
   offset : Int32,
@@ -728,6 +760,7 @@ pub fn FixedArray::unsafe_extract_uint_be(
 /// Forward to `ArrayView::unsafe_extract_int_le` for fixed arrays.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn FixedArray::unsafe_extract_int_le(
   bs : FixedArray[Byte],
   offset : Int32,
@@ -740,6 +773,7 @@ pub fn FixedArray::unsafe_extract_int_le(
 /// Forward to `ArrayView::unsafe_extract_int_be` for fixed arrays.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn FixedArray::unsafe_extract_int_be(
   bs : FixedArray[Byte],
   offset : Int32,
@@ -752,6 +786,7 @@ pub fn FixedArray::unsafe_extract_int_be(
 /// Forward to `ArrayView::unsafe_extract_uint64_le` for fixed arrays.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn FixedArray::unsafe_extract_uint64_le(
   bs : FixedArray[Byte],
   offset : Int32,
@@ -764,6 +799,7 @@ pub fn FixedArray::unsafe_extract_uint64_le(
 /// Forward to `ArrayView::unsafe_extract_uint64_be` for fixed arrays.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn FixedArray::unsafe_extract_uint64_be(
   bs : FixedArray[Byte],
   offset : Int32,
@@ -776,6 +812,7 @@ pub fn FixedArray::unsafe_extract_uint64_be(
 /// Forward to `ArrayView::unsafe_extract_int64_le` for fixed arrays.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn FixedArray::unsafe_extract_int64_le(
   bs : FixedArray[Byte],
   offset : Int32,
@@ -788,6 +825,7 @@ pub fn FixedArray::unsafe_extract_int64_le(
 /// Forward to `ArrayView::unsafe_extract_int64_be` for fixed arrays.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn FixedArray::unsafe_extract_int64_be(
   bs : FixedArray[Byte],
   offset : Int32,
@@ -800,6 +838,7 @@ pub fn FixedArray::unsafe_extract_int64_be(
 /// Forward to `ArrayView::unsafe_extract_bytesview` for fixed arrays.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn FixedArray::unsafe_extract_bytesview(
   bs : FixedArray[Byte],
   offset : Int32,
@@ -816,6 +855,7 @@ pub fn FixedArray::unsafe_extract_bytesview(
 /// Forward to `FixedArray::unsafe_extract_bit`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ReadOnlyArray::unsafe_extract_bit(
   bs : ReadOnlyArray[Byte],
   offset : Int32,
@@ -828,6 +868,7 @@ pub fn ReadOnlyArray::unsafe_extract_bit(
 /// Forward to `FixedArray::unsafe_extract_bit_signed`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ReadOnlyArray::unsafe_extract_bit_signed(
   bs : ReadOnlyArray[Byte],
   offset : Int32,
@@ -840,6 +881,7 @@ pub fn ReadOnlyArray::unsafe_extract_bit_signed(
 /// Forward to `FixedArray::unsafe_extract_byte`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ReadOnlyArray::unsafe_extract_byte(
   bs : ReadOnlyArray[Byte],
   offset : Int32,
@@ -852,6 +894,7 @@ pub fn ReadOnlyArray::unsafe_extract_byte(
 /// Forward to `FixedArray::unsafe_extract_byte_signed`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ReadOnlyArray::unsafe_extract_byte_signed(
   bs : ReadOnlyArray[Byte],
   offset : Int32,
@@ -864,6 +907,7 @@ pub fn ReadOnlyArray::unsafe_extract_byte_signed(
 /// Forward to `FixedArray::unsafe_extract_uint_le`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ReadOnlyArray::unsafe_extract_uint_le(
   bs : ReadOnlyArray[Byte],
   offset : Int32,
@@ -876,6 +920,7 @@ pub fn ReadOnlyArray::unsafe_extract_uint_le(
 /// Forward to `FixedArray::unsafe_extract_uint_be`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ReadOnlyArray::unsafe_extract_uint_be(
   bs : ReadOnlyArray[Byte],
   offset : Int32,
@@ -888,6 +933,7 @@ pub fn ReadOnlyArray::unsafe_extract_uint_be(
 /// Forward to `FixedArray::unsafe_extract_int_le`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ReadOnlyArray::unsafe_extract_int_le(
   bs : ReadOnlyArray[Byte],
   offset : Int32,
@@ -900,6 +946,7 @@ pub fn ReadOnlyArray::unsafe_extract_int_le(
 /// Forward to `FixedArray::unsafe_extract_int_be`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ReadOnlyArray::unsafe_extract_int_be(
   bs : ReadOnlyArray[Byte],
   offset : Int32,
@@ -912,6 +959,7 @@ pub fn ReadOnlyArray::unsafe_extract_int_be(
 /// Forward to `FixedArray::unsafe_extract_uint64_le`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ReadOnlyArray::unsafe_extract_uint64_le(
   bs : ReadOnlyArray[Byte],
   offset : Int32,
@@ -924,6 +972,7 @@ pub fn ReadOnlyArray::unsafe_extract_uint64_le(
 /// Forward to `FixedArray::unsafe_extract_uint64_be`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ReadOnlyArray::unsafe_extract_uint64_be(
   bs : ReadOnlyArray[Byte],
   offset : Int32,
@@ -936,6 +985,7 @@ pub fn ReadOnlyArray::unsafe_extract_uint64_be(
 /// Forward to `FixedArray::unsafe_extract_int64_le`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ReadOnlyArray::unsafe_extract_int64_le(
   bs : ReadOnlyArray[Byte],
   offset : Int32,
@@ -948,6 +998,7 @@ pub fn ReadOnlyArray::unsafe_extract_int64_le(
 /// Forward to `FixedArray::unsafe_extract_int64_be`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ReadOnlyArray::unsafe_extract_int64_be(
   bs : ReadOnlyArray[Byte],
   offset : Int32,
@@ -960,6 +1011,7 @@ pub fn ReadOnlyArray::unsafe_extract_int64_be(
 /// Forward to `FixedArray::unsafe_extract_bytesview`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ReadOnlyArray::unsafe_extract_bytesview(
   bs : ReadOnlyArray[Byte],
   offset : Int32,
@@ -976,6 +1028,7 @@ pub fn ReadOnlyArray::unsafe_extract_bytesview(
 /// Extract a single bit.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn BytesView::unsafe_extract_bit(
   bs : BytesView,
   offset : Int32,
@@ -991,6 +1044,7 @@ pub fn BytesView::unsafe_extract_bit(
 /// Extract a single bit.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn BytesView::unsafe_extract_bit_signed(
   bs : BytesView,
   offset : Int32,
@@ -1007,6 +1061,7 @@ pub fn BytesView::unsafe_extract_bit_signed(
 /// Extract [2..8] bits.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn BytesView::unsafe_extract_byte(
   bs : BytesView,
   offset : Int32,
@@ -1045,6 +1100,7 @@ pub fn BytesView::unsafe_extract_byte(
 ///
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn BytesView::unsafe_extract_uint_le(
   bs : BytesView,
   offset : Int32,
@@ -1102,6 +1158,7 @@ fn BytesView::unsafe_extract_uint_le_slow(
 ///
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn BytesView::unsafe_extract_uint_be(
   bs : BytesView,
   offset : Int32,
@@ -1166,6 +1223,7 @@ fn BytesView::unsafe_extract_uint_be_slow(
 ///
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn BytesView::unsafe_extract_uint64_le(
   bs : BytesView,
   offset : Int32,
@@ -1242,6 +1300,7 @@ fn BytesView::unsafe_extract_uint64_le_slow(
 ///
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn BytesView::unsafe_extract_uint64_be(
   bs : BytesView,
   offset : Int32,
@@ -1330,6 +1389,7 @@ fn BytesView::unsafe_extract_uint64_be_slow(
 /// aligned to bytes.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn BytesView::unsafe_extract_bytesview(
   bs : BytesView,
   offset : Int32,
@@ -1343,6 +1403,7 @@ pub fn BytesView::unsafe_extract_bytesview(
 /// Extract [2..8] bits as a signed integer.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn BytesView::unsafe_extract_byte_signed(
   bs : BytesView,
   offset : Int32,
@@ -1356,6 +1417,7 @@ pub fn BytesView::unsafe_extract_byte_signed(
 /// Extract [9..32] bits as a signed integer.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn BytesView::unsafe_extract_int_le(
   bs : BytesView,
   offset : Int32,
@@ -1369,6 +1431,7 @@ pub fn BytesView::unsafe_extract_int_le(
 /// Extract [9..32] bits as a signed integer.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn BytesView::unsafe_extract_int_be(
   bs : BytesView,
   offset : Int32,
@@ -1382,6 +1445,7 @@ pub fn BytesView::unsafe_extract_int_be(
 /// Extract [33..64] bits as a signed integer.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn BytesView::unsafe_extract_int64_le(
   bs : BytesView,
   offset : Int32,
@@ -1395,6 +1459,7 @@ pub fn BytesView::unsafe_extract_int64_le(
 /// Extract [33..64] bits as a signed integer.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn BytesView::unsafe_extract_int64_be(
   bs : BytesView,
   offset : Int32,
@@ -1412,6 +1477,7 @@ pub fn BytesView::unsafe_extract_int64_be(
 /// Forward to `BytesView::unsafe_extract_bit`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Bytes::unsafe_extract_bit(
   bs : Bytes,
   offset : Int32,
@@ -1424,6 +1490,7 @@ pub fn Bytes::unsafe_extract_bit(
 /// Forward to `BytesView::unsafe_extract_bit_signed`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Bytes::unsafe_extract_bit_signed(
   bs : Bytes,
   offset : Int32,
@@ -1436,6 +1503,7 @@ pub fn Bytes::unsafe_extract_bit_signed(
 /// Forward to `BytesView::unsafe_extract_byte`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Bytes::unsafe_extract_byte(
   bs : Bytes,
   offset : Int32,
@@ -1448,6 +1516,7 @@ pub fn Bytes::unsafe_extract_byte(
 /// Forward to `BytesView::unsafe_extract_byte_signed`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Bytes::unsafe_extract_byte_signed(
   bs : Bytes,
   offset : Int32,
@@ -1460,6 +1529,7 @@ pub fn Bytes::unsafe_extract_byte_signed(
 /// Forward to `BytesView::unsafe_extract_uint_le`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Bytes::unsafe_extract_uint_le(
   bs : Bytes,
   offset : Int32,
@@ -1472,6 +1542,7 @@ pub fn Bytes::unsafe_extract_uint_le(
 /// Forward to `BytesView::unsafe_extract_uint_be`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Bytes::unsafe_extract_uint_be(
   bs : Bytes,
   offset : Int32,
@@ -1484,6 +1555,7 @@ pub fn Bytes::unsafe_extract_uint_be(
 /// Forward to `BytesView::unsafe_extract_int_le`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Bytes::unsafe_extract_int_le(
   bs : Bytes,
   offset : Int32,
@@ -1496,6 +1568,7 @@ pub fn Bytes::unsafe_extract_int_le(
 /// Forward to `BytesView::unsafe_extract_int_be`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Bytes::unsafe_extract_int_be(
   bs : Bytes,
   offset : Int32,
@@ -1508,6 +1581,7 @@ pub fn Bytes::unsafe_extract_int_be(
 /// Forward to `BytesView::unsafe_extract_uint64_le`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Bytes::unsafe_extract_uint64_le(
   bs : Bytes,
   offset : Int32,
@@ -1520,6 +1594,7 @@ pub fn Bytes::unsafe_extract_uint64_le(
 /// Forward to `BytesView::unsafe_extract_uint64_be`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Bytes::unsafe_extract_uint64_be(
   bs : Bytes,
   offset : Int32,
@@ -1532,6 +1607,7 @@ pub fn Bytes::unsafe_extract_uint64_be(
 /// Forward to `BytesView::unsafe_extract_int64_le`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Bytes::unsafe_extract_int64_le(
   bs : Bytes,
   offset : Int32,
@@ -1544,6 +1620,7 @@ pub fn Bytes::unsafe_extract_int64_le(
 /// Forward to `BytesView::unsafe_extract_int64_be`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Bytes::unsafe_extract_int64_be(
   bs : Bytes,
   offset : Int32,
@@ -1556,6 +1633,7 @@ pub fn Bytes::unsafe_extract_int64_be(
 /// Forward to `BytesView::unsafe_extract_bytesview`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Bytes::unsafe_extract_bytesview(
   bs : Bytes,
   offset : Int32,
@@ -1584,6 +1662,7 @@ pub fn Bytes::unsafe_extract_bytesview(
 ///|
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ArrayView::unsafe_extract_byte_aligned(
   bs : ArrayView[Byte],
   byte_offset : Int32,
@@ -1594,6 +1673,7 @@ pub fn ArrayView::unsafe_extract_byte_aligned(
 ///|
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ArrayView::unsafe_extract_byte_signed_aligned(
   bs : ArrayView[Byte],
   byte_offset : Int32,
@@ -1604,6 +1684,7 @@ pub fn ArrayView::unsafe_extract_byte_signed_aligned(
 ///|
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ArrayView::unsafe_extract_uint16_le_aligned(
   bs : ArrayView[Byte],
   byte_offset : Int32,
@@ -1617,6 +1698,7 @@ pub fn ArrayView::unsafe_extract_uint16_le_aligned(
 ///|
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ArrayView::unsafe_extract_uint16_be_aligned(
   bs : ArrayView[Byte],
   byte_offset : Int32,
@@ -1630,6 +1712,7 @@ pub fn ArrayView::unsafe_extract_uint16_be_aligned(
 ///|
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ArrayView::unsafe_extract_int16_le_aligned(
   bs : ArrayView[Byte],
   byte_offset : Int32,
@@ -1640,6 +1723,7 @@ pub fn ArrayView::unsafe_extract_int16_le_aligned(
 ///|
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ArrayView::unsafe_extract_int16_be_aligned(
   bs : ArrayView[Byte],
   byte_offset : Int32,
@@ -1650,6 +1734,7 @@ pub fn ArrayView::unsafe_extract_int16_be_aligned(
 ///|
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ArrayView::unsafe_extract_uint_le_aligned(
   bs : ArrayView[Byte],
   byte_offset : Int32,
@@ -1663,6 +1748,7 @@ pub fn ArrayView::unsafe_extract_uint_le_aligned(
 ///|
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ArrayView::unsafe_extract_uint_be_aligned(
   bs : ArrayView[Byte],
   byte_offset : Int32,
@@ -1676,6 +1762,7 @@ pub fn ArrayView::unsafe_extract_uint_be_aligned(
 ///|
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ArrayView::unsafe_extract_int_le_aligned(
   bs : ArrayView[Byte],
   byte_offset : Int32,
@@ -1686,6 +1773,7 @@ pub fn ArrayView::unsafe_extract_int_le_aligned(
 ///|
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ArrayView::unsafe_extract_int_be_aligned(
   bs : ArrayView[Byte],
   byte_offset : Int32,
@@ -1696,6 +1784,7 @@ pub fn ArrayView::unsafe_extract_int_be_aligned(
 ///|
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ArrayView::unsafe_extract_uint64_le_aligned(
   bs : ArrayView[Byte],
   byte_offset : Int32,
@@ -1709,6 +1798,7 @@ pub fn ArrayView::unsafe_extract_uint64_le_aligned(
 ///|
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ArrayView::unsafe_extract_uint64_be_aligned(
   bs : ArrayView[Byte],
   byte_offset : Int32,
@@ -1722,6 +1812,7 @@ pub fn ArrayView::unsafe_extract_uint64_be_aligned(
 ///|
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ArrayView::unsafe_extract_int64_le_aligned(
   bs : ArrayView[Byte],
   byte_offset : Int32,
@@ -1732,6 +1823,7 @@ pub fn ArrayView::unsafe_extract_int64_le_aligned(
 ///|
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ArrayView::unsafe_extract_int64_be_aligned(
   bs : ArrayView[Byte],
   byte_offset : Int32,
@@ -1746,6 +1838,7 @@ pub fn ArrayView::unsafe_extract_int64_be_aligned(
 ///|
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn BytesView::unsafe_extract_byte_aligned(
   bs : BytesView,
   byte_offset : Int32,
@@ -1756,6 +1849,7 @@ pub fn BytesView::unsafe_extract_byte_aligned(
 ///|
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn BytesView::unsafe_extract_byte_signed_aligned(
   bs : BytesView,
   byte_offset : Int32,
@@ -1766,6 +1860,7 @@ pub fn BytesView::unsafe_extract_byte_signed_aligned(
 ///|
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn BytesView::unsafe_extract_uint16_le_aligned(
   bs : BytesView,
   byte_offset : Int32,
@@ -1776,6 +1871,7 @@ pub fn BytesView::unsafe_extract_uint16_le_aligned(
 ///|
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn BytesView::unsafe_extract_uint16_be_aligned(
   bs : BytesView,
   byte_offset : Int32,
@@ -1786,6 +1882,7 @@ pub fn BytesView::unsafe_extract_uint16_be_aligned(
 ///|
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn BytesView::unsafe_extract_int16_le_aligned(
   bs : BytesView,
   byte_offset : Int32,
@@ -1796,6 +1893,7 @@ pub fn BytesView::unsafe_extract_int16_le_aligned(
 ///|
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn BytesView::unsafe_extract_int16_be_aligned(
   bs : BytesView,
   byte_offset : Int32,
@@ -1806,6 +1904,7 @@ pub fn BytesView::unsafe_extract_int16_be_aligned(
 ///|
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn BytesView::unsafe_extract_uint_le_aligned(
   bs : BytesView,
   byte_offset : Int32,
@@ -1816,6 +1915,7 @@ pub fn BytesView::unsafe_extract_uint_le_aligned(
 ///|
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn BytesView::unsafe_extract_uint_be_aligned(
   bs : BytesView,
   byte_offset : Int32,
@@ -1826,6 +1926,7 @@ pub fn BytesView::unsafe_extract_uint_be_aligned(
 ///|
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn BytesView::unsafe_extract_int_le_aligned(
   bs : BytesView,
   byte_offset : Int32,
@@ -1836,6 +1937,7 @@ pub fn BytesView::unsafe_extract_int_le_aligned(
 ///|
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn BytesView::unsafe_extract_int_be_aligned(
   bs : BytesView,
   byte_offset : Int32,
@@ -1846,6 +1948,7 @@ pub fn BytesView::unsafe_extract_int_be_aligned(
 ///|
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn BytesView::unsafe_extract_uint64_le_aligned(
   bs : BytesView,
   byte_offset : Int32,
@@ -1856,6 +1959,7 @@ pub fn BytesView::unsafe_extract_uint64_le_aligned(
 ///|
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn BytesView::unsafe_extract_uint64_be_aligned(
   bs : BytesView,
   byte_offset : Int32,
@@ -1866,6 +1970,7 @@ pub fn BytesView::unsafe_extract_uint64_be_aligned(
 ///|
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn BytesView::unsafe_extract_int64_le_aligned(
   bs : BytesView,
   byte_offset : Int32,
@@ -1876,6 +1981,7 @@ pub fn BytesView::unsafe_extract_int64_le_aligned(
 ///|
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn BytesView::unsafe_extract_int64_be_aligned(
   bs : BytesView,
   byte_offset : Int32,
@@ -1891,6 +1997,7 @@ pub fn BytesView::unsafe_extract_int64_be_aligned(
 /// Forward to `ArrayView::unsafe_extract_byte_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Array::unsafe_extract_byte_aligned(
   bs : Array[Byte],
   byte_offset : Int32,
@@ -1902,6 +2009,7 @@ pub fn Array::unsafe_extract_byte_aligned(
 /// Forward to `ArrayView::unsafe_extract_byte_signed_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Array::unsafe_extract_byte_signed_aligned(
   bs : Array[Byte],
   byte_offset : Int32,
@@ -1913,6 +2021,7 @@ pub fn Array::unsafe_extract_byte_signed_aligned(
 /// Forward to `ArrayView::unsafe_extract_uint16_le_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Array::unsafe_extract_uint16_le_aligned(
   bs : Array[Byte],
   byte_offset : Int32,
@@ -1924,6 +2033,7 @@ pub fn Array::unsafe_extract_uint16_le_aligned(
 /// Forward to `ArrayView::unsafe_extract_uint16_be_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Array::unsafe_extract_uint16_be_aligned(
   bs : Array[Byte],
   byte_offset : Int32,
@@ -1935,6 +2045,7 @@ pub fn Array::unsafe_extract_uint16_be_aligned(
 /// Forward to `ArrayView::unsafe_extract_int16_le_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Array::unsafe_extract_int16_le_aligned(
   bs : Array[Byte],
   byte_offset : Int32,
@@ -1946,6 +2057,7 @@ pub fn Array::unsafe_extract_int16_le_aligned(
 /// Forward to `ArrayView::unsafe_extract_int16_be_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Array::unsafe_extract_int16_be_aligned(
   bs : Array[Byte],
   byte_offset : Int32,
@@ -1957,6 +2069,7 @@ pub fn Array::unsafe_extract_int16_be_aligned(
 /// Forward to `ArrayView::unsafe_extract_uint_le_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Array::unsafe_extract_uint_le_aligned(
   bs : Array[Byte],
   byte_offset : Int32,
@@ -1968,6 +2081,7 @@ pub fn Array::unsafe_extract_uint_le_aligned(
 /// Forward to `ArrayView::unsafe_extract_uint_be_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Array::unsafe_extract_uint_be_aligned(
   bs : Array[Byte],
   byte_offset : Int32,
@@ -1979,6 +2093,7 @@ pub fn Array::unsafe_extract_uint_be_aligned(
 /// Forward to `ArrayView::unsafe_extract_int_le_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Array::unsafe_extract_int_le_aligned(
   bs : Array[Byte],
   byte_offset : Int32,
@@ -1990,6 +2105,7 @@ pub fn Array::unsafe_extract_int_le_aligned(
 /// Forward to `ArrayView::unsafe_extract_int_be_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Array::unsafe_extract_int_be_aligned(
   bs : Array[Byte],
   byte_offset : Int32,
@@ -2001,6 +2117,7 @@ pub fn Array::unsafe_extract_int_be_aligned(
 /// Forward to `ArrayView::unsafe_extract_uint64_le_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Array::unsafe_extract_uint64_le_aligned(
   bs : Array[Byte],
   byte_offset : Int32,
@@ -2012,6 +2129,7 @@ pub fn Array::unsafe_extract_uint64_le_aligned(
 /// Forward to `ArrayView::unsafe_extract_uint64_be_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Array::unsafe_extract_uint64_be_aligned(
   bs : Array[Byte],
   byte_offset : Int32,
@@ -2023,6 +2141,7 @@ pub fn Array::unsafe_extract_uint64_be_aligned(
 /// Forward to `ArrayView::unsafe_extract_int64_le_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Array::unsafe_extract_int64_le_aligned(
   bs : Array[Byte],
   byte_offset : Int32,
@@ -2034,6 +2153,7 @@ pub fn Array::unsafe_extract_int64_le_aligned(
 /// Forward to `ArrayView::unsafe_extract_int64_be_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Array::unsafe_extract_int64_be_aligned(
   bs : Array[Byte],
   byte_offset : Int32,
@@ -2049,6 +2169,7 @@ pub fn Array::unsafe_extract_int64_be_aligned(
 /// Forward to `ArrayView::unsafe_extract_byte_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn FixedArray::unsafe_extract_byte_aligned(
   bs : FixedArray[Byte],
   byte_offset : Int32,
@@ -2060,6 +2181,7 @@ pub fn FixedArray::unsafe_extract_byte_aligned(
 /// Forward to `ArrayView::unsafe_extract_byte_signed_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn FixedArray::unsafe_extract_byte_signed_aligned(
   bs : FixedArray[Byte],
   byte_offset : Int32,
@@ -2071,6 +2193,7 @@ pub fn FixedArray::unsafe_extract_byte_signed_aligned(
 /// Forward to `ArrayView::unsafe_extract_uint16_le_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn FixedArray::unsafe_extract_uint16_le_aligned(
   bs : FixedArray[Byte],
   byte_offset : Int32,
@@ -2082,6 +2205,7 @@ pub fn FixedArray::unsafe_extract_uint16_le_aligned(
 /// Forward to `ArrayView::unsafe_extract_uint16_be_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn FixedArray::unsafe_extract_uint16_be_aligned(
   bs : FixedArray[Byte],
   byte_offset : Int32,
@@ -2093,6 +2217,7 @@ pub fn FixedArray::unsafe_extract_uint16_be_aligned(
 /// Forward to `ArrayView::unsafe_extract_int16_le_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn FixedArray::unsafe_extract_int16_le_aligned(
   bs : FixedArray[Byte],
   byte_offset : Int32,
@@ -2104,6 +2229,7 @@ pub fn FixedArray::unsafe_extract_int16_le_aligned(
 /// Forward to `ArrayView::unsafe_extract_int16_be_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn FixedArray::unsafe_extract_int16_be_aligned(
   bs : FixedArray[Byte],
   byte_offset : Int32,
@@ -2115,6 +2241,7 @@ pub fn FixedArray::unsafe_extract_int16_be_aligned(
 /// Forward to `ArrayView::unsafe_extract_uint_le_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn FixedArray::unsafe_extract_uint_le_aligned(
   bs : FixedArray[Byte],
   byte_offset : Int32,
@@ -2126,6 +2253,7 @@ pub fn FixedArray::unsafe_extract_uint_le_aligned(
 /// Forward to `ArrayView::unsafe_extract_uint_be_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn FixedArray::unsafe_extract_uint_be_aligned(
   bs : FixedArray[Byte],
   byte_offset : Int32,
@@ -2137,6 +2265,7 @@ pub fn FixedArray::unsafe_extract_uint_be_aligned(
 /// Forward to `ArrayView::unsafe_extract_int_le_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn FixedArray::unsafe_extract_int_le_aligned(
   bs : FixedArray[Byte],
   byte_offset : Int32,
@@ -2148,6 +2277,7 @@ pub fn FixedArray::unsafe_extract_int_le_aligned(
 /// Forward to `ArrayView::unsafe_extract_int_be_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn FixedArray::unsafe_extract_int_be_aligned(
   bs : FixedArray[Byte],
   byte_offset : Int32,
@@ -2159,6 +2289,7 @@ pub fn FixedArray::unsafe_extract_int_be_aligned(
 /// Forward to `ArrayView::unsafe_extract_uint64_le_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn FixedArray::unsafe_extract_uint64_le_aligned(
   bs : FixedArray[Byte],
   byte_offset : Int32,
@@ -2170,6 +2301,7 @@ pub fn FixedArray::unsafe_extract_uint64_le_aligned(
 /// Forward to `ArrayView::unsafe_extract_uint64_be_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn FixedArray::unsafe_extract_uint64_be_aligned(
   bs : FixedArray[Byte],
   byte_offset : Int32,
@@ -2181,6 +2313,7 @@ pub fn FixedArray::unsafe_extract_uint64_be_aligned(
 /// Forward to `ArrayView::unsafe_extract_int64_le_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn FixedArray::unsafe_extract_int64_le_aligned(
   bs : FixedArray[Byte],
   byte_offset : Int32,
@@ -2192,6 +2325,7 @@ pub fn FixedArray::unsafe_extract_int64_le_aligned(
 /// Forward to `ArrayView::unsafe_extract_int64_be_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn FixedArray::unsafe_extract_int64_be_aligned(
   bs : FixedArray[Byte],
   byte_offset : Int32,
@@ -2207,6 +2341,7 @@ pub fn FixedArray::unsafe_extract_int64_be_aligned(
 /// Forward to `FixedArray::unsafe_extract_byte_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ReadOnlyArray::unsafe_extract_byte_aligned(
   bs : ReadOnlyArray[Byte],
   byte_offset : Int32,
@@ -2220,6 +2355,7 @@ pub fn ReadOnlyArray::unsafe_extract_byte_aligned(
 /// Forward to `FixedArray::unsafe_extract_byte_signed_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ReadOnlyArray::unsafe_extract_byte_signed_aligned(
   bs : ReadOnlyArray[Byte],
   byte_offset : Int32,
@@ -2233,6 +2369,7 @@ pub fn ReadOnlyArray::unsafe_extract_byte_signed_aligned(
 /// Forward to `FixedArray::unsafe_extract_uint16_le_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ReadOnlyArray::unsafe_extract_uint16_le_aligned(
   bs : ReadOnlyArray[Byte],
   byte_offset : Int32,
@@ -2246,6 +2383,7 @@ pub fn ReadOnlyArray::unsafe_extract_uint16_le_aligned(
 /// Forward to `FixedArray::unsafe_extract_uint16_be_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ReadOnlyArray::unsafe_extract_uint16_be_aligned(
   bs : ReadOnlyArray[Byte],
   byte_offset : Int32,
@@ -2259,6 +2397,7 @@ pub fn ReadOnlyArray::unsafe_extract_uint16_be_aligned(
 /// Forward to `FixedArray::unsafe_extract_int16_le_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ReadOnlyArray::unsafe_extract_int16_le_aligned(
   bs : ReadOnlyArray[Byte],
   byte_offset : Int32,
@@ -2272,6 +2411,7 @@ pub fn ReadOnlyArray::unsafe_extract_int16_le_aligned(
 /// Forward to `FixedArray::unsafe_extract_int16_be_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ReadOnlyArray::unsafe_extract_int16_be_aligned(
   bs : ReadOnlyArray[Byte],
   byte_offset : Int32,
@@ -2285,6 +2425,7 @@ pub fn ReadOnlyArray::unsafe_extract_int16_be_aligned(
 /// Forward to `FixedArray::unsafe_extract_uint_le_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ReadOnlyArray::unsafe_extract_uint_le_aligned(
   bs : ReadOnlyArray[Byte],
   byte_offset : Int32,
@@ -2298,6 +2439,7 @@ pub fn ReadOnlyArray::unsafe_extract_uint_le_aligned(
 /// Forward to `FixedArray::unsafe_extract_uint_be_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ReadOnlyArray::unsafe_extract_uint_be_aligned(
   bs : ReadOnlyArray[Byte],
   byte_offset : Int32,
@@ -2311,6 +2453,7 @@ pub fn ReadOnlyArray::unsafe_extract_uint_be_aligned(
 /// Forward to `FixedArray::unsafe_extract_int_le_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ReadOnlyArray::unsafe_extract_int_le_aligned(
   bs : ReadOnlyArray[Byte],
   byte_offset : Int32,
@@ -2324,6 +2467,7 @@ pub fn ReadOnlyArray::unsafe_extract_int_le_aligned(
 /// Forward to `FixedArray::unsafe_extract_int_be_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ReadOnlyArray::unsafe_extract_int_be_aligned(
   bs : ReadOnlyArray[Byte],
   byte_offset : Int32,
@@ -2337,6 +2481,7 @@ pub fn ReadOnlyArray::unsafe_extract_int_be_aligned(
 /// Forward to `FixedArray::unsafe_extract_uint64_le_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ReadOnlyArray::unsafe_extract_uint64_le_aligned(
   bs : ReadOnlyArray[Byte],
   byte_offset : Int32,
@@ -2350,6 +2495,7 @@ pub fn ReadOnlyArray::unsafe_extract_uint64_le_aligned(
 /// Forward to `FixedArray::unsafe_extract_uint64_be_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ReadOnlyArray::unsafe_extract_uint64_be_aligned(
   bs : ReadOnlyArray[Byte],
   byte_offset : Int32,
@@ -2363,6 +2509,7 @@ pub fn ReadOnlyArray::unsafe_extract_uint64_be_aligned(
 /// Forward to `FixedArray::unsafe_extract_int64_le_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ReadOnlyArray::unsafe_extract_int64_le_aligned(
   bs : ReadOnlyArray[Byte],
   byte_offset : Int32,
@@ -2376,6 +2523,7 @@ pub fn ReadOnlyArray::unsafe_extract_int64_le_aligned(
 /// Forward to `FixedArray::unsafe_extract_int64_be_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ReadOnlyArray::unsafe_extract_int64_be_aligned(
   bs : ReadOnlyArray[Byte],
   byte_offset : Int32,
@@ -2393,6 +2541,7 @@ pub fn ReadOnlyArray::unsafe_extract_int64_be_aligned(
 /// Forward to `BytesView::unsafe_extract_byte_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Bytes::unsafe_extract_byte_aligned(
   bs : Bytes,
   byte_offset : Int32,
@@ -2404,6 +2553,7 @@ pub fn Bytes::unsafe_extract_byte_aligned(
 /// Forward to `BytesView::unsafe_extract_byte_signed_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Bytes::unsafe_extract_byte_signed_aligned(
   bs : Bytes,
   byte_offset : Int32,
@@ -2415,6 +2565,7 @@ pub fn Bytes::unsafe_extract_byte_signed_aligned(
 /// Forward to `BytesView::unsafe_extract_uint16_le_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Bytes::unsafe_extract_uint16_le_aligned(
   bs : Bytes,
   byte_offset : Int32,
@@ -2426,6 +2577,7 @@ pub fn Bytes::unsafe_extract_uint16_le_aligned(
 /// Forward to `BytesView::unsafe_extract_uint16_be_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Bytes::unsafe_extract_uint16_be_aligned(
   bs : Bytes,
   byte_offset : Int32,
@@ -2437,6 +2589,7 @@ pub fn Bytes::unsafe_extract_uint16_be_aligned(
 /// Forward to `BytesView::unsafe_extract_int16_le_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Bytes::unsafe_extract_int16_le_aligned(
   bs : Bytes,
   byte_offset : Int32,
@@ -2448,6 +2601,7 @@ pub fn Bytes::unsafe_extract_int16_le_aligned(
 /// Forward to `BytesView::unsafe_extract_int16_be_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Bytes::unsafe_extract_int16_be_aligned(
   bs : Bytes,
   byte_offset : Int32,
@@ -2459,6 +2613,7 @@ pub fn Bytes::unsafe_extract_int16_be_aligned(
 /// Extract an aligned little-endian UInt32 directly from `Bytes`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Bytes::unsafe_extract_uint_le_aligned(
   bs : Bytes,
   byte_offset : Int32,
@@ -2470,6 +2625,7 @@ pub fn Bytes::unsafe_extract_uint_le_aligned(
 /// Forward to `BytesView::unsafe_extract_uint_be_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Bytes::unsafe_extract_uint_be_aligned(
   bs : Bytes,
   byte_offset : Int32,
@@ -2481,6 +2637,7 @@ pub fn Bytes::unsafe_extract_uint_be_aligned(
 /// Forward to `BytesView::unsafe_extract_int_le_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Bytes::unsafe_extract_int_le_aligned(
   bs : Bytes,
   byte_offset : Int32,
@@ -2492,6 +2649,7 @@ pub fn Bytes::unsafe_extract_int_le_aligned(
 /// Forward to `BytesView::unsafe_extract_int_be_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Bytes::unsafe_extract_int_be_aligned(
   bs : Bytes,
   byte_offset : Int32,
@@ -2503,6 +2661,7 @@ pub fn Bytes::unsafe_extract_int_be_aligned(
 /// Extract an aligned little-endian UInt64 directly from `Bytes`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Bytes::unsafe_extract_uint64_le_aligned(
   bs : Bytes,
   byte_offset : Int32,
@@ -2514,6 +2673,7 @@ pub fn Bytes::unsafe_extract_uint64_le_aligned(
 /// Forward to `BytesView::unsafe_extract_uint64_be_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Bytes::unsafe_extract_uint64_be_aligned(
   bs : Bytes,
   byte_offset : Int32,
@@ -2525,6 +2685,7 @@ pub fn Bytes::unsafe_extract_uint64_be_aligned(
 /// Forward to `BytesView::unsafe_extract_int64_le_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Bytes::unsafe_extract_int64_le_aligned(
   bs : Bytes,
   byte_offset : Int32,
@@ -2536,6 +2697,7 @@ pub fn Bytes::unsafe_extract_int64_le_aligned(
 /// Forward to `BytesView::unsafe_extract_int64_be_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Bytes::unsafe_extract_int64_be_aligned(
   bs : Bytes,
   byte_offset : Int32,

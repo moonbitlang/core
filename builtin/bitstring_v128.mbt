@@ -23,6 +23,7 @@
 /// Extract 16 byte-aligned bytes as a `V128` (little-endian byte order).
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ArrayView::unsafe_extract_v128_aligned(
   bs : ArrayView[Byte],
   byte_offset : Int32,
@@ -34,6 +35,7 @@ pub fn ArrayView::unsafe_extract_v128_aligned(
 /// Extract 16 byte-aligned bytes as a `V128` (little-endian byte order).
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn BytesView::unsafe_extract_v128_aligned(
   bs : BytesView,
   byte_offset : Int32,
@@ -46,6 +48,7 @@ pub fn BytesView::unsafe_extract_v128_aligned(
 #borrow(bs)
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Bytes::unsafe_extract_v128_aligned(
   bs : Bytes,
   byte_offset : Int32,
@@ -57,6 +60,7 @@ pub fn Bytes::unsafe_extract_v128_aligned(
 /// Forward to `ArrayView::unsafe_extract_v128_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn Array::unsafe_extract_v128_aligned(
   bs : Array[Byte],
   byte_offset : Int32,
@@ -68,6 +72,7 @@ pub fn Array::unsafe_extract_v128_aligned(
 /// Load 16 byte-aligned bytes directly from a fixed array.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn FixedArray::unsafe_extract_v128_aligned(
   bs : FixedArray[Byte],
   byte_offset : Int32,
@@ -79,6 +84,7 @@ pub fn FixedArray::unsafe_extract_v128_aligned(
 /// Forward to `FixedArray::unsafe_extract_v128_aligned`.
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
+#unsafe
 pub fn ReadOnlyArray::unsafe_extract_v128_aligned(
   bs : ReadOnlyArray[Byte],
   byte_offset : Int32,
