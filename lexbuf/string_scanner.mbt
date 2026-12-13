@@ -81,6 +81,7 @@ pub fn StringScanner::StringScanner(
 /// generated `lexscan` code, which commits the end of a match. The caller must
 /// keep `cursor` in `0..=self.data.length()` and at a character boundary.
 #doc(hidden)
+#unsafe
 pub fn StringScanner::__unsafe_set_cursor(
   self : StringScanner,
   cursor : Int32,
