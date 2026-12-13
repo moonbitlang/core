@@ -76,7 +76,7 @@ fn check_invariant(a : BigInt) -> Unit raise {
 
 ///|
 test "shr" {
-  let a = BigInt::from_int64(1234567890123456789L)
+  let a = BigInt::from_int64(Int64(1234567890123456789))
   let b = a >> 1
   check_invariant(b)
   inspect(b, content="617283945061728394")
@@ -84,7 +84,7 @@ test "shr" {
   check_invariant(c)
   inspect(c, content="0")
   // 2^127 spans two UInt64 limbs; shifting by two complete limbs drops it.
-  let a = 1N << 127
+  let a = BigInt(1) << 127
   let b = a >> (RADIX_BIT_LEN * 2)
   check_invariant(b)
   inspect(b, content="0")
@@ -93,13 +93,16 @@ test "shr" {
 ///|
 test "mul_single_limb boundaries" {
   // One-limb by one-limb with maximal carry-out: (2^64 - 1)^2.
-  let max_limb = 18446744073709551615N
+  let max_limb = BigInt(18446744073709551615)
   let p = max_limb * max_limb
   check_invariant(p)
-  @test.assert_eq(p, (1N << 128) - (1N << 65) + 1N)
+  @test.assert_eq(p, (BigInt(1) << 128) - (BigInt(1) << 65) + BigInt(1))
   // Three all-max limbs times one max limb; carry grows len to n + 1.
-  let a = (1N << 192) - 1N
-  let expected = (1N << 256) - (1N << 192) - (1N << 64) + 1N
+  let a = (BigInt(1) << 192) - BigInt(1)
+  let expected = (BigInt(1) << 256) -
+    (BigInt(1) << 192) -
+    (BigInt(1) << 64) +
+    BigInt(1)
   let p = a * max_limb
   check_invariant(p)
   @test.assert_eq(p, expected)
@@ -108,15 +111,15 @@ test "mul_single_limb boundaries" {
   check_invariant(p)
   @test.assert_eq(p, expected)
   // no carry-out: len stays at self.len, the spare limb beyond len stays zero
-  let p = (1N << 128) * 2N
+  let p = (BigInt(1) << 128) * BigInt(2)
   check_invariant(p)
-  @test.assert_eq(p, 1N << 129)
+  @test.assert_eq(p, BigInt(1) << 129)
   // the dispatch applies the sign on top of the magnitude-only helper
   @test.assert_eq(a * -max_limb, -expected)
   @test.assert_eq(-a * max_limb, -expected)
   @test.assert_eq(-a * -max_limb, expected)
   // fast path agrees with the general routine on the same magnitudes
-  let fast = a.mul_single_limb(0xffff_ffff_ffff_ffffUL)
+  let fast = a.mul_single_limb(UInt64(0xffff_ffff_ffff_ffff))
   check_invariant(fast)
   @test.assert_eq(fast, a.grade_school_mul(max_limb))
 }
@@ -134,12 +137,12 @@ test "multiplication around the wide Karatsuba threshold" {
     let (limbs_a, limbs_b) = case
     let bits_a = limbs_a * RADIX_BIT_LEN
     let bits_b = limbs_b * RADIX_BIT_LEN
-    let a = (1N << bits_a) - 1N
-    let b = (1N << bits_b) - 1N
-    let expected = (1N << (bits_a + bits_b)) -
-      (1N << bits_a) -
-      (1N << bits_b) +
-      1N
+    let a = (BigInt(1) << bits_a) - BigInt(1)
+    let b = (BigInt(1) << bits_b) - BigInt(1)
+    let expected = (BigInt(1) << (bits_a + bits_b)) -
+      (BigInt(1) << bits_a) -
+      (BigInt(1) << bits_b) +
+      BigInt(1)
     @test.assert_eq(a.len, limbs_a)
     @test.assert_eq(b.len, limbs_b)
     let product = a * b
@@ -170,17 +173,17 @@ test "sub coverage for max(self_len, other_len)" {
 
 ///|
 test "BigInt::bit_length" {
-  inspect(0N.bit_length(), content="0")
-  inspect(1N.bit_length(), content="1")
-  inspect((-1N).bit_length(), content="0")
-  inspect(16N.bit_length(), content="5")
-  inspect((-16N).bit_length(), content="4")
-  inspect(42N.bit_length(), content="6")
-  inspect((-42N).bit_length(), content="6")
-  inspect(1024N.bit_length(), content="11")
-  inspect(10000000N.bit_length(), content="24")
-  inspect((1N << 31).bit_length(), content="32")
-  inspect((1N << 63).bit_length(), content="64")
+  inspect(BigInt(0).bit_length(), content="0")
+  inspect(BigInt(1).bit_length(), content="1")
+  inspect(BigInt(-1).bit_length(), content="0")
+  inspect(BigInt(16).bit_length(), content="5")
+  inspect(BigInt(-16).bit_length(), content="4")
+  inspect(BigInt(42).bit_length(), content="6")
+  inspect(BigInt(-42).bit_length(), content="6")
+  inspect(BigInt(1024).bit_length(), content="11")
+  inspect(BigInt(10000000).bit_length(), content="24")
+  inspect((BigInt(1) << 31).bit_length(), content="32")
+  inspect((BigInt(1) << 63).bit_length(), content="64")
 }
 
 ///|
@@ -201,11 +204,19 @@ test "recursive division dispatch accounts for quotient width" {
 ///|
 test "decimal sizing avoids Int overflow" {
   let cases : Array[Int64] = [
-    0L, 1L, 4095L, 4096L, 1740261L, 1740262L, 2147483647L, 2147483648L, 2147483649L,
+    Int64(0),
+    Int64(1),
+    Int64(4095),
+    Int64(4096),
+    Int64(1740261),
+    Int64(1740262),
+    Int64(2147483647),
+    Int64(2147483648),
+    Int64(2147483649),
   ]
   for bits in cases {
-    let expected_hint = bits * 1234L / 4096L + 1L
-    let expected_half = (bits + 1L) / 2L
+    let expected_hint = bits * Int64(1234) / Int64(4096) + Int64(1)
+    let expected_half = (bits + Int64(1)) / Int64(2)
     @test.assert_eq(decimal_digit_hint(bits), expected_hint)
     @test.assert_eq(decimal_half_bits(bits), expected_half)
   }
@@ -213,40 +224,43 @@ test "decimal sizing avoids Int overflow" {
 
 ///|
 test "decimal bit length avoids Int overflow" {
-  @test.assert_eq(decimal_bit_length_from_parts(0, 0UL), 0L)
-  @test.assert_eq(decimal_bit_length_from_parts(1, 1UL), 1L)
+  @test.assert_eq(decimal_bit_length_from_parts(0, UInt64(0)), Int64(0))
+  @test.assert_eq(decimal_bit_length_from_parts(1, UInt64(1)), Int64(1))
   @test.assert_eq(
-    decimal_bit_length_from_parts(33554432, 0x4000000000000000UL),
-    2147483647L,
+    decimal_bit_length_from_parts(33554432, UInt64(0x4000000000000000)),
+    Int64(2147483647),
   )
   @test.assert_eq(
-    decimal_bit_length_from_parts(33554432, 0x8000000000000000UL),
-    2147483648L,
+    decimal_bit_length_from_parts(33554432, UInt64(0x8000000000000000)),
+    Int64(2147483648),
   )
-  @test.assert_eq(decimal_bit_length_from_parts(33554433, 1UL), 2147483649L)
+  @test.assert_eq(
+    decimal_bit_length_from_parts(33554433, UInt64(1)),
+    Int64(2147483649),
+  )
 }
 
 ///|
 test "BigInt::ctz" {
-  inspect(0N.ctz(), content="0")
-  inspect(1N.ctz(), content="0")
-  inspect(8N.ctz(), content="3") // 1000
-  inspect(12N.ctz(), content="2") // 1100
-  inspect(174056N.ctz(), content="3") // 101010011111101000
-  inspect((1N << 31).ctz(), content="31")
-  inspect((1N << 63).ctz(), content="63")
+  inspect(BigInt(0).ctz(), content="0")
+  inspect(BigInt(1).ctz(), content="0")
+  inspect(BigInt(8).ctz(), content="3") // 1000
+  inspect(BigInt(12).ctz(), content="2") // 1100
+  inspect(BigInt(174056).ctz(), content="3") // 101010011111101000
+  inspect((BigInt(1) << 31).ctz(), content="31")
+  inspect((BigInt(1) << 63).ctz(), content="63")
 }
 
 ///|
 test {
   inspect(
-    MyBigInt(-9223372036854775809N),
+    MyBigInt(BigInt(-9223372036854775809)),
     content=(
       #|{limbs : <ArrayView: [9223372036854775809]>, sign : Negative, len : 1 }
     ),
   ) // Int64.min_value - 1
   inspect(
-    MyBigInt(-9223372036854775810N),
+    MyBigInt(BigInt(-9223372036854775810)),
     content=(
       #|{limbs : <ArrayView: [9223372036854775810]>, sign : Negative, len : 1 }
     ),

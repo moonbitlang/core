@@ -14,19 +14,25 @@
 
 ///|
 test "pow exponent bit scan edge cases" {
-  assert_eq(0N.pow(0N), 1N)
-  assert_eq(0N.pow(5N), 0N)
-  assert_eq((-3N).pow(3N), -27N)
-  assert_eq((-3N).pow(4N), 81N)
-  assert_eq(7N.pow(0N, modulus=1N), 0N)
-  assert_eq(7N.pow(0N, modulus=19N), 1N)
-  assert_eq((-3N).pow(3N, modulus=11N), 6N)
-  assert_eq(2N.pow(33N), 8589934592N)
+  assert_eq(@bigint.BigInt(0).pow(BigInt(0)), BigInt(1))
+  assert_eq(@bigint.BigInt(0).pow(BigInt(5)), BigInt(0))
+  assert_eq(@bigint.BigInt(-3).pow(BigInt(3)), BigInt(-27))
+  assert_eq(@bigint.BigInt(-3).pow(BigInt(4)), BigInt(81))
+  assert_eq(@bigint.BigInt(7).pow(BigInt(0), modulus=BigInt(1)), BigInt(0))
+  assert_eq(@bigint.BigInt(7).pow(BigInt(0), modulus=BigInt(19)), BigInt(1))
+  assert_eq(@bigint.BigInt(-3).pow(BigInt(3), modulus=BigInt(11)), BigInt(6))
+  assert_eq(@bigint.BigInt(2).pow(BigInt(33)), BigInt(8589934592))
 }
 
 ///|
 test "pow scans multiple exponent limbs" {
-  let exp = (1N << 65) + (1N << 32) + 1N
-  assert_eq((-3N).pow(exp, modulus=1000000007N), 47886830N)
-  assert_eq((-3N).pow(exp, modulus=1000000008N), 623872701N)
+  let exp = (@bigint.BigInt(1) << 65) + (BigInt(1) << 32) + BigInt(1)
+  assert_eq(
+    @bigint.BigInt(-3).pow(exp, modulus=BigInt(1000000007)),
+    BigInt(47886830),
+  )
+  assert_eq(
+    @bigint.BigInt(-3).pow(exp, modulus=BigInt(1000000008)),
+    BigInt(623872701),
+  )
 }

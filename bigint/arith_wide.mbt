@@ -42,7 +42,7 @@ priv struct UMul {
 /// Native uses `moonbit_umul_wide`; wasm1 currently executes this fallback.
 #intrinsic("%u64.mul_wide")
 fn umul_wide(a : UInt64, b : UInt64) -> UMul {
-  let mask = 0xffffffffUL
+  let mask = UInt64(0xffffffff)
   let alo = a & mask
   let ahi = a >> 32
   let blo = b & mask
@@ -87,16 +87,16 @@ fn nlz(x : UInt64) -> Int32 {
 /// hardware divisions on 32-bit half-words. This is the slow path, used only to
 /// build the reciprocal below (once per big division), never in an inner loop.
 fn div_ww_slow(u1 : UInt64, u0 : UInt64, v : UInt64) -> DivMod {
-  let b = 1UL << 32
+  let b = UInt64(1) << 32
   let s = nlz(v)
   let v = v << s
   let vn1 = v >> 32
-  let vn0 = v & 0xffffffffUL
+  let vn0 = v & UInt64(0xffffffff)
   // `u1 << 64 - s` is undefined for s == 0, so special-case it.
   let un32 = if s == 0 { u1 } else { (u1 << s) | (u0 >> (64 - s)) }
   let un10 = u0 << s
   let un1 = un10 >> 32
-  let un0 = un10 & 0xffffffffUL
+  let un0 = un10 & UInt64(0xffffffff)
   let mut q1 = un32 / vn1
   let mut rhat = un32 - q1 * vn1
   while q1 >= b || q1 * vn0 > b * rhat + un1 {
@@ -125,7 +125,7 @@ fn div_ww_slow(u1 : UInt64, u0 : UInt64, v : UInt64) -> DivMod {
 /// This is the Möller-Granlund 2/1 reciprocal. Computed once per division, so
 /// the slow software 128/64 path is fine here.
 fn reciprocal_word(d : UInt64) -> UInt64 {
-  div_ww_slow(d.lnot(), 0xffff_ffff_ffff_ffffUL, d).q
+  div_ww_slow(d.lnot(), UInt64(0xffff_ffff_ffff_ffff), d).q
 }
 
 ///|
@@ -175,7 +175,7 @@ fn add_vv(
   yi : Int32,
   n : Int32,
 ) -> UInt64 {
-  for i in 0..<n; c = 0UL {
+  for i in 0..<n; c = UInt64(0) {
     let a = x.unsafe_get(xi + i)
     let s = a + y.unsafe_get(yi + i)
     let c1 = (s < a).to_uint64()
@@ -198,7 +198,7 @@ fn sub_vv(
   yi : Int32,
   n : Int32,
 ) -> UInt64 {
-  for i in 0..<n; c = 0UL {
+  for i in 0..<n; c = UInt64(0) {
     let a = x.unsafe_get(xi + i)
     let b = y.unsafe_get(yi + i)
     let d = a - b
@@ -306,7 +306,7 @@ fn add_mul_vvw(
   m : UInt64,
   n : Int32,
 ) -> UInt64 {
-  for i in 0..<n; c = 0UL {
+  for i in 0..<n; c = UInt64(0) {
     let p = umul_wide(x.unsafe_get(i + xi), m)
     let zv = z.unsafe_get(zi + i)
     let t0 = p.lo + zv
@@ -494,7 +494,7 @@ fn div_w(
   rec : UInt64,
   s : Int32,
 ) -> UInt64 {
-  let mut r = 0UL
+  let mut r = UInt64(0)
   if s == 0 {
     for i in n>..0 {
       let dm = div2by1(r, x.unsafe_get(i), dn, rec)
@@ -510,7 +510,7 @@ fn div_w(
   r = x.unsafe_get(n - 1) >> t
   for i in n>..0 {
     let cur = x.unsafe_get(i)
-    let lower = if i > 0 { x.unsafe_get(i - 1) } else { 0UL }
+    let lower = if i > 0 { x.unsafe_get(i - 1) } else { UInt64(0) }
     let dm = div2by1(r, (cur << s) | (lower >> t), dn, rec)
     q.unsafe_set(i, dm.q)
     r = dm.r
@@ -527,7 +527,7 @@ fn div_w(
 /// for Multiplicative Inverses Modulo Prime Powers"): each round doubles the
 /// number of correct low bits, so six rounds cover 64.
 fn mont_k0(m0 : UInt64) -> UInt64 {
-  let mut k0 = 2UL - m0
+  let mut k0 = UInt64(2) - m0
   let mut t = m0 - 1
   let mut i = 1
   while i < 64 {
@@ -535,7 +535,7 @@ fn mont_k0(m0 : UInt64) -> UInt64 {
     k0 = k0 * (t + 1)
     i = i << 1
   }
-  0UL - k0
+  UInt64(0) - k0
 }
 
 ///|
@@ -559,7 +559,7 @@ fn montgomery(
   for i in 0..<n {
     t.unsafe_set(i, 0)
   }
-  for i in 0..<n; c = 0UL {
+  for i in 0..<n; c = UInt64(0) {
     let c2 = add_mul_vvw(t, i, x, 0, y.unsafe_get(i), n)
     // Choose the multiple of m that zeroes limb i.
     let c3 = add_mul_vvw(t, i, m, 0, t.unsafe_get(i) * k, n)

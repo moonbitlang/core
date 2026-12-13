@@ -36,15 +36,15 @@ const DECIMAL_RECURSIVE_THRESHOLD = 32
 /// `Int::max_value`.
 fn decimal_bit_length_from_parts(limbs : Int32, top_limb : UInt64) -> Int64 {
   if limbs == 0 {
-    return 0L
+    return Int64(0)
   }
-  limbs.to_int64() * 64L - nlz(top_limb).to_int64()
+  limbs.to_int64() * Int64(64) - nlz(top_limb).to_int64()
 }
 
 ///|
 fn decimal_bit_length(value : BigInt) -> Int64 {
   if value.is_zero() {
-    return 0L
+    return Int64(0)
   }
   decimal_bit_length_from_parts(
     value.len,
@@ -57,13 +57,15 @@ fn decimal_bit_length(value : BigInt) -> Int64 {
 /// significant bits. All arithmetic remains wide because a native/wasm BigInt
 /// can have more than `Int::max_value` significant bits.
 fn decimal_digit_hint(bits : Int64) -> Int64 {
-  bits / 4096L * 1234L + bits % 4096L * 1234L / 4096L + 1L
+  bits / Int64(4096) * Int64(1234) +
+  bits % Int64(4096) * Int64(1234) / Int64(4096) +
+  Int64(1)
 }
 
 ///|
 /// Ceiling division by two without overflowing.
 fn decimal_half_bits(bits : Int64) -> Int64 {
-  bits / 2L + bits % 2L
+  bits / Int64(2) + bits % Int64(2)
 }
 
 ///|
@@ -73,11 +75,15 @@ fn format_decimal(value : BigInt) -> String {
   }
   let magnitude = { ..value, sign: Positive, }
   let digit_hint = decimal_digit_hint(decimal_bit_length(magnitude)) +
-    (if value.sign == Negative { 1L } else { 0L })
+    (if value.sign == Negative { Int64(1) } else { Int64(0) })
   let builder = StringBuilder(
     // An oversized result cannot be preallocated through the Int-sized API;
     // let the builder grow instead of truncating the hint to a negative value.
-    capacity=if digit_hint <= 2147483647L { digit_hint.to_int() } else { 0 },
+    capacity=if digit_hint <= Int64(2147483647) {
+      digit_hint.to_int()
+    } else {
+      0
+    },
   )
   if value.sign == Negative {
     builder.write_char('-')

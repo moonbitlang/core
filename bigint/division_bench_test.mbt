@@ -14,8 +14,8 @@
 
 ///|
 fn division_bench_mix64(input : UInt64) -> UInt64 {
-  let z = (input ^ (input >> 30)) * 0xbf58476d1ce4e5b9UL
-  let z = (z ^ (z >> 27)) * 0x94d049bb133111ebUL
+  let z = (input ^ (input >> 30)) * UInt64(0xbf58476d1ce4e5b9)
+  let z = (z ^ (z >> 27)) * UInt64(0x94d049bb133111eb)
   z ^ (z >> 31)
 }
 
@@ -23,7 +23,7 @@ fn division_bench_mix64(input : UInt64) -> UInt64 {
 fn division_bench_dense(bytes : Int32, seed : UInt64) -> @bigint.BigInt {
   @bigint.BigInt::from_octets(
     Bytes::makei(bytes, i => {
-      let byte = (division_bench_mix64(seed + i.to_uint64()) & 0xffUL).to_int()
+      let byte = (division_bench_mix64(seed + i.to_uint64()) & UInt64(0xff)).to_int()
       (if i == 0 { byte | 0x80 } else { byte }).to_byte()
     }),
   )
@@ -35,9 +35,9 @@ fn division_bench_dense(bytes : Int32, seed : UInt64) -> @bigint.BigInt {
 fn make_balanced_division(digits : Int32) -> (@bigint.BigInt, @bigint.BigInt) {
   // 3.322 is a slight upper bound for log2(10).
   let bytes = (digits * 3322 / 1000 + 7) / 8
-  let quotient = division_bench_dense(bytes, 0x123456789abcdef0UL)
-  let divisor = division_bench_dense(bytes, 0xfedcba9876543210UL)
-  (quotient * divisor + divisor - 1N, divisor)
+  let quotient = division_bench_dense(bytes, UInt64(0x123456789abcdef0))
+  let divisor = division_bench_dense(bytes, UInt64(0xfedcba9876543210))
+  (quotient * divisor + divisor - BigInt(1), divisor)
 }
 
 ///|
@@ -46,9 +46,15 @@ fn make_unbalanced_division(
   quotient_limbs : Int32,
   divisor_limbs : Int32,
 ) -> (@bigint.BigInt, @bigint.BigInt) {
-  let quotient = division_bench_dense(quotient_limbs * 8, 0x0f1e2d3c4b5a6978UL)
-  let divisor = division_bench_dense(divisor_limbs * 8, 0x8796a5b4c3d2e1f0UL)
-  (quotient * divisor + divisor - 1N, divisor)
+  let quotient = division_bench_dense(
+    quotient_limbs * 8,
+    UInt64(0x0f1e2d3c4b5a6978),
+  )
+  let divisor = division_bench_dense(
+    divisor_limbs * 8,
+    UInt64(0x8796a5b4c3d2e1f0),
+  )
+  (quotient * divisor + divisor - BigInt(1), divisor)
 }
 
 ///|
@@ -57,9 +63,12 @@ fn make_narrow_division(
   quotient : Int32,
   divisor_limbs : Int32,
 ) -> (@bigint.BigInt, @bigint.BigInt) {
-  let divisor = division_bench_dense(divisor_limbs * 8, 0x8796a5b4c3d2e1f0UL)
+  let divisor = division_bench_dense(
+    divisor_limbs * 8,
+    UInt64(0x8796a5b4c3d2e1f0),
+  )
   let quotient = @bigint.BigInt::from_int(quotient)
-  (quotient * divisor + divisor - 1N, divisor)
+  (quotient * divisor + divisor - BigInt(1), divisor)
 }
 
 ///|
