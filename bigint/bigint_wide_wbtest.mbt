@@ -22,7 +22,7 @@ impl Show for MyBigInt with fn output(self, logger) {
     Negative => "Negative"
   }
   logger <+
-    "{limbs : \{@debug.Repr(self.limbs)}, sign : \{sign}, len : \{self.len} }"
+    "{limbs : \{@debug.Repr(self.limbs[:self.len])}, sign : \{sign}, len : \{self.len} }"
 }
 
 ///|
@@ -38,15 +38,15 @@ test "debug_string" {
   inspect(
     buf,
     content=(
-      #|{limbs : <FixedArray: [0, 0]>, sign : Positive, len : 1 }
-      #|{limbs : <FixedArray: [1, 0]>, sign : Positive, len : 1 }
-      #|{limbs : <FixedArray: [2, 0]>, sign : Positive, len : 1 }
-      #|{limbs : <FixedArray: [3, 0]>, sign : Positive, len : 1 }
-      #|{limbs : <FixedArray: [4, 0]>, sign : Positive, len : 1 }
-      #|{limbs : <FixedArray: [0, 0]>, sign : Positive, len : 1 }
-      #|{limbs : <FixedArray: [1, 0]>, sign : Negative, len : 1 }
-      #|{limbs : <FixedArray: [2, 0]>, sign : Negative, len : 1 }
-      #|{limbs : <FixedArray: [3, 0]>, sign : Negative, len : 1 }
+      #|{limbs : <ArrayView: [0]>, sign : Positive, len : 1 }
+      #|{limbs : <ArrayView: [1]>, sign : Positive, len : 1 }
+      #|{limbs : <ArrayView: [2]>, sign : Positive, len : 1 }
+      #|{limbs : <ArrayView: [3]>, sign : Positive, len : 1 }
+      #|{limbs : <ArrayView: [4]>, sign : Positive, len : 1 }
+      #|{limbs : <ArrayView: [0]>, sign : Positive, len : 1 }
+      #|{limbs : <ArrayView: [1]>, sign : Negative, len : 1 }
+      #|{limbs : <ArrayView: [2]>, sign : Negative, len : 1 }
+      #|{limbs : <ArrayView: [3]>, sign : Negative, len : 1 }
     ),
   )
 }
@@ -241,10 +241,14 @@ test "BigInt::ctz" {
 test {
   inspect(
     MyBigInt(-9223372036854775809N),
-    content="{limbs : <FixedArray: [9223372036854775809, 0]>, sign : Negative, len : 1 }",
+    content=(
+      #|{limbs : <ArrayView: [9223372036854775809]>, sign : Negative, len : 1 }
+    ),
   ) // Int64.min_value - 1
   inspect(
     MyBigInt(-9223372036854775810N),
-    content="{limbs : <FixedArray: [9223372036854775810, 0]>, sign : Negative, len : 1 }",
+    content=(
+      #|{limbs : <ArrayView: [9223372036854775810]>, sign : Negative, len : 1 }
+    ),
   ) // Int64.min_value - 2
 }

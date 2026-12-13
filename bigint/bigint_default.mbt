@@ -52,7 +52,7 @@ priv enum Sign {
 test "internal repr" {
   fn convert(b : BigInt) -> @debug.Repr {
     @debug.Repr::record({
-      "limbs": Repr(b.limbs),
+      "limbs": Repr(b.limbs[:b.len]),
       "sign": Repr(b.sign),
       "len": Repr(b.len),
     })
@@ -61,15 +61,15 @@ test "internal repr" {
     [0N, 1, 2, 3, 4, -1, -2, -3, -4].map(convert),
     content=(
       #|[
-      #|  { limbs: <FixedArray: [0, 0]>, sign: Positive, len: 1 },
-      #|  { limbs: <FixedArray: [1, 0]>, sign: Positive, len: 1 },
-      #|  { limbs: <FixedArray: [2, 0]>, sign: Positive, len: 1 },
-      #|  { limbs: <FixedArray: [3, 0]>, sign: Positive, len: 1 },
-      #|  { limbs: <FixedArray: [4, 0]>, sign: Positive, len: 1 },
-      #|  { limbs: <FixedArray: [1, 0]>, sign: Negative, len: 1 },
-      #|  { limbs: <FixedArray: [2, 0]>, sign: Negative, len: 1 },
-      #|  { limbs: <FixedArray: [3, 0]>, sign: Negative, len: 1 },
-      #|  { limbs: <FixedArray: [4, 0]>, sign: Negative, len: 1 },
+      #|  { limbs: <ArrayView: [0]>, sign: Positive, len: 1 },
+      #|  { limbs: <ArrayView: [1]>, sign: Positive, len: 1 },
+      #|  { limbs: <ArrayView: [2]>, sign: Positive, len: 1 },
+      #|  { limbs: <ArrayView: [3]>, sign: Positive, len: 1 },
+      #|  { limbs: <ArrayView: [4]>, sign: Positive, len: 1 },
+      #|  { limbs: <ArrayView: [1]>, sign: Negative, len: 1 },
+      #|  { limbs: <ArrayView: [2]>, sign: Negative, len: 1 },
+      #|  { limbs: <ArrayView: [3]>, sign: Negative, len: 1 },
+      #|  { limbs: <ArrayView: [4]>, sign: Negative, len: 1 },
       #|]
     ),
   )
