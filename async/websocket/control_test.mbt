@@ -32,7 +32,7 @@ async test "ping auto-reply" {
     // client frames must be masked; an all-zero mask leaves the payload as is
     let ping_frame : Bytes = [0x89, 0x84, 0, 0, 0, 0, ..b"abcd"]
     http_client.write(ping_frame)
-    json_inspect(http_client.read_exactly(2).to_array(), content=[0x8a, 0x04])
+    json_inspect(http_client.read_exactly(2).to_array(), content=[138, 4])
     inspect(@utf8.decode(http_client.read_exactly(4)), content="abcd")
     ws_client.send_text("1234")
   }
@@ -101,9 +101,9 @@ async test "ping auto-reply race-with-write" {
     @async.sleep(200)
     queue2.put(())
     // The `PONG` reply should come first
-    json_inspect(http_client.read_exactly(2).to_array(), content=[0x8a, 0x04])
+    json_inspect(http_client.read_exactly(2).to_array(), content=[138, 4])
     inspect(@utf8.decode(http_client.read_exactly(4)), content="abcd")
-    json_inspect(http_client.read_exactly(2).to_array(), content=[0x81, 0x04])
+    json_inspect(http_client.read_exactly(2).to_array(), content=[129, 4])
     inspect(@utf8.decode(http_client.read_exactly(4)), content="1234")
   }
 }
@@ -150,7 +150,7 @@ async test "close test" {
     @async.sleep(200)
     queue2.put(())
     // The `close` reply should come first
-    json_inspect(http_client.read_exactly(2).to_array(), content=[0x88, 6])
+    json_inspect(http_client.read_exactly(2).to_array(), content=[136, 6])
     guard! http_client.read_exactly(2) is [u16be(code)]
     inspect(code, content="1000")
     inspect(@utf8.decode(http_client.read_exactly(4)), content="abcd")
