@@ -75,7 +75,13 @@ fn normalize_len(limbs : FixedArray[UInt64], max_len : Int32) -> Int32 {
 ///|
 /// Creates a non-negative `BigInt` from an unsigned 64-bit integer.
 pub fn BigInt::from_uint64(n : UInt64) -> BigInt {
-  { limbs: FixedArray::make(1, n), sign: Positive, len: 1, }
+  if n == 0UL {
+    return zero
+  }
+  if n == 1UL {
+    return one
+  }
+  { limbs: [n], sign: Positive, len: 1, }
 }
 
 ///|
@@ -87,19 +93,18 @@ pub fn BigInt::from_uint(n : UInt32) -> BigInt {
 ///|
 /// Creates a `BigInt` from a signed 64-bit integer.
 pub fn BigInt::from_int64(n : Int64) -> BigInt {
-  if n == 0 {
+  if n == 0L {
     return zero
   }
-  if n < 0 {
+  if n == 1L {
+    return one
+  }
+  if n < 0L {
     // Negating Int64::MIN overflows, so go through the unsigned domain.
     let mag = 0UL - n.reinterpret_as_uint64()
-    { limbs: FixedArray::make(1, mag), sign: Negative, len: 1, }
+    { limbs: [mag], sign: Negative, len: 1, }
   } else {
-    {
-      limbs: FixedArray::make(1, n.reinterpret_as_uint64()),
-      sign: Positive,
-      len: 1,
-    }
+    { limbs: [n.reinterpret_as_uint64()], sign: Positive, len: 1, }
   }
 }
 
