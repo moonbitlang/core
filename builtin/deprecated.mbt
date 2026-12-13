@@ -184,6 +184,7 @@ pub fn Byte::lsr(self : Byte, count : Int32) -> Byte {
 ///|
 /// Returns the Unicode code point at the given index without bounds checking.
 #deprecated("Use `s.get_char(i).unwrap()` instead", skip_current_package=true)
+#unsafe
 pub fn String::unsafe_char_at(self : String, index : Int32) -> Char {
   let c1 = self.unsafe_get(index)
   if c1.is_leading_surrogate() {
