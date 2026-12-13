@@ -151,7 +151,18 @@ let one : BigInt = { limbs: FixedArray::make(1, 1U), sign: Positive, len: 1, }
 /// }
 /// ```
 pub fn BigInt::from_int(n : Int32) -> BigInt {
-  BigInt::from_int64(n.to_int64())
+  if n == 0 {
+    return zero
+  }
+  if n == 1 {
+    return one
+  }
+  let (sign, mag) = if n < 0 {
+    (Negative, 0U - n.reinterpret_as_uint())
+  } else {
+    (Positive, n.reinterpret_as_uint())
+  }
+  { limbs: [mag], sign, len: 1, }
 }
 
 ///|
@@ -172,7 +183,13 @@ pub fn BigInt::from_int(n : Int32) -> BigInt {
 /// }
 /// ```
 pub fn BigInt::from_uint(n : UInt32) -> BigInt {
-  BigInt::from_uint64(n.to_uint64())
+  if n == 0U {
+    return zero
+  }
+  if n == 1U {
+    return one
+  }
+  { limbs: [n], sign: Positive, len: 1, }
 }
 
 ///|
@@ -196,10 +213,23 @@ pub fn BigInt::from_uint(n : UInt32) -> BigInt {
 /// }
 /// ```
 pub fn BigInt::from_int64(n : Int64) -> BigInt {
-  if n < 0L {
-    -BigInt::from_uint64((-n).reinterpret_as_uint64())
+  if n == 0L {
+    return zero
+  }
+  if n == 1L {
+    return one
+  }
+  let (sign, mag) = if n < 0L {
+    (Negative, 0UL - n.reinterpret_as_uint64())
   } else {
-    BigInt::from_uint64(n.reinterpret_as_uint64())
+    (Positive, n.reinterpret_as_uint64())
+  }
+  let lo = mag.to_uint()
+  let hi = (mag >> RADIX_BIT_LEN).to_uint()
+  if hi == 0U {
+    { limbs: [lo], sign, len: 1, }
+  } else {
+    { limbs: [lo, hi], sign, len: 2, }
   }
 }
 
@@ -228,14 +258,16 @@ pub fn BigInt::from_uint64(n : UInt64) -> BigInt {
   if n == 0UL {
     return zero
   }
-  let limbs = FixedArray::make(64 / RADIX_BIT_LEN, 0U)
-  let i = for m = n, i = 0; m > 0; {
-    limbs[i] = (m & RADIX_MASK).to_uint()
-    continue m >> RADIX_BIT_LEN, i + 1
-  } nobreak {
-    i
+  if n == 1UL {
+    return one
   }
-  { limbs, sign: Positive, len: i, }
+  let lo = n.to_uint()
+  let hi = (n >> RADIX_BIT_LEN).to_uint()
+  if hi == 0U {
+    { limbs: [lo], sign: Positive, len: 1, }
+  } else {
+    { limbs: [lo, hi], sign: Positive, len: 2, }
+  }
 }
 
 // Arithmetic Operations

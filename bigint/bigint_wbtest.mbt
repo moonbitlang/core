@@ -405,6 +405,42 @@ test "from_int" {
 }
 
 ///|
+test "from_int/uint/int64/uint64 boundaries" {
+  let ints : Array[Int32] = [0, 1, -1, 2, -2, -2147483648, 2147483647]
+  for x in ints {
+    let b = BigInt::from_int(x)
+    check_invariant(b)
+    @test.assert_eq(b.to_string(), x.to_string())
+  }
+  let uints : Array[UInt32] = [
+    0U, 1U, 2U, 0x7FFF_FFFFU, 0x8000_0000U, 0xFFFF_FFFFU,
+  ]
+  for x in uints {
+    let b = BigInt::from_uint(x)
+    check_invariant(b)
+    @test.assert_eq(b.to_string(), x.to_string())
+  }
+  let int64s : Array[Int64] = [
+    0L, 1L, -1L, 2L, -2L, 0xFFFF_FFFFL, 0x1_0000_0000L, -0xFFFF_FFFFL, -0x1_0000_0000L,
+    -9223372036854775808L, 9223372036854775807L,
+  ]
+  for x in int64s {
+    let b = BigInt::from_int64(x)
+    check_invariant(b)
+    @test.assert_eq(b.to_string(), x.to_string())
+  }
+  let uint64s : Array[UInt64] = [
+    0UL, 1UL, 2UL, 0xFFFF_FFFFUL, 0x1_0000_0000UL, 0x7FFF_FFFF_FFFF_FFFFUL, 0x8000_0000_0000_0000UL,
+    0xFFFF_FFFF_FFFF_FFFFUL,
+  ]
+  for x in uint64s {
+    let b = BigInt::from_uint64(x)
+    check_invariant(b)
+    @test.assert_eq(b.to_string(), x.to_string())
+  }
+}
+
+///|
 test "compare" {
   let a = BigInt::from_int64(1234567890123456789L)
   let b = BigInt::from_int64(-1234567890123456789L)
