@@ -634,6 +634,7 @@ pub fn String::trim_space(String) -> StringView
 pub fn String::trim_start(String, chars? : StringView) -> StringView
 pub fn String::trim_start_by(String, (Char) -> Bool raise?) -> StringView raise?
 #deprecated
+#unsafe
 pub fn String::unsafe_char_at(String, Int32) -> Char
 #unsafe
 pub fn String::unsafe_range_equal(String, start~ : Int32, String, other_start~ : Int32, len~ : Int32) -> Bool
@@ -1546,6 +1547,7 @@ pub fn StringView::trim_space(Self) -> Self
 pub fn StringView::trim_start(Self, chars? : Self) -> Self
 pub fn StringView::trim_start_by(Self, (Char) -> Bool raise?) -> Self raise?
 #deprecated
+#unsafe
 pub fn StringView::unsafe_charcode_at(Self, Int32) -> Int32
 #unsafe
 pub fn StringView::unsafe_get(Self, Int32) -> UInt16

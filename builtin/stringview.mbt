@@ -143,6 +143,7 @@ pub fn StringView::code_units(self : StringView) -> ArrayView[UInt16] {
 /// }
 /// ```
 #deprecated("Use `StringView::unsafe_get` instead")
+#unsafe
 pub fn StringView::unsafe_charcode_at(
   self : StringView,
   index : Int32,
