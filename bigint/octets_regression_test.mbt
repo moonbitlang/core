@@ -21,11 +21,11 @@
 test "panic to_octets of zero rejects non-positive length" {
   // documented contract: non-positive length panics on every target
   // (the js implementation used to return b"" here)
-  let _ = 0N.to_octets(length=0)
+  let _ = @bigint.BigInt(0).to_octets(length=0)
 }
 
 ///|
 test "to_octets of zero still pads positive lengths" {
-  inspect(0N.to_octets(), content="b\"\\x00\"")
-  inspect(0N.to_octets(length=3), content="b\"\\x00\\x00\\x00\"")
+  inspect(@bigint.BigInt(0).to_octets(), content="b\"\\x00\"")
+  inspect(@bigint.BigInt(0).to_octets(length=3), content="b\"\\x00\\x00\\x00\"")
 }

@@ -58,7 +58,7 @@ test "internal repr" {
     })
   }
   @debug.debug_inspect(
-    [0N, 1, 2, 3, 4, -1, -2, -3, -4].map(convert),
+    [BigInt(0), 1, 2, 3, 4, -1, -2, -3, -4].map(convert),
     content=(
       #|[
       #|  { limbs: <ArrayView: [0]>, sign: Positive, len: 1 },
@@ -87,7 +87,7 @@ const RADIX_BIT_LEN = 32
 
 ///|
 /// The base of the number system.
-const RADIX : UInt64 = 1UL << RADIX_BIT_LEN // TODO: This can be generalized once we have const generics
+const RADIX : UInt64 = 1 << RADIX_BIT_LEN // TODO: This can be generalized once we have const generics
 
 ///|
 /// The mask to extract the lower `RADIX_BIT_LEN` bits.
@@ -124,10 +124,18 @@ const KARATSUBA_THRESHOLD = 50
 /// The canonical zero: `len == 1`, `limbs[0] == 0`, and `sign == Positive`.
 /// Every returned `BigInt` preserves this form, so an observable zero value
 /// never carries a negative sign.
-let zero : BigInt = { limbs: FixedArray::make(1, 0U), sign: Positive, len: 1, }
+let zero : BigInt = {
+  limbs: FixedArray::make(1, UInt(0)),
+  sign: Positive,
+  len: 1,
+}
 
 ///|
-let one : BigInt = { limbs: FixedArray::make(1, 1U), sign: Positive, len: 1, }
+let one : BigInt = {
+  limbs: FixedArray::make(1, UInt(1)),
+  sign: Positive,
+  len: 1,
+}
 
 // Conversion Functions
 
@@ -158,7 +166,7 @@ pub fn BigInt::from_int(n : Int32) -> BigInt {
     return one
   }
   let (sign, mag) = if n < 0 {
-    (Negative, 0U - n.reinterpret_as_uint())
+    (Negative, UInt(0) - n.reinterpret_as_uint())
   } else {
     (Positive, n.reinterpret_as_uint())
   }
@@ -178,15 +186,15 @@ pub fn BigInt::from_int(n : Int32) -> BigInt {
 ///
 /// ```mbt check
 /// test {
-///   let n = 42U
+///   let n = UInt(42)
 ///   inspect(@bigint.BigInt::from_uint(n), content="42")
 /// }
 /// ```
 pub fn BigInt::from_uint(n : UInt32) -> BigInt {
-  if n == 0U {
+  if n == UInt(0) {
     return zero
   }
-  if n == 1U {
+  if n == UInt(1) {
     return one
   }
   { limbs: [n], sign: Positive, len: 1, }
@@ -194,6 +202,9 @@ pub fn BigInt::from_uint(n : UInt32) -> BigInt {
 
 ///|
 /// Converts a signed 64-bit integer to a `BigInt`.
+///
+/// Note: Called directly by the compiler on non-JS targets to lower `BigInt`
+/// literals that fit in `Int64`. Keep this unary, non-error, and dependency-minimal.
 ///
 /// Parameters:
 ///
@@ -206,27 +217,27 @@ pub fn BigInt::from_uint(n : UInt32) -> BigInt {
 ///
 /// ```mbt check
 /// test {
-///   let big = @bigint.BigInt::from_int64(9223372036854775807L) // max value of Int64
+///   let big = @bigint.BigInt::from_int64(Int64(9223372036854775807)) // max value of Int64
 ///   inspect(big, content="9223372036854775807")
-///   let neg = @bigint.BigInt::from_int64(-9223372036854775808L) // min value of Int64
+///   let neg = @bigint.BigInt::from_int64(Int64(-9223372036854775808)) // min value of Int64
 ///   inspect(neg, content="-9223372036854775808")
 /// }
 /// ```
 pub fn BigInt::from_int64(n : Int64) -> BigInt {
-  if n == 0L {
+  if n == Int64(0) {
     return zero
   }
-  if n == 1L {
+  if n == Int64(1) {
     return one
   }
-  let (sign, mag) = if n < 0L {
-    (Negative, 0UL - n.reinterpret_as_uint64())
+  let (sign, mag) = if n < Int64(0) {
+    (Negative, UInt64(0) - n.reinterpret_as_uint64())
   } else {
     (Positive, n.reinterpret_as_uint64())
   }
   let lo = mag.to_uint()
   let hi = (mag >> RADIX_BIT_LEN).to_uint()
-  if hi == 0U {
+  if hi == UInt(0) {
     { limbs: [lo], sign, len: 1, }
   } else {
     { limbs: [lo, hi], sign, len: 2, }
@@ -235,6 +246,9 @@ pub fn BigInt::from_int64(n : Int64) -> BigInt {
 
 ///|
 /// Converts an unsigned 64-bit integer to a `BigInt`.
+///
+/// Note: Called directly by the compiler on non-JS targets to lower `BigInt`
+/// literals in `[2^63, 2^64 - 1]`. Keep this unary, non-error, and dependency-minimal.
 ///
 /// Parameters:
 ///
@@ -248,22 +262,22 @@ pub fn BigInt::from_int64(n : Int64) -> BigInt {
 ///
 /// ```mbt check
 /// test {
-///   let n = @bigint.BigInt::from_uint64(12345678901234567890UL)
+///   let n = @bigint.BigInt::from_uint64(UInt64(12345678901234567890))
 ///   inspect(n, content="12345678901234567890")
-///   let zero = @bigint.BigInt::from_uint64(0UL)
+///   let zero = @bigint.BigInt::from_uint64(UInt64(0))
 ///   inspect(zero, content="0")
 /// }
 /// ```
 pub fn BigInt::from_uint64(n : UInt64) -> BigInt {
-  if n == 0UL {
+  if n == UInt64(0) {
     return zero
   }
-  if n == 1UL {
+  if n == UInt64(1) {
     return one
   }
   let lo = n.to_uint()
   let hi = (n >> RADIX_BIT_LEN).to_uint()
-  if hi == 0U {
+  if hi == UInt(0) {
     { limbs: [lo], sign: Positive, len: 1, }
   } else {
     { limbs: [lo, hi], sign: Positive, len: 2, }
@@ -287,9 +301,9 @@ pub fn BigInt::from_uint64(n : UInt64) -> BigInt {
 ///
 /// ```mbt check
 /// test {
-///   inspect(-42N, content="-42")
-///   inspect(-(-42N), content="42")
-///   inspect(-0N, content="0")
+///   inspect(@bigint.BigInt(-42), content="-42")
+///   inspect(-@bigint.BigInt(-42), content="42")
+///   inspect(@bigint.BigInt(-0), content="0")
 /// }
 /// ```
 pub impl Neg for BigInt with fn neg(self : BigInt) -> BigInt {
@@ -315,8 +329,8 @@ pub impl Neg for BigInt with fn neg(self : BigInt) -> BigInt {
 ///
 /// ```mbt check
 /// test {
-///   let a = 9223372036854775807N // Max value of Int64
-///   let b = 1N
+///   let a = @bigint.BigInt(9223372036854775807) // Max value of Int64
+///   let b = @bigint.BigInt(1)
 ///   inspect(a + b, content="9223372036854775808") // Beyond Int64 range
 ///   inspect(-a + -b, content="-9223372036854775808")
 /// }
@@ -333,8 +347,10 @@ pub impl Add for BigInt with fn add(self : BigInt, other : BigInt) -> BigInt {
   }
   let self_len = self.len
   let other_len = other.len
-  let limbs = FixedArray::make(1 + max(self_len, other_len), 0U)
-  let i = for carry = 0UL, i = 0; i < self_len || i < other_len || carry != 0; {
+  let limbs = FixedArray::make(1 + max(self_len, other_len), UInt(0))
+  let i = for carry = UInt64(0), i = 0; i < self_len ||
+             i < other_len ||
+             carry != 0; {
     let a = if i < self_len { self.limbs[i].to_uint64() } else { 0 }
     let b = if i < other_len { other.limbs[i].to_uint64() } else { 0 }
     let sum = a + b + carry
@@ -362,8 +378,8 @@ pub impl Add for BigInt with fn add(self : BigInt, other : BigInt) -> BigInt {
 ///
 /// ```mbt check
 /// test {
-///   let a = 12345678901234567890N
-///   let b = 9876543210987654321N
+///   let a = @bigint.BigInt(12345678901234567890)
+///   let b = @bigint.BigInt(9876543210987654321)
 ///   inspect(a - b, content="2469135690246913569")
 ///   inspect(-a - b, content="-22222222112222222211")
 /// }
@@ -385,19 +401,21 @@ pub impl Sub for BigInt with fn sub(self : BigInt, other : BigInt) -> BigInt {
   }
   let self_len = self.len
   let other_len = other.len
-  let limbs = FixedArray::make(max(self_len, other_len), 0U)
-  let i = for borrow = 0L, i = 0; i < self_len || i < other_len || borrow != 0L; {
+  let limbs = FixedArray::make(max(self_len, other_len), UInt(0))
+  let i = for borrow = Int64(0), i = 0; i < self_len ||
+             i < other_len ||
+             borrow != Int64(0); {
     let a = if i < self_len { self.limbs[i].to_int64() } else { 0 }
     let b = if i < other_len { other.limbs[i].to_int64() } else { 0 }
     let diff = a - b - borrow // 0 <= a < radix, 0 <= b < radix, 0 <= borrow <= 1 => -radix <= diff < radix
-    if diff < 0L {
+    if diff < Int64(0) {
       limbs[i] = (diff + RADIX.reinterpret_as_int64())
         .reinterpret_as_uint64()
         .to_uint() // -radix <= diff < 0, so we don't need to mod by radix
-      continue 1L, i + 1
+      continue Int64(1), i + 1
     } else {
       limbs[i] = diff.reinterpret_as_uint64().to_uint() // 0 <= diff < radix, so we don't need to mod by radix
-      continue 0L, i + 1
+      continue Int64(0), i + 1
     }
   } nobreak {
     i
@@ -431,10 +449,10 @@ pub impl Sub for BigInt with fn sub(self : BigInt, other : BigInt) -> BigInt {
 ///
 /// ```mbt check
 /// test {
-///   let a = 12345678901234567890N
-///   let b = -98765432109876543210N
+///   let a = @bigint.BigInt(12345678901234567890)
+///   let b = @bigint.BigInt(-98765432109876543210)
 ///   inspect(a * b, content="-1219326311370217952237463801111263526900")
-///   inspect(a * 0N, content="0")
+///   inspect(a * BigInt(0), content="0")
 /// }
 /// ```
 pub impl Mul for BigInt with fn mul(self : BigInt, other : BigInt) -> BigInt {
@@ -471,15 +489,15 @@ pub impl Mul for BigInt with fn mul(self : BigInt, other : BigInt) -> BigInt {
 /// this via its `is_zero` guard.
 fn BigInt::mul_single_limb(self : BigInt, x : UInt32) -> BigInt {
   let n = self.len
-  let limbs = FixedArray::make(n + 1, 0U)
+  let limbs = FixedArray::make(n + 1, UInt(0))
   let x_u64 = x.to_uint64()
-  let mut carry = 0UL
+  let mut carry = UInt64(0)
   for i in 0..<n {
     let product = self.limbs[i].to_uint64() * x_u64 + carry
     limbs[i] = (product & RADIX_MASK).to_uint()
     carry = product >> RADIX_BIT_LEN
   }
-  let len = if carry == 0UL {
+  let len = if carry == UInt64(0) {
     n
   } else {
     limbs[n] = carry.to_uint()
@@ -495,9 +513,9 @@ fn BigInt::grade_school_mul(self : BigInt, other : BigInt) -> BigInt {
   let self_len = self.len
   let other_len = other.len
   let mut len = self_len + other_len
-  let limbs = FixedArray::make(len, 0U)
+  let limbs = FixedArray::make(len, UInt(0))
   for i in 0..<self_len {
-    let mut carry = 0UL
+    let mut carry = UInt64(0)
     // Safety of unsafe_get/unsafe_set: row i's partial sum fits in
     // limbs[0..=i+other_len], so the carry flush ends with i + j <=
     // i + other_len < limbs.length(); the self/other reads are guarded
@@ -547,9 +565,9 @@ fn BigInt::split(self : BigInt, half : Int32) -> (BigInt, BigInt) {
   } nobreak {
     1
   }
-  let lower = FixedArray::make(lower_len, 0U)
+  let lower = FixedArray::make(lower_len, UInt(0))
   lower.unsafe_blit(0, self.limbs, 0, lower_len)
-  let upper = FixedArray::make(self.len - half, 0U)
+  let upper = FixedArray::make(self.len - half, UInt(0))
   upper.unsafe_blit(0, self.limbs, half, self.len - half)
   (
     { limbs: lower, sign: Positive, len: lower_len, },
@@ -574,8 +592,8 @@ fn BigInt::split(self : BigInt, half : Int32) -> (BigInt, BigInt) {
 ///
 /// ```mbt check
 /// test {
-///   let a = 100N
-///   let b = 20N
+///   let a = @bigint.BigInt(100)
+///   let b = @bigint.BigInt(20)
 ///   inspect(a / b, content="5")
 ///   inspect(-a / b, content="-5")
 ///   inspect(a / -b, content="-5")
@@ -602,11 +620,11 @@ pub impl Div for BigInt with fn div(self : BigInt, other : BigInt) -> BigInt {
 ///
 /// ```mbt check
 /// test {
-///   let a = 42N
-///   let b = 5N
+///   let a = @bigint.BigInt(42)
+///   let b = @bigint.BigInt(5)
 ///   inspect(a % b, content="2")
-///   let c = -42N
-///   let d = -5N
+///   let c = @bigint.BigInt(-42)
+///   let d = @bigint.BigInt(-5)
 ///   inspect(c % d, content="-2")
 /// }
 /// ```
@@ -626,10 +644,16 @@ pub impl Mod for BigInt with fn mod(self : BigInt, other : BigInt) -> BigInt {
 ///
 /// ```mbt check
 /// test {
-///   @debug.debug_inspect(7N.div_rem(3N), content="(2, 1)")
-///   @debug.debug_inspect((-7N).div_rem(3N), content="(-2, -1)")
-///   @debug.debug_inspect(7N.div_rem(-3N), content="(-2, 1)")
-///   @debug.debug_inspect((-7N).div_rem(-3N), content="(2, -1)")
+///   @debug.debug_inspect(@bigint.BigInt(7).div_rem(BigInt(3)), content="(2, 1)")
+///   @debug.debug_inspect(
+///     @bigint.BigInt(-7).div_rem(BigInt(3)),
+///     content="(-2, -1)",
+///   )
+///   @debug.debug_inspect(@bigint.BigInt(7).div_rem(BigInt(-3)), content="(-2, 1)")
+///   @debug.debug_inspect(
+///     @bigint.BigInt(-7).div_rem(BigInt(-3)),
+///     content="(2, -1)",
+///   )
 /// }
 /// ```
 pub fn BigInt::div_rem(self : BigInt, other : BigInt) -> (BigInt, BigInt) {
@@ -672,7 +696,7 @@ fn BigInt::grade_school_div(self : BigInt, other : BigInt) -> (BigInt, BigInt) {
     }
     let a = ret.limbs
     let x = number.to_uint64()
-    let y = for i in self.len>..0; y = 0UL {
+    let y = for i in self.len>..0; y = UInt64(0) {
       let y = y << RADIX_BIT_LEN
       let y = y + a[i].to_uint64()
       a[i] = ((y / x) & RADIX_MASK).to_uint()
@@ -710,11 +734,11 @@ fn BigInt::grade_school_div(self : BigInt, other : BigInt) -> (BigInt, BigInt) {
   let dividend = dividend << lshift
   let divisor = divisor << lshift
   let b_len = divisor.len
-  let b = FixedArray::make(b_len, 0UL)
+  let b = FixedArray::make(b_len, UInt64(0))
   for i in 0..<b_len {
     b[i] = divisor.limbs[i].to_uint64()
   }
-  let a = FixedArray::make(a_len + 1, 0UL)
+  let a = FixedArray::make(a_len + 1, UInt64(0))
   for i in 0..<a_len {
     a[i] = dividend.limbs[i].to_uint64()
   }
@@ -730,7 +754,7 @@ fn BigInt::grade_school_div(self : BigInt, other : BigInt) -> (BigInt, BigInt) {
   // a is the adjusted dividend and b is the adjusted divisor
   let v1 = b[b_len - 1]
   let v2 = b[b_len - 2]
-  let q = FixedArray::make(a_len - b_len, 0U)
+  let q = FixedArray::make(a_len - b_len, UInt(0))
   // D2 - D7 loop through m to 0
   for i in q.length()>..0 {
     let u0 = a[i + b_len]
@@ -742,8 +766,8 @@ fn BigInt::grade_school_div(self : BigInt, other : BigInt) -> (BigInt, BigInt) {
       qh -= 1
     }
     // D4 divident = divident - qh * divisor
-    let mut borrow = 0L
-    let mut carry = 0UL
+    let mut borrow = Int64(0)
+    let mut carry = UInt64(0)
     for j in 0..<b_len {
       carry += qh * b[j]
       borrow += a[i + j].reinterpret_as_int64()
@@ -756,8 +780,8 @@ fn BigInt::grade_school_div(self : BigInt, other : BigInt) -> (BigInt, BigInt) {
     borrow -= carry.reinterpret_as_int64()
     a[i + b_len] = (borrow & RADIX_MASK.reinterpret_as_int64()).reinterpret_as_uint64()
     borrow = borrow >> RADIX_BIT_LEN
-    if borrow < 0L {
-      carry = 0UL
+    if borrow < Int64(0) {
+      carry = UInt64(0)
       for j in 0..<b_len {
         carry += a[i + j]
         carry += b[j]
@@ -784,7 +808,7 @@ fn BigInt::grade_school_div(self : BigInt, other : BigInt) -> (BigInt, BigInt) {
   } else {
     i += 1
   }
-  let modulo = FixedArray::make(i, 0U)
+  let modulo = FixedArray::make(i, UInt(0))
   for j in 0..<i {
     modulo[j] = a[j].to_uint()
   }
@@ -812,9 +836,9 @@ fn BigInt::grade_school_div(self : BigInt, other : BigInt) -> (BigInt, BigInt) {
 ///
 /// ```mbt check
 /// test {
-///   let x = 5N
+///   let x = @bigint.BigInt(5)
 ///   inspect(x << 2, content="20")
-///   let y = -5N
+///   let y = @bigint.BigInt(-5)
 ///   inspect(y << 2, content="-20")
 /// }
 /// ```
@@ -825,14 +849,14 @@ pub impl Shl for BigInt with fn shl(self : BigInt, n : Int32) -> BigInt {
   if !self.is_zero() {
     let new_limbs = FixedArray::make(
       self.len + (n + RADIX_BIT_LEN - 1) / RADIX_BIT_LEN, // ceiling(n / RADIX_BIT_LEN)
-      0U,
+      UInt(0),
     )
     let a = self.limbs
     let r = n % RADIX_BIT_LEN
     let lz = n / RADIX_BIT_LEN // number of leading zeros
     let mut len = self.len + lz
     if r != 0 {
-      let carry = for i in 0..<self.len; carry = 0UL {
+      let carry = for i in 0..<self.len; carry = UInt64(0) {
         let carry = carry | (a[i].to_uint64() << r)
         new_limbs[i + lz] = (carry & RADIX_MASK).to_uint()
         continue carry >> RADIX_BIT_LEN
@@ -872,9 +896,9 @@ pub impl Shl for BigInt with fn shl(self : BigInt, n : Int32) -> BigInt {
 ///
 /// ```mbt check
 /// test {
-///   let n = 1024N
+///   let n = @bigint.BigInt(1024)
 ///   inspect(n >> 3, content="128")
-///   let neg = -1024N
+///   let neg = @bigint.BigInt(-1024)
 ///   inspect(neg >> 3, content="-128")
 /// }
 /// ```
@@ -892,7 +916,7 @@ pub impl Shr for BigInt with fn shr(self : BigInt, n : Int32) -> BigInt {
   }
   let mut new_len = self.len - lz
   if r == 0 {
-    let new_limbs = FixedArray::make(new_len, 0U)
+    let new_limbs = FixedArray::make(new_len, UInt(0))
     new_limbs.unsafe_blit(0, self.limbs, lz, new_len)
     let result = { limbs: new_limbs, sign: self.sign, len: new_len, }
     if self.sign == Negative {
@@ -904,9 +928,9 @@ pub impl Shr for BigInt with fn shr(self : BigInt, n : Int32) -> BigInt {
     }
     result
   } else {
-    let new_limbs = FixedArray::make(new_len, 0U)
+    let new_limbs = FixedArray::make(new_len, UInt(0))
     let a = self.limbs
-    let carry = for i in self.len>..lz; carry = 0UL {
+    let carry = for i in self.len>..lz; carry = UInt64(0) {
       let x = a[i].to_uint64()
       new_limbs[i - lz] = ((x >> r) | carry).to_uint()
       continue (x << (RADIX_BIT_LEN - r)) & RADIX_MASK
@@ -917,7 +941,7 @@ pub impl Shr for BigInt with fn shr(self : BigInt, n : Int32) -> BigInt {
       new_len -= 1
     }
     if self.sign == Negative {
-      let mut has_remainder = carry != 0UL
+      let mut has_remainder = carry != UInt64(0)
       if !has_remainder {
         for i in 0..<lz {
           if self.limbs[i] != 0 {
@@ -939,6 +963,9 @@ pub impl Shr for BigInt with fn shr(self : BigInt, n : Int32) -> BigInt {
 ///|
 /// Checks whether a `BigInt` value is equal to zero.
 ///
+/// Note: Called directly by the compiler on non-JS targets to lower `0`
+/// `BigInt` pattern matches.
+///
 /// Parameters:
 ///
 /// * `self` : The `BigInt` value to be checked.
@@ -949,9 +976,9 @@ pub impl Shr for BigInt with fn shr(self : BigInt, n : Int32) -> BigInt {
 ///
 /// ```mbt check
 /// test {
-///   inspect(0N.is_zero(), content="true")
-///   inspect(42N.is_zero(), content="false")
-///   inspect((-1N).is_zero(), content="false")
+///   inspect(@bigint.BigInt(0).is_zero(), content="true")
+///   inspect(@bigint.BigInt(42).is_zero(), content="false")
+///   inspect(@bigint.BigInt(-1).is_zero(), content="false")
 /// }
 /// ```
 pub fn BigInt::is_zero(self : BigInt) -> Bool {
@@ -976,9 +1003,9 @@ pub fn BigInt::is_zero(self : BigInt) -> Bool {
 ///
 /// ```mbt check
 /// test {
-///   let a = 42N
-///   let b = 24N
-///   let c = -42N
+///   let a = @bigint.BigInt(42)
+///   let b = @bigint.BigInt(24)
+///   let c = @bigint.BigInt(-42)
 ///   inspect(a.compare(b), content="1") // 42 > 24
 ///   inspect(b.compare(a), content="-1") // 24 < 42
 ///   inspect(c.compare(a), content="-1") // -42 < 42
@@ -1027,9 +1054,9 @@ pub impl Compare for BigInt with fn compare(self, other) {
 ///
 /// ```mbt check
 /// test {
-///   let a = 123456789N
-///   let b = 123456789N
-///   let c = -123456789N
+///   let a = @bigint.BigInt(123456789)
+///   let b = @bigint.BigInt(123456789)
+///   let c = @bigint.BigInt(-123456789)
 ///   inspect(a == b, content="true")
 ///   inspect(a == c, content="false")
 /// }
@@ -1062,12 +1089,12 @@ pub impl Eq for BigInt with fn equal(self, other) {
 ///
 /// ```mbt check
 /// test {
-///   let n = 12345678901234567890N
+///   let n = @bigint.BigInt(12345678901234567890)
 ///   inspect(n.to_string(), content="12345678901234567890")
 ///   inspect(n.to_string(radix=16), content="ab54a98ceb1f0ad2")
-///   let neg = -42N
+///   let neg = @bigint.BigInt(-42)
 ///   inspect(neg.to_string(), content="-42")
-///   let zero = 0N
+///   let zero = @bigint.BigInt(0)
 ///   inspect(zero.to_string(), content="0")
 /// }
 /// ```
@@ -1084,7 +1111,7 @@ pub fn BigInt::to_string(self : BigInt, radix~ : Int32 = 10) -> String {
     return "0"
   }
   let decimal_radix_bit_len = 19 - 1 - (1 + RADIX_BIT_LEN) / 3 // < len(9,223,372,036,854,775,807) - len(2^RADIX_BIT_LEN). len means the number of digits in decimal.
-  let decimal_mask = 10_000_000L // 10^(decimal_radix_bit_len). TODO: compute it when we have power function.
+  let decimal_mask = Int64(10_000_000) // 10^(decimal_radix_bit_len). TODO: compute it when we have power function.
   // The following value should fit well into an Int without precision loss.
   // This is an approximation of the number of slots needed to represent the decimal value.
   let decimal_len = unchecked_double_to_int(
@@ -1093,7 +1120,7 @@ pub fn BigInt::to_string(self : BigInt, radix~ : Int32 = 10) -> String {
     decimal_radix_bit_len.to_double() +
     1,
   )
-  let v = Array::make(decimal_len, 0L)
+  let v = Array::make(decimal_len, Int64(0))
   let mut v_idx = 0
   for i in self.len>..0 {
     let mut x = self.limbs[i].to_int64()
@@ -1102,7 +1129,7 @@ pub fn BigInt::to_string(self : BigInt, radix~ : Int32 = 10) -> String {
       x = y / decimal_mask
       v[j] = y % decimal_mask
     }
-    while x > 0L {
+    while x > Int64(0) {
       v[v_idx] = x % decimal_mask
       v_idx += 1
       x /= decimal_mask
@@ -1120,15 +1147,15 @@ pub fn BigInt::to_string(self : BigInt, radix~ : Int32 = 10) -> String {
     let mut x = v[i]
     for _ in 0..<decimal_radix_bit_len {
       pos -= 1
-      chars[pos] = char_from_digit((x % 10L).to_int())
-      x /= 10L
+      chars[pos] = char_from_digit((x % Int64(10)).to_int())
+      x /= Int64(10)
     }
   }
   // The most-significant slot is emitted without leading zeros. `v_idx >= 1`
   // and the top slot is non-zero (guarded by the is_zero() check above).
-  for x = v[v_idx - 1]; x > 0L; x = x / 10L {
+  for x = v[v_idx - 1]; x > Int64(0); x = x / Int64(10) {
     pos -= 1
-    chars[pos] = char_from_digit((x % 10L).to_int())
+    chars[pos] = char_from_digit((x % Int64(10)).to_int())
   }
   if self.sign == Negative {
     pos -= 1
@@ -1152,7 +1179,7 @@ fn BigInt::to_string_radix(self : BigInt, radix : Int32) -> String {
       let radix64 = radix.to_int64()
       // Largest radix^chunk_len such that (slot << RADIX_BIT_LEN) | limb
       // still fits in Int64 (slots stay below 2^(63 - RADIX_BIT_LEN)).
-      let chunk_limit = 0x7FFF_FFFF_FFFF_FFFFL >> RADIX_BIT_LEN
+      let chunk_limit = Int64(0x7FFF_FFFF_FFFF_FFFF) >> RADIX_BIT_LEN
       let mut chunk = radix64
       let mut chunk_len = 1
       while chunk <= chunk_limit / radix64 {
@@ -1162,7 +1189,7 @@ fn BigInt::to_string_radix(self : BigInt, radix : Int32) -> String {
       // Digits in radix >= 3 never exceed the bit count, so this bounds the
       // number of slots.
       let slots = self.len * RADIX_BIT_LEN / chunk_len + 2
-      let v = Array::make(slots, 0L)
+      let v = Array::make(slots, Int64(0))
       let mut v_idx = 0
       for i in self.len>..0 {
         let mut x = self.limbs[i].to_int64()
@@ -1171,7 +1198,7 @@ fn BigInt::to_string_radix(self : BigInt, radix : Int32) -> String {
           x = y / chunk
           v[j] = y % chunk
         }
-        while x > 0L {
+        while x > Int64(0) {
           v[v_idx] = x % chunk
           v_idx += 1
           x /= chunk
@@ -1191,7 +1218,7 @@ fn BigInt::to_string_radix(self : BigInt, radix : Int32) -> String {
       }
       // The most-significant slot is emitted without leading zeros; it is
       // non-zero because self is non-zero.
-      for x = v[v_idx - 1]; x > 0L; x = x / radix64 {
+      for x = v[v_idx - 1]; x > Int64(0); x = x / radix64 {
         pos -= 1
         chars[pos] = char_from_digit((x % radix64).to_int())
       }
@@ -1216,7 +1243,7 @@ fn BigInt::to_string_radix_pow2(self : BigInt, shift : Int32) -> String {
   if is_negative {
     builder.write_char('-')
   }
-  let mask = (1UL << shift) - 1UL
+  let mask = (UInt64(1) << shift) - UInt64(1)
   for pos in digit_len>..0 {
     let bit_index = pos * shift
     let limb_index = bit_index / RADIX_BIT_LEN
@@ -1291,7 +1318,7 @@ fn BigInt::from_string_radix_pow2(
   let digits_count = len - first
   let total_bits = digits_count * shift
   let b_len = (total_bits + RADIX_BIT_LEN - 1) / RADIX_BIT_LEN
-  let limbs = FixedArray::make(b_len, 0U)
+  let limbs = FixedArray::make(b_len, UInt(0))
   for i in len>..first; bit_pos = 0 {
     guard digit_from_char(digits.unsafe_get(i)) is Some(digit) && digit < radix else {
       syntax_err()
@@ -1365,7 +1392,7 @@ fn BigInt::from_string_dec(input : StringView) -> BigInt raise {
     syntax_err()
   }
   let digits = len - start
-  let b = FixedArray::make(decimal_limb_capacity(digits), 0U)
+  let b = FixedArray::make(decimal_limb_capacity(digits), UInt(0))
   // The first chunk takes the leftover digits so that the rest are full.
   let first_take = match digits % DECIMAL_LIMB_CHUNK_DIGITS {
     0 => DECIMAL_LIMB_CHUNK_DIGITS
@@ -1375,12 +1402,13 @@ fn BigInt::from_string_dec(input : StringView) -> BigInt raise {
     if i >= len {
       break used
     }
-    let (chunk, scale) = for k in 0..<take; chunk = 0UL, scale = 1UL {
+    let (chunk, scale) = for k in 0..<take; chunk = UInt64(0), scale = UInt64(1) {
       let x = input.unsafe_get(i + k).to_int() - '0'
       if x < 0 || x > 9 {
         syntax_err()
       }
-      continue chunk * 10UL + x.reinterpret_as_uint().to_uint64(), scale * 10UL
+      continue chunk * UInt64(10) + x.reinterpret_as_uint().to_uint64(),
+        scale * UInt64(10)
     } nobreak {
       (chunk, scale)
     }
@@ -1392,7 +1420,7 @@ fn BigInt::from_string_dec(input : StringView) -> BigInt raise {
       b[j] = (carry & RADIX_MASK).to_uint()
       carry = carry >> RADIX_BIT_LEN
     }
-    if carry != 0UL {
+    if carry != UInt64(0) {
       // `decimal_limb_capacity` leaves room for every limb this can create.
       b[used] = carry.to_uint()
       continue i + take, DECIMAL_LIMB_CHUNK_DIGITS, used + 1
@@ -1409,7 +1437,7 @@ fn BigInt::from_string_dec(input : StringView) -> BigInt raise {
 
 ///|
 fn BigInt::copy(self : BigInt) -> BigInt {
-  let new_limbs = FixedArray::make(self.len, 0U)
+  let new_limbs = FixedArray::make(self.len, UInt(0))
   new_limbs.unsafe_blit(0, self.limbs, 0, self.len)
   { limbs: new_limbs, sign: self.sign, len: self.len, }
 }
@@ -1419,7 +1447,7 @@ fn BigInt::copy(self : BigInt) -> BigInt {
 /// Ensures that the BigInt invariant is maintained: if all limbs are 0, len must be 1.
 fn normalize_len(limbs : FixedArray[UInt32], max_len : Int32) -> Int32 {
   let mut actual_len = max_len
-  while actual_len > 1 && limbs[actual_len - 1] == 0U {
+  while actual_len > 1 && limbs[actual_len - 1] == UInt(0) {
     actual_len -= 1
   }
   actual_len
@@ -1462,10 +1490,10 @@ fn[T : Compare] max(a : T, b : T) -> T {
 ///
 /// ```mbt check
 /// test {
-///   let base = 3N
-///   let exp = 4N
+///   let base = @bigint.BigInt(3)
+///   let exp = @bigint.BigInt(4)
 ///   inspect(base.pow(exp), content="81")
-///   inspect(base.pow(exp, modulus=10N), content="1")
+///   inspect(base.pow(exp, modulus=BigInt(10)), content="1")
 /// }
 /// ```
 pub fn BigInt::pow(self : BigInt, exp : BigInt, modulus? : BigInt) -> BigInt {
@@ -1475,7 +1503,7 @@ pub fn BigInt::pow(self : BigInt, exp : BigInt, modulus? : BigInt) -> BigInt {
   let bits = exp.bit_length()
   match modulus {
     None =>
-      for i in 0..<bits; result = 1N, base = self {
+      for i in 0..<bits; result = BigInt(1), base = self {
         let result = if exp.pow_exponent_bit(i) {
           result * base
         } else {
@@ -1488,7 +1516,7 @@ pub fn BigInt::pow(self : BigInt, exp : BigInt, modulus? : BigInt) -> BigInt {
       }
     Some(modulus) => {
       guard! !(modulus.is_zero() || modulus.sign == Negative)
-      let init_result = 1N % modulus
+      let init_result = BigInt(1) % modulus
       let init_base = (self % modulus + modulus) % modulus
       for i in 0..<bits; result = init_result, base = init_base {
         let result = if exp.pow_exponent_bit(i) {
@@ -1509,7 +1537,7 @@ pub fn BigInt::pow(self : BigInt, exp : BigInt, modulus? : BigInt) -> BigInt {
 /// Requires a nonnegative exponent and 0 <= i < its bit length.
 fn BigInt::pow_exponent_bit(self : BigInt, i : Int32) -> Bool {
   let word = self.limbs.unsafe_get(i / RADIX_BIT_LEN)
-  ((word >> (i % RADIX_BIT_LEN)) & 1U) != 0U
+  ((word >> (i % RADIX_BIT_LEN)) & UInt(1)) != UInt(0)
 }
 
 ///|
@@ -1557,7 +1585,7 @@ pub fn BigInt::from_octets(input : BytesView, signum~ : Int32 = 1) -> BigInt {
   let div = len * 8 / RADIX_BIT_LEN
   let mod = len * 8 % RADIX_BIT_LEN // number of bits in the first limb
   let limbs_len = if mod == 0 { div } else { div + 1 }
-  let limbs = FixedArray::make(limbs_len, 0U)
+  let limbs = FixedArray::make(limbs_len, UInt(0))
   // head at most significant limb
   for i in 0..<(mod / 8) {
     limbs[limbs_len - 1] = (limbs[limbs_len - 1] << 8) | input[i].to_uint()
@@ -1598,9 +1626,9 @@ pub fn BigInt::from_octets(input : BytesView, signum~ : Int32 = 1) -> BigInt {
 ///
 /// ```mbt check
 /// test {
-///   let n = 0xabcdefN
+///   let n = @bigint.BigInt(0xabcdef)
 ///   inspect(n.to_octets(length=4), content="b\"\\x00\\xab\\xcd\\xef\"")
-///   let m = 0N
+///   let m = @bigint.BigInt(0)
 ///   inspect(m.to_octets(), content="b\"\\x00\"")
 /// }
 /// ```
@@ -1624,7 +1652,7 @@ pub fn BigInt::to_octets(self : BigInt, length? : Int32) -> Bytes {
     if i / 4 >= self.len {
       break
     }
-    result[len - 1 - i] = ((self.limbs[i / 4] >> (i % 4 * 8)) & 0xffU)
+    result[len - 1 - i] = ((self.limbs[i / 4] >> (i % 4 * 8)) & UInt(0xff))
       .reinterpret_as_int()
       .to_byte()
   }
@@ -1650,11 +1678,11 @@ pub fn BigInt::to_octets(self : BigInt, length? : Int32) -> Bytes {
 ///
 /// ```mbt check
 /// test {
-///   let a = 42N // 0b101010
-///   let b = -12N // ~0b1011 + 1
+///   let a = @bigint.BigInt(42) // 0b101010
+///   let b = @bigint.BigInt(-12) // ~0b1011 + 1
 ///   inspect(a & b, content="32") // 0b100000
-///   let a = -8N // ~0b111 + 1
-///   let b = -4N // ~0b11 + 1
+///   let a = @bigint.BigInt(-8) // ~0b111 + 1
+///   let b = @bigint.BigInt(-4) // ~0b11 + 1
 ///   inspect(a & b, content="-8") // ~0b1011 + 1
 /// }
 /// ```
@@ -1665,30 +1693,30 @@ pub impl BitAnd for BigInt with fn land(self : BigInt, other : BigInt) -> BigInt
     self.len + 1
   }
   // Extend the limbs to store the sign bits
-  let x_limbs = FixedArray::make(max_length, 0U)
+  let x_limbs = FixedArray::make(max_length, UInt(0))
   x_limbs.unsafe_blit(0, self.limbs, 0, self.len)
-  let y_limbs = FixedArray::make(max_length, 0U)
+  let y_limbs = FixedArray::make(max_length, UInt(0))
   y_limbs.unsafe_blit(0, other.limbs, 0, other.len)
 
   // Calculate the complement code per 2
   if self.sign == Negative {
     for i in 0..<x_limbs.length() {
-      x_limbs[i] = x_limbs[i] ^ 0xFFFFFFFFU
+      x_limbs[i] = x_limbs[i] ^ UInt(0xFFFFFFFF)
     }
     for i in 0..<x_limbs.length() {
       x_limbs[i] += 1
-      if x_limbs[i] != 0x0U {
+      if x_limbs[i] != UInt(0x0) {
         break
       }
     }
   }
   if other.sign == Negative {
     for i in 0..<y_limbs.length() {
-      y_limbs[i] = y_limbs[i] ^ 0xFFFFFFFFU
+      y_limbs[i] = y_limbs[i] ^ UInt(0xFFFFFFFF)
     }
     for i in 0..<y_limbs.length() {
       y_limbs[i] += 1
-      if y_limbs[i] != 0x0U {
+      if y_limbs[i] != UInt(0x0) {
         break
       }
     }
@@ -1700,7 +1728,7 @@ pub impl BitAnd for BigInt with fn land(self : BigInt, other : BigInt) -> BigInt
   }
 
   // Check whether the result is either positive or negative
-  let new_sign = if x_limbs[x_limbs.length() - 1] == 0xFFFFFFFFU {
+  let new_sign = if x_limbs[x_limbs.length() - 1] == UInt(0xFFFFFFFF) {
     Negative
   } else {
     Positive
@@ -1710,17 +1738,17 @@ pub impl BitAnd for BigInt with fn land(self : BigInt, other : BigInt) -> BigInt
   if new_sign == Negative {
     for i in 0..<x_limbs.length() {
       x_limbs[i] -= 1
-      if x_limbs[i] != 0xFFFFFFFFU {
+      if x_limbs[i] != UInt(0xFFFFFFFF) {
         break
       }
     }
     for i in 0..<x_limbs.length() {
-      x_limbs[i] = x_limbs[i] ^ 0xFFFFFFFFU
+      x_limbs[i] = x_limbs[i] ^ UInt(0xFFFFFFFF)
     }
   }
 
   // return the result
-  let limbs = FixedArray::make(max_length, 0U)
+  let limbs = FixedArray::make(max_length, UInt(0))
   limbs.unsafe_blit(0, x_limbs, 0, max_length)
   { limbs, sign: new_sign, len: normalize_len(limbs, max_length), }
 }
@@ -1740,11 +1768,11 @@ pub impl BitAnd for BigInt with fn land(self : BigInt, other : BigInt) -> BigInt
 ///
 /// ```mbt check
 /// test {
-///   let a = 42N
-///   let b = -12N
+///   let a = @bigint.BigInt(42)
+///   let b = @bigint.BigInt(-12)
 ///   inspect(a | b, content="-2")
-///   let c = -8N
-///   let d = -4N
+///   let c = @bigint.BigInt(-8)
+///   let d = @bigint.BigInt(-4)
 ///   inspect(c | d, content="-4")
 /// }
 /// ```
@@ -1755,30 +1783,30 @@ pub impl BitOr for BigInt with fn lor(self : BigInt, other : BigInt) -> BigInt {
     self.len + 1
   }
   // Extend the limbs to store the sign bits
-  let x_limbs = FixedArray::make(max_length, 0U)
+  let x_limbs = FixedArray::make(max_length, UInt(0))
   x_limbs.unsafe_blit(0, self.limbs, 0, self.len)
-  let y_limbs = FixedArray::make(max_length, 0U)
+  let y_limbs = FixedArray::make(max_length, UInt(0))
   y_limbs.unsafe_blit(0, other.limbs, 0, other.len)
 
   // Calculate the complement code per 2
   if self.sign == Negative {
     for i in 0..<x_limbs.length() {
-      x_limbs[i] = x_limbs[i] ^ 0xFFFFFFFFU
+      x_limbs[i] = x_limbs[i] ^ UInt(0xFFFFFFFF)
     }
     for i in 0..<x_limbs.length() {
       x_limbs[i] += 1
-      if x_limbs[i] != 0x0U {
+      if x_limbs[i] != UInt(0x0) {
         break
       }
     }
   }
   if other.sign == Negative {
     for i in 0..<y_limbs.length() {
-      y_limbs[i] = y_limbs[i] ^ 0xFFFFFFFFU
+      y_limbs[i] = y_limbs[i] ^ UInt(0xFFFFFFFF)
     }
     for i in 0..<y_limbs.length() {
       y_limbs[i] += 1
-      if y_limbs[i] != 0x0U {
+      if y_limbs[i] != UInt(0x0) {
         break
       }
     }
@@ -1790,7 +1818,7 @@ pub impl BitOr for BigInt with fn lor(self : BigInt, other : BigInt) -> BigInt {
   }
 
   // Check whether the result is either positive or negative
-  let new_sign = if x_limbs[x_limbs.length() - 1] == 0xFFFFFFFFU {
+  let new_sign = if x_limbs[x_limbs.length() - 1] == UInt(0xFFFFFFFF) {
     Negative
   } else {
     Positive
@@ -1800,17 +1828,17 @@ pub impl BitOr for BigInt with fn lor(self : BigInt, other : BigInt) -> BigInt {
   if new_sign == Negative {
     for i in 0..<x_limbs.length() {
       x_limbs[i] -= 1
-      if x_limbs[i] != 0xFFFFFFFFU {
+      if x_limbs[i] != UInt(0xFFFFFFFF) {
         break
       }
     }
     for i in 0..<x_limbs.length() {
-      x_limbs[i] = x_limbs[i] ^ 0xFFFFFFFFU
+      x_limbs[i] = x_limbs[i] ^ UInt(0xFFFFFFFF)
     }
   }
 
   // return the result
-  let limbs = FixedArray::make(max_length, 0U)
+  let limbs = FixedArray::make(max_length, UInt(0))
   limbs.unsafe_blit(0, x_limbs, 0, max_length)
   { limbs, sign: new_sign, len: normalize_len(limbs, max_length), }
 }
@@ -1831,10 +1859,10 @@ pub impl BitOr for BigInt with fn lor(self : BigInt, other : BigInt) -> BigInt {
 ///
 /// ```mbt check
 /// test {
-///   let a = 42N
-///   let b = -7N
+///   let a = @bigint.BigInt(42)
+///   let b = @bigint.BigInt(-7)
 ///   inspect(a ^ b, content="-45")
-///   let a = 42N
+///   let a = @bigint.BigInt(42)
 ///   inspect(a ^ a, content="0") // XOR with self gives 0
 /// }
 /// ```
@@ -1845,30 +1873,30 @@ pub impl BitXOr for BigInt with fn lxor(self : BigInt, other : BigInt) -> BigInt
     self.len + 1
   }
   // Extend the limbs to store the sign bits
-  let x_limbs = FixedArray::make(max_length, 0U)
+  let x_limbs = FixedArray::make(max_length, UInt(0))
   x_limbs.unsafe_blit(0, self.limbs, 0, self.len)
-  let y_limbs = FixedArray::make(max_length, 0U)
+  let y_limbs = FixedArray::make(max_length, UInt(0))
   y_limbs.unsafe_blit(0, other.limbs, 0, other.len)
 
   // Calculate the complement code per 2
   if self.sign == Negative {
     for i in 0..<x_limbs.length() {
-      x_limbs[i] = x_limbs[i] ^ 0xFFFFFFFFU
+      x_limbs[i] = x_limbs[i] ^ UInt(0xFFFFFFFF)
     }
     for i in 0..<x_limbs.length() {
       x_limbs[i] += 1
-      if x_limbs[i] != 0x0U {
+      if x_limbs[i] != UInt(0x0) {
         break
       }
     }
   }
   if other.sign == Negative {
     for i in 0..<y_limbs.length() {
-      y_limbs[i] = y_limbs[i] ^ 0xFFFFFFFFU
+      y_limbs[i] = y_limbs[i] ^ UInt(0xFFFFFFFF)
     }
     for i in 0..<y_limbs.length() {
       y_limbs[i] += 1
-      if y_limbs[i] != 0x0U {
+      if y_limbs[i] != UInt(0x0) {
         break
       }
     }
@@ -1880,7 +1908,7 @@ pub impl BitXOr for BigInt with fn lxor(self : BigInt, other : BigInt) -> BigInt
   }
 
   // Check whether the result is either positive or negative
-  let new_sign = if x_limbs[x_limbs.length() - 1] == 0xFFFFFFFFU {
+  let new_sign = if x_limbs[x_limbs.length() - 1] == UInt(0xFFFFFFFF) {
     Negative
   } else {
     Positive
@@ -1890,17 +1918,17 @@ pub impl BitXOr for BigInt with fn lxor(self : BigInt, other : BigInt) -> BigInt
   if new_sign == Negative {
     for i in 0..<x_limbs.length() {
       x_limbs[i] -= 1
-      if x_limbs[i] != 0xFFFFFFFFU {
+      if x_limbs[i] != UInt(0xFFFFFFFF) {
         break
       }
     }
     for i in 0..<x_limbs.length() {
-      x_limbs[i] = x_limbs[i] ^ 0xFFFFFFFFU
+      x_limbs[i] = x_limbs[i] ^ UInt(0xFFFFFFFF)
     }
   }
 
   // return the result
-  let limbs = FixedArray::make(max_length, 0U)
+  let limbs = FixedArray::make(max_length, UInt(0))
   limbs.unsafe_blit(0, x_limbs, 0, max_length)
   { limbs, sign: new_sign, len: normalize_len(limbs, max_length), }
 }
@@ -1919,7 +1947,7 @@ pub impl BitXOr for BigInt with fn lxor(self : BigInt, other : BigInt) -> BigInt
 ///
 /// ```mbt check
 /// test {
-///   let big = 2147483648N // 2^31
+///   let big = @bigint.BigInt(2147483648) // 2^31
 ///   inspect(big.to_int(), content="-2147483648") // Overflow to Int.min_value
 /// }
 /// ```
@@ -1940,9 +1968,9 @@ pub fn BigInt::to_int(self : BigInt) -> Int32 {
 ///
 /// ```mbt check
 /// test {
-///   let n = 42N
+///   let n = @bigint.BigInt(42)
 ///   inspect(n.to_uint(), content="42")
-///   let neg = -1N
+///   let neg = @bigint.BigInt(-1)
 ///   inspect(neg.to_uint(), content="4294967295") // 2^32 - 1
 /// }
 /// ```
@@ -1952,7 +1980,7 @@ pub fn BigInt::to_uint(self : BigInt) -> UInt32 {
   // limb. (Adding one modulus and reading the limb would be wrong
   // whenever the sum is still negative, i.e. whenever |self| > 2^32.)
   if self.sign == Negative {
-    0U - self.limbs[0]
+    UInt(0) - self.limbs[0]
   } else {
     self.limbs[0]
   }
@@ -1972,7 +2000,7 @@ pub fn BigInt::to_uint(self : BigInt) -> UInt32 {
 ///
 /// ```mbt check
 /// test {
-///   let big = 9223372036854775807N // max value of Int64
+///   let big = @bigint.BigInt(9223372036854775807) // max value of Int64
 ///   inspect(big.to_int64(), content="9223372036854775807")
 ///   let bigger = big + 1
 ///   inspect(bigger.to_int64(), content="-9223372036854775808") // Overflow to Int64.min_value
@@ -1996,16 +2024,16 @@ pub fn BigInt::to_int64(self : BigInt) -> Int64 {
 ///
 /// ```mbt check
 /// test {
-///   let n = 12345678901234567890N
+///   let n = @bigint.BigInt(12345678901234567890)
 ///   inspect(n.to_uint64(), content="12345678901234567890")
-///   let neg = -1N
+///   let neg = @bigint.BigInt(-1)
 ///   inspect(neg.to_uint64(), content="18446744073709551615") // 2^64 - 1
 /// }
 /// ```
 pub fn BigInt::to_uint64(self : BigInt) -> UInt64 {
   let len = 64 / RADIX_BIT_LEN
   let len = if self.len < len { self.len } else { len }
-  let mut result = 0UL
+  let mut result = UInt64(0)
   for i in len>..0 {
     result = result << RADIX_BIT_LEN
     result = result | (self.limbs[i].to_uint64() & RADIX_MASK)
@@ -2015,7 +2043,7 @@ pub fn BigInt::to_uint64(self : BigInt) -> UInt64 {
   // bits. (Adding one modulus and reading the limbs would be wrong
   // whenever the sum is still negative, i.e. whenever |self| > 2^64.)
   if self.sign == Negative {
-    0UL - result
+    UInt64(0) - result
   } else {
     result
   }
@@ -2033,11 +2061,11 @@ pub fn BigInt::to_uint64(self : BigInt) -> UInt64 {
 ///
 /// ```mbt check
 /// test {
-///   let pos = 16N // 10000
+///   let pos = @bigint.BigInt(16) // 10000
 ///   inspect(pos.bit_length(), content="5")
-///   let neg = -16N // 
+///   let neg = @bigint.BigInt(-16) // 
 ///   inspect(neg.bit_length(), content="4")
-///   let zero = 0N
+///   let zero = @bigint.BigInt(0)
 ///   inspect(zero.bit_length(), content="0")
 /// }
 /// ```
@@ -2067,9 +2095,9 @@ pub fn BigInt::bit_length(self : BigInt) -> Int32 {
 /// Example:
 /// ```mbt check
 /// test {
-///   inspect(8N.ctz(), content="3") // 0b1000
-///   inspect(12N.ctz(), content="2") // 0b1100
-///   inspect(0N.ctz(), content="0")
+///   inspect(@bigint.BigInt(8).ctz(), content="3") // 0b1000
+///   inspect(@bigint.BigInt(12).ctz(), content="2") // 0b1100
+///   inspect(@bigint.BigInt(0).ctz(), content="0")
 /// }
 /// ```
 pub fn BigInt::ctz(self : BigInt) -> Int32 {
@@ -2126,17 +2154,17 @@ fn is_neg(x : BigInt) -> Bool {
 
 ///|
 test "limb length" {
-  inspect(0N.len, content="1")
-  inspect(1N.len, content="1")
-  inspect((-1N).len, content="1")
-  inspect(2147483647N.len, content="1") // Int.max_value
-  inspect((-2147483648N).len, content="1") // Int.min_value
-  inspect(2147483648N.len, content="1") // Int.max_value + 1
-  inspect((-2147483649N).len, content="1") // Int.min_value - 1
-  inspect(4294967295N.len, content="1") // 2^32 - 1
-  inspect((-4294967295N).len, content="1") // -(2^32 - 1)
-  inspect(4294967296N.len, content="2") // 2^32
-  inspect((-4294967296N).len, content="2") // -2^32
+  inspect(BigInt(0).len, content="1")
+  inspect(BigInt(1).len, content="1")
+  inspect(BigInt(-1).len, content="1")
+  inspect(BigInt(2147483647).len, content="1") // Int.max_value
+  inspect(BigInt(-2147483648).len, content="1") // Int.min_value
+  inspect(BigInt(2147483648).len, content="1") // Int.max_value + 1
+  inspect(BigInt(-2147483649).len, content="1") // Int.min_value - 1
+  inspect(BigInt(4294967295).len, content="1") // 2^32 - 1
+  inspect(BigInt(-4294967295).len, content="1") // -(2^32 - 1)
+  inspect(BigInt(4294967296).len, content="2") // 2^32
+  inspect(BigInt(-4294967296).len, content="2") // -2^32
 }
 
 ///|

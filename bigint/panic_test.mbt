@@ -47,7 +47,7 @@ test "panic negative shift right" {
 
 ///|
 test "panic to_string invalid radix" {
-  1N.to_string(radix=37) |> ignore
+  @bigint.BigInt(1).to_string(radix=37) |> ignore
 }
 
 ///|
@@ -59,5 +59,5 @@ test "panic pow negative exponent" {
 
 ///|
 test "panic to_octets negative" {
-  (-1N).to_octets() |> ignore
+  @bigint.BigInt(-1).to_octets() |> ignore
 }

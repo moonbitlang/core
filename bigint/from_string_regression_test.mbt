@@ -22,11 +22,11 @@
 ///|
 /// Returns 10^n - 1 built by multiplication, independent of the parser.
 fn nines(n : Int32) -> @bigint.BigInt {
-  let mut acc = 1N
+  let mut acc = @bigint.BigInt(1)
   for _ in 0..<n {
-    acc = acc * 10N
+    acc = acc * BigInt(10)
   }
-  acc - 1N
+  acc - BigInt(1)
 }
 
 ///|
@@ -46,7 +46,7 @@ test "parse_bigint parses long runs of nines exactly" {
 ///|
 test "parse_bigint parses long decimal strings of other digits exactly" {
   let n = 4000
-  let sevens = nines(n) / 9N * 7N
+  let sevens = nines(n) / BigInt(9) * BigInt(7)
   assert_eq(@bigint.parse_bigint("7".repeat(n)), sevens)
   // a non-repeating pattern round-trips through to_string
   let buf = StringBuilder()

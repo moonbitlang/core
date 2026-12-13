@@ -18,6 +18,9 @@
 /// Panics if the input is malformed.
 ///
 /// Deprecated: use `@string.parse_bigint`, which raises on malformed input.
+///
+/// Note: Still used by the compiler on non-JS targets as the fallback for
+/// `BigInt` literals outside 64-bit range (and inside `moonbitlang/core/bigint`).
 #deprecated("Use `@string.parse_bigint` instead")
 pub fn BigInt::from_string(input : String, radix~ : Int32 = 10) -> BigInt {
   parse_bigint(input, base=radix) catch {

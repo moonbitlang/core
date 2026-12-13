@@ -18,7 +18,7 @@ test "creating bigint values" {
   inspect(big2, content="42")
 
   // From Int64 values
-  let big3 = @bigint.BigInt::from_int64(9223372036854775807L)
+  let big3 = @bigint.BigInt::from_int64(Int64(9223372036854775807))
   inspect(big3, content="9223372036854775807")
 
   // From strings
@@ -38,8 +38,8 @@ BigInt supports all standard arithmetic operations:
 ```mbt check
 ///|
 test "arithmetic operations" {
-  let a = 123456789012345678901234567890N
-  let b = 987654321098765432109876543210N
+  let a = @bigint.BigInt(123456789012345678901234567890)
+  let b = @bigint.BigInt(987654321098765432109876543210)
 
   // Addition
   let sum = a + b
@@ -74,8 +74,8 @@ Compare BigInt values with each other and with regular integers:
 ```mbt check
 ///|
 test "comparisons" {
-  let big = 12345N
-  let small = 123N
+  let big = @bigint.BigInt(12345)
+  let small = @bigint.BigInt(123)
 
   // BigInt to BigInt comparison
   inspect(big > small, content="true")
@@ -89,8 +89,8 @@ test "comparisons" {
   inspect(small.compare_int(200), content="-1") // less than
 
   // BigInt to Int64 comparison
-  let big64 = @bigint.BigInt::from_int64(9223372036854775807L)
-  inspect(big64.equal_int64(9223372036854775807L), content="true")
+  let big64 = @bigint.BigInt::from_int64(Int64(9223372036854775807))
+  inspect(big64.equal_int64(Int64(9223372036854775807)), content="true")
 }
 ```
 
@@ -101,8 +101,8 @@ BigInt supports bitwise operations for bit manipulation:
 ```mbt check
 ///|
 test "bitwise operations" {
-  let a = 0b11110000N // 240 in decimal
-  let b = 0b10101010N // 170 in decimal
+  let a = @bigint.BigInt(0b11110000) // 240 in decimal
+  let b = @bigint.BigInt(0b10101010) // 170 in decimal
 
   // Bitwise AND
   let and_result = a & b
@@ -117,11 +117,11 @@ test "bitwise operations" {
   inspect(xor_result, content="90") // 0b01011010
 
   // Bit length
-  let big_num = 255N
+  let big_num = @bigint.BigInt(255)
   inspect(big_num.bit_length(), content="8")
 
   // Count trailing zeros
-  let with_zeros = 1000N // Has trailing zeros in binary
+  let with_zeros = @bigint.BigInt(1000) // Has trailing zeros in binary
   let ctz = with_zeros.ctz()
   inspect(ctz >= 0, content="true")
 }
@@ -135,22 +135,22 @@ BigInt provides efficient power and modular exponentiation:
 ///|
 test "power operations" {
   // Basic power
-  let base = 2N
-  let exponent = 10N
+  let base = @bigint.BigInt(2)
+  let exponent = @bigint.BigInt(10)
   let power = base.pow(exponent)
   inspect(power, content="1024")
 
   // Modular exponentiation (useful for cryptography)
-  let base2 = 3N
-  let exp2 = 5N
-  let modulus = 7N
+  let base2 = @bigint.BigInt(3)
+  let exp2 = @bigint.BigInt(5)
+  let modulus = @bigint.BigInt(7)
   let mod_power = base2.pow(exp2, modulus~)
   inspect(mod_power, content="5") // (3^5) % 7 = 243 % 7 = 5
 
   // Large modular exponentiation (optimized for speed)
-  let large_base = 123N
-  let large_exp = 20N
-  let large_mod = 1000007N
+  let large_base = @bigint.BigInt(123)
+  let large_exp = @bigint.BigInt(20)
+  let large_mod = @bigint.BigInt(1000007)
   let result = large_base.pow(large_exp, modulus=large_mod)
   inspect(result, content="378446") // (123^20) % 1000007
 }
@@ -163,7 +163,7 @@ Convert BigInt to and from various string representations:
 ```mbt check
 ///|
 test "string conversions" {
-  let big = 255N
+  let big = @bigint.BigInt(255)
 
   // Decimal string
   let decimal = big.to_string()
@@ -178,7 +178,7 @@ test "string conversions" {
   inspect(from_radix16, content="3735928559")
 
   // Round-trip conversion
-  let original = 98765432109876543210N
+  let original = @bigint.BigInt(98765432109876543210)
   let as_string = original.to_string()
   let parsed_back = @string.parse_bigint(as_string)
   inspect(original == parsed_back, content="true")
@@ -192,7 +192,7 @@ Convert BigInt to and from byte arrays:
 ```mbt check
 ///|
 test "byte conversions" {
-  let big = 0x123456789abcdefN
+  let big = @bigint.BigInt(0x123456789abcdef)
 
   // Convert to bytes
   let bytes = big.to_octets()
@@ -222,7 +222,7 @@ Convert BigInt to standard integer types:
 ```mbt check
 ///|
 test "type conversions" {
-  let big = 12345N
+  let big = @bigint.BigInt(12345)
 
   // To Int (truncates if too large)
   let as_int = big.to_int()
@@ -237,7 +237,7 @@ test "type conversions" {
   inspect(as_uint, content="12345")
 
   // To smaller types
-  let small = 255N
+  let small = @bigint.BigInt(255)
   let as_int16 = small.to_int16()
   inspect(as_int16, content="255")
   let as_uint16 = small.to_uint16()
@@ -252,14 +252,14 @@ BigInt values can be serialized to and from JSON:
 ```mbt check
 ///|
 test "json serialization" {
-  let big = 12345678901234567890N
+  let big = @bigint.BigInt(12345678901234567890)
 
   // Convert to JSON (as string to preserve precision)
   let json = Json(big)
   @debug.debug_inspect(json, content="String(\"12345678901234567890\")")
 
   // Large numbers that exceed JavaScript's safe integer range
-  let very_big = 123456789012345678901234567890N
+  let very_big = @bigint.BigInt(123456789012345678901234567890)
   let big_json = Json(very_big)
   @debug.debug_inspect(
     big_json,
@@ -275,9 +275,9 @@ Check properties of BigInt values:
 ```mbt check
 ///|
 test "utility functions" {
-  let zero = 0N
-  let positive = 42N
-  let negative = -42N
+  let zero = @bigint.BigInt(0)
+  let positive = @bigint.BigInt(42)
+  let negative = @bigint.BigInt(-42)
 
   // Check if zero
   inspect(zero.is_zero(), content="true")

@@ -50,16 +50,24 @@ const RADIX_BIT_LEN = 64
 /// The canonical zero: `len == 1`, `limbs[0] == 0`, and `sign == Positive`.
 /// Every returned `BigInt` preserves this form, so an observable zero value
 /// never carries a negative sign.
-let zero : BigInt = { limbs: FixedArray::make(1, 0UL), sign: Positive, len: 1, }
+let zero : BigInt = {
+  limbs: FixedArray::make(1, UInt64(0)),
+  sign: Positive,
+  len: 1,
+}
 
 ///|
-let one : BigInt = { limbs: FixedArray::make(1, 1UL), sign: Positive, len: 1, }
+let one : BigInt = {
+  limbs: FixedArray::make(1, UInt64(1)),
+  sign: Positive,
+  len: 1,
+}
 
 // Construction
 
 ///|
 fn make(len : Int32) -> FixedArray[UInt64] {
-  FixedArray::make(len, 0UL)
+  FixedArray::make(len, UInt64(0))
 }
 
 ///|
@@ -74,11 +82,14 @@ fn normalize_len(limbs : FixedArray[UInt64], max_len : Int32) -> Int32 {
 
 ///|
 /// Creates a non-negative `BigInt` from an unsigned 64-bit integer.
+///
+/// Note: Called directly by the compiler on non-JS targets to lower `BigInt`
+/// literals in `[2^63, 2^64 - 1]`. Keep this unary, non-error, and dependency-minimal.
 pub fn BigInt::from_uint64(n : UInt64) -> BigInt {
-  if n == 0UL {
+  if n == UInt64(0) {
     return zero
   }
-  if n == 1UL {
+  if n == UInt64(1) {
     return one
   }
   { limbs: [n], sign: Positive, len: 1, }
@@ -92,16 +103,19 @@ pub fn BigInt::from_uint(n : UInt32) -> BigInt {
 
 ///|
 /// Creates a `BigInt` from a signed 64-bit integer.
+///
+/// Note: Called directly by the compiler on non-JS targets to lower `BigInt`
+/// literals that fit in `Int64`. Keep this unary, non-error, and dependency-minimal.
 pub fn BigInt::from_int64(n : Int64) -> BigInt {
-  if n == 0L {
+  if n == Int64(0) {
     return zero
   }
-  if n == 1L {
+  if n == Int64(1) {
     return one
   }
-  if n < 0L {
+  if n < Int64(0) {
     // Negating Int64::MIN overflows, so go through the unsigned domain.
-    let mag = 0UL - n.reinterpret_as_uint64()
+    let mag = UInt64(0) - n.reinterpret_as_uint64()
     { limbs: [mag], sign: Negative, len: 1, }
   } else {
     { limbs: [n.reinterpret_as_uint64()], sign: Positive, len: 1, }
@@ -116,6 +130,9 @@ pub fn BigInt::from_int(n : Int32) -> BigInt {
 
 ///|
 /// Returns whether this integer is zero.
+///
+/// Note: Called directly by the compiler on non-JS targets to lower `0`
+/// `BigInt` pattern matches.
 pub fn BigInt::is_zero(self : BigInt) -> Bool {
   self.len == 1 && self.limbs.unsafe_get(0) == 0
 }
@@ -341,10 +358,16 @@ pub impl Mod for BigInt with fn mod(self : BigInt, other : BigInt) -> BigInt {
 ///
 /// ```mbt check
 /// test {
-///   @debug.debug_inspect(7N.div_rem(3N), content="(2, 1)")
-///   @debug.debug_inspect((-7N).div_rem(3N), content="(-2, -1)")
-///   @debug.debug_inspect(7N.div_rem(-3N), content="(-2, 1)")
-///   @debug.debug_inspect((-7N).div_rem(-3N), content="(2, -1)")
+///   @debug.debug_inspect(@bigint.BigInt(7).div_rem(BigInt(3)), content="(2, 1)")
+///   @debug.debug_inspect(
+///     @bigint.BigInt(-7).div_rem(BigInt(3)),
+///     content="(-2, -1)",
+///   )
+///   @debug.debug_inspect(@bigint.BigInt(7).div_rem(BigInt(-3)), content="(-2, 1)")
+///   @debug.debug_inspect(
+///     @bigint.BigInt(-7).div_rem(BigInt(-3)),
+///     content="(2, -1)",
+///   )
 /// }
 /// ```
 pub fn BigInt::div_rem(self : BigInt, other : BigInt) -> (BigInt, BigInt) {
@@ -416,7 +439,7 @@ fn BigInt::knuth_div(self : BigInt, other : BigInt) -> (BigInt, BigInt) {
   for j in m>=..0 {
     // D3. Estimate q̂ from the top two limbs.
     let ujn = u.unsafe_get(j + n)
-    let mut qhat = 0xffff_ffff_ffff_ffffUL
+    let mut qhat = UInt64(0xffff_ffff_ffff_ffff)
     if ujn != vn1 {
       let dm = div2by1(ujn, u.unsafe_get(j + n - 1), vn1, rec)
       qhat = dm.q
@@ -518,7 +541,8 @@ pub impl Shr for BigInt with fn shr(self : BigInt, n : Int32) -> BigInt {
         break true
       }
     } nobreak {
-      bits > 0 && (self.limbs.unsafe_get(words) & ((1UL << bits) - 1)) != 0
+      bits > 0 &&
+      (self.limbs.unsafe_get(words) & ((UInt64(1) << bits) - 1)) != 0
     }
     if lost {
       return res - one
@@ -559,7 +583,7 @@ pub fn BigInt::bit_length(self : BigInt) -> Int32 {
 
 ///|
 /// Largest power of ten that fits in a limb: 10^19 < 2^64.
-const DECIMAL_CHUNK : UInt64 = 10_000_000_000_000_000_000UL
+const DECIMAL_CHUNK : UInt64 = 10_000_000_000_000_000_000
 
 ///|
 const DECIMAL_CHUNK_DIGITS = 19
@@ -781,7 +805,7 @@ fn BigInt::to_string_radix_pow2(self : BigInt, shift : Int32) -> String {
   if is_negative {
     builder.write_char('-')
   }
-  let mask = (1UL << shift) - 1
+  let mask = (UInt64(1) << shift) - 1
   for pos in digit_len>..0 {
     let bit_index = pos * shift
     let limb_index = bit_index / RADIX_BIT_LEN
@@ -850,7 +874,7 @@ fn BigInt::from_string_radix_pow2(
   let len = digits.length()
   let total_bits = (len - first) * shift
   let limbs_len = (total_bits + RADIX_BIT_LEN - 1) / RADIX_BIT_LEN
-  let limbs = FixedArray::make(limbs_len, 0UL)
+  let limbs = FixedArray::make(limbs_len, UInt64(0))
   for i in len>..first; bit_pos = 0 {
     guard digit_from_char(digits.unsafe_get(i)) is Some(digit) && digit < radix else {
       syntax_err()
@@ -885,7 +909,9 @@ fn BigInt::from_string_dec(input : StringView) -> BigInt raise {
   let mut acc = zero
   while i < len {
     let take = minimum_int(DECIMAL_CHUNK_DIGITS, len - i)
-    let (chunk, scale) = for offset in 0..<take; chunk = 0UL, scale = 1UL {
+    let (chunk, scale) = for
+      offset in 0..<take
+      chunk = UInt64(0), scale = UInt64(1) {
       guard digit_from_char(input.unsafe_get(i + offset)) is Some(digit) &&
         digit <= 9 else {
         syntax_err()
@@ -928,7 +954,7 @@ pub fn BigInt::from_octets(input : BytesView, signum~ : Int32 = 1) -> BigInt {
   let full_limbs = byte_len / 8
   let head_len = byte_len % 8
   let limbs_len = if head_len == 0 { full_limbs } else { full_limbs + 1 }
-  let limbs = FixedArray::make(limbs_len, 0UL)
+  let limbs = FixedArray::make(limbs_len, UInt64(0))
   // Assemble the partial most-significant limb.
   for i in 0..<head_len {
     limbs.unsafe_set(
@@ -964,7 +990,7 @@ pub fn BigInt::to_octets(self : BigInt, length? : Int32) -> Bytes {
     let word = self.limbs.unsafe_get(i / 8)
     result.unsafe_set(
       result_length - 1 - i,
-      ((word >> (i % 8 * 8)) & 0xffUL).to_int().to_byte(),
+      ((word >> (i % 8 * 8)) & UInt64(0xff)).to_int().to_byte(),
     )
   }
   unsafe_fixedarray_to_bytes(result)
@@ -976,11 +1002,15 @@ pub fn BigInt::to_octets(self : BigInt, length? : Int32) -> Bytes {
 /// `fill_twos_complement` (fixed-width two's complement) and `bitwise`'s
 /// negative-result normalization.
 fn negate_words_in_place(words : FixedArray[UInt64]) -> Unit {
-  let mut carry = 1UL
+  let mut carry = UInt64(1)
   for i in 0..<words.length() {
     let y = words.unsafe_get(i).lnot() + carry
     words.unsafe_set(i, y)
-    carry = if carry == 1UL && y == 0UL { 1UL } else { 0UL }
+    carry = if carry == UInt64(1) && y == UInt64(0) {
+      UInt64(1)
+    } else {
+      UInt64(0)
+    }
   }
 }
 
@@ -999,14 +1029,14 @@ fn BigInt::bitwise(
   op : (UInt64, UInt64) -> UInt64,
 ) -> BigInt {
   let limbs_len = maximum_int(self.len, other.len) + 1
-  let x = FixedArray::make(limbs_len, 0UL)
-  let y = FixedArray::make(limbs_len, 0UL)
+  let x = FixedArray::make(limbs_len, UInt64(0))
+  let y = FixedArray::make(limbs_len, UInt64(0))
   fill_twos_complement(self, x)
   fill_twos_complement(other, y)
   for i in 0..<limbs_len {
     x.unsafe_set(i, op(x.unsafe_get(i), y.unsafe_get(i)))
   }
-  let negative = x.unsafe_get(limbs_len - 1) == 0xffff_ffff_ffff_ffffUL
+  let negative = x.unsafe_get(limbs_len - 1) == UInt64(0xffff_ffff_ffff_ffff)
   if negative {
     negate_words_in_place(x)
   }
@@ -1048,7 +1078,7 @@ pub fn BigInt::to_int(self : BigInt) -> Int32 {
 pub fn BigInt::to_uint(self : BigInt) -> UInt32 {
   let low = self.limbs.unsafe_get(0).to_uint()
   if self.sign == Negative {
-    0U - low
+    UInt(0) - low
   } else {
     low
   }
@@ -1065,7 +1095,7 @@ pub fn BigInt::to_int64(self : BigInt) -> Int64 {
 pub fn BigInt::to_uint64(self : BigInt) -> UInt64 {
   let low = self.limbs.unsafe_get(0)
   if self.sign == Negative {
-    0UL - low
+    UInt64(0) - low
   } else {
     low
   }
@@ -1091,9 +1121,9 @@ fn unsafe_fixedarray_to_bytes(arr : FixedArray[Byte]) -> Bytes = "%identity"
 fn can_convert_to_int(x : BigInt) -> Bool {
   x.len == 1 &&
   (if x.sign == Negative {
-    x.limbs.unsafe_get(0) <= 0x8000_0000UL
+    x.limbs.unsafe_get(0) <= UInt64(0x8000_0000)
   } else {
-    x.limbs.unsafe_get(0) < 0x8000_0000UL
+    x.limbs.unsafe_get(0) < UInt64(0x8000_0000)
   })
 }
 
@@ -1101,9 +1131,9 @@ fn can_convert_to_int(x : BigInt) -> Bool {
 fn can_convert_to_int64(x : BigInt) -> Bool {
   x.len == 1 &&
   (if x.sign == Negative {
-    x.limbs.unsafe_get(0) <= 0x8000_0000_0000_0000UL
+    x.limbs.unsafe_get(0) <= UInt64(0x8000_0000_0000_0000)
   } else {
-    x.limbs.unsafe_get(0) < 0x8000_0000_0000_0000UL
+    x.limbs.unsafe_get(0) < UInt64(0x8000_0000_0000_0000)
   })
 }
 
