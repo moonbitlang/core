@@ -18,12 +18,20 @@
 // acos x = atan2(sqrt(1 - x^2), x).
 
 ///|
+/// Double-double times double, with relative error under 3u^2 (u = 2^-53):
+/// the product of the high parts is exact, and the two roundings in the low
+/// part each lose under u times a quantity at most 2u of the result.
 fn DD::mul_double(self : DD, other : Double) -> DD {
   let p = two_prod(self.hi, other)
   fast_two_sum(p.hi, p.lo + self.lo * other)
 }
 
 ///|
+/// Double-double division, with relative error under 13u^2: q1 is within
+/// 3u of the quotient Q, the residual is computed to within 3u^2 Q of the
+/// divisor (`mul_double`, and `DD::sub` to 3u^2 of a residual of 3u), and
+/// the correction q2 inherits under 3u of its 3u Q from rounding the
+/// residual and the divisor to their high parts and from the division.
 fn DD::div(self : DD, other : DD) -> DD {
   let q1 = self.hi / other.hi
   let r = self.sub(other.mul_double(q1))
@@ -31,7 +39,11 @@ fn DD::div(self : DD, other : DD) -> DD {
 }
 
 ///|
-/// The square root of a positive double-double.
+/// The square root of a positive double-double, with relative error under
+/// 7u^2 plus half that of the operand: one Newton step from the correctly
+/// rounded `s`, whose residual is within 7u^2 of the operand (the
+/// subtraction of `p.hi` is exact by Sterbenz's lemma, and two roundings
+/// follow) and is divided by 2s rather than sqrt(v) + s.
 fn DD::sqrt(self : DD) -> DD {
   let s = self.hi.sqrt()
   let p = two_prod(s, s)
@@ -48,14 +60,8 @@ let pio2_dd : DD = { hi: PIO2_HI, lo: PIO2_LO, }
 let one_third_dd : DD = { hi: ONE_THIRD_HI, lo: ONE_THIRD_LO, }
 
 ///|
-/// The arctangent of `t`, `0 <= t <= 1` (to within 2^-100), with relative
-/// error below 2^-80.
-///
-/// asin, acos and atan2 round their fast paths with the bound that
-/// `FAST_PATH_ERROR` derives for sin and cos. For them it rests on
-/// measurement: the largest error found, over tens of thousands of random,
-/// hard and boundary arguments, is about 2^-81. A derivation like that for
-/// sin and cos is still to be written.
+/// The arctangent of `t`, `0 <= t <= 1 + 2^-51`, with relative error under
+/// 2^-79.9 (see `atan2_angle`).
 fn atan_dd(t : DD) -> DD {
   // atan(t) = atan(c) + atan(u) for c = i/64 nearest t.hi and
   // u = (t - c) / (1 + t c), |u| <= 1/128 (or a hair more when t.hi
@@ -132,6 +138,53 @@ fn atan2_dd(a : Double, b : Double, x_negative : Bool) -> DD {
 /// `atan2(n, d)` for `0 <= n <= d` and `d` finite and positive, or its
 /// complement `pi/2 - atan2(n, d)` when `swap`, adjusted to `pi - angle`
 /// when `negative_x`.
+///
+/// Every fast path of asin, acos and atan2 ends here, and rounds the result
+/// R with `FAST_PATH_ERROR`, 2^-75 of R. The error is below 2^-79.9 of R:
+/// with u = 2^-53 and the bounds of `DD::add` (3u^2 + 13u^3), `DD::mul`
+/// (8u^2), `mul_double`, `DD::div` and `DD::sqrt` (see there),
+///
+/// * n and d. For atan2 they are the operands, exact after scaling (only
+///   when R >= pi/4, below, can the smaller underflow). For asin and acos
+///   one is |x| and the other sqrt((1 - |x|)(1 + |x|)): both factors are
+///   exact, their product within 8u^2 and its square root within 11u^2.
+/// * t = n / d, `0 <= t <= 1 + 2u` (`n.hi <= d.hi`), within 24u^2, which
+///   moves atan(t) by no more, as `t atan'(t) <= atan(t)`.
+/// * In `atan_dd`, c = i/64 is within 1/128 of `t.hi`, so t.hi - c is exact
+///   (Sterbenz), and the numerator of u = (t - c) / (1 + t c) is exact, the
+///   denominator (at least 1) within 10u^2, and u within 23u^2; then
+///   `|u| <= U = 1/128 + 2u`, and atan(t) = atan(c) + atan(u) exactly.
+/// * The series of atan(u) stops before u^13/13, under U^12/13 < 2^-87.7 of
+///   |u|. Its part from u^5/5 on, at most U^4/5 < 2^-30.32 of |u|, is in
+///   double arithmetic: from u.hi (within u of u), z (within u + 8u^2 of
+///   u^2, and squared), the polynomial (within 2.01u) and three products,
+///   it is within 8.01u of itself, so 2^-80.32 of |u|. The double-double
+///   u^3/3 is within 25u^2 of itself, 2^-116 of |u|, and the final sum of
+///   low parts rounds twice, each time under u (2^-30.32 + 2u) |u|, so
+///   2^-82.32 of |u| in all. The total is under 2^-79.99 |u|.
+/// * `|u| <= 1.00003 atan(t)`: for i = 0, u = t, and otherwise
+///   `|u| <= 1/128 / (1 + c t)` against `atan(t) >= atan(1/128)`. The table
+///   is within 2^-107.2 of atan(i/64), and adding it loses 3u^2.
+/// * The angle is R = atan(t), pi/2 - atan(t), pi - atan(t) or
+///   pi/2 + atan(t), with `atan(t) <= pi/4`, so `atan(t) <= R` and its error
+///   is at most as large a fraction of R. pi and pi/2 are within 2^-109.6,
+///   and the last addition loses 3u^2.
+///
+/// The terms other than the series sum to under 2^-100 of R, so the total
+/// is below 2^-79.9 |R|, and `|R| <= 1.0001 |v.hi|` leaves a margin of more
+/// than 2^4. (The largest error measured is about 2^-81.8, at |u| near
+/// 1/128, where the double part of the series is largest.)
+///
+/// Underflow and Dekker's `two_prod`, which is not exact near it, matter
+/// only where every result is at least pi/4. When R = atan(t) the smallest
+/// t is 2^-62 for atan2 (smaller angles take `atan2_tiny`, whose threshold
+/// `b * 2^-61` may round when it underflows) and about 2^-27 for asin
+/// (`|x| >= 2^-26`) and acos (`|x| < 1`), so every intermediate is above
+/// 2^-320 and every product exact. Otherwise t can be as small as
+/// the operands allow, and parts of the computation underflow. Each
+/// operation then errs by at most a few units of 2^-1074 beyond its
+/// relative bound, and the divisions, by numbers of at least 2^-51, enlarge
+/// that to under 2^-1000 in all, nothing against R >= pi/4.
 fn atan2_angle(n : DD, d : DD, swap : Bool, negative_x : Bool) -> DD {
   let a = atan_dd(n.div(d))
   match (swap, negative_x) {

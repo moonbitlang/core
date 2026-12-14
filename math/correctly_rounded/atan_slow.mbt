@@ -13,13 +13,25 @@
 // limitations under the License.
 
 // The slow paths of asin, acos and atan2, in the big-integer fixed point of
-// `slow.mbt`.
+// `slow.mbt`. Unlike that of sin and cos they have no last precision: they
+// start at 256 bits and double until the rounding is decided, which it is
+// in the end for every argument. The error bound below shrinks to zero as
+// the precision grows, so the loop could only go on forever at an angle
+// exactly on a rounding boundary, a dyadic rational. But the angles are
+// atan2(n, d) for algebraic n and d (a double, or sqrt(1 - x^2)), and
+// pi minus those, and no such angle except 0 is rational: if theta were,
+// e^(2 i theta) would be transcendental (Hermite-Lindemann), yet it is
+// (d + i n) / (d - i n), an algebraic number. (asin, acos and atan2 return
+// 0 only for exact arguments they handle up front.) Nothing bounds the
+// precision needed in advance, but every argument tried so far, including
+// many built to be hard, is decided at the first.
 
 ///|
-/// The error bound, in units of 2^-wp, of the angles below: under 2 units
-/// per term of the series in `big_atan` (fewer than wp / 8 terms) and under
-/// 100 from its four halvings, all doubled by each halving, so 16-fold;
-/// then a few from the quotient, the square root and pi.
+/// The error bound, in units of 2^-wp, of the angles below, for any
+/// `wp >= 272`: under 2 units per term of the series in `big_atan` (fewer
+/// than wp / 8 terms, since t^2 < 2^-8.6 there) and under 100 from its four
+/// halvings, all doubled by each halving, so 16-fold; then a few from the
+/// quotient, the square root and pi.
 fn atan_error(wp : Int32) -> Int32 {
   16 * wp
 }
@@ -88,9 +100,15 @@ fn atan2_slow(y : Double, x : Double) -> Double {
   if x > 0.0 && y.abs() < x * 0x1.0p-61 {
     return atan2_tiny(y, x)
   }
+  atan2_slow_from(y, x, 256)
+}
+
+///|
+/// `atan2_slow`, trying precisions from `w` up.
+fn atan2_slow_from(y : Double, x : Double, w : Int32) -> Double {
   let (my, ey) = decompose(y)
   let (mx, ex) = decompose(x)
-  for w in slow_precisions {
+  for w = w; ; w = w * 2 {
     let wp = w + 16
     // Scale both so that the larger is about 2^wp; the angle depends only
     // on their ratio.
@@ -109,15 +127,20 @@ fn atan2_slow(y : Double, x : Double) -> Double {
       return if y < 0.0 { -result } else { result }
     }
   }
-  abort("atan2_slow: rounding undecided")
 }
 
 ///|
 /// The slow path of asin (`cosine` false) or acos for `|x| < 1`, and
 /// `|x| >= 2^-26` for asin.
 fn asin_acos_slow(x : Double, cosine : Bool) -> Double {
+  asin_acos_slow_from(x, cosine, 256)
+}
+
+///|
+/// `asin_acos_slow`, trying precisions from `w` up.
+fn asin_acos_slow_from(x : Double, cosine : Bool, w : Int32) -> Double {
   let (m, e) = decompose(x)
-  for w in slow_precisions {
+  for w = w; ; w = w * 2 {
     let wp = w + 16
     let ax = if wp + e >= 0 { m << (wp + e) } else { m >> -(wp + e) }
     // sqrt(1 - x^2) in fixed point.
@@ -137,7 +160,6 @@ fn asin_acos_slow(x : Double, cosine : Bool) -> Double {
       return result
     }
   }
-  abort("asin_acos_slow: rounding undecided")
 }
 
 ///|
