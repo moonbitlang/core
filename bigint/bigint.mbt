@@ -157,11 +157,7 @@ pub fn BigInt::equal_int64(self : BigInt, other : Int64) -> Bool {
 /// This is a convenience helper mirroring `equal_int`/`equal_int64` and avoids
 /// forcing callers to construct a temporary `BigInt` manually.
 pub fn BigInt::equal_uint(self : BigInt, other : UInt32) -> Bool {
-  if is_neg(self) || self.bit_length() > 32 {
-    false
-  } else {
-    self.to_uint() == other
-  }
+  can_convert_to_uint(self) && self.to_uint() == other
 }
 
 ///|
@@ -170,11 +166,7 @@ pub fn BigInt::equal_uint(self : BigInt, other : UInt32) -> Bool {
 /// This is a convenience helper mirroring `equal_int`/`equal_int64` and avoids
 /// forcing callers to construct a temporary `BigInt` manually.
 pub fn BigInt::equal_uint64(self : BigInt, other : UInt64) -> Bool {
-  if is_neg(self) || self.bit_length() > 64 {
-    false
-  } else {
-    self.to_uint64() == other
-  }
+  can_convert_to_uint64(self) && self.to_uint64() == other
 }
 
 ///|
@@ -270,13 +262,10 @@ pub fn BigInt::compare_int64(self : BigInt, other : Int64) -> Int32 {
 /// }
 /// ```
 pub fn BigInt::compare_uint(self : BigInt, other : UInt32) -> Int32 {
-  if is_neg(self) {
-    -1
-  } else if self.bit_length() > 32 {
-    1
-  } else {
-    UInt32::compare(self.to_uint(), other)
+  guard can_convert_to_uint(self) else {
+    return if is_neg(self) { -1 } else { 1 }
   }
+  UInt32::compare(self.to_uint(), other)
 }
 
 ///|
@@ -305,13 +294,10 @@ pub fn BigInt::compare_uint(self : BigInt, other : UInt32) -> Int32 {
 /// }
 /// ```
 pub fn BigInt::compare_uint64(self : BigInt, other : UInt64) -> Int32 {
-  if is_neg(self) {
-    -1
-  } else if self.bit_length() > 64 {
-    1
-  } else {
-    UInt64::compare(self.to_uint64(), other)
+  guard can_convert_to_uint64(self) else {
+    return if is_neg(self) { -1 } else { 1 }
   }
+  UInt64::compare(self.to_uint64(), other)
 }
 
 ///|
@@ -350,6 +336,39 @@ test "can_convert_to_int64" {
   assert_false(can_convert_to_int64(BigInt(-18446744073709551615))) // -(2^64 - 1)
   assert_false(can_convert_to_int64(BigInt(18446744073709551616))) // 2^64
   assert_false(can_convert_to_int64(BigInt(-18446744073709551616))) // -2^64
+}
+
+///|
+test "can_convert_to_uint" {
+  assert_true(can_convert_to_uint(0N))
+  assert_true(can_convert_to_uint(-0N))
+  assert_true(can_convert_to_uint(1N))
+  assert_false(can_convert_to_uint(-1N))
+  assert_true(can_convert_to_uint(2147483647N)) // Int.max_value
+  assert_true(can_convert_to_uint(2147483648N)) // 2^31
+  assert_true(can_convert_to_uint(4294967295N)) // 2^32 - 1 (UInt.max_value)
+  assert_false(can_convert_to_uint(-4294967295N)) // -(2^32 - 1)
+  assert_false(can_convert_to_uint(4294967296N)) // 2^32
+  assert_false(can_convert_to_uint(-4294967296N)) // -2^32
+  assert_false(can_convert_to_uint(18446744073709551615N)) // 2^64 - 1
+  assert_false(can_convert_to_uint(18446744073709551616N)) // 2^64
+}
+
+///|
+test "can_convert_to_uint64" {
+  assert_true(can_convert_to_uint64(0N))
+  assert_true(can_convert_to_uint64(-0N))
+  assert_true(can_convert_to_uint64(1N))
+  assert_false(can_convert_to_uint64(-1N))
+  assert_true(can_convert_to_uint64(4294967295N)) // 2^32 - 1
+  assert_true(can_convert_to_uint64(4294967296N)) // 2^32
+  assert_true(can_convert_to_uint64(9223372036854775807N)) // Int64.max_value
+  assert_true(can_convert_to_uint64(9223372036854775808N)) // 2^63
+  assert_true(can_convert_to_uint64(18446744073709551615N)) // 2^64 - 1 (UInt64.max_value)
+  assert_false(can_convert_to_uint64(-18446744073709551615N)) // -(2^64 - 1)
+  assert_false(can_convert_to_uint64(18446744073709551616N)) // 2^64
+  assert_false(can_convert_to_uint64(-18446744073709551616N)) // -2^64
+  assert_false(can_convert_to_uint64(1N << 128))
 }
 
 ///|

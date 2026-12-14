@@ -1167,6 +1167,16 @@ fn can_convert_to_int64(x : BigInt) -> Bool {
 }
 
 ///|
+fn can_convert_to_uint(x : BigInt) -> Bool {
+  x.sign == Positive && x.len == 1 && x.limbs.unsafe_get(0) <= 0xFFFF_FFFFUL
+}
+
+///|
+fn can_convert_to_uint64(x : BigInt) -> Bool {
+  x.sign == Positive && x.len == 1
+}
+
+///|
 fn is_neg(x : BigInt) -> Bool {
   x.sign == Negative
 }
