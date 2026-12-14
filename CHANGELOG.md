@@ -6,6 +6,7 @@
 
 #### Added
 
+- Added the `math/correctly_rounded` package with correctly rounded `sin` and `cos`: each returns the double nearest the exact value, so results are the same on every backend and platform, JavaScript included (`@math.sin` and `@math.cos` take their last bit from the C library or the host). A double-double fast path decides almost every argument, and a big-integer slow path settles the rest.
 - Added the `net/url` package for RFC 3986 URL (URI reference) parsing, construction, relative resolution, redaction, and `application/x-www-form-urlencoded` query encoding/decoding.
 - Added the `hash/crc32` and `hash/adler32` packages, publishing the CRC-32 and Adler-32 implementations previously kept in `internal/checksum` (#5070).
 - Added `@percent.encode_bytes` and `@percent.decode_to_bytes` for percent-encoding raw bytes, including non-UTF-8 payloads.
@@ -24,7 +25,6 @@
 
 - **BREAKING**: `@base64.decode_lossy` now defaults to `ignore_whitespace=true` so it can decode line-wrapped input. Pass `ignore_whitespace=false` to stop at the first space, tab, CR, or LF.
 - **BREAKING**: `StringBuilder` capacity hints now count UTF-16 code units instead of bytes (#3627). Remove byte-count multipliers from existing hints. The default hint is 8; an explicit 0 requests an empty initial buffer. Negative hints now abort on every backend.
-- `@math.sin` and `@math.cos` are now correctly rounded on the native, LLVM, Wasm and Wasm GC backends: a double-double fast path decides almost every argument, and a multi-precision slow path settles the rest. Native no longer calls the C library, so results are the same on every backend but JavaScript, which still calls the host's `Math`; some results change by one ulp.
 - **BREAKING**: `Double::min`, `Double::max`, `Float::min` and `Float::max` now follow IEEE 754-2019 `minimum` and `maximum`, as JavaScript's `Math.min` and WebAssembly's `f64.min` do: a NaN argument gives NaN instead of being skipped, and `-0.0` is less than `0.0` whatever the argument order. To keep skipping NaNs, test for them first: `if x.is_nan() { acc } else { acc.max(x) }`.
 
 #### Removed

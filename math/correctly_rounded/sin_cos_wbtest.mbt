@@ -12,9 +12,10 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Tests of the correctly rounded sin and cos. The expected results were computed independently, by a Python program in
-// 420-bit integer arithmetic that agrees with Chrome's correctly rounded
-// functions (from llvm-libc).
+// Tests of the correctly rounded sin and cos. The expected results were
+// computed independently, by Python programs in big-integer and exact
+// rational arithmetic that agree with Chrome's correctly rounded functions
+// (from llvm-libc).
 
 ///|
 /// The bits of `x` in hexadecimal, for failure reports.
