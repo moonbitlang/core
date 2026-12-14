@@ -236,8 +236,9 @@ pub fn char_range(
 
 ///|
 /// Randomly selects one of the supplied generators.
-pub fn[T] one_of(generators : Array[Generator[T]]) -> Generator[T] {
+pub fn[T] one_of(generators : ArrayView[Generator[T]]) -> Generator[T] {
   guard !generators.is_empty() else { abort("one_of: empty array") }
+  let generators = generators.to_owned()
   int_range(0, generators.length(), inclusive=false).flat_map(index => {
     generators[index]
   })
@@ -246,14 +247,17 @@ pub fn[T] one_of(generators : Array[Generator[T]]) -> Generator[T] {
 ///|
 /// Randomly selects one of the supplied values.
 /// @alert unsafe "Panics if `values` is empty."
-pub fn[T] elements(values : Array[T]) -> Generator[T] {
+pub fn[T] elements(values : ArrayView[T]) -> Generator[T] {
   guard !values.is_empty() else { abort("elements: empty array") }
+  let values = values.to_owned()
   int_range(0, values.length(), inclusive=false).map(index => values[index])
 }
 
 ///|
 /// Randomly selects a generator according to its weight.
-pub fn[T] frequency(generators : Array[(UInt32, Generator[T])]) -> Generator[T] {
+pub fn[T] frequency(
+  generators : ArrayView[(UInt32, Generator[T])],
+) -> Generator[T] {
   guard !generators.is_empty() else { abort("frequency: empty array") }
   // UInt32 weights in an Int32-indexed array sum to less than 2^63.
   let total = for pair in generators; total = UInt64(0) {
@@ -263,6 +267,7 @@ pub fn[T] frequency(generators : Array[(UInt32, Generator[T])]) -> Generator[T] 
     total
   }
   guard total > 0 else { abort("frequency: total weight is zero") }
+  let generators = generators.to_owned()
   Generator((size, state) => {
     let choice = state.next_uint64(limit=total)
     for pair in generators; remaining = choice {

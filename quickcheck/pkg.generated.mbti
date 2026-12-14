@@ -25,9 +25,9 @@ pub fn classify(Bool, String) -> Observation
 
 pub fn[T : @debug.Debug] collect(T) -> Observation
 
-pub fn[T] elements(Array[T]) -> Generator[T]
+pub fn[T] elements(ArrayView[T]) -> Generator[T]
 
-pub fn[T] frequency(Array[(UInt32, Generator[T])]) -> Generator[T]
+pub fn[T] frequency(ArrayView[(UInt32, Generator[T])]) -> Generator[T]
 
 pub fn[T : Arbitrary] gen(size? : Int32, state? : @splitmix.RandomState) -> T
 
@@ -36,7 +36,7 @@ pub fn int_range(Int32, Int32, inclusive? : Bool) -> Generator[Int32]
 
 pub fn label(String) -> Observation
 
-pub fn[T] one_of(Array[Generator[T]]) -> Generator[T]
+pub fn[T] one_of(ArrayView[Generator[T]]) -> Generator[T]
 
 pub fn[T] pure(T) -> Generator[T]
 
