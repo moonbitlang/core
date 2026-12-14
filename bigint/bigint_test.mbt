@@ -487,20 +487,30 @@ test "compare" {
   inspect(b.compare(a), content="-1")
   let a = -a
   let b = @bigint.BigInt::from_int64(Int64(-1234567890123456788))
-  assert_true(a.compare(b) < 0)
-  assert_true(b.compare(a) > 0)
+  inspect(a.compare(b), content="-1")
+  inspect(b.compare(a), content="1")
   let a = @bigint.BigInt::from_int64(Int64(-1234567890123456789))
   let b = @bigint.BigInt::from_int64(Int64(-1234569))
-  assert_true(a.compare(b) < 0)
-  assert_true(b.compare(a) > 0)
+  inspect(a.compare(b), content="-1")
+  inspect(b.compare(a), content="1")
+}
+
+///|
+fn[T : Compare] compare_via_trait(a : T, b : T) -> Int32 {
+  a.compare(b)
 }
 
 ///|
 /// `compare` returns exactly -1, 0 or 1 on every backend, including when the
-/// operands have different limb counts (#4335).
+/// operands have different limb counts (#4335, #5219).
 test "compare operands with different limb counts" {
+  let two64 = @bigint.BigInt(0x10000000000000000)
   let big = @bigint.BigInt(1) << 70
   let huge = @bigint.BigInt(1) << 200
+  inspect(two64.compare(BigInt(0)), content="1")
+  inspect(@bigint.BigInt(0).compare(two64), content="-1")
+  inspect((-two64).compare(BigInt(0)), content="-1")
+  inspect(@bigint.BigInt(0).compare(-two64), content="1")
   inspect(big.compare(BigInt(0)), content="1")
   inspect(@bigint.BigInt(0).compare(big), content="-1")
   inspect(huge.compare(BigInt(1)), content="1")
@@ -511,6 +521,121 @@ test "compare operands with different limb counts" {
   inspect((-big).compare(-huge), content="1")
   inspect(huge.compare(huge), content="0")
   inspect((-huge).compare(-huge), content="0")
+  inspect(@bigint.BigInt(0).compare(-BigInt(0)), content="0")
+  inspect((-@bigint.BigInt(0)).compare(BigInt(0)), content="0")
+  // Same limb count on both 32-bit and 64-bit backends, differing in low or high limbs.
+  let lo_a = (@bigint.BigInt(1) << 128) + BigInt(1)
+  let lo_b = (@bigint.BigInt(1) << 128) + BigInt(2)
+  let hi_a = (@bigint.BigInt(2) << 128) + BigInt(1)
+  inspect(lo_a.compare(lo_b), content="-1")
+  inspect(lo_b.compare(lo_a), content="1")
+  inspect((-lo_a).compare(-lo_b), content="1")
+  inspect((-lo_b).compare(-lo_a), content="-1")
+  inspect(hi_a.compare(lo_b), content="1")
+  inspect(lo_b.compare(hi_a), content="-1")
+  inspect((-hi_a).compare(-lo_b), content="-1")
+  inspect((-lo_b).compare(-hi_a), content="1")
+  // Trait dispatch preserves exact -1 / 0 / 1 results.
+  inspect(compare_via_trait(two64, BigInt(0)), content="1")
+  inspect(compare_via_trait(@bigint.BigInt(0), two64), content="-1")
+  inspect(compare_via_trait(two64, two64), content="0")
+}
+
+///|
+/// `BigInt::compare` and its primitive helpers (`compare_int`, `compare_int64`,
+/// `compare_uint`, `compare_uint64`) all return strictly -1, 0, or 1 and agree
+/// identically across all backends (#5219).
+test "compare exact -1/0/1 contract across matrix and primitive helpers" {
+  let ordered : Array[@bigint.BigInt] = [
+    -(BigInt(1) << 200),
+    -(BigInt(1) << 128) - BigInt(1),
+    -(BigInt(1) << 128),
+    -(BigInt(1) << 64) - BigInt(1),
+    -(BigInt(1) << 64),
+    BigInt(-9223372036854775809),
+    BigInt(-9223372036854775808),
+    BigInt(-4294967296),
+    BigInt(-2147483649),
+    BigInt(-2147483648),
+    BigInt(-1),
+    BigInt(0),
+    BigInt(1),
+    BigInt(2147483647),
+    BigInt(2147483648),
+    BigInt(4294967295),
+    BigInt(4294967296),
+    BigInt(9223372036854775807),
+    BigInt(9223372036854775808),
+    BigInt(18446744073709551615),
+    BigInt(18446744073709551616),
+    (BigInt(1) << 64) + BigInt(1),
+    BigInt(1) << 128,
+    (BigInt(1) << 128) + BigInt(1),
+    BigInt(1) << 200,
+  ]
+  for i in 0..<ordered.length() {
+    for j in 0..<ordered.length() {
+      let expected = if i < j { -1 } else if i == j { 0 } else { 1 }
+      assert_eq(ordered[i].compare(ordered[j]), expected)
+      assert_eq(compare_via_trait(ordered[i], ordered[j]), expected)
+    }
+  }
+  let int_vals : Array[Int32] = [
+    -2147483648, -2147483647, -1, 0, 1, 2147483646, 2147483647,
+  ]
+  let int64_vals : Array[Int64] = [
+    Int64(-9223372036854775808),
+    Int64(-9223372036854775807),
+    Int64(-2147483649),
+    Int64(-2147483648),
+    Int64(-1),
+    Int64(0),
+    Int64(1),
+    Int64(2147483647),
+    Int64(2147483648),
+    Int64(9223372036854775806),
+    Int64(9223372036854775807),
+  ]
+  let uint_vals : Array[UInt32] = [
+    UInt(0),
+    UInt(1),
+    UInt(2147483647),
+    UInt(2147483648),
+    UInt(4294967294),
+    UInt(4294967295),
+  ]
+  let uint64_vals : Array[UInt64] = [
+    UInt64(0),
+    UInt64(1),
+    UInt64(4294967295),
+    UInt64(4294967296),
+    UInt64(9223372036854775807),
+    UInt64(9223372036854775808),
+    UInt64(18446744073709551614),
+    UInt64(18446744073709551615),
+  ]
+  for x in ordered {
+    for k in int_vals {
+      let got = x.compare_int(k)
+      assert_eq(got, x.compare(@bigint.BigInt::from_int(k)))
+      assert_true(got == -1 || got == 0 || got == 1)
+    }
+    for k in int64_vals {
+      let got = x.compare_int64(k)
+      assert_eq(got, x.compare(@bigint.BigInt::from_int64(k)))
+      assert_true(got == -1 || got == 0 || got == 1)
+    }
+    for k in uint_vals {
+      let got = x.compare_uint(k)
+      assert_eq(got, x.compare(@bigint.BigInt::from_uint(k)))
+      assert_true(got == -1 || got == 0 || got == 1)
+    }
+    for k in uint64_vals {
+      let got = x.compare_uint64(k)
+      assert_eq(got, x.compare(@bigint.BigInt::from_uint64(k)))
+      assert_true(got == -1 || got == 0 || got == 1)
+    }
+  }
 }
 
 ///|
@@ -1363,6 +1488,109 @@ test "compare_uint and compare_uint64" {
     ),
     1,
   )
+}
+
+///|
+#cfg(not(target="js"))
+test "equal_uint/compare_uint with huge BigInt overflowing bit_length" {
+  // 2^31 bits: bit_length() overflows signed Int32 to a negative value.
+  let x = @bigint.BigInt(0x8000_0000) << 2_147_483_616
+  inspect(x.equal_uint(UInt(0)), content="false")
+  inspect(x.equal_uint64(UInt64(0)), content="false")
+  inspect(x.compare_uint(UInt(0)), content="1")
+  inspect(x.compare_uint(UInt(1)), content="1")
+  inspect(x.compare_uint(UInt(0xFFFF_FFFF)), content="1")
+  inspect(x.compare_uint64(UInt64(0)), content="1")
+  inspect(x.compare_uint64(UInt64(1)), content="1")
+  inspect(x.compare_uint64(UInt64(0xFFFF_FFFF_FFFF_FFFF)), content="1")
+  let neg_x = -x
+  inspect(neg_x.equal_uint(UInt(0)), content="false")
+  inspect(neg_x.equal_uint64(UInt64(0)), content="false")
+  inspect(neg_x.compare_uint(UInt(0)), content="-1")
+  inspect(neg_x.compare_uint64(UInt64(0)), content="-1")
+}
+
+///|
+test "equal/compare int/uint boundaries match BigInt oracle" {
+  let bigs : Array[@bigint.BigInt] = [
+    BigInt(0),
+    -BigInt(0),
+    BigInt(1),
+    BigInt(-1),
+    BigInt(2147483647), // Int32::max_value
+    BigInt(-2147483648), // Int32::min_value
+    BigInt(2147483648), // 2^31
+    BigInt(-2147483649), // -2^31 - 1
+    BigInt(4294967295), // UInt32::max_value
+    BigInt(-4294967295),
+    BigInt(4294967296), // 2^32
+    BigInt(-4294967296),
+    BigInt(9223372036854775807), // Int64::max_value
+    BigInt(-9223372036854775808), // Int64::min_value
+    BigInt(9223372036854775808), // 2^63
+    BigInt(-9223372036854775809), // -2^63 - 1
+    BigInt(18446744073709551615), // UInt64::max_value
+    BigInt(-18446744073709551615),
+    BigInt(18446744073709551616), // 2^64
+    BigInt(-18446744073709551616),
+    BigInt(1) << 128,
+    -(BigInt(1) << 128),
+  ]
+  let ints : Array[Int32] = [-2147483648, -2147483647, -1, 0, 1, 2147483647]
+  let int64s : Array[Int64] = [
+    Int64(-9223372036854775808),
+    Int64(-9223372036854775807),
+    Int64(-4294967296),
+    Int64(-4294967295),
+    Int64(-2147483648),
+    Int64(-1),
+    Int64(0),
+    Int64(1),
+    Int64(2147483647),
+    Int64(4294967295),
+    Int64(4294967296),
+    Int64(9223372036854775807),
+  ]
+  let uints : Array[UInt32] = [
+    UInt(0),
+    UInt(1),
+    UInt(0x7FFF_FFFF),
+    UInt(0x8000_0000),
+    UInt(0xFFFF_FFFF),
+  ]
+  let uint64s : Array[UInt64] = [
+    UInt64(0),
+    UInt64(1),
+    UInt64(0x7FFF_FFFF),
+    UInt64(0x8000_0000),
+    UInt64(0xFFFF_FFFF),
+    UInt64(0x1_0000_0000),
+    UInt64(0x7FFF_FFFF_FFFF_FFFF),
+    UInt64(0x8000_0000_0000_0000),
+    UInt64(0xFFFF_FFFF_FFFF_FFFF),
+  ]
+  for b in bigs {
+    for x in ints {
+      let bx = @bigint.BigInt::from_int(x)
+      assert_eq(b.equal_int(x), b == bx)
+      assert_eq(b.compare_int(x), b.compare(bx))
+    }
+    for x in int64s {
+      let bx = @bigint.BigInt::from_int64(x)
+      assert_eq(b.equal_int64(x), b == bx)
+      assert_eq(b.compare_int64(x), b.compare(bx))
+    }
+    for x in uints {
+      let bx = @bigint.BigInt::from_uint(x)
+      assert_eq(b.equal_uint(x), b == bx)
+      assert_eq(b.compare_uint(x), b.compare(bx))
+    }
+    for x in uint64s {
+      let bx = @bigint.BigInt::from_uint64(x)
+      assert_eq(b.equal_uint64(x), b == bx)
+      assert_eq(b.compare_uint64(x), b.compare(bx))
+    }
+  }
 }
 
 ///|
