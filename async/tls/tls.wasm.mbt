@@ -213,7 +213,6 @@ struct Tls {
   writer_ctrl : @io.BinaryWriterController
   require_shutdown : Bool
   mut shutdown : Bool
-  mut closed : Bool
 }
 
 ///|
@@ -234,12 +233,12 @@ fn[R : @io.BinaryReader, W : @io.BinaryWriter] Tls::from_pair(
     writer_ctrl: BinaryWriterController(),
     require_shutdown,
     shutdown: false,
-    closed: false,
   }
 }
 
 ///|
 async fn Tls::connect(self : Tls) -> Unit {
+  self.transport.ensure_open()
   let controller = @io.BinaryReaderImpl::get_controller(self.transport.reader)
   let write_buf = self.transport.write_buf
   for ;; {
@@ -273,6 +272,7 @@ async fn Tls::connect(self : Tls) -> Unit {
 
 ///|
 async fn Tls::accept(self : Tls) -> Unit {
+  self.transport.ensure_open()
   let controller = @io.BinaryReaderImpl::get_controller(self.transport.reader)
   let write_buf = self.transport.write_buf
   for ;; {
@@ -353,6 +353,7 @@ impl @io.BinaryReaderImpl for Tls with fn raw_read_impl(
   offset~,
   max_len~,
 ) {
+  self.transport.ensure_open()
   let controller = @io.BinaryReaderImpl::get_controller(self.transport.reader)
   let write_buf = self.transport.write_buf
   while controller.buffered() is read_buf &&
@@ -432,6 +433,7 @@ impl @io.BinaryWriterImpl for Tls with fn raw_write_impl(
   offset~,
   len~,
 ) {
+  self.transport.ensure_open()
   self.transport.flush_write()
   let controller = @io.BinaryReaderImpl::get_controller(self.transport.reader)
   let write_buf = self.transport.write_buf
@@ -496,7 +498,9 @@ impl @io.BinaryWriterImpl for Tls with fn get_controller(self) {
 
 ///|
 impl @io.BinaryWriterImpl for Tls with fn flush_partial_data(self) {
+  self.transport.ensure_open()
   @io.BinaryWriter::flush_partial_data(self.transport.writer)
+  self.transport.ensure_open()
 }
 
 ///|
@@ -505,12 +509,12 @@ impl @io.BinaryWriterImpl for Tls with fn flush_partial_data(self) {
 ///
 /// Note that `.close()` does not provide reliable termination indication for the remote peer.
 /// If protected termination is desirable, call `.shutdown()` before `.close()`.
+/// Close does not cancel underlying reader/writer operations, which may belong
+/// to the caller. A TLS operation that resumes after close must not access the
+/// released connection; cancel outstanding operations or close the underlying
+/// transport separately to unblock pending I/O.
 pub fn Tls::close(self : Tls) -> Unit {
-  guard !self.closed else {  }
-  self.closed = true
-  if self.transport.state is Normal {
-    self.transport.state = Closed
-  }
+  guard self.transport.begin_close() else { return }
   self.conn.free()
   ignore(self.host)
 }
@@ -524,6 +528,7 @@ pub fn Tls::close(self : Tls) -> Unit {
 /// `.shutdown()` is not necessary for security sake
 /// if the application protocol has its own termination indication.
 pub async fn Tls::shutdown(self : Tls) -> Unit {
+  self.transport.ensure_open()
   guard !self.shutdown else {  }
   self.shutdown = true
   match self.transport.state {
@@ -554,6 +559,7 @@ pub async fn Tls::shutdown(self : Tls) -> Unit {
 ///
 /// Therefore the return type is `Bytes?` instead of `Bytes`.
 pub fn Tls::get_peer_certificate(self : Tls) -> Bytes? raise {
+  self.transport.ensure_open()
   guard self.is_client else { None }
   let cert = self.conn.peer_certificate()
   guard !cert.is_null() else { raise TlsError(self.conn.take_error_message()) }
@@ -569,6 +575,7 @@ pub fn Tls::get_peer_certificate(self : Tls) -> Bytes? raise {
 /// Return `tls-unique` type of channel binding data for this TLS connection,
 /// according to RFC 5929
 pub fn Tls::unique_channel_binding(self : Tls) -> Bytes raise {
+  self.transport.ensure_open()
   let binding = self.conn.unique_channel_binding()
   guard !binding.is_null() else {
     raise TlsError(self.conn.take_error_message())
@@ -589,6 +596,7 @@ pub fn Tls::unique_channel_binding(self : Tls) -> Bytes raise {
 /// Not all TLS connection has such thing as a server certificate,
 /// so `tls-unique` is the more recommended approach when available.
 pub fn Tls::server_endpoint_channel_binding(self : Tls) -> Bytes raise {
+  self.transport.ensure_open()
   let binding = self.conn.server_endpoint_channel_binding()
   guard !binding.is_null() else {
     raise TlsError(self.conn.take_error_message())

@@ -165,7 +165,6 @@ async fn[R : @io.BinaryReader, W : @io.BinaryWriter] Tls::server_from_pair(
     curr_msg_trailer: 0,
     require_shutdown,
     shutdown: false,
-    closed: false,
   }
   errdefer tls.close()
   tls.accept()

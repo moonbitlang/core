@@ -118,7 +118,6 @@ struct Tls {
   mut curr_msg_trailer : Int32
   require_shutdown : Bool
   mut shutdown : Bool
-  mut closed : Bool
 }
 
 ///|
@@ -127,19 +126,20 @@ struct Tls {
 ///
 /// Note that `.close()` does not provide reliable termination indication for the remote peer.
 /// If protected termination is desirable, call `.shutdown()` before `.close()`.
+/// Close does not cancel underlying reader/writer operations, which may belong
+/// to the caller. A TLS operation that resumes after close must not access the
+/// released connection; cancel outstanding operations or close the underlying
+/// transport separately to unblock pending I/O.
 #cfg(platform="windows")
 pub fn Tls::close(self : Tls) -> Unit {
-  guard !self.closed else {  }
-  self.closed = true
-  if self.transport.state is Normal {
-    self.transport.state = Closed
-  }
+  guard self.transport.begin_close() else { return }
   self.context.free()
 }
 
 ///|
 #cfg(platform="windows")
 async fn Tls::connect(self : Tls) -> Unit {
+  self.transport.ensure_open()
   let host = match self.host {
     None => None
     Some(str) => Some(@os_string.from_string(str))
@@ -210,7 +210,6 @@ pub async fn[R : @io.BinaryReader, W : @io.BinaryWriter] Tls::client_from_pair(
     transport,
     require_shutdown,
     shutdown: false,
-    closed: false,
   }
   errdefer tls.close()
   if context.init_client(verify=trust is SystemRoot) is err && err != 0 {
@@ -240,6 +239,7 @@ pub async fn[R : @io.BinaryReader, W : @io.BinaryWriter] Tls::client_from_pair(
 ///|
 #cfg(platform="windows")
 async fn Tls::accept(self : Tls) -> Unit {
+  self.transport.ensure_open()
   let controller = @io.BinaryReaderImpl::get_controller(self.transport.reader)
   let write_buf = self.transport.write_buf
   for ;; {
@@ -304,7 +304,7 @@ impl @io.BinaryReaderImpl for Tls with fn raw_read_impl(
   offset~,
   max_len~,
 ) {
-  if self.closed {
+  if self.transport.locally_closed {
     return 0
   }
   let controller = @io.BinaryReaderImpl::get_controller(self.transport.reader)
@@ -382,6 +382,7 @@ impl @io.BinaryWriterImpl for Tls with fn raw_write_impl(
   offset~,
   len~,
 ) {
+  self.transport.ensure_open()
   let write_buf = self.transport.write_buf
   guard! write_buf.len == 0
   let max_len = write_buf.buf.length() -
@@ -420,7 +421,9 @@ impl @io.BinaryWriterImpl for Tls with fn get_controller(self) {
 ///|
 #cfg(platform="windows")
 impl @io.BinaryWriterImpl for Tls with fn flush_partial_data(self) {
+  self.transport.ensure_open()
   @io.BinaryWriter::flush_partial_data(self.transport.writer)
+  self.transport.ensure_open()
 }
 
 ///|
@@ -438,6 +441,7 @@ extern "C" fn Schannel::shutdown(ch : Schannel) -> Int32 = "moonbit_rt_schannel_
 /// if the application protocol has its own termination indication.
 #cfg(platform="windows")
 pub async fn Tls::shutdown(self : Tls) -> Unit {
+  self.transport.ensure_open()
   guard !self.shutdown else {  }
   self.shutdown = true
   match self.transport.state {
@@ -524,6 +528,7 @@ extern "C" fn Schannel::server_endpoint_channel_binding(
 /// Therefore the return type is `Bytes?` instead of `Bytes`.
 #cfg(platform="windows")
 pub fn Tls::get_peer_certificate(self : Tls) -> Bytes? raise {
+  self.transport.ensure_open()
   let cert = self.context.get_peer_certificate()
   if cert.0.is_null() {
     @os_error.check_errno("@tls.Tls::get_peer_certificate()")
@@ -555,6 +560,7 @@ fn ChannelBinding::to_bytes(self : ChannelBinding) -> Bytes {
 /// according to RFC 5929
 #cfg(platform="windows")
 pub fn Tls::unique_channel_binding(self : Tls) -> Bytes raise {
+  self.transport.ensure_open()
   let binding = self.context.unique_channel_binding()
   if binding.0.is_null() {
     let errno = @errno_util.get_errno()
@@ -574,6 +580,7 @@ pub fn Tls::unique_channel_binding(self : Tls) -> Bytes raise {
 /// so `tls-unique` is the more recommended approach when available.
 #cfg(platform="windows")
 pub fn Tls::server_endpoint_channel_binding(self : Tls) -> Bytes raise {
+  self.transport.ensure_open()
   let binding = self.context.server_endpoint_channel_binding()
   if binding.0.is_null() {
     let errno = @errno_util.get_errno()

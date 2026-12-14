@@ -396,3 +396,121 @@ async test "`write` after a concurrent `read` failed or reached EOF" {
     ),
   )
 }
+
+///|
+async test "transport close is local and idempotent" {
+  let (reader, writer) = @pipe.pipe()
+  defer {
+    reader.close()
+    writer.close()
+  }
+  let transport = Transport::new(reader, writer)
+  transport.ensure_open()
+  assert_true(transport.begin_close())
+  assert_false(transport.begin_close())
+  assert_true(transport.state is Closed)
+  // Closing the TLS transport state does not close its borrowed endpoints.
+  writer.write(b"ok")
+  @test.assert_eq(reader.read_exactly(2), b"ok")
+}
+
+///|
+async test "operations after Tls::close fail safely without UAF" {
+  let (client_read_from_server, server_write_to_client) = @pipe.pipe()
+  let (server_read_from_client, client_write_to_server) = @pipe.pipe()
+  defer {
+    client_read_from_server.close()
+    client_write_to_server.close()
+    server_read_from_client.close()
+    server_write_to_client.close()
+  }
+  @async.with_task_group() <| root => {
+    root.spawn_bg() <| () => {
+      test_server(server_read_from_client, server_write_to_client).close()
+    }
+    let client = Tls::client_from_pair(
+      client_read_from_server,
+      client_write_to_server,
+      trust=NoVerification,
+    )
+    client.close()
+    client.close()
+    @debug.debug_inspect(
+      @test.expect_error_async(() => client.shutdown()),
+      content=(
+        #|TlsError("TLS connection is closed")
+      ),
+    )
+    @debug.debug_inspect(
+      @test.expect_error(() => ignore(client.get_peer_certificate())),
+      content=(
+        #|TlsError("TLS connection is closed")
+      ),
+    )
+    @debug.debug_inspect(
+      @test.expect_error(() => ignore(client.unique_channel_binding())),
+      content=(
+        #|TlsError("TLS connection is closed")
+      ),
+    )
+    @debug.debug_inspect(
+      @test.expect_error(() => ignore(client.server_endpoint_channel_binding())),
+      content=(
+        #|TlsError("TLS connection is closed")
+      ),
+    )
+    @debug.debug_inspect(
+      @test.expect_error_async(() => client.write(b"hi")),
+      content=(
+        #|TransportError(
+        #|  TlsError("TLS connection is closed"),
+        #|  context="@tls.Tls",
+        #|)
+      ),
+    )
+  }
+}
+
+///|
+async test "pending read interrupted by Tls::close fails safely" {
+  let (client_read_from_server, server_write_to_client) = @pipe.pipe()
+  let (server_read_from_client, client_write_to_server) = @pipe.pipe()
+  defer {
+    client_read_from_server.close()
+    client_write_to_server.close()
+    server_read_from_client.close()
+    server_write_to_client.close()
+  }
+  @async.with_task_group() <| root => {
+    let handshake_done = @semaphore.Semaphore(1, initial_value=0)
+    root.spawn_bg() <| () => {
+      let server = test_server(server_read_from_client, server_write_to_client)
+      defer server.close()
+      handshake_done.acquire()
+      server_write_to_client.close()
+    }
+    let client = Tls::client_from_pair(
+      client_read_from_server,
+      client_write_to_server,
+      trust=NoVerification,
+    )
+    let read_started = @semaphore.Semaphore(1, initial_value=0)
+    let read_result = root.spawn() <| () => {
+      read_started.release()
+      @test.expect_error_async(() => ignore(client.read()))
+    }
+    read_started.acquire()
+    @async.pause()
+    client.close()
+    handshake_done.release()
+    @debug.debug_inspect(
+      read_result.wait(),
+      content=(
+        #|TransportError(
+        #|  TlsError("TLS connection is closed"),
+        #|  context="@tls.Tls",
+        #|)
+      ),
+    )
+  }
+}

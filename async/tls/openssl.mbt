@@ -306,7 +306,6 @@ struct Tls {
   writer_ctrl : @io.BinaryWriterController
   require_shutdown : Bool
   mut shutdown : Bool
-  mut closed : Bool
 }
 
 ///|
@@ -333,7 +332,6 @@ fn[R : @io.BinaryReader, W : @io.BinaryWriter] Tls::from_pair(
     writer_ctrl: BinaryWriterController(),
     require_shutdown,
     shutdown: false,
-    closed: false,
   }
 }
 
@@ -443,6 +441,7 @@ impl @io.BinaryReaderImpl for Tls with fn raw_read_impl(
   offset~,
   max_len~,
 ) {
+  self.transport.ensure_open()
   let controller = @io.BinaryReaderImpl::get_controller(self.transport.reader)
   let n = while self.ssl.read(buf, offset, max_len) is ret {
     if ret > 0 {
@@ -491,6 +490,7 @@ impl @io.BinaryWriterImpl for Tls with fn raw_write_impl(
   offset~,
   len~,
 ) {
+  self.transport.ensure_open()
   let n = while self.ssl.write(buf, offset, len) is ret {
     if ret > 0 {
       break ret
@@ -519,7 +519,9 @@ impl @io.BinaryWriterImpl for Tls with fn get_controller(self) {
 ///|
 #cfg(not(platform="windows"))
 impl @io.BinaryWriterImpl for Tls with fn flush_partial_data(self) {
+  self.transport.ensure_open()
   @io.BinaryWriter::flush_partial_data(self.transport.writer)
+  self.transport.ensure_open()
 }
 
 ///|
@@ -528,13 +530,13 @@ impl @io.BinaryWriterImpl for Tls with fn flush_partial_data(self) {
 ///
 /// Note that `.close()` does not provide reliable termination indication for the remote peer.
 /// If protected termination is desirable, call `.shutdown()` before `.close()`.
+/// Close does not cancel underlying reader/writer operations, which may belong
+/// to the caller. A TLS operation that resumes after close must not access the
+/// released connection; cancel outstanding operations or close the underlying
+/// transport separately to unblock pending I/O.
 #cfg(not(platform="windows"))
 pub fn Tls::close(self : Tls) -> Unit {
-  guard !self.closed else {  }
-  self.closed = true
-  if self.transport.state is Normal {
-    self.transport.state = Closed
-  }
+  guard self.transport.begin_close() else { return }
   self.ssl.free()
   self.ctx.free()
   // We must make sure the host string lives longer than `self.ssl`
@@ -561,6 +563,7 @@ pub fn Tls::close(self : Tls) -> Unit {
 /// it is not necessary to call `shutdown`.
 #cfg(not(platform="windows"))
 pub async fn Tls::shutdown(self : Tls) -> Unit {
+  self.transport.ensure_open()
   guard !self.shutdown else {  }
   self.shutdown = true
   match self.transport.state {
@@ -586,6 +589,7 @@ pub async fn Tls::shutdown(self : Tls) -> Unit {
 /// Therefore the return type is `Bytes?` instead of `Bytes`.
 #cfg(not(platform="windows"))
 pub fn Tls::get_peer_certificate(self : Tls) -> Bytes? raise {
+  self.transport.ensure_open()
   guard self.is_client else { None }
   let cert = self.ssl.get_certificate(is_client=true)
   if cert.0.is_null() {
@@ -608,6 +612,7 @@ pub fn Tls::get_peer_certificate(self : Tls) -> Bytes? raise {
 /// according to RFC 5929
 #cfg(not(platform="windows"))
 pub fn Tls::unique_channel_binding(self : Tls) -> Bytes raise {
+  self.transport.ensure_open()
   let len = self.ssl.unique_channel_binding_length(is_client=self.is_client)
   guard len > 0 else {
     if err_peek_error_code() != 0 {
@@ -628,6 +633,7 @@ pub fn Tls::unique_channel_binding(self : Tls) -> Bytes raise {
 /// so `tls-unique` is the more recommended approach when available.
 #cfg(not(platform="windows"))
 pub fn Tls::server_endpoint_channel_binding(self : Tls) -> Bytes raise {
+  self.transport.ensure_open()
   let cert = self.ssl.get_certificate(is_client=self.is_client)
   if cert.0.is_null() {
     if err_peek_error_code() != 0 {
