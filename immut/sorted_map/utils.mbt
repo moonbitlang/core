@@ -443,6 +443,13 @@ fn[K : Compare, V] sorted_map_compact_ordered_array(
 }
 
 ///|
+/// Middle index of the nonempty range `[start, end)`.
+#inline
+fn midpoint(start : Int32, end : Int32) -> Int32 {
+  start + (end - start) / 2
+}
+
+///|
 /// Build a balanced tree from a slice sorted in ascending key order.
 /// The ascending case of a monotonic array is exactly this construction.
 fn[K, V] sorted_map_from_ascending_array(
@@ -453,7 +460,7 @@ fn[K, V] sorted_map_from_ascending_array(
   if start >= end {
     Empty
   } else {
-    let mid = (start + end) / 2
+    let mid = midpoint(start, end)
     let (key, value) = array[mid]
     let left = sorted_map_from_ascending_array(array, start, mid)
     let right = sorted_map_from_ascending_array(array, mid + 1, end)
@@ -473,7 +480,7 @@ fn[K, V] sorted_map_from_descending_array(
   if start >= end {
     Empty
   } else {
-    let mid = (start + end) / 2
+    let mid = midpoint(start, end)
     let (key, value) = array[mid]
     let left = sorted_map_from_descending_array(array, mid + 1, end)
     let right = sorted_map_from_descending_array(array, start, mid)
@@ -493,7 +500,7 @@ fn[K, V] sorted_map_from_sorted_entries(
   if start >= end {
     Empty
   } else {
-    let mid = (start + end) / 2
+    let mid = midpoint(start, end)
     let entry = entries[mid]
     let left = sorted_map_from_sorted_entries(entries, start, mid)
     let right = sorted_map_from_sorted_entries(entries, mid + 1, end)

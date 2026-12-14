@@ -319,3 +319,9 @@ test "map rebuilds a balanced tree" {
   inspect(folded.length(), content="500")
   inspect(is_valid(folded), content="true")
 }
+
+///|
+test "midpoint of a large array range" {
+  inspect(midpoint(1_073_741_824, 1_073_741_825), content="1073741824")
+  inspect(midpoint(2_147_483_643, 2_147_483_647), content="2147483645")
+}
