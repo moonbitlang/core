@@ -118,7 +118,23 @@ test "quickcheck: Int64 oracle for every operation" {
       let a = @bigint.BigInt::from_int64(x)
       let b = @bigint.BigInt::from_int64(y)
       guard (a == b) == (x == y) else { return false }
-      guard a.compare(b) == x.compare(y) else { return false }
+      let cmp = a.compare(b)
+      guard cmp == -1 || cmp == 0 || cmp == 1 else { return false }
+      guard cmp == x.compare(y) else { return false }
+      guard a.compare_int64(y) == cmp else { return false }
+      let y32 = y.to_int()
+      guard a.compare_int(y32) == a.compare(@bigint.BigInt::from_int(y32)) else {
+        return false
+      }
+      let yu64 = y.reinterpret_as_uint64()
+      guard a.compare_uint64(yu64) ==
+        a.compare(@bigint.BigInt::from_uint64(yu64)) else {
+        return false
+      }
+      let yu32 = yu64.to_uint()
+      guard a.compare_uint(yu32) == a.compare(@bigint.BigInt::from_uint(yu32)) else {
+        return false
+      }
       guard (a & b) == @bigint.BigInt::from_int64(x & y) else { return false }
       guard (a | b) == @bigint.BigInt::from_int64(x | y) else { return false }
       guard (a ^ b) == @bigint.BigInt::from_int64(x ^ y) else { return false }
