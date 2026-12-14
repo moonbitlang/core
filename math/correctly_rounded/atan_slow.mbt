@@ -22,9 +22,13 @@
 // pi minus those, and no such angle except 0 is rational: if theta were,
 // e^(2 i theta) would be transcendental (Hermite-Lindemann), yet it is
 // (d + i n) / (d - i n), an algebraic number. (asin, acos and atan2 return
-// 0 only for exact arguments they handle up front.) Nothing bounds the
-// precision needed in advance, but every argument tried so far, including
-// many built to be hard, is decided at the first.
+// 0 only for exact arguments they handle up front.) An effective form of
+// this argument (Hermite-Pade approximants, worked out in the review of
+// #5221) separates every such angle from every rounding boundary by more
+// than 2^-4160010, so every argument is decided by 2^22 bits, well before
+// the Int32 precision and `atan_error` would overflow. In practice every
+// argument tried, including many built to be hard, is decided at the
+// first precision.
 
 ///|
 /// The error bound, in units of 2^-wp, of the angles below, for any
