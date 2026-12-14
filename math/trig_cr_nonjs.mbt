@@ -266,11 +266,15 @@ fn reduce_pio128(ax : Double) -> Reduced {
     //   low part rounds by at most 2^-133 and 2^-131, and leaves it below
     //   2^-77.4. (It may exceed half an ulp of `p.hi`, so `DD::add` is
     //   analysed here directly rather than through its general bound.)
-    // * In `s.add(..)` the `two_sum`s are exact; adding the low parts
+    // * In `s.add(..)` the `two_sum`s are exact (the second, of the low
+    //   parts, with no residual since `s.lo = 0`); adding the residuals
     //   rounds by at most `u (u |y| + 2^-77.4)`, under
-    //   `2^-106 |y| + 2^-130.4`; and the `fast_two_sum`s are exact, since
-    //   `|y| >= 2^-66.5` for every double below 2^24 (from the continued
-    //   fraction of 128 / pi) while the low parts are below 2^-77.
+    //   `2^-106 |y| + 2^-130.4`. The first `fast_two_sum` is exact: its
+    //   correction is at most `(1 + u) (u |y| + 2^-77.4)`, far below its
+    //   high part, as `|y| >= 2^-66.5` for every `ax` here (from the
+    //   continued fractions of 128 / pi; the minimum, about 2^-66.487, is
+    //   at `ax = 0x1.6c6cbc45dc8dep-1`, k = 29). The second gets that
+    //   normalized pair unchanged.
     // In all, under `2^-106 |y| + 2^-129.2`, within `err = 2^-128`.
     let k = (ax * INV_PIO128).round()
     let t = ax - k * PIO128_1
