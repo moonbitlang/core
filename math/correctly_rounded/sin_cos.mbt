@@ -12,7 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Correctly rounded sin and cos, the same on every backend.
+// Correctly rounded sin and cos, the same on every backend; asin, acos
+// and atan2 (`atan.mbt`) use the same double-double arithmetic.
 //
 // Each function follows Ziv's strategy, as llvm-libc and CORE-MATH do. A
 // fast path evaluates the function in double-double arithmetic, about 100

@@ -12,11 +12,15 @@ package when results must not depend on where the program runs, for
 instance in snapshot tests or to reproduce another correctly rounded
 implementation's output.
 
+It provides `sin`, `cos`, `asin`, `acos` and `atan2`.
+
 ```mbt check
 ///|
 test {
   inspect(@correctly_rounded.sin(1.0), content="0.8414709848078965")
   inspect(@correctly_rounded.cos(1.0e22), content="0.523214785395139")
+  inspect(@correctly_rounded.acos(-0.7), content="2.3461938234056494")
+  inspect(@correctly_rounded.atan2(1.0, -2.0), content="2.677945044588987")
 }
 ```
 

@@ -2,6 +2,12 @@
 package "moonbitlang/core/math/correctly_rounded"
 
 // Values
+pub fn acos(Double) -> Double
+
+pub fn asin(Double) -> Double
+
+pub fn atan2(Double, Double) -> Double
+
 pub fn cos(Double) -> Double
 
 pub fn sin(Double) -> Double
