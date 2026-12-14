@@ -14,10 +14,12 @@
 
 // The slow paths of the correctly rounded trigonometric functions: the
 // function is evaluated in fixed point with `@bigint.BigInt`, with `wp`
-// fractional bits, and rounded if the result is far enough from a midpoint
-// between two doubles; otherwise the precision is doubled. Known worst
-// cases for these functions need about 120 bits, so the first precision,
-// 256 bits, always suffices in practice.
+// fractional bits and a bound on the error in units of 2^-wp, and rounded
+// if every value within the bound rounds the same way; otherwise the
+// precision is doubled. Known worst cases for these functions lie about
+// 2^-130 from a midpoint, relative to the result, so the first precision,
+// 256 bits, decides in practice. If even the last precision cannot decide,
+// the slow path aborts rather than return a result it cannot vouch for.
 
 ///|
 fn big(n : Int32) -> @bigint.BigInt {
@@ -57,21 +59,9 @@ fn decompose(x : Double) -> (@bigint.BigInt, Int32) {
 }
 
 ///|
-/// The precisions the slow paths try in turn.
+/// The precisions the slow paths try in turn. Each runs with 16 guard bits;
+/// `big_pi` and the table of 2/pi have enough bits for the last.
 let slow_precisions : FixedArray[Int32] = [256, 512, 1024]
-
-///|
-/// The error bound to test against at precision `w`: at the last precision
-/// none, so that the slow path always ends. (No argument comes near: the
-/// values are transcendental, so they are never exactly halfway between
-/// two doubles, and none is known to need more than about 130 bits.)
-fn slow_error(w : Int32, err : Int32) -> Int32 {
-  if w == slow_precisions[slow_precisions.length() - 1] {
-    0
-  } else {
-    err
-  }
-}
 
 ///|
 /// `v * 2^-wp`, `v > 0`, rounded to the nearest double, if every value within
@@ -148,7 +138,11 @@ fn sin_cos_slow(x : Double, cosine : Bool) -> Double {
     if x < 0.0 && !cosine {
       negative = !negative
     }
-    let result = round_fixed(v, wp, slow_error(w, 256))
+    // Errors in units of 2^-wp: under 2 from z (the table of 2/pi is exact
+    // to 2^(wp - 1150) units, and k is exact), under 3 more from r (pi/2 is
+    // truncated, and so is the product), and under 2 per term of the series,
+    // of which there are fewer than wp / 4.
+    let result = round_fixed(v, wp, wp)
     if !result.is_nan() {
       return if negative { -result } else { result }
     }
