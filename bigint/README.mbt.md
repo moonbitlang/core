@@ -69,7 +69,7 @@ test "arithmetic operations" {
 
 ## Comparison Operations
 
-Compare BigInt values with each other and with regular integers:
+Compare BigInt values with each other and with regular integers. `BigInt::compare` and the `compare_int`, `compare_int64`, `compare_uint`, and `compare_uint64` helpers are guaranteed to return `-1`, `0`, or `1` across all backends:
 
 ```mbt check
 ///|

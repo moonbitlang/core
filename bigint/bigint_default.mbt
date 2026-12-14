@@ -993,11 +993,14 @@ pub fn BigInt::is_zero(self : BigInt) -> Bool {
 /// * `self` : The first arbitrary-precision integer to compare.
 /// * `other` : The second arbitrary-precision integer to compare.
 ///
-/// Returns an integer indicating the relative order:
+/// Returns `-1`, `0`, or `1` across all backends:
 ///
-/// * A negative value if `self` is less than `other`
-/// * Zero if `self` equals `other`
-/// * A positive value if `self` is greater than `other`
+/// * `-1` if `self` is less than `other`
+/// * `0` if `self` equals `other`
+/// * `1` if `self` is greater than `other`
+///
+/// Although the general `Compare` trait only requires the sign of the result,
+/// `BigInt::compare` guarantees exact `-1`, `0`, or `1` return values.
 ///
 /// Example:
 ///
@@ -1028,12 +1031,10 @@ pub impl Compare for BigInt with fn compare(self, other) {
     }
   }
   for i in self_len>..0 {
-    if self.limbs[i] != other.limbs[i] {
-      return if self.sign == Positive {
-        self.limbs[i].compare(other.limbs[i])
-      } else {
-        other.limbs[i].compare(self.limbs[i])
-      }
+    let a = self.limbs[i]
+    let b = other.limbs[i]
+    if a != b {
+      return if (a > b) == (self.sign == Positive) { 1 } else { -1 }
     }
   }
   0

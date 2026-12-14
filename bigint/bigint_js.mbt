@@ -266,6 +266,35 @@ extern "js" fn BigInt::compare_js(self : BigInt, other : BigInt) -> Int32 =
   #|(x, y) => x < y ? -1 : x > y ? 1 : 0
 
 ///|
+/// Compares two arbitrary-precision integers and returns their relative order.
+///
+/// Parameters:
+///
+/// * `self` : The first arbitrary-precision integer to compare.
+/// * `other` : The second arbitrary-precision integer to compare.
+///
+/// Returns `-1`, `0`, or `1` across all backends:
+///
+/// * `-1` if `self` is less than `other`
+/// * `0` if `self` equals `other`
+/// * `1` if `self` is greater than `other`
+///
+/// Although the general `Compare` trait only requires the sign of the result,
+/// `BigInt::compare` guarantees exact `-1`, `0`, or `1` return values.
+///
+/// Example:
+///
+/// ```mbt check
+/// test {
+///   let a = @bigint.BigInt(42)
+///   let b = @bigint.BigInt(24)
+///   let c = @bigint.BigInt(-42)
+///   inspect(a.compare(b), content="1") // 42 > 24
+///   inspect(b.compare(a), content="-1") // 24 < 42
+///   inspect(c.compare(a), content="-1") // -42 < 42
+///   inspect(a.compare(a), content="0") // 42 = 42
+/// }
+/// ```
 pub impl Compare for BigInt with fn compare(self, other) {
   self.compare_js(other)
 }
