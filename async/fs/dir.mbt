@@ -64,6 +64,8 @@ pub async fn mkdir(
 ///
 /// If `recursive` is `true` (`false` by default), and the target is a non-empty directory,
 /// files and directories in `path` will be removed recursively.
+/// Do not use recursive removal on a tree another, untrusted process can
+/// modify concurrently. Directory traversal is not a filesystem sandbox.
 /// If `recursive` is `false`,
 /// `path` must not be a non-empty directory, otherwise `remove` will fail.
 ///
@@ -275,7 +277,9 @@ fn validate_relative_open_filename(
 /// Relative open protects against race condition over base directory renaming.
 /// If the base directory `dir` has been renamed after it was opened,
 /// accessing its child by path may accidentally open unrelated file under a different directory.
-/// `dir.open(..)` always open files under exactly the directory referred to by `dir`.
+/// The directory handle anchors the starting point, not the resolved path.
+/// Symbolic links (including links in intermediate path components) may
+/// resolve outside `dir`. Do not use this method to confine untrusted paths.
 ///
 /// All other parameters of `dir.open(filename, ..)` has the same semantic as `@fs.open`,
 /// see `@fs.open` for more details.
@@ -349,10 +353,14 @@ async fn Directory::open_aux(
 /// Relative removal protects against race condition over base directory renaming.
 /// If the base directory `dir` has been renamed after it was opened,
 /// removing its child by path may accidentally remove unrelated file under a different directory.
-/// `dir.remove(..)` always remove files under exactly the directory referred to by `dir`.
+/// The directory handle anchors the starting point, not the resolved path.
+/// Symbolic links in intermediate components may resolve outside `dir`.
+/// Do not use this method to confine untrusted paths.
 ///
 /// If `recursive` is `true` (`false` by default), and the target is a non-empty directory,
 /// files and directories in `path` will be removed recursively.
+/// Do not use recursive removal on a tree another, untrusted process can
+/// modify concurrently. Directory traversal is not a filesystem sandbox.
 /// If `recursive` is `false`,
 /// `path` must not be a non-empty directory, otherwise `remove` will fail.
 ///
