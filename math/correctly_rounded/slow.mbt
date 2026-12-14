@@ -52,8 +52,8 @@ fn big_pi(wp : Int32) -> @bigint.BigInt {
   }
   // pi = 16 atan(1/5) - 4 atan(1/239) with 32 guard bits. Each truncated
   // power is within 2 units of 2^-(wp + 32), and each term within 2, so
-  // the error is under 32 (wp / 4 + 10) + 8 (wp / 15 + 10) units, far
-  // below 2^32 for any wp in reach; after the shift the result is within
+  // the error is under 32 (wp / 4 + 10) + 8 (wp / 15 + 10) units, below
+  // 2^32 for wp up to about 2^27, beyond any the slow paths reach; after the shift the result is within
   // 2 of floor(pi * 2^wp).
   let bits = wp + 32
   let atan_inv = (n : Int32) => {

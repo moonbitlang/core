@@ -28,7 +28,7 @@ fn DD::mul_double(self : DD, other : Double) -> DD {
 
 ///|
 /// Double-double division, with relative error under 13u^2: q1 is within
-/// 3u of the quotient Q, the residual is computed to within 3u^2 Q of the
+/// 3.001u of the quotient Q, the residual is computed to within 3u^2 Q of the
 /// divisor (`mul_double`, and `DD::sub` to 3u^2 of a residual of 3u), and
 /// the correction q2 inherits under 3u of its 3u Q from rounding the
 /// residual and the divisor to their high parts and from the division.
@@ -160,14 +160,15 @@ fn atan2_dd(a : Double, b : Double, x_negative : Bool) -> DD {
 ///   u^2, and squared), the polynomial (within 2.01u) and three products,
 ///   it is within 8.01u of itself, so 2^-80.32 of |u|. The double-double
 ///   u^3/3 is within 25u^2 of itself, 2^-116 of |u|, and the final sum of
-///   low parts rounds twice, each time under u (2^-30.32 + 2u) |u|, so
-///   2^-82.32 of |u| in all. The total is under 2^-79.99 |u|.
+///   low parts rounds three times: once under u^2 |u| and twice under
+///   u (2^-30.32 + 2u) |u|, so 2^-82.32 of |u| in all. The total is under 2^-79.99 |u|.
 /// * `|u| <= 1.00003 atan(t)`: for i = 0, u = t, and otherwise
-///   `|u| <= 1/128 / (1 + c t)` against `atan(t) >= atan(1/128)`. The table
+///   `|u| <= 1/128 + 2u` against `atan(t) >= atan(1/128 - 2u)` (i is
+///   chosen from t.hi, so t itself may lie a hair below 1/128). The table
 ///   is within 2^-107.2 of atan(i/64), and adding it loses 3u^2.
 /// * The angle is R = atan(t), pi/2 - atan(t), pi - atan(t) or
-///   pi/2 + atan(t), with `atan(t) <= pi/4`, so `atan(t) <= R` and its error
-///   is at most as large a fraction of R. pi and pi/2 are within 2^-109.6,
+///   pi/2 + atan(t), with `atan(t) <= pi/4 + 2u`, so `atan(t) <= (1 + 2u) R`
+///   and its error is at most about as large a fraction of R. pi and pi/2 are within 2^-109.6,
 ///   and the last addition loses 3u^2.
 ///
 /// The terms other than the series sum to under 2^-100 of R, so the total
@@ -179,8 +180,10 @@ fn atan2_dd(a : Double, b : Double, x_negative : Bool) -> DD {
 /// only where every result is at least pi/4. When R = atan(t) the smallest
 /// t is 2^-62 for atan2 (smaller angles take `atan2_tiny`, whose threshold
 /// `b * 2^-61` may round when it underflows) and about 2^-27 for asin
-/// (`|x| >= 2^-26`) and acos (`|x| < 1`), so every intermediate is above
-/// 2^-320 and every product exact. Otherwise t can be as small as
+/// (`|x| >= 2^-26`) and acos (`|x| < 1`). The reduced argument u is then
+/// zero or at least about 2^-63 from the dyadic spacing of the operands
+/// (for asin and acos, checked at the neighbours of every table entry), so
+/// the products stay far above underflow and are exact. Otherwise t can be as small as
 /// the operands allow, and parts of the computation underflow. Each
 /// operation then errs by at most a few units of 2^-1074 beyond its
 /// relative bound, and the divisions, by numbers of at least 2^-51, enlarge
