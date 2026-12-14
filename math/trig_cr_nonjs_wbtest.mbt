@@ -74,19 +74,19 @@ test "sin and cos are correctly rounded at boundaries" {
 test "the slow paths correct the fast paths" {
   // Hard arguments whose double-double value lies within its error bound of
   // a midpoint: the rounding test must defer, and the slow path give the
-  // right result. On the first three the high part of the fast value is
-  // the wrong neighbour; the last follows a Payne-Hanek reduction.
+  // right result. On the first three the high part of the fast value (as
+  // the fast path stands) is the wrong neighbour; the last follows a
+  // Payne-Hanek reduction.
   let cases = [
-    (false, 0x3f891f34fa3f21b4UL, 0x3f891f0bb0899fc8UL, true),
-    (true, 0x3f891c367d1fe62cUL, 0x3fefff625f114febUL, true),
-    (true, 0x3f89239c380b58c7UL, 0x3fefff6202244043UL, true),
-    (false, 0x7fe000000031f4f9UL, 0x3fef9bbdde42bed8UL, false),
+    (false, 0x3f891f34fa3f21b4UL, 0x3f891f0bb0899fc8UL),
+    (true, 0x3f891c367d1fe62cUL, 0x3fefff625f114febUL),
+    (true, 0x3f89239c380b58c7UL, 0x3fefff6202244043UL),
+    (false, 0x7fe000000031f4f9UL, 0x3fef9bbdde42bed8UL),
   ]
   for case in cases {
-    let (cosine, x, want, fast_hi_wrong) = case
+    let (cosine, x, want) = case
     let x = x.reinterpret_as_double()
     let { value, err, } = sin_cos_dd(x, cosine)
-    assert_true((value.hi.reinterpret_as_uint64() != want) == fast_hi_wrong)
     assert_true(value.round_within(err).is_nan())
     assert_true(sin_cos_slow(x, cosine).reinterpret_as_uint64() == want)
     let got = if cosine { cos(x) } else { sin(x) }
@@ -102,6 +102,22 @@ test "round_within accounts for the rounding of its endpoints" {
   assert_true(v.round_within(0x1.0000000000002p-76).is_nan())
   let w : DD = { hi: 0x1.0000000000002p-1, lo: 0x1.0p-60, }
   assert_true(w.round_within(0x1.0p-76) == 0x1.0000000000002p-1)
+}
+
+///|
+test "round_fixed defers near the midpoint below a power of two" {
+  // 2^62 * 2^-272 = 2^-210: the double below is 2^-263, 512 units of
+  // 2^-272, away, so its midpoint is 256 units below, and the one above
+  // 512 units above.
+  let p = big(1) << 62
+  assert_true(round_fixed(p, 272, 272).is_nan())
+  assert_true(round_fixed(p, 272, 200) == 0x1.0p-210)
+  // Rounding up carries into the next binade.
+  assert_true(round_fixed(p - big(1), 272, 1) == 0x1.0p-210)
+  assert_true(round_fixed(p - big(100), 272, 100) == 0x1.0p-210)
+  assert_true(round_fixed(p - big(100), 272, 200).is_nan())
+  // An exact midpoint is undecided even without error.
+  assert_true(round_fixed(p + big(512), 272, 0).is_nan())
 }
 
 ///|
@@ -170,17 +186,20 @@ test "the fast and slow paths of sin and cos agree on random arguments" {
   // A differential test run fresh on every backend: the double-double fast
   // paths against the big-integer slow paths, two independent evaluations.
   let rand = @random.Rand::chacha8(seed=b"correctly rounded trigonometry!!")
-  let mut failures = 0
+  let report = StringBuilder()
   for i in 0..<300 {
     let x = random_double(rand, -27, if i % 3 == 0 { 1023 } else { 8 })
-    if sin(x) != sin_cos_slow(x, false) {
-      failures += 1
-    }
-    if cos(x) != sin_cos_slow(x, true) {
-      failures += 1
+    for cosine in [false, true] {
+      let fast = if cosine { cos(x) } else { sin(x) }
+      let slow = sin_cos_slow(x, cosine)
+      if fast != slow {
+        report.write_string(
+          "\{if cosine { "cos" } else { "sin" }}(\{hex_bits(x.reinterpret_as_uint64())}): fast \{hex_bits(fast.reinterpret_as_uint64())}, slow \{hex_bits(slow.reinterpret_as_uint64())}\n",
+        )
+      }
     }
   }
-  inspect(failures, content="0")
+  inspect(report.to_string(), content="")
 }
 
 ///|

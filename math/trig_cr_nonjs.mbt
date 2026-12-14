@@ -127,9 +127,31 @@ fn pow2(k : Int32) -> Double {
 }
 
 ///|
-/// The relative error bound of the fast paths. The largest error measured,
-/// over hundreds of thousands of random and hard arguments, is about 2^-80;
-/// the bound leaves a margin of 2^5.
+/// The relative error bound of the fast path of sin and cos, apart from the
+/// absolute error of the reduced argument, which `sin_cos_dd` adds.
+///
+/// With u = 2^-53, write the result as R = +-sin(t) or +-cos(t) for
+/// t = j * pi/128 + y, `0 <= j <= 63`, `|y| <= Y = pi/256 + 2^-27`
+/// (`reduce_pio128`); the computed y has a relative error below 2^-100.
+///
+/// * `sin_cos_poly` (see there) gives sin y with an error below 2^-81 |y|
+///   and cos y with an error below 2^-79.9.
+/// * For j = 0 the table entries are exactly 0 and 1, so the result is
+///   that sin y or cos y unchanged, and `|R| >= 0.9997 |y|` or `0.9999`.
+/// * For j >= 1, R = A cos y +- B sin y with table entries A, B, and
+///   `|R| >= sin(pi/256 - 2^-27)`. Then `|A| <= 2 |R|`, `|B y| <= |R|` and
+///   `|A cos y| + |B sin y| <= 3 |R|` (the worst case is j = 1 against
+///   y = -Y, or the mirror image at j = 63). So the polynomials contribute
+///   under `2 * 2^-79.9 + 2^-81 < 2^-78.8` of |R|. The table entries are
+///   double-doubles accurate to 2^-105, the two `DD::mul` lose under 2^-103
+///   each and `DD::add` under 3u^2 of its result: 2^-101 of |R| in all.
+/// * The relative error of y moves R by under 2^-99.9 |R|, since
+///   `|y| <= 1.0001 |R|` in every case.
+///
+/// The sum is below 2^-78.7 |R|; with `|R| <= 1.0001 |r.hi|` the bound
+/// 2^-75 leaves a margin of more than 2^3. (The largest error measured,
+/// over hundreds of thousands of random and hard arguments, is about
+/// 2^-80.)
 const FAST_PATH_ERROR : Double = 0x1.0p-75
 
 ///|
@@ -159,8 +181,8 @@ fn two_over_pi_chunk(start : Int32) -> UInt64 {
 }
 
 ///|
-/// Payne-Hanek reduction of `ax >= 2^24`: `k mod 256` and `y`, with a
-/// relative error below 2^-100 and an absolute error below 2^-190.
+/// Payne-Hanek reduction of `ax >= 2^24`: `k mod 256` and `y`, with an
+/// error below `2^-100 |y| + 2^-190`.
 fn reduce_large(ax : Double) -> Reduced {
   let bits = ax.reinterpret_as_uint64()
   let m = (bits & 0xFFFFFFFFFFFFFUL) | 0x10000000000000UL
@@ -243,10 +265,25 @@ fn reduce_pio128(ax : Double) -> Reduced {
 }
 
 ///|
-/// `(sin y, cos y)` for `|y| <= pi/256 + 2^-27`, with errors below 2^-80
-/// relative to `|y|` and to 1. (The terms after the first two are summed in
-/// plain doubles; `y^4/24` reaches 2^-30, so their rounding errors dominate
-/// the truncation of the series.)
+/// `(sin y, cos y)` for `|y| <= Y = pi/256 + 2^-27`, with errors below
+/// `2^-81 |y|` and `2^-79.9`.
+///
+/// With u = 2^-53: the double-double products lose under 8u^2 each, so
+/// `y2` and `s3` are accurate to about 2^-101, and the terms built on them
+/// contribute under 2^-112. The tails `s5` and `c4` are evaluated in plain
+/// doubles from `y.hi` and `z = y2.hi`, each off by at most u relatively.
+///
+/// * `|s5| <= Y^4/120 |y| < 2^-32.3 |y|`, with a relative error under
+///   8.01u: two factors of `z`, `y.hi`, three products, the coefficient and
+///   its Horner step (the higher terms are smaller by `Y^2/42`).
+/// * `|c4| <= Y^4/24 < 2^-29.97`, with a relative error under 6.01u.
+///
+/// Each tail is then added to the low parts with roundings of at most u
+/// times the sum, three for sin and two for cos, and the leading
+/// `fast_two_sum`s are exact. So sin y is off by under
+/// `(8.01u 2^-32.3 + 3u 2^-32.2 + 2^-88) |y| < 2^-81 |y|`, and cos y by
+/// under `6.01u 2^-29.97 + 2u 2^-29.9 < 2^-79.9`. The series stop after
+/// terms below `2^-88 |y|` and 2^-104.
 fn sin_cos_poly(y : DD) -> SinCos {
   let y2 = y.mul(y)
   let z = y2.hi
