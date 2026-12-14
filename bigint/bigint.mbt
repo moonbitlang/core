@@ -185,11 +185,12 @@ pub fn BigInt::equal_uint64(self : BigInt, other : UInt64) -> Bool {
 /// * `self` : The `BigInt` value to compare.
 /// * `other` : The `Int` value to compare against.
 ///
-/// Returns an integer indicating the relative order:
+/// Returns `-1`, `0`, or `1` across all backends (matching
+/// `self.compare(BigInt::from_int(other))`):
 ///
-/// * A negative value if `self` is less than `other`
-/// * Zero if `self` equals `other`
-/// * A positive value if `self` is greater than `other`
+/// * `-1` if `self` is less than `other`
+/// * `0` if `self` equals `other`
+/// * `1` if `self` is greater than `other`
 ///
 /// Example:
 ///
@@ -218,11 +219,12 @@ pub fn BigInt::compare_int(self : BigInt, other : Int32) -> Int32 {
 /// * `self` : The `BigInt` value to compare.
 /// * `other` : The `Int64` value to compare against.
 ///
-/// Returns an integer indicating the relative order:
+/// Returns `-1`, `0`, or `1` across all backends (matching
+/// `self.compare(BigInt::from_int64(other))`):
 ///
-/// * A negative value if `self` is less than `other`
-/// * Zero if `self` equals `other`
-/// * A positive value if `self` is greater than `other`
+/// * `-1` if `self` is less than `other`
+/// * `0` if `self` equals `other`
+/// * `1` if `self` is greater than `other`
 ///
 /// Example:
 ///
@@ -244,6 +246,29 @@ pub fn BigInt::compare_int64(self : BigInt, other : Int64) -> Int32 {
 
 ///|
 /// Compares a `BigInt` with a `UInt` and returns their relative order.
+///
+/// Parameters:
+///
+/// * `self` : The `BigInt` value to compare.
+/// * `other` : The `UInt` value to compare against.
+///
+/// Returns `-1`, `0`, or `1` across all backends (matching
+/// `self.compare(BigInt::from_uint(other))`):
+///
+/// * `-1` if `self` is less than `other`
+/// * `0` if `self` equals `other`
+/// * `1` if `self` is greater than `other`
+///
+/// Example:
+///
+/// ```mbt check
+/// test {
+///   let big = @bigint.BigInt(42)
+///   inspect(big.compare_uint(UInt(24)), content="1") // 42 > 24
+///   inspect(big.compare_uint(UInt(42)), content="0") // 42 = 42
+///   inspect(big.compare_uint(UInt(100)), content="-1") // 42 < 100
+/// }
+/// ```
 pub fn BigInt::compare_uint(self : BigInt, other : UInt32) -> Int32 {
   if is_neg(self) {
     -1
@@ -256,6 +281,29 @@ pub fn BigInt::compare_uint(self : BigInt, other : UInt32) -> Int32 {
 
 ///|
 /// Compares a `BigInt` with a `UInt64` and returns their relative order.
+///
+/// Parameters:
+///
+/// * `self` : The `BigInt` value to compare.
+/// * `other` : The `UInt64` value to compare against.
+///
+/// Returns `-1`, `0`, or `1` across all backends (matching
+/// `self.compare(BigInt::from_uint64(other))`):
+///
+/// * `-1` if `self` is less than `other`
+/// * `0` if `self` equals `other`
+/// * `1` if `self` is greater than `other`
+///
+/// Example:
+///
+/// ```mbt check
+/// test {
+///   let big = @bigint.BigInt(42)
+///   inspect(big.compare_uint64(UInt64(24)), content="1") // 42 > 24
+///   inspect(big.compare_uint64(UInt64(42)), content="0") // 42 = 42
+///   inspect(big.compare_uint64(UInt64(100)), content="-1") // 42 < 100
+/// }
+/// ```
 pub fn BigInt::compare_uint64(self : BigInt, other : UInt64) -> Int32 {
   if is_neg(self) {
     -1
