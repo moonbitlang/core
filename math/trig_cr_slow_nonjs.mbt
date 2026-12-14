@@ -18,7 +18,7 @@
 // if every value within the bound rounds the same way; otherwise the
 // precision is doubled. The error is absolute, but the results are never
 // small: sin and cos of a double at least 2^-27 are at least about 2^-61 in
-// magnitude, the minimum being sin(6381956970095103 * 2^797) =~ 4.7e-19,
+// magnitude, the minimum being cos(6381956970095103 * 2^797) =~ -4.7e-19,
 // so the first precision decides every result more than about 2^-200 from a
 // midpoint, relative to the result. The exhaustive search of Lefevre, Ly
 // and Zimmermann ("Computing hard-to-round cases of sin, cos, tan in double

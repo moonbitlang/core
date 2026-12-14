@@ -128,11 +128,11 @@ fn pow2(k : Int32) -> Double {
 
 ///|
 /// The relative error bound of the fast path of sin and cos, apart from the
-/// absolute error of the reduced argument, which `sin_cos_dd` adds.
+/// absolute error `err` of the reduced argument, which `sin_cos_dd` adds.
 ///
 /// With u = 2^-53, write the result as R = +-sin(t) or +-cos(t) for
-/// t = j * pi/128 + y, `0 <= j <= 63`, `|y| <= Y = pi/256 + 2^-27`
-/// (`reduce_pio128`); the computed y has a relative error below 2^-100.
+/// t = j * pi/128 + y, `0 <= j <= 63`, `|y| <= Y = pi/256 + 2^-27`. The
+/// computed y is off by under `2^-100 |y| + err` (`reduce_pio128`).
 ///
 /// * `sin_cos_poly` (see there) gives sin y with an error below 2^-81 |y|
 ///   and cos y with an error below 2^-79.9.
@@ -142,13 +142,16 @@ fn pow2(k : Int32) -> Double {
 ///   `|R| >= sin(pi/256 - 2^-27)`. Then `|A| <= 2 |R|`, `|B y| <= |R|` and
 ///   `|A cos y| + |B sin y| <= 3 |R|` (the worst case is j = 1 against
 ///   y = -Y, or the mirror image at j = 63). So the polynomials contribute
-///   under `2 * 2^-79.9 + 2^-81 < 2^-78.8` of |R|. The table entries are
-///   double-doubles accurate to 2^-105, the two `DD::mul` lose under 2^-103
-///   each and `DD::add` under 3u^2 of its result: 2^-101 of |R| in all.
+///   under `2 * 2^-79.9 + 2^-81 < 2^-78.5` of |R|. The table entries are
+///   double-doubles accurate to 2^-105, each `DD::mul` loses under 8u^2 and
+///   `DD::add` under `3u^2 + 13u^3` of its result (Joldes, Muller and
+///   Popescu, "Tight and rigorous error bounds for basic building blocks of
+///   double-word arithmetic", 2017): together under
+///   `3 (2^-105 + 2 * 8u^2) + 4u^2 < 2^-100` of |R|.
 /// * The relative error of y moves R by under 2^-99.9 |R|, since
 ///   `|y| <= 1.0001 |R|` in every case.
 ///
-/// The sum is below 2^-78.7 |R|; with `|R| <= 1.0001 |r.hi|` the bound
+/// The sum is below 2^-78.4 |R|; with `|R| <= 1.0001 |r.hi|` the bound
 /// 2^-75 leaves a margin of more than 2^3. (The largest error measured,
 /// over hundreds of thousands of random and hard arguments, is about
 /// 2^-80.)
@@ -249,10 +252,26 @@ fn reduce_large(ax : Double) -> Reduced {
 /// top of a relative error of 2^-100.
 fn reduce_pio128(ax : Double) -> Reduced {
   if ax < 0x1.0p24 {
-    // Cody-Waite: k < 2^30, and the first two pieces of pi/128 have 23
-    // bits, so `k * PIO128_1` and `k * PIO128_2` are exact, and so is
-    // `ax - k * PIO128_1`. The product `ax * INV_PIO128` is off by under
+    // Cody-Waite: k < 2^29.4, and the first two pieces of pi/128 have 23
+    // and 21 bits, so `k * PIO128_1` and `k * PIO128_2` are exact, and so
+    // is `ax - k * PIO128_1`. The product `ax * INV_PIO128` is off by under
     // 2^-23, so |y| <= pi/256 + 2^-27.
+    //
+    // The error of y, with u = 2^-53, for k >= 1 (k = 0 gives y = ax):
+    // * The four pieces sum to pi/128 within 2^-163: under 2^-133 times k.
+    // * `s` is exact with `s.lo = 0`: `t` and `k * PIO128_2` are multiples
+    //   of 2^-59 (as `ax >= 2^-7`, and the pieces are multiples of 2^-28
+    //   and 2^-50) and `|s| < 2^-6`.
+    // * `|k * PIO128_3_LO| < 2^-79.8` and `|p.lo| <= 2^-78`, so forming the
+    //   low part rounds by at most 2^-133 and 2^-131, and leaves it below
+    //   2^-77.4. (It may exceed half an ulp of `p.hi`, so `DD::add` is
+    //   analysed here directly rather than through its general bound.)
+    // * In `s.add(..)` the `two_sum`s are exact; adding the low parts
+    //   rounds by at most `u (u |y| + 2^-77.4)`, under
+    //   `2^-106 |y| + 2^-130.4`; and the `fast_two_sum`s are exact, since
+    //   `|y| >= 2^-66.5` for every double below 2^24 (from the continued
+    //   fraction of 128 / pi) while the low parts are below 2^-77.
+    // In all, under `2^-106 |y| + 2^-129.2`, within `err = 2^-128`.
     let k = (ax * INV_PIO128).round()
     let t = ax - k * PIO128_1
     let s = two_sum(t, -(k * PIO128_2))
@@ -271,7 +290,8 @@ fn reduce_pio128(ax : Double) -> Reduced {
 /// With u = 2^-53: the double-double products lose under 8u^2 each, so
 /// `y2` and `s3` are accurate to about 2^-101, and the terms built on them
 /// contribute under 2^-112. The tails `s5` and `c4` are evaluated in plain
-/// doubles from `y.hi` and `z = y2.hi`, each off by at most u relatively.
+/// doubles from `y.hi` and `z = y2.hi`, off relatively by at most u and
+/// `u + 8u^2`.
 ///
 /// * `|s5| <= Y^4/120 |y| < 2^-32.3 |y|`, with a relative error under
 ///   8.01u: two factors of `z`, `y.hi`, three products, the coefficient and
@@ -280,10 +300,11 @@ fn reduce_pio128(ax : Double) -> Reduced {
 ///
 /// Each tail is then added to the low parts with roundings of at most u
 /// times the sum, three for sin and two for cos, and the leading
-/// `fast_two_sum`s are exact. So sin y is off by under
-/// `(8.01u 2^-32.3 + 3u 2^-32.2 + 2^-88) |y| < 2^-81 |y|`, and cos y by
-/// under `6.01u 2^-29.97 + 2u 2^-29.9 < 2^-79.9`. The series stop after
-/// terms below `2^-88 |y|` and 2^-104.
+/// `fast_two_sum`s are exact. The first terms the series leave out are below
+/// `2^-88 |y|` and 2^-104. So sin y is off by under
+/// `(8.01u 2^-32.3 + 3u 2^-32.2 + 2^-88 + 2^-112) |y| < 2^-81 |y|`, and
+/// cos y by under `6.01u 2^-29.97 + 2u 2^-29.9 + 2^-104 + 2^-112`, below
+/// 2^-79.9.
 fn sin_cos_poly(y : DD) -> SinCos {
   let y2 = y.mul(y)
   let z = y2.hi
