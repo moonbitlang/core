@@ -276,3 +276,28 @@ test "omitting inclusive preserves the old seeded samples" {
     @quickcheck.char_range('a', 'z', inclusive=true).samples(),
   )
 }
+
+///|
+test "elements, one_of, and frequency copy their input views" {
+  let values = [0, 1, 2, 3]
+  let from_values = @quickcheck.elements(values[1:3])
+  values[1] = 99
+  values.clear()
+  assert_true(from_values.samples(count=16).all(x => x == 1 || x == 2))
+
+  let gens = [@quickcheck.pure(0), @quickcheck.pure(1), @quickcheck.pure(2)]
+  let from_gens = @quickcheck.one_of(gens[1:3])
+  gens[1] = @quickcheck.pure(99)
+  gens.clear()
+  assert_true(from_gens.samples(count=16).all(x => x == 1 || x == 2))
+
+  let weighted = [
+    (1U, @quickcheck.pure(0)),
+    (2U, @quickcheck.pure(1)),
+    (3U, @quickcheck.pure(2)),
+  ]
+  let from_weighted = @quickcheck.frequency(weighted[1:3])
+  weighted[1] = (0U, @quickcheck.pure(99))
+  weighted.clear()
+  assert_true(from_weighted.samples(count=16).all(x => x == 1 || x == 2))
+}
