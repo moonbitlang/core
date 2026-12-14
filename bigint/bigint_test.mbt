@@ -1491,6 +1491,26 @@ test "compare_uint and compare_uint64" {
 }
 
 ///|
+#cfg(not(target="js"))
+test "equal_uint/compare_uint with huge BigInt overflowing bit_length" {
+  // 2^31 bits: bit_length() overflows signed Int32 to a negative value.
+  let x = @bigint.BigInt(0x8000_0000) << 2_147_483_616
+  inspect(x.equal_uint(0U), content="true")
+  inspect(x.equal_uint64(0UL), content="true")
+  inspect(x.compare_uint(0U), content="0")
+  inspect(x.compare_uint(1U), content="-1")
+  inspect(x.compare_uint(0xFFFF_FFFFU), content="-1")
+  inspect(x.compare_uint64(0UL), content="0")
+  inspect(x.compare_uint64(1UL), content="-1")
+  inspect(x.compare_uint64(0xFFFF_FFFF_FFFF_FFFFUL), content="-1")
+  let neg_x = -x
+  inspect(neg_x.equal_uint(0U), content="false")
+  inspect(neg_x.equal_uint64(0UL), content="false")
+  inspect(neg_x.compare_uint(0U), content="-1")
+  inspect(neg_x.compare_uint64(0UL), content="-1")
+}
+
+///|
 test "@bigint.BigInt::hash" {
   // Test zero
   let hash1 = Hasher(seed=0)
