@@ -12,11 +12,10 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Benchmarks of sin and cos. On the backends other than JavaScript they are
-// correctly rounded; `trig_bench_fdlibm_wbtest.mbt` benchmarks the fdlibm
-// code they replaced, and on the native backend
-// `trig_bench_native_wbtest.mbt` the C library's sin and cos, which it
-// called before. Run with `moon bench -p moonbitlang/core/math --target <t>`.
+// Benchmarks of sin and cos, beside `@math.sin` and `@math.cos` (the C
+// library on native, fdlibm on Wasm and LLVM, the host's `Math` on
+// JavaScript). Run with
+// `moon bench -p moonbitlang/core/math/correctly_rounded --target <t>`.
 
 ///|
 fn bench_inputs(lo : Double, hi : Double) -> FixedArray[Double] {
@@ -57,4 +56,24 @@ test "bench cos, 1024 arguments in [-10, 10]" (it : @bench.T) {
 ///|
 test "bench cos, 1024 arguments in [-1e9, 1e9]" (it : @bench.T) {
   bench_unary(it, cos, bench_inputs(-1.0e9, 1.0e9))
+}
+
+///|
+test "bench @math.sin, 1024 arguments in [-10, 10]" (it : @bench.T) {
+  bench_unary(it, @math.sin, bench_inputs(-10.0, 10.0))
+}
+
+///|
+test "bench @math.sin, 1024 arguments in [-1e9, 1e9]" (it : @bench.T) {
+  bench_unary(it, @math.sin, bench_inputs(-1.0e9, 1.0e9))
+}
+
+///|
+test "bench @math.cos, 1024 arguments in [-10, 10]" (it : @bench.T) {
+  bench_unary(it, @math.cos, bench_inputs(-10.0, 10.0))
+}
+
+///|
+test "bench @math.cos, 1024 arguments in [-1e9, 1e9]" (it : @bench.T) {
+  bench_unary(it, @math.cos, bench_inputs(-1.0e9, 1.0e9))
 }

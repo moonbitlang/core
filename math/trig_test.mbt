@@ -562,20 +562,20 @@ test "tan double - coverage for special paths" {
 
 ///|
 test "rem_pio2 double - negative value coverage" {
-  // tan reduces its argument with rem_pio2 (sin and cos no longer do);
-  // negative values cover its hx < 0 branches.
+  // Create tests that will call rem_pio2 with negative values
+  // This covers the hx < 0 branches (lines 430-443, 477-483, 509-515)
 
   // Negative value in range requiring 33+53 bit pi
   let val1 = -1.5707 // close to -pi/2
-  inspect(@math.tan(val1), content="-10381.327417569786")
+  inspect(@math.sin(val1), content="-0.9999999953605743")
 
   // Negative large value
   let val2 = -10.0
-  inspect(@math.tan(val2), content="-0.6483608274590866")
+  inspect(@math.sin(val2), content="0.5440211108893698")
 
   // Very large negative value to trigger complex path
   let val3 = -1000.0
-  inspect(@math.tan(val3), content="-1.4703241557027185")
+  inspect(@math.sin(val3), content="-0.8268795405320025")
 }
 
 ///|

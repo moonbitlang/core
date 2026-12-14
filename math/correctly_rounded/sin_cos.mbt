@@ -12,17 +12,15 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Correctly rounded sin and cos for the backends whose `Math` is not the
-// host's.
+// Correctly rounded sin and cos, the same on every backend.
 //
 // Each function follows Ziv's strategy, as llvm-libc and CORE-MATH do. A
 // fast path evaluates the function in double-double arithmetic, about 100
 // bits, together with a bound on its error; if every value within the bound
 // rounds to the same double, that double is the correctly rounded result.
 // Otherwise (the error bound spans about 2^-22 ulp, so for roughly one
-// random argument in a few million) a slow path
-// (`trig_cr_slow_nonjs.mbt`) evaluates the function again in big-integer
-// fixed point and rounds that, raising the precision until the rounding is
+// random argument in a few million) a slow path (`slow.mbt`) evaluates
+// the function again in big-integer fixed point and rounds that, raising the precision until the rounding is
 // decided.
 
 ///|
@@ -363,31 +361,34 @@ fn sin_cos_dd(x : Double, cosine : Bool) -> Approx {
 }
 
 ///|
-/// Calculates the sine of a number in radians. Handles special cases and edge
-/// conditions according to IEEE 754 standards.
+/// The sine of `x` in radians, correctly rounded: the double nearest the
+/// exact value, on every backend.
 ///
 /// Parameters:
 ///
 /// * `x` : The angle in radians for which to calculate the sine.
 ///
-/// Returns the sine of the angle `x`.
+/// Returns the sine of the angle `x`, or NaN if `x` is NaN or infinite.
 ///
-/// On every backend but JavaScript the result is correctly rounded: it is
-/// the double nearest the exact value. (JavaScript calls the host's
-/// `Math.sin`.)
+/// `@math.sin` is faster but takes its last bit from the platform (the C
+/// library on native, the host's `Math.sin` on JavaScript), so its results
+/// can differ by one ulp between platforms; these cannot.
 ///
 /// Example:
 ///
 /// ```mbt check
 /// test {
-///   inspect(@math.sin(0.0), content="0")
-///   inspect(@math.sin(1.570796326794897), content="1") // pi / 2
-///   inspect(@math.sin(2.0), content="0.9092974268256817")
-///   inspect(@math.sin(-5.0), content="0.9589242746631385")
-///   inspect(@math.sin(31415926535897.9323846), content="0.0012091232715481885")
-///   inspect(@math.sin(@double.not_a_number), content="NaN")
-///   inspect(@math.sin(@double.infinity), content="NaN")
-///   inspect(@math.sin(@double.neg_infinity), content="NaN")
+///   inspect(@correctly_rounded.sin(0.0), content="0")
+///   inspect(@correctly_rounded.sin(1.570796326794897), content="1") // pi / 2
+///   inspect(@correctly_rounded.sin(2.0), content="0.9092974268256817")
+///   inspect(@correctly_rounded.sin(-5.0), content="0.9589242746631385")
+///   inspect(
+///     @correctly_rounded.sin(31415926535897.9323846),
+///     content="0.0012091232715481885",
+///   )
+///   inspect(@correctly_rounded.sin(@double.not_a_number), content="NaN")
+///   inspect(@correctly_rounded.sin(@double.infinity), content="NaN")
+///   inspect(@correctly_rounded.sin(@double.neg_infinity), content="NaN")
 /// }
 /// ```
 pub fn sin(x : Double) -> Double {
@@ -409,31 +410,34 @@ pub fn sin(x : Double) -> Double {
 }
 
 ///|
-/// Calculates the cosine of a number in radians. Handles special cases and edge
-/// conditions according to IEEE 754 standards.
+/// The cosine of `x` in radians, correctly rounded: the double nearest the
+/// exact value, on every backend.
 ///
 /// Parameters:
 ///
 /// * `x` : The angle in radians for which to calculate the cosine.
 ///
-/// Returns the cosine of the angle `x`.
+/// Returns the cosine of the angle `x`, or NaN if `x` is NaN or infinite.
 ///
-/// On every backend but JavaScript the result is correctly rounded: it is
-/// the double nearest the exact value. (JavaScript calls the host's
-/// `Math.cos`.)
+/// `@math.cos` is faster but takes its last bit from the platform (the C
+/// library on native, the host's `Math.cos` on JavaScript), so its results
+/// can differ by one ulp between platforms; these cannot.
 ///
 /// Example:
 ///
 /// ```mbt check
 /// test {
-///   inspect(@math.cos(0.0), content="1")
-///   inspect(@math.cos(2.5), content="-0.8011436155469337")
-///   inspect(@math.cos(-3.141592653589793), content="-1") // -pi
-///   inspect(@math.cos(-5.0), content="0.28366218546322625")
-///   inspect(@math.cos(31415926535897.9323846), content="0.9999992690101899")
-///   inspect(@math.cos(@double.not_a_number), content="NaN")
-///   inspect(@math.cos(@double.infinity), content="NaN")
-///   inspect(@math.cos(@double.neg_infinity), content="NaN")
+///   inspect(@correctly_rounded.cos(0.0), content="1")
+///   inspect(@correctly_rounded.cos(2.5), content="-0.8011436155469337")
+///   inspect(@correctly_rounded.cos(-3.141592653589793), content="-1") // -pi
+///   inspect(@correctly_rounded.cos(-5.0), content="0.28366218546322625")
+///   inspect(
+///     @correctly_rounded.cos(31415926535897.9323846),
+///     content="0.9999992690101899",
+///   )
+///   inspect(@correctly_rounded.cos(@double.not_a_number), content="NaN")
+///   inspect(@correctly_rounded.cos(@double.infinity), content="NaN")
+///   inspect(@correctly_rounded.cos(@double.neg_infinity), content="NaN")
 /// }
 /// ```
 pub fn cos(x : Double) -> Double {
