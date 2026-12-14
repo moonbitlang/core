@@ -17,32 +17,91 @@
 // functions (from llvm-libc).
 
 ///|
+/// The bits of `x` in hexadecimal, for failure reports.
+fn hex_bits(x : UInt64) -> String {
+  let digits = "0123456789abcdef"
+  let buf = StringBuilder()
+  buf.write_string("0x")
+  for i = 15; i >= 0; i = i - 1 {
+    buf.write_char(digits[((x >> (4 * i)) & 15UL).to_int()].unsafe_to_char())
+  }
+  buf.to_string()
+}
+
+///|
 /// Checks `f` on each `(argument, result)` pair of bit patterns, and
-/// returns the number of failures.
+/// reports the first three failures, if any.
 fn check_unary(
   cases : FixedArray[(UInt64, UInt64)],
   f : (Double) -> Double,
-) -> Int32 {
+) -> String {
+  let report = StringBuilder()
   let mut failures = 0
   for case in cases {
     let (x, want) = case
-    if f(x.reinterpret_as_double()).reinterpret_as_uint64() != want {
+    let got = f(x.reinterpret_as_double()).reinterpret_as_uint64()
+    if got != want {
       failures += 1
+      if failures <= 3 {
+        report.write_string(
+          "f(\{hex_bits(x)}) = \{hex_bits(got)}, want \{hex_bits(want)}\n",
+        )
+      }
     }
   }
-  failures
+  report.to_string()
 }
 
 ///|
 test "sin and cos are correctly rounded on random arguments" {
-  inspect(check_unary(sin_random_cases, sin), content="0")
-  inspect(check_unary(cos_random_cases, cos), content="0")
+  inspect(check_unary(sin_random_cases, sin), content="")
+  inspect(check_unary(cos_random_cases, cos), content="")
 }
 
 ///|
 test "sin and cos are correctly rounded on hard arguments" {
-  inspect(check_unary(sin_hard_cases, sin), content="0")
-  inspect(check_unary(cos_hard_cases, cos), content="0")
+  inspect(check_unary(sin_hard_cases, sin), content="")
+  inspect(check_unary(cos_hard_cases, cos), content="")
+}
+
+///|
+test "sin and cos are correctly rounded at boundaries" {
+  inspect(check_unary(sin_boundary_cases, sin), content="")
+  inspect(check_unary(cos_boundary_cases, cos), content="")
+}
+
+///|
+test "the slow paths correct the fast paths" {
+  // Hard arguments whose double-double value lies within its error bound of
+  // a midpoint: the rounding test must defer, and the slow path give the
+  // right result. On the first three the high part of the fast value is
+  // the wrong neighbour; the last follows a Payne-Hanek reduction.
+  let cases = [
+    (false, 0x3f891f34fa3f21b4UL, 0x3f891f0bb0899fc8UL, true),
+    (true, 0x3f891c367d1fe62cUL, 0x3fefff625f114febUL, true),
+    (true, 0x3f89239c380b58c7UL, 0x3fefff6202244043UL, true),
+    (false, 0x7fe000000031f4f9UL, 0x3fef9bbdde42bed8UL, false),
+  ]
+  for case in cases {
+    let (cosine, x, want, fast_hi_wrong) = case
+    let x = x.reinterpret_as_double()
+    let { value, err, } = sin_cos_dd(x, cosine)
+    assert_true((value.hi.reinterpret_as_uint64() != want) == fast_hi_wrong)
+    assert_true(value.round_within(err).is_nan())
+    assert_true(sin_cos_slow(x, cosine).reinterpret_as_uint64() == want)
+    let got = if cosine { cos(x) } else { sin(x) }
+    assert_true(got.reinterpret_as_uint64() == want)
+  }
+}
+
+///|
+test "round_within accounts for the rounding of its endpoints" {
+  // Exactly, hi + lo + err lies just above the midpoint between hi and the
+  // next double, but lo + err rounds onto it, and the tie goes to hi.
+  let v : DD = { hi: 0x1.0000000000002p-1, lo: 0x1.fffff80000000p-55, }
+  assert_true(v.round_within(0x1.0000000000002p-76).is_nan())
+  let w : DD = { hi: 0x1.0000000000002p-1, lo: 0x1.0p-60, }
+  assert_true(w.round_within(0x1.0p-76) == 0x1.0000000000002p-1)
 }
 
 ///|
@@ -50,10 +109,10 @@ test "the slow paths of sin and cos agree on random and hard arguments" {
   let slow_sin = (x : Double) => sin_cos_slow(x, false)
   let slow_cos = (x : Double) => sin_cos_slow(x, true)
   for cases in [sin_random_cases, sin_hard_cases] {
-    inspect(check_unary(cases, slow_sin), content="0")
+    inspect(check_unary(cases, slow_sin), content="")
   }
   for cases in [cos_random_cases, cos_hard_cases] {
-    inspect(check_unary(cases, slow_cos), content="0")
+    inspect(check_unary(cases, slow_cos), content="")
   }
 }
 
@@ -95,7 +154,7 @@ test "the fast paths of sin and cos defer on hard arguments" {
     tally_fast_path(tally, v, err, want)
   }
   inspect(tally[1], content="0")
-  inspect(tally[0], content="47")
+  inspect(tally[0], content="51")
 }
 
 ///|
@@ -253,6 +312,8 @@ let sin_random_cases : FixedArray[(UInt64, UInt64)] = [
 /// Arguments of sin whose results lie close to a midpoint between two doubles
 /// (most within 2^-40 ulp), and the correctly rounded results.
 let sin_hard_cases : FixedArray[(UInt64, UInt64)] = [
+  (0x3f891f34fa3f21b4UL, 0x3f891f0bb0899fc8UL),
+  (0x7fe000000031f4f9UL, 0x3fef9bbdde42bed8UL),
   (0x3e57137449123ef6UL, 0x3e57137449123ef6UL),
   (0x3e64f747439b348bUL, 0x3e64f747439b3489UL),
   (0x3e68db9cb7511e9eUL, 0x3e68db9cb7511e9bUL),
@@ -276,7 +337,6 @@ let sin_hard_cases : FixedArray[(UInt64, UInt64)] = [
   (0x3ef428a471d9c1d6UL, 0x3ef428a471d46c7fUL),
   (0x3f0428a30700014aUL, 0x3f0428a306eaabf5UL),
   (0x3f0428a357a28b83UL, 0x3f0428a3578d362cUL),
-  (0x7506ac5b262ca1ffUL, 0x3ff0000000000000UL),
   (0x7506ac5b262ca1ffUL, 0x3ff0000000000000UL),
   (0x4480f0cf064dd592UL, 0xbfeb453ab76bf397UL),
   (0x7fe0000000000000UL, 0x3fe205248cbdb760UL),
@@ -414,6 +474,8 @@ let cos_random_cases : FixedArray[(UInt64, UInt64)] = [
 /// Arguments of cos whose results lie close to a midpoint between two doubles
 /// (most within 2^-40 ulp), and the correctly rounded results.
 let cos_hard_cases : FixedArray[(UInt64, UInt64)] = [
+  (0x3f891c367d1fe62cUL, 0x3fefff625f114febUL),
+  (0x3f89239c380b58c7UL, 0x3fefff6202244043UL),
   (0x3e53988e1409212fUL, 0x3feffffffffffffeUL),
   (0x3e594c583ada5b53UL, 0x3feffffffffffffdUL),
   (0x3e60f876ccdf6cdaUL, 0x3feffffffffffffbUL),
@@ -439,10 +501,233 @@ let cos_hard_cases : FixedArray[(UInt64, UInt64)] = [
   (0x3f0000001002aaa3UL, 0x3fefffffffbfffffUL),
   (0x3f0000003002aa63UL, 0x3fefffffffbffffeUL),
   (0x7506ac5b262ca1ffUL, 0xbc214ae72e6ba22fUL),
-  (0x7506ac5b262ca1ffUL, 0xbc214ae72e6ba22fUL),
   (0x4480f0cf064dd592UL, 0x3fe0be2cef01c8f4UL),
   (0x7fe0000000000000UL, 0xbfea719f26c232bfUL),
   (0x3ff921fb54442d18UL, 0x3c91a62633145c07UL),
   (0x400921fb54442d18UL, 0xbff0000000000000UL),
   (0x4076300000000000UL, 0xbfefffffffc18e4cUL),
+]
+
+///|
+/// Arguments of sin at the boundaries of its code paths (shortcuts for tiny
+/// arguments, the switch between the two argument reductions, subnormals,
+/// the largest double) and next to (k + 1/2) pi/128 and to multiples of
+/// pi/2, with the correctly rounded results.
+let sin_boundary_cases : FixedArray[(UInt64, UInt64)] = [
+  (0x3e4fffffffffffffUL, 0x3e4fffffffffffffUL),
+  (0x3e50000000000000UL, 0x3e50000000000000UL),
+  (0x3e50000000000001UL, 0x3e50000000000001UL),
+  (0x3e3fffffffffffffUL, 0x3e3fffffffffffffUL),
+  (0x3e40000000000000UL, 0x3e40000000000000UL),
+  (0x3e40000000000001UL, 0x3e40000000000001UL),
+  (0x416fffffffffffffUL, 0xbfe8f22f84d42da2UL),
+  (0x4170000000000000UL, 0xbfe8f22f8433d6eeUL),
+  (0x4170000000000001UL, 0xbfe8f22f82f32986UL),
+  (0x7fefffffffffffffUL, 0x3f7452fc98b34e97UL),
+  (0x0000000000000001UL, 0x0000000000000001UL),
+  (0x000fffffffffffffUL, 0x000fffffffffffffUL),
+  (0x0010000000000000UL, 0x0010000000000000UL),
+  (0x3f8921fb54442d17UL, 0x3f8921d1fcdec783UL),
+  (0x3f8921fb54442d18UL, 0x3f8921d1fcdec784UL),
+  (0x3f8921fb54442d19UL, 0x3f8921d1fcdec785UL),
+  (0x3fa2d97c7f3321d1UL, 0x3fa2d865759455ccUL),
+  (0x3fa2d97c7f3321d2UL, 0x3fa2d865759455cdUL),
+  (0x3fa2d97c7f3321d3UL, 0x3fa2d865759455ceUL),
+  (0x3ff8efb75d9ba4bdUL, 0x3fefff62169b92dbUL),
+  (0x3ff8efb75d9ba4beUL, 0x3fefff62169b92dbUL),
+  (0x3ff8efb75d9ba4bfUL, 0x3fefff62169b92dbUL),
+  (0x3ff9543f4aecb571UL, 0x3fefff62169b92dbUL),
+  (0x3ff9543f4aecb572UL, 0x3fefff62169b92dbUL),
+  (0x3ff9543f4aecb573UL, 0x3fefff62169b92dbUL),
+  (0x400908d958efe8eaUL, 0x3f8921d1fcdec8b3UL),
+  (0x400908d958efe8ebUL, 0x3f8921d1fcdec7b3UL),
+  (0x400908d958efe8ecUL, 0x3f8921d1fcdec6b3UL),
+  (0x4019156a569a0b01UL, 0xbf8921d1fcdec8f9UL),
+  (0x4019156a569a0b02UL, 0xbf8921d1fcdec6f9UL),
+  (0x4019156a569a0b03UL, 0xbf8921d1fcdec4f9UL),
+  (0x40388e53afb51c8eUL, 0xbfe1734d63dedb6dUL),
+  (0x40388e53afb51c8fUL, 0xbfe1734d63dedb52UL),
+  (0x40388e53afb51c90UL, 0xbfe1734d63dedb37UL),
+  (0x416ffffffff0a1ecUL, 0xbfe8fbcca455a037UL),
+  (0x416ffffffff0a1edUL, 0xbfe8fbcca3b5a96cUL),
+  (0x416ffffffff0a1eeUL, 0xbfe8fbcca315b2a1UL),
+  (0x3ff921fb54442d17UL, 0x3ff0000000000000UL),
+  (0x3ff921fb54442d18UL, 0x3ff0000000000000UL),
+  (0x3ff921fb54442d19UL, 0x3ff0000000000000UL),
+  (0x400921fb54442d17UL, 0x3cc469898cc51702UL),
+  (0x400921fb54442d18UL, 0x3ca1a62633145c07UL),
+  (0x400921fb54442d19UL, 0xbcb72cece675d1fdUL),
+  (0x4012d97c7f3321d1UL, 0xbff0000000000000UL),
+  (0x4012d97c7f3321d2UL, 0xbff0000000000000UL),
+  (0x4012d97c7f3321d3UL, 0xbff0000000000000UL),
+  (0x401921fb54442d17UL, 0xbcd469898cc51702UL),
+  (0x401921fb54442d18UL, 0xbcb1a62633145c07UL),
+  (0x401921fb54442d19UL, 0x3cc72cece675d1fdUL),
+  (0x4137f7ec53a8d490UL, 0xbdf7ab35f183a5a5UL),
+  (0x4137f7ec53a8d491UL, 0xbddeacd7c60e9693UL),
+  (0x4137f7ec53a8d492UL, 0x3de0a9941cf8b4b6UL),
+  (0xbe4fffffffffffffUL, 0xbe4fffffffffffffUL),
+  (0xbe50000000000000UL, 0xbe50000000000000UL),
+  (0xbe50000000000001UL, 0xbe50000000000001UL),
+  (0xbe3fffffffffffffUL, 0xbe3fffffffffffffUL),
+  (0xbe40000000000000UL, 0xbe40000000000000UL),
+  (0xbe40000000000001UL, 0xbe40000000000001UL),
+  (0xc16fffffffffffffUL, 0x3fe8f22f84d42da2UL),
+  (0xc170000000000000UL, 0x3fe8f22f8433d6eeUL),
+  (0xc170000000000001UL, 0x3fe8f22f82f32986UL),
+  (0xffefffffffffffffUL, 0xbf7452fc98b34e97UL),
+  (0x8000000000000001UL, 0x8000000000000001UL),
+  (0x800fffffffffffffUL, 0x800fffffffffffffUL),
+  (0x8010000000000000UL, 0x8010000000000000UL),
+  (0xbf8921fb54442d17UL, 0xbf8921d1fcdec783UL),
+  (0xbf8921fb54442d18UL, 0xbf8921d1fcdec784UL),
+  (0xbf8921fb54442d19UL, 0xbf8921d1fcdec785UL),
+  (0xbfa2d97c7f3321d1UL, 0xbfa2d865759455ccUL),
+  (0xbfa2d97c7f3321d2UL, 0xbfa2d865759455cdUL),
+  (0xbfa2d97c7f3321d3UL, 0xbfa2d865759455ceUL),
+  (0xbff8efb75d9ba4bdUL, 0xbfefff62169b92dbUL),
+  (0xbff8efb75d9ba4beUL, 0xbfefff62169b92dbUL),
+  (0xbff8efb75d9ba4bfUL, 0xbfefff62169b92dbUL),
+  (0xbff9543f4aecb571UL, 0xbfefff62169b92dbUL),
+  (0xbff9543f4aecb572UL, 0xbfefff62169b92dbUL),
+  (0xbff9543f4aecb573UL, 0xbfefff62169b92dbUL),
+  (0xc00908d958efe8eaUL, 0xbf8921d1fcdec8b3UL),
+  (0xc00908d958efe8ebUL, 0xbf8921d1fcdec7b3UL),
+  (0xc00908d958efe8ecUL, 0xbf8921d1fcdec6b3UL),
+  (0xc019156a569a0b01UL, 0x3f8921d1fcdec8f9UL),
+  (0xc019156a569a0b02UL, 0x3f8921d1fcdec6f9UL),
+  (0xc019156a569a0b03UL, 0x3f8921d1fcdec4f9UL),
+  (0xc0388e53afb51c8eUL, 0x3fe1734d63dedb6dUL),
+  (0xc0388e53afb51c8fUL, 0x3fe1734d63dedb52UL),
+  (0xc0388e53afb51c90UL, 0x3fe1734d63dedb37UL),
+  (0xc16ffffffff0a1ecUL, 0x3fe8fbcca455a037UL),
+  (0xc16ffffffff0a1edUL, 0x3fe8fbcca3b5a96cUL),
+  (0xc16ffffffff0a1eeUL, 0x3fe8fbcca315b2a1UL),
+  (0xbff921fb54442d17UL, 0xbff0000000000000UL),
+  (0xbff921fb54442d18UL, 0xbff0000000000000UL),
+  (0xbff921fb54442d19UL, 0xbff0000000000000UL),
+  (0xc00921fb54442d17UL, 0xbcc469898cc51702UL),
+  (0xc00921fb54442d18UL, 0xbca1a62633145c07UL),
+  (0xc00921fb54442d19UL, 0x3cb72cece675d1fdUL),
+  (0xc012d97c7f3321d1UL, 0x3ff0000000000000UL),
+  (0xc012d97c7f3321d2UL, 0x3ff0000000000000UL),
+  (0xc012d97c7f3321d3UL, 0x3ff0000000000000UL),
+  (0xc01921fb54442d17UL, 0x3cd469898cc51702UL),
+  (0xc01921fb54442d18UL, 0x3cb1a62633145c07UL),
+  (0xc01921fb54442d19UL, 0xbcc72cece675d1fdUL),
+  (0xc137f7ec53a8d490UL, 0x3df7ab35f183a5a5UL),
+  (0xc137f7ec53a8d491UL, 0x3ddeacd7c60e9693UL),
+  (0xc137f7ec53a8d492UL, 0xbde0a9941cf8b4b6UL),
+]
+
+///|
+/// Arguments of cos at the boundaries of its code paths (shortcuts for tiny
+/// arguments, the switch between the two argument reductions, subnormals,
+/// the largest double) and next to (k + 1/2) pi/128 and to multiples of
+/// pi/2, with the correctly rounded results.
+let cos_boundary_cases : FixedArray[(UInt64, UInt64)] = [
+  (0x3e4fffffffffffffUL, 0x3fefffffffffffffUL),
+  (0x3e50000000000000UL, 0x3fefffffffffffffUL),
+  (0x3e50000000000001UL, 0x3fefffffffffffffUL),
+  (0x3e3fffffffffffffUL, 0x3ff0000000000000UL),
+  (0x3e40000000000000UL, 0x3ff0000000000000UL),
+  (0x3e40000000000001UL, 0x3ff0000000000000UL),
+  (0x416fffffffffffffUL, 0x3fe40ad67e777b1eUL),
+  (0x4170000000000000UL, 0x3fe40ad67f3f0c9aUL),
+  (0x4170000000000001UL, 0x3fe40ad680ce2f92UL),
+  (0x7fefffffffffffffUL, 0xbfefffe62ecfab75UL),
+  (0x0000000000000001UL, 0x3ff0000000000000UL),
+  (0x000fffffffffffffUL, 0x3ff0000000000000UL),
+  (0x0010000000000000UL, 0x3ff0000000000000UL),
+  (0x3f8921fb54442d17UL, 0x3fefff62169b92dbUL),
+  (0x3f8921fb54442d18UL, 0x3fefff62169b92dbUL),
+  (0x3f8921fb54442d19UL, 0x3fefff62169b92dbUL),
+  (0x3fa2d97c7f3321d1UL, 0x3feffa72effef75dUL),
+  (0x3fa2d97c7f3321d2UL, 0x3feffa72effef75dUL),
+  (0x3fa2d97c7f3321d3UL, 0x3feffa72effef75dUL),
+  (0x3ff8efb75d9ba4bdUL, 0x3f8921d1fcdec80fUL),
+  (0x3ff8efb75d9ba4beUL, 0x3f8921d1fcdec78fUL),
+  (0x3ff8efb75d9ba4bfUL, 0x3f8921d1fcdec70fUL),
+  (0x3ff9543f4aecb571UL, 0xbf8921d1fcdec6c9UL),
+  (0x3ff9543f4aecb572UL, 0xbf8921d1fcdec749UL),
+  (0x3ff9543f4aecb573UL, 0xbf8921d1fcdec7c9UL),
+  (0x400908d958efe8eaUL, 0xbfefff62169b92dbUL),
+  (0x400908d958efe8ebUL, 0xbfefff62169b92dbUL),
+  (0x400908d958efe8ecUL, 0xbfefff62169b92dbUL),
+  (0x4019156a569a0b01UL, 0x3fefff62169b92dbUL),
+  (0x4019156a569a0b02UL, 0x3fefff62169b92dbUL),
+  (0x4019156a569a0b03UL, 0x3fefff62169b92dbUL),
+  (0x40388e53afb51c8eUL, 0x3fead2bc9e21d4f9UL),
+  (0x40388e53afb51c8fUL, 0x3fead2bc9e21d50bUL),
+  (0x40388e53afb51c90UL, 0x3fead2bc9e21d51cUL),
+  (0x416ffffffff0a1ecUL, 0x3fe3fed952c5d5b8UL),
+  (0x416ffffffff0a1edUL, 0x3fe3fed9538db41eUL),
+  (0x416ffffffff0a1eeUL, 0x3fe3fed954559283UL),
+  (0x3ff921fb54442d17UL, 0x3cb469898cc51702UL),
+  (0x3ff921fb54442d18UL, 0x3c91a62633145c07UL),
+  (0x3ff921fb54442d19UL, 0xbca72cece675d1fdUL),
+  (0x400921fb54442d17UL, 0xbff0000000000000UL),
+  (0x400921fb54442d18UL, 0xbff0000000000000UL),
+  (0x400921fb54442d19UL, 0xbff0000000000000UL),
+  (0x4012d97c7f3321d1UL, 0xbcd34f272993d141UL),
+  (0x4012d97c7f3321d2UL, 0xbcaa79394c9e8a0aUL),
+  (0x4012d97c7f3321d3UL, 0x3cc961b1acd85d7dUL),
+  (0x401921fb54442d17UL, 0x3ff0000000000000UL),
+  (0x401921fb54442d18UL, 0x3ff0000000000000UL),
+  (0x401921fb54442d19UL, 0x3ff0000000000000UL),
+  (0x4137f7ec53a8d490UL, 0x3ff0000000000000UL),
+  (0x4137f7ec53a8d491UL, 0x3ff0000000000000UL),
+  (0x4137f7ec53a8d492UL, 0x3ff0000000000000UL),
+  (0xbe4fffffffffffffUL, 0x3fefffffffffffffUL),
+  (0xbe50000000000000UL, 0x3fefffffffffffffUL),
+  (0xbe50000000000001UL, 0x3fefffffffffffffUL),
+  (0xbe3fffffffffffffUL, 0x3ff0000000000000UL),
+  (0xbe40000000000000UL, 0x3ff0000000000000UL),
+  (0xbe40000000000001UL, 0x3ff0000000000000UL),
+  (0xc16fffffffffffffUL, 0x3fe40ad67e777b1eUL),
+  (0xc170000000000000UL, 0x3fe40ad67f3f0c9aUL),
+  (0xc170000000000001UL, 0x3fe40ad680ce2f92UL),
+  (0xffefffffffffffffUL, 0xbfefffe62ecfab75UL),
+  (0x8000000000000001UL, 0x3ff0000000000000UL),
+  (0x800fffffffffffffUL, 0x3ff0000000000000UL),
+  (0x8010000000000000UL, 0x3ff0000000000000UL),
+  (0xbf8921fb54442d17UL, 0x3fefff62169b92dbUL),
+  (0xbf8921fb54442d18UL, 0x3fefff62169b92dbUL),
+  (0xbf8921fb54442d19UL, 0x3fefff62169b92dbUL),
+  (0xbfa2d97c7f3321d1UL, 0x3feffa72effef75dUL),
+  (0xbfa2d97c7f3321d2UL, 0x3feffa72effef75dUL),
+  (0xbfa2d97c7f3321d3UL, 0x3feffa72effef75dUL),
+  (0xbff8efb75d9ba4bdUL, 0x3f8921d1fcdec80fUL),
+  (0xbff8efb75d9ba4beUL, 0x3f8921d1fcdec78fUL),
+  (0xbff8efb75d9ba4bfUL, 0x3f8921d1fcdec70fUL),
+  (0xbff9543f4aecb571UL, 0xbf8921d1fcdec6c9UL),
+  (0xbff9543f4aecb572UL, 0xbf8921d1fcdec749UL),
+  (0xbff9543f4aecb573UL, 0xbf8921d1fcdec7c9UL),
+  (0xc00908d958efe8eaUL, 0xbfefff62169b92dbUL),
+  (0xc00908d958efe8ebUL, 0xbfefff62169b92dbUL),
+  (0xc00908d958efe8ecUL, 0xbfefff62169b92dbUL),
+  (0xc019156a569a0b01UL, 0x3fefff62169b92dbUL),
+  (0xc019156a569a0b02UL, 0x3fefff62169b92dbUL),
+  (0xc019156a569a0b03UL, 0x3fefff62169b92dbUL),
+  (0xc0388e53afb51c8eUL, 0x3fead2bc9e21d4f9UL),
+  (0xc0388e53afb51c8fUL, 0x3fead2bc9e21d50bUL),
+  (0xc0388e53afb51c90UL, 0x3fead2bc9e21d51cUL),
+  (0xc16ffffffff0a1ecUL, 0x3fe3fed952c5d5b8UL),
+  (0xc16ffffffff0a1edUL, 0x3fe3fed9538db41eUL),
+  (0xc16ffffffff0a1eeUL, 0x3fe3fed954559283UL),
+  (0xbff921fb54442d17UL, 0x3cb469898cc51702UL),
+  (0xbff921fb54442d18UL, 0x3c91a62633145c07UL),
+  (0xbff921fb54442d19UL, 0xbca72cece675d1fdUL),
+  (0xc00921fb54442d17UL, 0xbff0000000000000UL),
+  (0xc00921fb54442d18UL, 0xbff0000000000000UL),
+  (0xc00921fb54442d19UL, 0xbff0000000000000UL),
+  (0xc012d97c7f3321d1UL, 0xbcd34f272993d141UL),
+  (0xc012d97c7f3321d2UL, 0xbcaa79394c9e8a0aUL),
+  (0xc012d97c7f3321d3UL, 0x3cc961b1acd85d7dUL),
+  (0xc01921fb54442d17UL, 0x3ff0000000000000UL),
+  (0xc01921fb54442d18UL, 0x3ff0000000000000UL),
+  (0xc01921fb54442d19UL, 0x3ff0000000000000UL),
+  (0xc137f7ec53a8d490UL, 0x3ff0000000000000UL),
+  (0xc137f7ec53a8d491UL, 0x3ff0000000000000UL),
+  (0xc137f7ec53a8d492UL, 0x3ff0000000000000UL),
 ]

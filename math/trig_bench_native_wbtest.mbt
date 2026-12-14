@@ -32,3 +32,8 @@ test "bench C library sin, 1024 arguments in [-1e9, 1e9]" (it : @bench.T) {
 test "bench C library cos, 1024 arguments in [-10, 10]" (it : @bench.T) {
   bench_unary(it, libc_cos, bench_inputs(-10.0, 10.0))
 }
+
+///|
+test "bench C library cos, 1024 arguments in [-1e9, 1e9]" (it : @bench.T) {
+  bench_unary(it, libc_cos, bench_inputs(-1.0e9, 1.0e9))
+}

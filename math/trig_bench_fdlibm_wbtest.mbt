@@ -32,6 +32,22 @@ test "bench fdlibm cos, 1024 arguments in [-10, 10]" (it : @bench.T) {
 }
 
 ///|
+test "bench fdlibm cos, 1024 arguments in [-1e9, 1e9]" (it : @bench.T) {
+  bench_unary(it, fdlibm_cos, bench_inputs(-1.0e9, 1.0e9))
+}
+
+///|
+/// The bits of `x` as an integer that orders like `x`, with both zeros 0.
+fn ordered_bits(x : Double) -> Int64 {
+  let b = x.reinterpret_as_int64()
+  if b < 0L {
+    -(b & 0x7FFFFFFFFFFFFFFFL)
+  } else {
+    b
+  }
+}
+
+///|
 /// Reports `name(arg) = got` in `report` when `got` and `baseline` are more
 /// than an ulp apart, for the first three such arguments counted in
 /// `counts[f]`.
@@ -44,8 +60,16 @@ fn report_far(
   got : Double,
   baseline : Double,
 ) -> Unit {
-  let distance = (got.reinterpret_as_int64() - baseline.reinterpret_as_int64()).abs()
-  if distance > 1L {
+  let g = ordered_bits(got)
+  let b = ordered_bits(baseline)
+  // Of opposite signs, they are within an ulp only next to zero; testing
+  // the magnitudes first keeps the sum from overflowing.
+  let far = if (g < 0L) != (b < 0L) {
+    g.abs() > 1L || b.abs() > 1L || g.abs() + b.abs() > 1L
+  } else {
+    (g - b).abs() > 1L
+  }
+  if far {
     counts[f] += 1
     if counts[f] <= 3 {
       report.write_string(
@@ -53,6 +77,26 @@ fn report_far(
       )
     }
   }
+}
+
+///|
+test "report_far catches a change of sign" {
+  let report = StringBuilder()
+  let counts = FixedArray::make(1, 0)
+  report_far(report, counts, 0, "f", "x", 1.0, -1.0)
+  report_far(report, counts, 0, "f", "x", 0.0, -0.0)
+  report_far(report, counts, 0, "f", "x", 5.0e-324, -5.0e-324)
+  report_far(report, counts, 0, "f", "x", 1.0, 1.0000000000000002)
+  // The smallest subnormals of opposite signs are two steps apart, through
+  // zero; the zeros themselves are equal.
+  inspect(
+    report.to_string(),
+    content=(
+      #|f(x) = 1, fdlibm gives -1
+      #|f(x) = 5e-324, fdlibm gives -5e-324
+      #|
+    ),
+  )
 }
 
 ///|

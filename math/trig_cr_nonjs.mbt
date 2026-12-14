@@ -19,7 +19,8 @@
 // fast path evaluates the function in double-double arithmetic, about 100
 // bits, together with a bound on its error; if every value within the bound
 // rounds to the same double, that double is the correctly rounded result.
-// Otherwise, for about one argument in a million, a slow path
+// Otherwise (the error bound spans about 2^-22 ulp, so for roughly one
+// random argument in a few million) a slow path
 // (`trig_cr_slow_nonjs.mbt`) evaluates the function again in big-integer
 // fixed point and rounds that, raising the precision until the rounding is
 // decided.
@@ -77,6 +78,11 @@ fn DD::mul(self : DD, other : DD) -> DD {
 /// `self` rounded to the nearest double, if every value within `err` of it
 /// rounds to the same double; NaN otherwise.
 fn DD::round_within(self : DD, err : Double) -> Double {
+  // `lo +- err` rounds before it is added to `hi`, by at most 2^-105 |hi|
+  // since `|lo| <= 2^-53 |hi|`; widening `err` by 2^-104 |hi| keeps the
+  // computed endpoints outside the exact ones, so the test never accepts an
+  // interval that straddles a rounding boundary.
+  let err = err + self.hi.abs() * 0x1.0p-104
   let up = self.hi + (self.lo + err)
   if up == self.hi + (self.lo - err) {
     up
@@ -121,8 +127,9 @@ fn pow2(k : Int32) -> Double {
 }
 
 ///|
-/// The relative error bound of the fast paths. The analysis gives about
-/// 2^-80; the bound leaves a margin of 2^5.
+/// The relative error bound of the fast paths. The largest error measured,
+/// over hundreds of thousands of random and hard arguments, is about 2^-80;
+/// the bound leaves a margin of 2^5.
 const FAST_PATH_ERROR : Double = 0x1.0p-75
 
 ///|
@@ -153,7 +160,7 @@ fn two_over_pi_chunk(start : Int32) -> UInt64 {
 
 ///|
 /// Payne-Hanek reduction of `ax >= 2^24`: `k mod 256` and `y`, with a
-/// relative error below 2^-100.
+/// relative error below 2^-100 and an absolute error below 2^-190.
 fn reduce_large(ax : Double) -> Reduced {
   let bits = ax.reinterpret_as_uint64()
   let m = (bits & 0xFFFFFFFFFFFFFUL) | 0x10000000000000UL
@@ -209,7 +216,9 @@ fn reduce_large(ax : Double) -> Reduced {
   let lo = (((a & 0x7FFUL) << 42) | (b >> 22)).to_double() * pow2(-106 - shift)
   let f = fast_two_sum(hi, lo)
   let y = f.mul(pio128_dd)
-  { k: k & 255, y: if negative { y.neg() } else { y }, err: 0.0, }
+  // The window of 2/pi and the 192-bit fraction are truncated, by less than
+  // 2^-195 and 2^-192 turns of pi/128: under 2^-190 in y.
+  { k: k & 255, y: if negative { y.neg() } else { y }, err: 0x1.0p-190, }
 }
 
 ///|
@@ -220,7 +229,8 @@ fn reduce_pio128(ax : Double) -> Reduced {
   if ax < 0x1.0p24 {
     // Cody-Waite: k < 2^30, and the first two pieces of pi/128 have 23
     // bits, so `k * PIO128_1` and `k * PIO128_2` are exact, and so is
-    // `ax - k * PIO128_1`.
+    // `ax - k * PIO128_1`. The product `ax * INV_PIO128` is off by under
+    // 2^-23, so |y| <= pi/256 + 2^-27.
     let k = (ax * INV_PIO128).round()
     let t = ax - k * PIO128_1
     let s = two_sum(t, -(k * PIO128_2))
@@ -233,8 +243,10 @@ fn reduce_pio128(ax : Double) -> Reduced {
 }
 
 ///|
-/// `(sin y, cos y)` for `|y| <= pi/256 + 2^-30`, with errors below 2^-83
-/// relative to `|y|` and to 1.
+/// `(sin y, cos y)` for `|y| <= pi/256 + 2^-27`, with errors below 2^-80
+/// relative to `|y|` and to 1. (The terms after the first two are summed in
+/// plain doubles; `y^4/24` reaches 2^-30, so their rounding errors dominate
+/// the truncation of the series.)
 fn sin_cos_poly(y : DD) -> SinCos {
   let y2 = y.mul(y)
   let z = y2.hi
@@ -245,7 +257,7 @@ fn sin_cos_poly(y : DD) -> SinCos {
     z *
     z *
     (1.0 / 120.0 + z * (-1.0 / 5040.0 + z * (1.0 / 362880.0)))
-  let a = two_sum(y.hi, -s3.hi)
+  let a = fast_two_sum(y.hi, -s3.hi)
   let sin_y = fast_two_sum(a.hi, a.lo + (y.lo - s3.lo + s5))
   // cos y = 1 - y^2/2 + y^4/24 - y^6/720 + y^8/40320 - y^10/3628800.
   let c4 = z *
@@ -254,7 +266,7 @@ fn sin_cos_poly(y : DD) -> SinCos {
       1.0 / 24.0 +
       z * (-1.0 / 720.0 + z * (1.0 / 40320.0 + z * (-1.0 / 3628800.0)))
     )
-  let h = two_sum(1.0, -0.5 * y2.hi)
+  let h = fast_two_sum(1.0, -0.5 * y2.hi)
   let cos_y = fast_two_sum(h.hi, h.lo + (c4 - 0.5 * y2.lo))
   { sin: sin_y, cos: cos_y, }
 }
@@ -320,7 +332,7 @@ pub fn sin(x : Double) -> Double {
   if !x.is_finite() {
     return @double.not_a_number
   }
-  // sin x = x - x^3/6 + ...: below 2^-26 the correction is under a quarter
+  // sin x = x - x^3/6 + ...: below 2^-26 the correction is under a third
   // of an ulp, and x is a double, so it is the nearest one.
   if x.abs() < 0x1.0p-26 {
     return x
