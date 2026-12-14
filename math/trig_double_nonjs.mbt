@@ -817,69 +817,6 @@ fn __kernel_rem_pio2(
 }
 
 ///|
-fn __kernel_sin(x : Double, y : Double, iy : Int32) -> Double {
-  let s1 = -1.66666666666666324348e-01
-  let s2 = 8.33333333332248946124e-03
-  let s3 = -1.98412698298579493134e-04
-  let s4 = 2.75573137070700676789e-06
-  let s5 = -2.50507602534068634195e-08
-  let s6 = 1.58969099521155010221e-10
-  let mut z = 0.0
-  let mut r = 0.0
-  let mut v = 0.0
-  let ix = get_high_word(x) & 0x7fffffff
-  if ix < 0x3e400000 {
-    if x.to_int() == 0 {
-      return x
-    }
-  }
-  z = x * x
-  v = z * x
-  r = s2 + z * (s3 + z * (s4 + z * (s5 + z * s6)))
-  if iy == 0 {
-    x + v * (s1 + z * r)
-  } else {
-    x - (z * (0.5 * y - v * r) - y - v * s1)
-  }
-}
-
-///|
-fn __kernel_cos(x : Double, y : Double) -> Double {
-  let one = 1.00000000000000000000e+00
-  let c1 = 4.16666666666666019037e-02
-  let c2 = -1.38888888888741095749e-03
-  let c3 = 2.48015872894767294178e-05
-  let c4 = -2.75573143513906633035e-07
-  let c5 = 2.08757232129817482790e-09
-  let c6 = -1.13596475577881948265e-11
-  let mut a = 0.0
-  let mut hz = 0.0
-  let mut z = 0.0
-  let mut r = 0.0
-  let mut qx = 0.0
-  let ix = get_high_word(x) & 0x7fffffff
-  if ix < 0x3e400000 {
-    if x.to_int() == 0 {
-      return one
-    }
-  }
-  z = x * x
-  r = z * (c1 + z * (c2 + z * (c3 + z * (c4 + z * (c5 + z * c6)))))
-  if ix < 0x3fd33333 {
-    return one - (0.5 * z - (z * r - x * y))
-  } else {
-    if ix > 0x3fe90000 {
-      qx = 0.28125
-    } else {
-      qx = ((ix - 0x00200000).to_uint64() << 32).reinterpret_as_double()
-    }
-    hz = 0.5 * z - qx
-    a = one - qx
-    return a - (hz - (z * r - x * y))
-  }
-}
-
-///|
 fn __kernal_tan(x : Double, y : Double, iy : Int32) -> Double {
   let one = 1.0
   let pio4 = 7.85398163397448278999e-01

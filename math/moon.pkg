@@ -10,6 +10,10 @@ import {
   "moonbitlang/core/quickcheck",
 } for "test"
 
+import {
+  "moonbitlang/core/bench",
+} for "wbtest"
+
 options(
   targets: {
     "algebraic_double_js.mbt": [ "js" ],
@@ -25,8 +29,14 @@ options(
     "pow_double_nonjs.mbt": [ "not", "js" ],
     "trig_double_js.mbt": [ "js" ],
     "trig_double_nonjs.mbt": [ "not", "js" ],
-    "trig_double_sincos_native.mbt": [ "native" ],
-    "trig_double_sincos_non_native_or_js.mbt": [ "not", "js", "native" ],
+    "trig_cr_nonjs.mbt": [ "not", "js" ],
+    "trig_cr_slow_nonjs.mbt": [ "not", "js" ],
+    "trig_cr_tables_nonjs.mbt": [ "not", "js" ],
+    "trig_cr_two_prod_native.mbt": [ "native", "llvm" ],
+    "trig_cr_two_prod_nonnative.mbt": [ "not", "js", "native", "llvm" ],
+    "trig_cr_nonjs_wbtest.mbt": [ "not", "js" ],
+    "trig_bench_fdlibm_wbtest.mbt": [ "not", "js" ],
+    "trig_bench_native_wbtest.mbt": [ "native" ],
     "utils.mbt": [ "not", "js" ],
   },
 )
