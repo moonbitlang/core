@@ -23,8 +23,10 @@
 // midpoint, relative to the result. The exhaustive search of Lefevre, Ly
 // and Zimmermann ("Computing hard-to-round cases of sin, cos, tan in double
 // precision", ARITH 33) finds no double whose sine or cosine comes nearly
-// that close. If even the last precision cannot decide, the slow path
-// aborts rather than return a result it cannot vouch for.
+// that close. If even the last precision cannot decide, the slow path of
+// sin and cos aborts rather than return a result it cannot vouch for. Those
+// of asin, acos and atan2 (`atan_slow.mbt`) instead go on doubling the
+// precision, which provably ends.
 
 ///|
 fn big(n : Int32) -> @bigint.BigInt {
@@ -41,9 +43,33 @@ fn big_from_limbs(limbs : FixedArray[UInt64]) -> @bigint.BigInt {
 }
 
 ///|
-/// `floor(pi * 2^wp)` for `wp <= 1150`.
+/// `pi * 2^wp`, truncated: exactly `floor(pi * 2^wp)` from the table for
+/// `wp <= 1150`, and beyond it within 2 of it, by Machin's formula.
 fn big_pi(wp : Int32) -> @bigint.BigInt {
-  big_from_limbs(pi_limbs) >> (pi_limbs.length() * 64 - 2 - wp)
+  let table_bits = pi_limbs.length() * 64 - 2
+  if wp <= table_bits {
+    return big_from_limbs(pi_limbs) >> (table_bits - wp)
+  }
+  // pi = 16 atan(1/5) - 4 atan(1/239) with 32 guard bits. Each truncated
+  // power is within 2 units of 2^-(wp + 32), and each term within 2, so
+  // the error is under 32 (wp / 4 + 10) + 8 (wp / 15 + 10) units, far
+  // below 2^32 for any wp in reach; after the shift the result is within
+  // 2 of floor(pi * 2^wp).
+  let bits = wp + 32
+  let atan_inv = (n : Int32) => {
+    let n2 = big(n * n)
+    let mut power = (big(1) << bits) / big(n)
+    let mut sum = power
+    let mut k = 1
+    while !power.is_zero() {
+      power = power / n2
+      let term = power / big(2 * k + 1)
+      sum = if k % 2 == 1 { sum - term } else { sum + term }
+      k += 1
+    }
+    sum
+  }
+  ((atan_inv(5) << 4) - (atan_inv(239) << 2)) >> 32
 }
 
 ///|
@@ -64,8 +90,8 @@ fn decompose(x : Double) -> (@bigint.BigInt, Int32) {
 }
 
 ///|
-/// The precisions the slow paths try in turn. Each runs with 16 guard bits;
-/// `big_pi` and the table of 2/pi have enough bits for the last.
+/// The precisions the slow path of sin and cos tries in turn. Each runs with
+/// 16 guard bits; the table of 2/pi has enough bits for the last.
 let slow_precisions : FixedArray[Int32] = [256, 512, 1024]
 
 ///|

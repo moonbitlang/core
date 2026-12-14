@@ -131,7 +131,7 @@ test "the fast paths of asin, acos and atan2 defer on hard arguments" {
     }
   }
   inspect(tally[1], content="0")
-  inspect(tally[0], content="106")
+  inspect(tally[0], content="107")
 }
 
 ///|
@@ -632,6 +632,8 @@ let atan2_hard_cases : FixedArray[(UInt64, UInt64, UInt64)] = [
   (0x3cd634c4c6628b81UL, 0xbff0000000000000UL, 0x400921fb54442d15UL),
   (0x3ccc69898cc51702UL, 0xbff0000000000000UL, 0x400921fb54442d16UL),
   (0x3cb8d313198a2e03UL, 0xbff0000000000000UL, 0x400921fb54442d18UL),
+  // Found by Codex: about 3.5e-34 ulp from the midpoint below pi/2.
+  (0x467779e1aafd8c20UL, 0x43323642eb58361fUL, 0x3ff921fb54442d18UL),
 ]
 
 ///|
@@ -791,6 +793,47 @@ let atan2_boundary_cases : FixedArray[(UInt64, UInt64, UInt64)] = [
   (0x8000000000000001UL, 0x0000000000000001UL, 0xbfe921fb54442d18UL),
   (0x8000000000000001UL, 0x8000000000000001UL, 0xc002d97c7f3321d2UL),
 ]
+
+///|
+test "the slow paths of asin, acos and atan2 go on past 1040 bits" {
+  // Start at 2048 bits, beyond the last precision of sin and cos and the
+  // table of pi, as an argument would that none of those decide.
+  let tiny = (y : Double, x : Double) => x > 0.0 && y.abs() < x * 0x1.0p-61
+  let slow_atan2 = (y : Double, x : Double) => {
+    if tiny(y, x) {
+      atan2(y, x)
+    } else {
+      atan2_slow_from(y, x, 2048)
+    }
+  }
+  let slow_asin_acos = (x : Double, cosine : Bool) => {
+    if x.abs() == 1.0 {
+      if cosine {
+        acos(x)
+      } else {
+        asin(x)
+      }
+    } else {
+      asin_acos_slow_from(x, cosine, 2048)
+    }
+  }
+  inspect(check_binary(atan2_hard_cases, slow_atan2), content="")
+  inspect(
+    check_unary(asin_hard_cases, x => slow_asin_acos(x, false)),
+    content="",
+  )
+  inspect(
+    check_unary(acos_hard_cases, x => slow_asin_acos(x, true)),
+    content="",
+  )
+}
+
+///|
+test "big_pi beyond its table" {
+  // Machin's formula, within 2 units, against the table's floor(pi 2^1150).
+  inspect((big_pi(1500) >> 350) - big_pi(1150), content="0")
+  inspect((big_pi(4000) >> 2850) - big_pi(1150), content="0")
+}
 
 ///|
 test "big_isqrt" {
