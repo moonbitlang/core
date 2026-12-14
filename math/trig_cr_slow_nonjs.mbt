@@ -16,10 +16,15 @@
 // function is evaluated in fixed point with `@bigint.BigInt`, with `wp`
 // fractional bits and a bound on the error in units of 2^-wp, and rounded
 // if every value within the bound rounds the same way; otherwise the
-// precision is doubled. Known worst cases for these functions lie about
-// 2^-130 from a midpoint, relative to the result, so the first precision,
-// 256 bits, decides in practice. If even the last precision cannot decide,
-// the slow path aborts rather than return a result it cannot vouch for.
+// precision is doubled. The error is absolute, but the results are never
+// small: sin and cos of a double at least 2^-27 are at least about 2^-61 in
+// magnitude, the minimum being sin(6381956970095103 * 2^797) =~ 4.7e-19,
+// so the first precision decides every result more than about 2^-200 from a
+// midpoint, relative to the result. The exhaustive search of Lefevre, Ly
+// and Zimmermann ("Computing hard-to-round cases of sin, cos, tan in double
+// precision", ARITH 33) finds no double whose sine or cosine comes nearly
+// that close. If even the last precision cannot decide, the slow path
+// aborts rather than return a result it cannot vouch for.
 
 ///|
 fn big(n : Int32) -> @bigint.BigInt {
@@ -77,6 +82,11 @@ fn round_fixed(v : @bigint.BigInt, wp : Int32, err : Int32) -> Double {
   let rem = v - (n << s)
   let half = big(1) << (s - 1)
   if (rem - half).abs() <= big(err) {
+    return @double.not_a_number
+  }
+  // At a power of two the double below is half as far, and so is the
+  // midpoint below.
+  if ulp > -1074 && n == big(1) << 52 && rem + (half >> 1) <= big(err) {
     return @double.not_a_number
   }
   let n = if rem > half { n + big(1) } else { n }
