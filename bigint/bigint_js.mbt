@@ -784,6 +784,14 @@ extern "js" fn can_convert_to_int64(x : BigInt) -> Bool =
   #|(x) => x >= -(2n ** 63n) && x < 2n ** 63n
 
 ///|
+extern "js" fn can_convert_to_uint(x : BigInt) -> Bool =
+  #|(x) => x >= 0n && x < (1n << 32n)
+
+///|
+extern "js" fn can_convert_to_uint64(x : BigInt) -> Bool =
+  #|(x) => x >= 0n && x < (1n << 64n)
+
+///|
 extern "js" fn is_neg(x : BigInt) -> Bool =
   #|(x) => x < 0n
 
