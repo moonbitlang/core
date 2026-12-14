@@ -173,6 +173,35 @@ fn BigInt::cmp_mag(self : BigInt, other : BigInt) -> Int32 {
 }
 
 ///|
+/// Compares two arbitrary-precision integers and returns their relative order.
+///
+/// Parameters:
+///
+/// * `self` : The first arbitrary-precision integer to compare.
+/// * `other` : The second arbitrary-precision integer to compare.
+///
+/// Returns `-1`, `0`, or `1` across all backends:
+///
+/// * `-1` if `self` is less than `other`
+/// * `0` if `self` equals `other`
+/// * `1` if `self` is greater than `other`
+///
+/// Although the general `Compare` trait only requires the sign of the result,
+/// `BigInt::compare` guarantees exact `-1`, `0`, or `1` return values.
+///
+/// Example:
+///
+/// ```mbt check
+/// test {
+///   let a = @bigint.BigInt(42)
+///   let b = @bigint.BigInt(24)
+///   let c = @bigint.BigInt(-42)
+///   inspect(a.compare(b), content="1") // 42 > 24
+///   inspect(b.compare(a), content="-1") // 24 < 42
+///   inspect(c.compare(a), content="-1") // -42 < 42
+///   inspect(a.compare(a), content="0") // 42 = 42
+/// }
+/// ```
 pub impl Compare for BigInt with fn compare(self : BigInt, other : BigInt) -> Int32 {
   match (self.sign, other.sign) {
     (Positive, Negative) => 1
@@ -1118,26 +1147,221 @@ pub fn BigInt::ctz(self : BigInt) -> Int32 {
 fn unsafe_fixedarray_to_bytes(arr : FixedArray[Byte]) -> Bytes = "%identity"
 
 ///|
-fn can_convert_to_int(x : BigInt) -> Bool {
-  x.len == 1 &&
-  (if x.sign == Negative {
-    x.limbs.unsafe_get(0) <= UInt64(0x8000_0000)
+/// Tests equality between a `BigInt` and an `Int` value.
+///
+/// Note: Called directly by the compiler on non-JS targets to lower non-zero
+/// `Int32` `BigInt` pattern matches.
+///
+/// Example:
+///
+/// ```mbt check
+/// test {
+///   let big = @bigint.BigInt(42)
+///   inspect(big.equal_int(42), content="true")
+///   inspect(big.equal_int(41), content="false")
+///   let large = @bigint.BigInt(9223372036854775808) // Beyond Int64 range
+///   inspect(large.equal_int(42), content="false")
+/// }
+/// ```
+#inline
+pub fn BigInt::equal_int(self : BigInt, other : Int32) -> Bool {
+  if self.len != 1 {
+    false
+  } else if other < 0 {
+    self.sign == Negative &&
+    self.limbs.unsafe_get(0) ==
+    (UInt(0) - other.reinterpret_as_uint()).to_uint64()
   } else {
-    x.limbs.unsafe_get(0) < UInt64(0x8000_0000)
-  })
+    self.sign == Positive && self.limbs.unsafe_get(0) == other.to_uint64()
+  }
 }
 
 ///|
-fn can_convert_to_int64(x : BigInt) -> Bool {
-  x.len == 1 &&
-  (if x.sign == Negative {
-    x.limbs.unsafe_get(0) <= UInt64(0x8000_0000_0000_0000)
+/// Tests whether a `BigInt` value is equal to an `Int64` value.
+///
+/// Note: Called directly by the compiler on non-JS targets to lower `Int64`
+/// `BigInt` pattern matches outside `Int32` range.
+///
+/// Example:
+///
+/// ```mbt check
+/// test {
+///   let big = @bigint.BigInt::from_int64(Int64(9223372036854775807)) // Int64 max value
+///   inspect(big.equal_int64(Int64(9223372036854775807)), content="true")
+///   inspect(big.equal_int64(Int64(42)), content="false")
+///   let overflow = @bigint.BigInt(9223372036854775808) // Beyond Int64 range
+///   inspect(overflow.equal_int64(Int64(9223372036854775807)), content="false")
+/// }
+/// ```
+#inline
+pub fn BigInt::equal_int64(self : BigInt, other : Int64) -> Bool {
+  if self.len != 1 {
+    false
+  } else if other < Int64(0) {
+    self.sign == Negative &&
+    self.limbs.unsafe_get(0) == UInt64(0) - other.reinterpret_as_uint64()
   } else {
-    x.limbs.unsafe_get(0) < UInt64(0x8000_0000_0000_0000)
-  })
+    self.sign == Positive &&
+    self.limbs.unsafe_get(0) == other.reinterpret_as_uint64()
+  }
 }
 
 ///|
+/// Tests whether a `BigInt` value is equal to a `UInt` value.
+#inline
+pub fn BigInt::equal_uint(self : BigInt, other : UInt32) -> Bool {
+  self.sign == Positive &&
+  self.len == 1 &&
+  self.limbs.unsafe_get(0) == other.to_uint64()
+}
+
+///|
+/// Tests whether a `BigInt` value is equal to a `UInt64` value.
+#inline
+pub fn BigInt::equal_uint64(self : BigInt, other : UInt64) -> Bool {
+  self.sign == Positive && self.len == 1 && self.limbs.unsafe_get(0) == other
+}
+
+///|
+/// Compares a `BigInt` with an `Int` and returns their relative order.
+///
+/// Returns `-1`, `0`, or `1` across all backends (matching
+/// `self.compare(BigInt::from_int(other))`):
+///
+/// * `-1` if `self` is less than `other`
+/// * `0` if `self` equals `other`
+/// * `1` if `self` is greater than `other`
+///
+/// Example:
+///
+/// ```mbt check
+/// test {
+///   let big = @bigint.BigInt(42)
+///   inspect(big.compare_int(24), content="1") // 42 > 24
+///   inspect(big.compare_int(42), content="0") // 42 = 42
+///   inspect(big.compare_int(100), content="-1") // 42 < 100
+/// }
+/// ```
+#inline
+pub fn BigInt::compare_int(self : BigInt, other : Int32) -> Int32 {
+  if self.sign == Negative {
+    if other >= 0 || self.len > 1 {
+      -1
+    } else {
+      UInt64::compare(
+        (UInt(0) - other.reinterpret_as_uint()).to_uint64(),
+        self.limbs.unsafe_get(0),
+      )
+    }
+  } else if other < 0 || self.len > 1 {
+    1
+  } else {
+    UInt64::compare(self.limbs.unsafe_get(0), other.to_uint64())
+  }
+}
+
+///|
+/// Compares a `BigInt` with an `Int64` and returns their relative order.
+///
+/// Returns `-1`, `0`, or `1` across all backends (matching
+/// `self.compare(BigInt::from_int64(other))`):
+///
+/// * `-1` if `self` is less than `other`
+/// * `0` if `self` equals `other`
+/// * `1` if `self` is greater than `other`
+///
+/// Example:
+///
+/// ```mbt check
+/// test {
+///   let big = @bigint.BigInt(42)
+///   inspect(big.compare_int64(Int64(24)), content="1") // 42 > 24
+///   inspect(big.compare_int64(Int64(42)), content="0") // 42 = 42
+///   inspect(big.compare_int64(Int64(100)), content="-1") // 42 < 100
+/// }
+/// ```
+#inline
+pub fn BigInt::compare_int64(self : BigInt, other : Int64) -> Int32 {
+  if self.sign == Negative {
+    if other >= Int64(0) || self.len > 1 {
+      -1
+    } else {
+      UInt64::compare(
+        UInt64(0) - other.reinterpret_as_uint64(),
+        self.limbs.unsafe_get(0),
+      )
+    }
+  } else if other < Int64(0) || self.len > 1 {
+    1
+  } else {
+    UInt64::compare(self.limbs.unsafe_get(0), other.reinterpret_as_uint64())
+  }
+}
+
+///|
+/// Compares a `BigInt` with a `UInt` and returns their relative order.
+///
+/// Returns `-1`, `0`, or `1` across all backends (matching
+/// `self.compare(BigInt::from_uint(other))`):
+///
+/// * `-1` if `self` is less than `other`
+/// * `0` if `self` equals `other`
+/// * `1` if `self` is greater than `other`
+///
+/// Example:
+///
+/// ```mbt check
+/// test {
+///   let big = @bigint.BigInt(42)
+///   inspect(big.compare_uint(UInt(24)), content="1") // 42 > 24
+///   inspect(big.compare_uint(UInt(42)), content="0") // 42 = 42
+///   inspect(big.compare_uint(UInt(100)), content="-1") // 42 < 100
+/// }
+/// ```
+#inline
+pub fn BigInt::compare_uint(self : BigInt, other : UInt32) -> Int32 {
+  if self.sign == Negative {
+    -1
+  } else if self.len > 1 {
+    1
+  } else {
+    UInt64::compare(self.limbs.unsafe_get(0), other.to_uint64())
+  }
+}
+
+///|
+/// Compares a `BigInt` with a `UInt64` and returns their relative order.
+///
+/// Returns `-1`, `0`, or `1` across all backends (matching
+/// `self.compare(BigInt::from_uint64(other))`):
+///
+/// * `-1` if `self` is less than `other`
+/// * `0` if `self` equals `other`
+/// * `1` if `self` is greater than `other`
+///
+/// Example:
+///
+/// ```mbt check
+/// test {
+///   let big = @bigint.BigInt(42)
+///   inspect(big.compare_uint64(UInt64(24)), content="1") // 42 > 24
+///   inspect(big.compare_uint64(UInt64(42)), content="0") // 42 = 42
+///   inspect(big.compare_uint64(UInt64(100)), content="-1") // 42 < 100
+/// }
+/// ```
+#inline
+pub fn BigInt::compare_uint64(self : BigInt, other : UInt64) -> Int32 {
+  if self.sign == Negative {
+    -1
+  } else if self.len > 1 {
+    1
+  } else {
+    UInt64::compare(self.limbs.unsafe_get(0), other)
+  }
+}
+
+///|
+#inline
 fn is_neg(x : BigInt) -> Bool {
   x.sign == Negative
 }

@@ -468,12 +468,12 @@ test "compare" {
   inspect(b.compare(a), content="-1")
   let a = -a
   let b = BigInt::from_int64(Int64(-1234567890123456788))
-  @test.assert_eq(a.compare(b) < 0, true)
-  @test.assert_eq(b.compare(a) > 0, true)
+  inspect(a.compare(b), content="-1")
+  inspect(b.compare(a), content="1")
   let a = BigInt::from_int64(Int64(-1234567890123456789))
   let b = BigInt::from_int64(Int64(-1234569))
-  @test.assert_eq(a.compare(b) < 0, true)
-  @test.assert_eq(b.compare(a) > 0, true)
+  inspect(a.compare(b), content="-1")
+  inspect(b.compare(a), content="1")
 }
 
 ///|
