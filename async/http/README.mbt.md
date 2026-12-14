@@ -18,6 +18,14 @@ Here `body` represent collected response body of the request.
 Use `.binary()` to get its raw binary content, `.text()` to decode it as UTF-8 encoded text,
 or `.json()` to decode it as UTF-8 encoded JSON.
 
+## HTTP/1 metadata limits
+
+On the native and Wasm backends, each request or response start line, header
+field line, trailer field line, and chunk-size line may contain at most 16 KiB
+before its CRLF delimiter. Each header or trailer section separately allows up
+to 128 fields and 64 KiB total, including CRLF delimiters. Over-limit metadata
+raises `BadMessage`. These limits do not cap the streamed body.
+
 ## Streaming message body
 
 For HTTP messages with large body, collecting the whole body in memory could be a bad idea.

@@ -130,8 +130,16 @@ pub fn ServerConnection::trailer(self : ServerConnection) -> Headers {
 pub async fn ServerConnection::read_request(
   self : ServerConnection,
 ) -> RequestHeader {
-  self.reader.skip_body()
-  let request = self.reader.read_request()
+  let request = try {
+    self.reader.skip_body()
+    self.reader.read_request()
+  } catch {
+    BadMessage | @io.ReaderError::TransportError(BadMessage, ..) as err => {
+      self.close()
+      raise err
+    }
+    err => raise err
+  }
   self.request_method = request.meth
   request
 }

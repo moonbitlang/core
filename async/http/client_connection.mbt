@@ -282,11 +282,19 @@ pub async fn ClientConnection::end_request(
 ) -> ResponseHeader {
   self.sender.end_body()
   for ;; {
-    self.reader.skip_body()
-    let response = self.reader.read_response(
-      request_method=self.request_method,
-      auto_decompress=self.auto_decompress,
-    )
+    let response = try {
+      self.reader.skip_body()
+      self.reader.read_response(
+        request_method=self.request_method,
+        auto_decompress=self.auto_decompress,
+      )
+    } catch {
+      BadMessage | @io.ReaderError::TransportError(BadMessage, ..) as err => {
+        self.close()
+        raise err
+      }
+      err => raise err
+    }
     if response.code is (100 | 102..<200) {
       if on_informational_response is Some(callback) {
         callback(response)

@@ -1023,3 +1023,115 @@ async test "numeric fields accept plain digits only" {
     ),
   )
 }
+
+///|
+async test "metadata line consumes only the line and delimiter" {
+  let input = Reader::new(@io.MemoryReader(w => w.write(b"edge\r\nnext\r\n")))
+  inspect(input.read_metadata_line(4), content="b\"edge\"")
+  inspect(input.read_metadata_line(4), content="b\"next\"")
+}
+
+///|
+test "individual framing declarations are accepted" {
+  validate_message_framing({})
+  validate_message_framing({ "Content-Length": "42" })
+  validate_message_framing({ "Transfer-Encoding": "chunked" })
+}
+
+///|
+async test "conflicting Content-Length and Transfer-Encoding are rejected" {
+  let req_reader = Reader::new(
+    @io.MemoryReader(w => {
+      w.write(
+        b"POST / HTTP/1.1\r\nContent-Length: 5\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n",
+      )
+    }),
+  )
+  let req_err = try {
+    ignore(req_reader.read_request())
+    "ok"
+  } catch {
+    err => @debug.to_string(err)
+  }
+  inspect(req_err, content="BadMessage")
+  let resp_reader = Reader::new(
+    @io.MemoryReader(w => {
+      w.write(
+        b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n",
+      )
+    }),
+  )
+  let resp_err = try {
+    ignore(
+      resp_reader.read_response(auto_decompress=false, request_method=None),
+    )
+    "ok"
+  } catch {
+    err => @debug.to_string(err)
+  }
+  inspect(resp_err, content="BadMessage")
+  let no_body_resp_reader = Reader::new(
+    @io.MemoryReader(w => {
+      w.write(
+        b"HTTP/1.1 204 No Content\r\nContent-Length: 0\r\nTransfer-Encoding: chunked\r\n\r\n",
+      )
+    }),
+  )
+  let no_body_resp_err = try {
+    ignore(
+      no_body_resp_reader.read_response(
+        auto_decompress=false,
+        request_method=Some(Head),
+      ),
+    )
+    "ok"
+  } catch {
+    err => @debug.to_string(err)
+  }
+  inspect(no_body_resp_err, content="BadMessage")
+}
+
+///|
+async test "metadata line and header section limits reject oversized input" {
+  let long_line = Reader::new(
+    @io.MemoryReader(w => w.write(Bytes::make(5, b'a') + b"\r\n")),
+  )
+  let line_err = try {
+    ignore(long_line.read_metadata_line(4))
+    "ok"
+  } catch {
+    err => @debug.to_string(err)
+  }
+  inspect(line_err, content="BadMessage")
+  let many_headers = StringBuilder()
+  for i in 0..<=MAX_FIELD_COUNT {
+    many_headers.write_string("X-\{i}: v\r\n")
+  }
+  many_headers.write_string("\r\n")
+  let count_reader = Reader::new(
+    @io.MemoryReader(w => w.write(@utf8.encode(many_headers.to_string()))),
+  )
+  let count_err = try {
+    ignore(count_reader.read_headers())
+    "ok"
+  } catch {
+    err => @debug.to_string(err)
+  }
+  inspect(count_err, content="BadMessage")
+  let big_section = StringBuilder()
+  let value = String::make(8000, 'a')
+  for i in 0..<9 {
+    big_section.write_string("X-\{i}: \{value}\r\n")
+  }
+  big_section.write_string("\r\n")
+  let section_reader = Reader::new(
+    @io.MemoryReader(w => w.write(@utf8.encode(big_section.to_string()))),
+  )
+  let section_err = try {
+    ignore(section_reader.read_headers())
+    "ok"
+  } catch {
+    err => @debug.to_string(err)
+  }
+  inspect(section_err, content="BadMessage")
+}

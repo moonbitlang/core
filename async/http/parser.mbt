@@ -150,9 +150,7 @@ impl @io.BinaryReaderImpl for Reader with fn raw_read_impl(
           return produced
         }
       }
-      guard self.transport.read_until(b"\r\n") is Some(len_bytes) else {
-        raise @io.UnexpectedEof
-      }
+      let len_bytes = self.read_metadata_line(MAX_METADATA_LINE)
       let len_str = @utf8.decode(len_bytes)
       let len_str = if len_str.find(";") is Some(semi_index) {
         validate_chunk_extension(len_str[semi_index:])
@@ -298,17 +296,50 @@ impl @io.BinaryReaderImpl for Reader with fn get_controller(self) {
 extend Reader with @io.BinaryReader::{drop_all}
 
 ///|
+// These limits apply only to protocol metadata; body streaming is unaffected.
+const MAX_METADATA_LINE : Int32 = 16384
+
+///|
+const MAX_FIELD_SECTION : Int32 = 65536
+
+///|
+const MAX_FIELD_COUNT : Int32 = 128
+
+///|
+// Leave the reader untouched until CRLF is found. Only grow buffered input up
+// to the line budget (plus CRLF), scanning each available byte at most twice.
+async fn Reader::read_metadata_line(self : Reader, max_len : Int32) -> Bytes {
+  guard max_len >= 0 else { raise BadMessage }
+  let window = max_len + 2
+  for want = 1, scanned = 0 {
+    let data = self.transport.peek_at_least(want)
+    let end = if data.length() < window { data.length() } else { window }
+    if data[scanned:end].find(b"\r\n") is Some(relative) {
+      let line_len = scanned + relative
+      let line = data[:line_len].to_owned()
+      self.transport.drop_exactly(line_len + 2)
+      break line
+    }
+    guard end < window else { raise BadMessage }
+    // Request just one more byte: a complete line may end in the next read.
+    continue end + 1, end - 1
+  }
+}
+
+///|
 async fn Reader::read_headers(self : Reader) -> (Headers, Array[Cookie]) {
   let headers : Headers = Map([])
   let cookies = []
-  for ;; {
-    guard self.transport.read_until(b"\r\n") is Some(header_line) else {
-      raise @io.UnexpectedEof
-    }
+  let mut remaining = MAX_FIELD_SECTION
+  for count = 0 {
+    let line_limit = @cmp.minimum(MAX_METADATA_LINE, remaining - 2)
+    let header_line = self.read_metadata_line(line_limit)
+    remaining -= header_line.length() + 2
     if header_line.length() is 0 {
       // empty line indicates end of header
       break
     }
+    guard count < MAX_FIELD_COUNT else { raise BadMessage }
     guard header_line.find(b":") is Some(colon_index) else { raise BadMessage }
     let key = CaseInsensitiveString(@utf8.decode(header_line[:colon_index]))
     if !is_valid_http_header_field_name(key.0) {
@@ -328,8 +359,17 @@ async fn Reader::read_headers(self : Reader) -> (Headers, Array[Cookie]) {
         Some(value0) => headers[key] = "\{value0},\{value}"
       }
     }
+    continue count + 1
   }
   (headers, cookies)
+}
+
+///|
+fn validate_message_framing(headers : Headers) -> Unit raise {
+  if headers.get("Content-Length") is Some(_) &&
+    headers.get("Transfer-Encoding") is Some(_) {
+    raise BadMessage
+  }
 }
 
 ///|
@@ -396,9 +436,7 @@ fn Reader::setup_message_body(
 async fn Reader::read_request(self : Reader) -> RequestHeader {
   guard! self.body is Empty
   self.trailer = None
-  guard self.transport.read_until(b"\r\n") is Some(request_line) else {
-    raise @io.UnexpectedEof
-  }
+  let request_line = self.read_metadata_line(MAX_METADATA_LINE)
   guard request_line.find(b" ") is Some(meth_len) else { raise BadMessage }
   let meth = match request_line[:meth_len] {
     b"GET" => Get
@@ -427,6 +465,7 @@ async fn Reader::read_request(self : Reader) -> RequestHeader {
   }
   let (headers, cookies) = self.read_headers()
   guard cookies.length() is 0 else { raise BadMessage }
+  validate_message_framing(headers)
   self.setup_message_body(headers, default=Empty)
   { meth, path, headers, }
 }
@@ -457,9 +496,7 @@ async fn Reader::read_response(
   self.auto_decompress = auto_decompress
   guard! self.body is Empty
   self.trailer = None
-  guard self.transport.read_until(b"\r\n") is Some(response_line) else {
-    raise @io.UnexpectedEof
-  }
+  let response_line = self.read_metadata_line(MAX_METADATA_LINE)
   guard response_line.find(b" ") is Some(protocol_len) else { raise BadMessage }
   match response_line[:protocol_len] {
     b"HTTP/1.1" | b"HTTP/1.0" => ()
@@ -481,6 +518,7 @@ async fn Reader::read_response(
     (ones.to_int() - '0')
   let reason = @utf8.decode(reason)
   let (headers, cookies) = self.read_headers()
+  validate_message_framing(headers)
   if should_not_have_body(request_method, code) {
     self.body = Empty
     self.trailer = Some({})
