@@ -122,9 +122,13 @@ let tan_precisions : FixedArray[Int32] = [256, 512, 768]
 /// by at most `E (N + D + 2E) / (D (D - E))` for E = wi, and by one unit
 /// more from its truncation to `wp` bits. The 136 extra bits of `wi` keep
 /// that small even beside a pole, where D is at least about 2^-61 (the
-/// cosine of a double is never smaller, and tan(r) is near 2^61 at most).
-/// The exhaustive search that bounds the precision sin and cos need
-/// (`slow.mbt`) covers tan too, so the last precision is never reached.
+/// cosine of a double is never smaller, so |tan x| = |cot r| is below about
+/// 2^61): at the first precision the bound is 2 units of 2^-272, a relative
+/// error below 2^-210 even for the smallest result, tan(2^-27). The
+/// exhaustive search of Lefevre, Ly and Zimmermann (`slow.mbt`) finds no
+/// double whose tangent has more than 62 identical bits after the rounding
+/// bit, so the first precision decides every argument and the last is
+/// never reached.
 fn tan_slow(x : Double) -> Double {
   let (m, e) = decompose(x)
   let two_over_pi_bits = two_over_pi_limbs.length() * 64

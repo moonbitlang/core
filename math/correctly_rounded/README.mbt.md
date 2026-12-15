@@ -6,8 +6,9 @@ mathematics alone, so it is the same on every backend and platform, and the
 same as any other correctly rounded implementation's (such as llvm-libc's or
 CORE-MATH's).
 
-`@math` has the same functions, faster, but takes their last bit from the
-platform: the C library on native, the host's `Math` on JavaScript. Use this
+`@math` has the same functions, faster, but their last bit depends on the
+function and the backend: the C library's sin and cos on native, fdlibm
+elsewhere, and the host's `Math` on JavaScript. Use this
 package when results must not depend on where the program runs, for
 instance in snapshot tests or to reproduce another correctly rounded
 implementation's output.

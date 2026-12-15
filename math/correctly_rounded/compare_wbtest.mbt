@@ -13,8 +13,10 @@
 // limitations under the License.
 
 // The correctly rounded functions against `@math`'s, which on each backend
-// are what programs get by default: the C library on native, fdlibm on
-// Wasm and LLVM, the host's `Math` on JavaScript.
+// are what programs get by default: fdlibm, except the C library's sin and
+// cos on native and the host's `Math` on JavaScript. Within an ulp is what
+// those are measured to give here, not a guarantee (ECMAScript, for one,
+// leaves the accuracy of `Math` to the engine).
 
 ///|
 /// The bits of `x` as an integer that orders like `x`, with both zeros 0.
