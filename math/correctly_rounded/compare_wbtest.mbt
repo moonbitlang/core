@@ -89,3 +89,14 @@ test "@math.sin and @math.cos are within an ulp of the correctly rounded functio
   }
   inspect(report.to_string(), content="")
 }
+
+///|
+test "@math.tan and @math.atan are within an ulp of the correctly rounded functions" {
+  let report = StringBuilder()
+  let counts = FixedArray::make(2, 0)
+  for x in bench_inputs(-10.0, 10.0) {
+    report_far(report, counts, 0, "tan", x.to_string(), tan(x), @math.tan(x))
+    report_far(report, counts, 1, "atan", x.to_string(), atan(x), @math.atan(x))
+  }
+  inspect(report.to_string(), content="")
+}
