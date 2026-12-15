@@ -431,3 +431,9 @@ test "join of every small size pair stays balanced" {
     }
   }
 }
+
+///|
+test "midpoint of a large array range" {
+  inspect(midpoint(1_073_741_824, 1_073_741_825), content="1073741824")
+  inspect(midpoint(2_147_483_643, 2_147_483_647), content="2147483645")
+}
