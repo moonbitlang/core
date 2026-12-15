@@ -77,3 +77,23 @@ test "bench @math.cos, 1024 arguments in [-10, 10]" (it : @bench.T) {
 test "bench @math.cos, 1024 arguments in [-1e9, 1e9]" (it : @bench.T) {
   bench_unary(it, @math.cos, bench_inputs(-1.0e9, 1.0e9))
 }
+
+///|
+test "bench tan, 1024 arguments in [-pi, pi]" (it : @bench.T) {
+  bench_unary(it, tan, bench_inputs(-3.14, 3.14))
+}
+
+///|
+test "bench tan, 1024 arguments in [0, 1e9]" (it : @bench.T) {
+  bench_unary(it, tan, bench_inputs(0.0, 1.0e9))
+}
+
+///|
+test "bench @math.tan, 1024 arguments in [-pi, pi]" (it : @bench.T) {
+  bench_unary(it, @math.tan, bench_inputs(-3.14, 3.14))
+}
+
+///|
+test "bench @math.tan, 1024 arguments in [0, 1e9]" (it : @bench.T) {
+  bench_unary(it, @math.tan, bench_inputs(0.0, 1.0e9))
+}

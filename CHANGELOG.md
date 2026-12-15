@@ -6,7 +6,7 @@
 
 #### Added
 
-- Added the `math/correctly_rounded` package with correctly rounded `sin`, `cos`, `asin`, `acos` and `atan2`: each returns the double nearest the exact value, so results are the same on every backend and platform, JavaScript included (`@math`'s take their last bit from the C library, fdlibm or the host). A double-double fast path decides almost every argument, and a big-integer slow path settles the rest.
+- Added the `math/correctly_rounded` package with correctly rounded `sin`, `cos`, `tan`, `asin`, `acos`, `atan` and `atan2`: each returns the double nearest the exact value, so results are the same on every backend and platform, JavaScript included (`@math`'s take their last bit from the C library, fdlibm or the host). A double-double fast path decides almost every argument, and a big-integer slow path settles the rest.
 - Added the `net/url` package for RFC 3986 URL (URI reference) parsing, construction, relative resolution, redaction, and `application/x-www-form-urlencoded` query encoding/decoding.
 - Added the `hash/crc32` and `hash/adler32` packages, publishing the CRC-32 and Adler-32 implementations previously kept in `internal/checksum` (#5070).
 - Added `@percent.encode_bytes` and `@percent.decode_to_bytes` for percent-encoding raw bytes, including non-UTF-8 payloads.

@@ -405,3 +405,35 @@ pub fn atan2(y : Double, x : Double) -> Double {
     angle
   }
 }
+
+///|
+/// The arctangent of `x`, in `[-pi/2, pi/2]`, correctly rounded: the double
+/// nearest the exact value, on every backend.
+///
+/// Parameters:
+///
+/// * `x` : The tangent of the angle.
+///
+/// Returns NaN if `x` is NaN, and `+-pi/2` (rounded) for infinite `x`.
+///
+/// It is `atan2(x, 1.0)`, whose argument covers it. `@math.atan` is faster
+/// but can differ from it by one ulp, differently on different platforms.
+///
+/// Example:
+///
+/// ```mbt check
+/// test {
+///   inspect(@correctly_rounded.atan(0.0), content="0")
+///   inspect(@correctly_rounded.atan(1.0), content="0.7853981633974483")
+///   inspect(@correctly_rounded.atan(-0.5), content="-0.4636476090008061")
+///   inspect(@correctly_rounded.atan(1.0e300), content="1.5707963267948966")
+///   inspect(
+///     @correctly_rounded.atan(@double.neg_infinity),
+///     content="-1.5707963267948966",
+///   )
+///   inspect(@correctly_rounded.atan(@double.not_a_number), content="NaN")
+/// }
+/// ```
+pub fn atan(x : Double) -> Double {
+  atan2(x, 1.0)
+}
