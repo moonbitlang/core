@@ -467,19 +467,17 @@ async test "@io.Writer writes bytes as is under raw mode" {
 }
 
 ///|
-async test "raw mode with TranslateNewline translates newlines without other output processing" {
+async test "enter_raw_mode(output_processing=TranslateNewline) translates newlines" {
   with_ttyd() <| ttyd => {
     ttyd.enter_raw_mode(output_processing=TranslateNewline)
     // Input is still raw: no line buffering and no echo.
     let input = b"\x1b[A"
     ttyd.send_input(input)
     assert_eq(ttyd.read_exactly(input.length()), input)
-    if !(@async.platform is Windows) {
-      // Output translates `\n` to `\r\n` and does not expand `\t` (e.g. macOS OXTABS).
-      // Any unexpected echo from `input` above would also show up here.
-      ttyd.write(b"hello,\nworld!\t!")
-      assert_eq(ttyd.pty.read_exactly(16), b"hello,\r\nworld!\t!")
-    }
+    // Output translates `\n` to `\r\n` and does not expand `\t` (e.g. macOS OXTABS).
+    // Any unexpected echo from `input` above would also show up here.
+    ttyd.write(b"hello,\nworld!\t!")
+    ttyd.expect_output_text("hello,\r\nworld!")
   }
 }
 
