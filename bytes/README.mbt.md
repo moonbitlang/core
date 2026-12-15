@@ -208,22 +208,13 @@ test "bytes prefix/suffix" {
 }
 ```
 
-## How `lexmatch` Uses `BytesRegex`
+## `lexmatch` and runtime `BytesRegex` matching
 
 With `regex_backend = "runtime"` in `moon.pkg`, a first-match `lexmatch` on
-`Bytes` or `BytesView` is compiled to `BytesRegex` searches through
-`BytesRegex::internal_search`. It works as `Regex::internal_search` does, which
-the `string` package's README describes, with byte offsets:
+`Bytes` or `BytesView` is compiled to byte-regex searches. Hand-written matching
+code should use `BytesRegex::execute` and the resulting `MatchResult`, which
+owns the match offsets and exposes group access.
 
-```mbt check
-///|
-test "internal_search offsets" {
-  let regex = @bytes.BytesRegex::BytesRegex("(a)|(b)")
-  guard regex.internal_search(b"xa") is Some(offsets) else { fail("no match") }
-  debug_inspect(offsets, content="<FixedArray: [1, 2, 1, 2, -1, -1]>")
-}
-```
-
-Use `execute` in hand-written code. `internal_search` is `pub` only for the code
-`lexmatch` compiles to: the next search with the same `BytesRegex` overwrites the
-array it returns, and `-1` marks a group that did not participate.
+See [LEXMATCH_INTERNALS.md](LEXMATCH_INTERNALS.md) for the generated-code
+details and why the compiler-only `internal_search` helper is not for normal
+use.

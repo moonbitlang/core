@@ -367,6 +367,7 @@ pub fn Regex::execute(
 /// group that did not participate. `self` keeps the array and overwrites it,
 /// so what is needed must be read before the next search with `self`. For the
 /// code `lexmatch` compiles to.
+#internal(internal, "not intended for public use")
 #doc(hidden)
 pub fn Regex::internal_search(
   self : Regex,
