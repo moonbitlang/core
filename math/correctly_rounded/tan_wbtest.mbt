@@ -51,7 +51,7 @@ test "the fast path of tan defers on hard arguments" {
     }
   }
   inspect(tally[1], content="0")
-  inspect(tally[0], content="57")
+  inspect(tally[0], content="58")
   inspect(none, content="0")
 }
 
@@ -59,17 +59,26 @@ test "the fast path of tan defers on hard arguments" {
 test "the fast and slow paths of tan agree on random arguments" {
   let rand = @random.Rand::chacha8(seed=b"correctly rounded tangent seed!!")
   let report = StringBuilder()
+  // Compare the fast path itself, not tan, which would fall back to the
+  // slow path, and count what it decides.
+  let mut decided = 0
   for i in 0..<300 {
     let x = random_double(rand, -27, if i % 3 == 0 { 1023 } else { 8 })
-    let fast = tan(x)
+    guard tan_dd(x) is Some((t, bound)) else { continue }
+    let fast = t.round_within(bound)
+    if fast.is_nan() {
+      continue
+    }
+    decided += 1
     let slow = tan_slow(x)
-    if fast != slow {
+    if fast.reinterpret_as_uint64() != slow.reinterpret_as_uint64() {
       report.write_string(
         "tan(\{hex_bits(x.reinterpret_as_uint64())}): fast \{hex_bits(fast.reinterpret_as_uint64())}, slow \{hex_bits(slow.reinterpret_as_uint64())}\n",
       )
     }
   }
   inspect(report.to_string(), content="")
+  inspect(decided, content="300")
 }
 
 ///|
@@ -210,9 +219,12 @@ let tan_random_cases : FixedArray[(UInt64, UInt64)] = [
 
 ///|
 /// Arguments of tan whose results lie close to a midpoint between two doubles
-/// (within 2^-24 ulp, most of those near 2^-27 within 2^-50), and the correctly rounded
-/// results.
+/// (within 2^-24 ulp; those near 2^-27, built for it, within 2^-50), and the
+/// correctly rounded results.
 let tan_hard_cases : FixedArray[(UInt64, UInt64)] = [
+  // The hardest case of Lefevre, Ly and Zimmermann (ARITH 33, table VII),
+  // about 2^-63 ulp from a midpoint.
+  (0x6a8fe6e530194af6UL, 0x40140495343cd858UL),
   (0x62d23a57b6329c70UL, 0x3fc574855c6b648aUL),
   (0x408ee3f26d8b4fb8UL, 0xc0000bf2e732f608UL),
   (0x3ef9b6fbf7c932d4UL, 0x3ef9b6fbf7df56cbUL),
@@ -327,7 +339,8 @@ let tan_boundary_cases : FixedArray[(UInt64, UInt64)] = [
   (0xc480f0cf064dd592UL, 0x3ffa0f79c1b6b257UL),
   (0x7e37e43c8800759cUL, 0x3ff6be411f37ac77UL),
   (0x7fe0000000000000UL, 0xbfe5ce6b4c0d02a3UL),
-  (0x400921fb54442d18UL, 0xbca1a62633145c07UL),
+  // The double nearest a zero of tan, other than 0.
+  (0x7516ac5b262ca1ffUL, 0x3c314ae72e6ba22fUL),
   (0xc00921fb54442d18UL, 0x3ca1a62633145c07UL),
 ]
 
