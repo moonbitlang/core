@@ -17,6 +17,5 @@ import {
 
 import {
   "moonbitlang/core/buffer",
-  "moonbitlang/core/hash/crc32",
   "moonbitlang/core/test",
 } for "wbtest"
