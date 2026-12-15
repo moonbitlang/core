@@ -20,7 +20,7 @@
 /// requests on that connection, one JSON value per line, one request at a time,
 /// until the connection is closed. Each method performs one `@tty` operation:
 ///
-/// - `enter_raw_mode`, params `{"output_processing"?: "raw" | "translate_newline"}`,
+/// - `enter_raw_mode`, params `{"translate_newline"?: bool}`,
 ///   `leave_raw_mode`: change terminal mode, result `null`
 /// - `set_echo`, params `{"enabled": bool}`: toggle echo, result previous bool
 /// - `size`: result `[rows, cols]`
@@ -101,17 +101,14 @@ async fn respond(tty : @tty.Tty, request : Json) -> Json {
 async fn call(tty : @tty.Tty, name : String, params : Json) -> Json {
   match name {
     "enter_raw_mode" => {
-      let output_processing : @tty.OutputProcessing? = match params {
-        { "output_processing": "raw", .. } => Some(Raw)
-        { "output_processing": "translate_newline", .. } =>
-          Some(TranslateNewline)
-        { "output_processing": _, .. } =>
-          raise invalid_params(
-            "`output_processing` must be \"raw\" or \"translate_newline\"",
-          )
+      let translate_newline : Bool? = match params {
+        { "translate_newline": True | False as translate_newline, .. } =>
+          Some(translate_newline is True)
+        { "translate_newline": _, .. } =>
+          raise invalid_params("`translate_newline` must be a boolean")
         _ => None
       }
-      tty.enter_raw_mode(output_processing?)
+      tty.enter_raw_mode(translate_newline?)
       null
     }
     "leave_raw_mode" => {

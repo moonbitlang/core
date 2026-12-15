@@ -421,32 +421,12 @@ const ENABLE_VIRTUAL_TERMINAL_PROCESSING : UInt64 = 0x4
 const DISABLE_NEWLINE_AUTO_RETURN : UInt64 = 0x8
 
 ///|
-/// How `Tty::enter_raw_mode()` configures terminal output processing.
-///
-/// - `Raw`: disable output post-processing (`OPOST` on Unix; set
-///   `DISABLE_NEWLINE_AUTO_RETURN` on Windows). Callers must emit `\r\n`
-///   explicitly for line breaks.
-/// - `TranslateNewline`: translate `\n` to `\r\n` on output without other
-///   post-processing (`OPOST | ONLCR` on Unix; clear
-///   `DISABLE_NEWLINE_AUTO_RETURN` on Windows), while keeping VT output
-///   enabled on Windows.
-#derive(@debug.Debug)
-#non_exhaustive
-pub(all) enum OutputProcessing {
-  Raw
-  TranslateNewline
-}
-
-///|
 /// The raw mode of `self`: no echo, no line buffering,
-/// no signals from keys and, when `output_processing` is `Raw`, no output
+/// no signals from keys and, when `translate_newline` is `false`, no output
 /// post-processing, as `cfmakeraw` in C.
 /// Reads return as soon as one byte is available.
 /// On Windows it also turns on VT input and output.
-fn State::make_raw(
-  self : State,
-  output_processing~ : OutputProcessing,
-) -> State {
+fn State::make_raw(self : State, translate_newline~ : Bool) -> State {
   let raw = self.copy()
   match @event_loop.platform {
     Linux => {
@@ -460,9 +440,10 @@ fn State::make_raw(
         ICRNL |
         ixon
       raw.set_flag(0, raw.flag(0) & iflag_clear.lnot())
-      match output_processing {
-        Raw => raw.set_flag(1, raw.flag(1) & OPOST.lnot())
-        TranslateNewline => raw.set_flag(1, OPOST | onlcr)
+      if translate_newline {
+        raw.set_flag(1, OPOST | onlcr)
+      } else {
+        raw.set_flag(1, raw.flag(1) & OPOST.lnot())
       }
       raw.set_flag(2, (raw.flag(2) & (csize | parenb).lnot()) | cs8)
       raw.set_flag(
@@ -486,9 +467,10 @@ fn State::make_raw(
         ixon |
         IGNPAR
       raw.set_flag(0, (raw.flag(0) & iflag_clear.lnot()) | IGNBRK)
-      match output_processing {
-        Raw => raw.set_flag(1, raw.flag(1) & OPOST.lnot())
-        TranslateNewline => raw.set_flag(1, OPOST | onlcr)
+      if translate_newline {
+        raw.set_flag(1, OPOST | onlcr)
+      } else {
+        raw.set_flag(1, raw.flag(1) & OPOST.lnot())
       }
       raw.set_flag(2, (raw.flag(2) & (csize | parenb).lnot()) | cs8 | cread)
       let lflag_clear = ECHO |
@@ -517,9 +499,10 @@ fn State::make_raw(
       let base_output = raw.flag(1) |
         ENABLE_PROCESSED_OUTPUT |
         ENABLE_VIRTUAL_TERMINAL_PROCESSING
-      let output = match output_processing {
-        Raw => base_output | DISABLE_NEWLINE_AUTO_RETURN
-        TranslateNewline => base_output & DISABLE_NEWLINE_AUTO_RETURN.lnot()
+      let output = if translate_newline {
+        base_output & DISABLE_NEWLINE_AUTO_RETURN.lnot()
+      } else {
+        base_output | DISABLE_NEWLINE_AUTO_RETURN
       }
       raw.set_flag(1, output)
     }
@@ -598,15 +581,17 @@ fn Tty::set_state(self : Tty, state : State) -> Unit raise {
 /// derived from the saved state and preserve that saved state. Coordinate mode
 /// changes on the shared terminal.
 ///
-/// By default, `output_processing` is `Raw`, disabling output post-processing.
-/// Pass `output_processing=TranslateNewline` to translate `\n` to `\r\n` on
-/// output without other post-processing, useful for inline CLIs.
+/// By default, `translate_newline` is `false`, disabling output post-processing
+/// (`OPOST` on Unix; setting `DISABLE_NEWLINE_AUTO_RETURN` on Windows).
+/// Pass `translate_newline=true` to translate `\n` to `\r\n` on output without
+/// other post-processing (`OPOST | ONLCR` on Unix; clearing
+/// `DISABLE_NEWLINE_AUTO_RETURN` on Windows), useful for inline CLIs.
 /// Restore early with `leave_raw_mode`, or let event loop cleanup restore it.
 pub fn Tty::enter_raw_mode(
   self : Tty,
-  output_processing~ : OutputProcessing = Raw,
+  translate_newline~ : Bool = false,
 ) -> Unit raise {
-  self.set_state(self.original_state.make_raw(output_processing~))
+  self.set_state(self.original_state.make_raw(translate_newline~))
 }
 
 ///|

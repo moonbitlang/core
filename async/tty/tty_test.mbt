@@ -103,15 +103,10 @@ async fn Ttyd::call(self : Ttyd, name : String, params~ : Json) -> Json {
 }
 
 ///|
-async fn Ttyd::enter_raw_mode(
-  self : Ttyd,
-  output_processing? : @tty.OutputProcessing,
-) -> Unit {
-  let params : Json = match output_processing {
+async fn Ttyd::enter_raw_mode(self : Ttyd, translate_newline? : Bool) -> Unit {
+  let params : Json = match translate_newline {
     None => {}
-    Some(Raw) => { "output_processing": "raw" }
-    Some(TranslateNewline) => { "output_processing": "translate_newline" }
-    Some(@tty.OutputProcessing::..) => fail("unexpected OutputProcessing")
+    Some(translate_newline) => { "translate_newline": Json(translate_newline) }
   }
   self.call("enter_raw_mode", params~) |> ignore()
 }
@@ -467,9 +462,9 @@ async test "@io.Writer writes bytes as is under raw mode" {
 }
 
 ///|
-async test "enter_raw_mode(output_processing=TranslateNewline) translates newlines" {
+async test "enter_raw_mode(translate_newline=true) translates newlines" {
   with_ttyd() <| ttyd => {
-    ttyd.enter_raw_mode(output_processing=TranslateNewline)
+    ttyd.enter_raw_mode(translate_newline=true)
     // Input is still raw: no line buffering.
     let input = b"\x1b[A"
     ttyd.send_input(input)
