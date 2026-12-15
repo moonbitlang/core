@@ -103,8 +103,12 @@ async fn Ttyd::call(self : Ttyd, name : String, params~ : Json) -> Json {
 }
 
 ///|
-async fn Ttyd::enter_raw_mode(self : Ttyd) -> Unit {
-  self.call("enter_raw_mode", params={}) |> ignore()
+async fn Ttyd::enter_raw_mode(self : Ttyd, translate_newline? : Bool) -> Unit {
+  let params : Json = match translate_newline {
+    None => {}
+    Some(translate_newline) => { "translate_newline": Json(translate_newline) }
+  }
+  self.call("enter_raw_mode", params~) |> ignore()
 }
 
 ///|
@@ -454,6 +458,20 @@ async test "@io.Writer writes bytes as is under raw mode" {
     guard ttyd.pty.read_exactly(text.length()) == text else {
       fail("@io.Writer fails to write text as is under raw mode")
     }
+  }
+}
+
+///|
+async test "enter_raw_mode(translate_newline=true) translates newlines" {
+  with_ttyd() <| ttyd => {
+    ttyd.enter_raw_mode(translate_newline=true)
+    // Input is still raw: no line buffering.
+    let input = b"\x1b[A"
+    ttyd.send_input(input)
+    assert_eq(ttyd.read_exactly(input.length()), input)
+    // Output translates `\n` to `\r\n`.
+    ttyd.write(b"hello,\nworld!")
+    ttyd.expect_output_text("hello,\r\nworld!")
   }
 }
 
