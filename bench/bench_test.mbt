@@ -28,6 +28,54 @@ test "bench single_bench minimal" {
 }
 
 ///|
+test "bench single_bench noop" {
+  let summary = @bench.single_bench(() => (), name="empty_noop", count=1)
+  match Json(summary) {
+    Object(obj) => {
+      @debug.debug_inspect(
+        obj.get("name"),
+        content="Some(String(\"empty_noop\"))",
+      )
+      @debug.debug_inspect(obj.get("runs"), content="Some(Number(1))")
+      guard obj.get("batch_size") is Some(Number(batch_size, ..)) else {
+        fail("expected numeric batch_size")
+      }
+      assert_true(batch_size >= 1.0)
+      guard obj.get("mean") is Some(Number(mean, ..)) else {
+        fail("expected numeric mean")
+      }
+      assert_true(mean >= 0.0)
+    }
+    _ => fail("expected JSON object for Summary")
+  }
+}
+
+///|
+test "bench Bench::bench noop" {
+  let b = @bench.Bench()
+  b.bench(() => (), name="empty_bench_noop", count=1)
+  let parsed = @json.parse(b.dump_summaries())
+  match parsed {
+    Array([Object(obj)]) => {
+      @debug.debug_inspect(
+        obj.get("name"),
+        content="Some(String(\"empty_bench_noop\"))",
+      )
+      @debug.debug_inspect(obj.get("runs"), content="Some(Number(1))")
+      guard obj.get("batch_size") is Some(Number(batch_size, ..)) else {
+        fail("expected numeric batch_size")
+      }
+      assert_true(batch_size >= 1.0)
+      guard obj.get("mean") is Some(Number(mean, ..)) else {
+        fail("expected numeric mean")
+      }
+      assert_true(mean >= 0.0)
+    }
+    _ => fail("expected single-element JSON array for dump_summaries")
+  }
+}
+
+///|
 test "bench buffer writes with multiple samples" {
   let bench = @bench.Bench()
   bench.bench(() => ignore(1 + 1), name="first", count=1)
