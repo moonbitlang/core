@@ -211,3 +211,73 @@ test "Parse address with non-decimal numbers" {
     }
   }
 }
+
+///|
+test "Addr::parse rejects bare IPv6 addresses" {
+  let invalid = [
+    "2001:db8::1:80", "2001:db8:85a3::8a2e:370:7334", "::1:80", "::1", "::ffff:192.0.2.33:80",
+    "0:0:0:0:0:0:0:80", "fe80::1%1:80", "[127.0.0.1]:80", "[::1]:8080:9090",
+  ]
+  for raw in invalid {
+    try @socket.Addr::parse(raw) catch {
+      @socket.InvalidAddr => ()
+      err => fail("expected InvalidAddr for \{raw}, got \{err}")
+    } noraise {
+      addr => fail("expected InvalidAddr for \{raw}, got \{addr}")
+    }
+  }
+  assert_eq(
+    @socket.Addr::parse("[2001:db8::1]:80").to_string(),
+    "[2001:db8::1]:80",
+  )
+  assert_eq(
+    @socket.Addr::parse("[2001:db8:85a3::8a2e:370:7334]:80").to_string(),
+    "[2001:db8:85a3::8a2e:370:7334]:80",
+  )
+  assert_eq(@socket.Addr::parse("[::1]:80").to_string(), "[::1]:80")
+  assert_eq(
+    @socket.IpAddr::parse("2001:db8::1:80").to_string(),
+    "[2001:db8::1:80]",
+  )
+}
+
+///|
+test "panic IpAddr::v6 rejects oversized address" {
+  @socket.IpAddr::v6(Bytes::make(17, 0)) |> ignore
+}
+
+///|
+test "ifname works outside and across event loops" {
+  let mut iface = ""
+  @event_loop.with_event_loop(() => iface = test_interface.wait())
+  let index = @socket.if_nametoindex(iface, context="test")
+  assert_true(index > 0)
+  assert_eq(@socket.if_indextoname(index, context="test"), iface)
+  assert_eq(
+    @socket.IpAddr::parse("fe80::1%\{iface}").to_string(),
+    "[fe80::1%\{iface}]",
+  )
+  assert_eq(
+    @socket.Addr::parse("[fe80::1%\{iface}]:8080").to_string(),
+    "[fe80::1%\{iface}]:8080",
+  )
+  if @event_loop.platform is Linux {
+    assert_eq(@socket.IpAddr::parse("fe80::1%lo").to_string(), "[fe80::1%lo]")
+  }
+  @event_loop.with_event_loop(() => {
+    assert_eq(
+      @socket.IpAddr::parse("fe80::1%\{iface}").to_string(),
+      "[fe80::1%\{iface}]",
+    )
+    if @event_loop.platform is Linux {
+      assert_eq(@socket.IpAddr::parse("fe80::1%lo").to_string(), "[fe80::1%lo]")
+    }
+  })
+  assert_eq(
+    @socket.IpAddr::parse("fe80::1%\{iface}").to_string(),
+    "[fe80::1%\{iface}]",
+  )
+  if @event_loop.platform is Linux {
+    assert_eq(@socket.IpAddr::parse("fe80::1%lo").to_string(), "[fe80::1%lo]")
+  }
+}

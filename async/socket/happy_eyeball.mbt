@@ -23,9 +23,9 @@
 /// - if `protocol` is `OnlyV4`,
 ///   `connect_to_host` will fail if no IPv4 address is available
 /// - if `protocol` is `FavorV6`,
-///   an IPv6 connection will only be returned if no IPv4 address is available
+///   an IPv4 connection will only be returned if no IPv6 address is available
 /// - if `protocol` is `OnlyV6`,
-///   `connect_to_host` will fail if no IPv4 address is available
+///   `connect_to_host` will fail if no IPv6 address is available
 ///
 /// Literal IP address would be used for connection directly without DNS resolution attempt.
 /// Literal IPv6 address may contain optional bracket.
@@ -52,7 +52,7 @@ pub async fn Tcp::connect_to_host(
   async fn connect_with_protocol(protocol : IpProtocolPreference) {
     @async.with_task_group() <| group => {
       for ai = ai; !ai.is_null(); ai = ai.next() {
-        let addr = ai.to_addr(port)
+        guard ai.to_addr(port) is Some(addr) else { continue }
         match (protocol, addr.is_ipv6()) {
           (OnlyV4 | FavorV4, true) => continue
           (OnlyV6 | FavorV6, false) => continue
@@ -109,7 +109,7 @@ pub async fn Tcp::connect_to_host(
           raise ResolveHostnameError("No available IPv4 address")
         (None, OnlyV6) =>
           raise ResolveHostnameError("No available IPv6 address")
-        (None, _) => panic()
+        (None, _) => raise ResolveHostnameError("No available IP address")
       }
   }
 }

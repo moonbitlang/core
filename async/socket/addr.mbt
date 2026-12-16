@@ -58,21 +58,23 @@ pub struct Addr {
 ///|
 /// Create a network address from IP + port
 pub fn Addr::Addr(ip : IpAddr, port : UInt16) -> Addr {
+  if ip is Ipv6(bytes, ..) {
+    guard bytes.length() == 16 else {
+      abort(
+        "invalid IPv6 address length: expected 16 bytes, got \{bytes.length()}",
+      )
+    }
+  }
   { ip, port, }
 }
 
 ///|
-fn Addr::to_os_addr(addr : Addr) -> OsAddr {
+fn Addr::to_os_addr(addr : Addr) -> OsAddr raise InvalidAddr {
   match addr.ip {
-    Ipv4(ip) => {
-      let result = Bytes::make(ipv4_addr_size, 0)
-      init_ip_addr(result, ip, addr.port.to_int())
-      OsAddr(result)
-    }
+    Ipv4(ip) => OsAddr::new(ip, addr.port.to_int())
     Ipv6(ip, scope_id~) => {
-      let result = Bytes::make(ipv6_addr_size, 0)
-      init_ipv6_addr(result, ip, addr.port.to_int(), scope_id~)
-      OsAddr(result)
+      guard ip.length() == 16 else { raise InvalidAddr }
+      OsAddr::new_ipv6(ip, addr.port.to_int(), scope_id~)
     }
   }
 }
@@ -105,6 +107,11 @@ pub impl Show for IpAddr with fn output(addr, logger) {
     Ipv4(ip) =>
       logger <+ "\{ip >> 24}.\{(ip >> 16) & 255}.\{(ip >> 8) & 255}.\{ip & 255}"
     Ipv6(ip, scope_id~) => {
+      guard ip.length() == 16 else {
+        abort(
+          "invalid IPv6 address length: expected 16 bytes, got \{ip.length()}",
+        )
+      }
       logger.write_char('[')
       write_ipv6_str(ip, logger)
       if scope_id > 0 {
@@ -154,7 +161,7 @@ pub fn Addr::parse(src : StringView) -> Addr raise {
   let port = parse_port(port_str)
   let ip = IpAddr::parse_aux(
     ip_str,
-    require_bracket=false,
+    require_bracket=true,
     context="@socket.Addr::parse()",
   )
   { ip, port, }
@@ -184,6 +191,13 @@ pub async fn Addr::resolve(
 pub fn IpAddr::is_multicast(ip : IpAddr) -> Bool {
   match ip {
     Ipv4(ip) => (ip >> 24) is (224..<240)
-    Ipv6(ip, ..) => ip[0] is 0xff
+    Ipv6(ip, ..) => {
+      guard ip.length() == 16 else {
+        abort(
+          "invalid IPv6 address length: expected 16 bytes, got \{ip.length()}",
+        )
+      }
+      ip[0] is 0xff
+    }
   }
 }
