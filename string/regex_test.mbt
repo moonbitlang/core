@@ -1010,3 +1010,136 @@ test "internal_search reuses its offsets" {
   debug_inspect(offsets, content="<FixedArray: [0, 1, -1, -1, 0, 1]>")
   assert_true(regex.internal_search("c") is None)
 }
+
+///|
+test "named_group/reused_across_combinators" {
+  // Alternation reusing the same group name across branches.
+  let alt_re = @string.Regex("(?<x>a)") | Regex("(?<x>b)")
+  guard alt_re.execute("a") is Some(m1) else { fail("expected match") }
+  debug_inspect(m1.named_group("x"), content="Some(<StringView: \"a\">)")
+  guard alt_re.execute("b") is Some(m2) else { fail("expected match") }
+  debug_inspect(m2.named_group("x"), content="Some(<StringView: \"b\">)")
+  assert_true(alt_re.execute("c") is None)
+
+  // Capture combinator reusing the same group name across branches.
+  let cap_alt = re"a".capture("x") | re"b".capture("x")
+  guard cap_alt.execute("b") is Some(m3) else { fail("expected match") }
+  debug_inspect(m3.named_group("x"), content="Some(<StringView: \"b\">)")
+
+  // Empty capture in a later branch must return Some("") rather than None.
+  let anchored_opt = @string.Regex("^(?<x>a)$") | Regex("^(?<x>b?)$")
+  guard anchored_opt.execute("") is Some(m4) else { fail("expected match") }
+  debug_inspect(m4.named_group("x"), content="Some(<StringView: \"\">)")
+  guard anchored_opt.execute("b") is Some(m5) else { fail("expected match") }
+  debug_inspect(m5.named_group("x"), content="Some(<StringView: \"b\">)")
+  let unanchored_opt = @string.Regex("(?<x>a)") | Regex("(?<x>b?)")
+  guard unanchored_opt.execute("z") is Some(m6) else { fail("expected match") }
+  debug_inspect(m6.named_group("x"), content="Some(<StringView: \"\">)")
+
+  // Sequence `+` where the first same-named group did not participate.
+  let opt_seq = re"a".capture("x").repeat(min=0, max=1) + re"b".capture("x")
+  guard opt_seq.execute("b") is Some(m7) else { fail("expected match") }
+  debug_inspect(m7.named_group("x"), content="Some(<StringView: \"b\">)")
+  guard opt_seq.execute("ab") is Some(m8) else { fail("expected match") }
+  debug_inspect(m8.named_group("x"), content="Some(<StringView: \"a\">)")
+
+  // Sequence `+` where both same-named groups participate keeps the first.
+  let both_seq = @string.Regex("(?<x>a)") + Regex("(?<x>b)")
+  guard both_seq.execute("ab") is Some(m9) else { fail("expected match") }
+  debug_inspect(m9.named_group("x"), content="Some(<StringView: \"a\">)")
+
+  // Nested capture with the same name keeps the outer participating group.
+  let nested_cap = (re"a".capture("x") + re"b").capture("x")
+  guard nested_cap.execute("ab") is Some(m10) else { fail("expected match") }
+  debug_inspect(m10.named_group("x"), content="Some(<StringView: \"ab\">)")
+
+  // Missing group name still returns None.
+  assert_true(alt_re.execute("b").unwrap().named_group("missing") is None)
+
+  // `last_index`, `find`, and `replace_by` with reused named groups.
+  guard alt_re.execute("ab", last_index=1) is Some(m11) else {
+    fail("expected match")
+  }
+  debug_inspect(m11.named_group("x"), content="Some(<StringView: \"b\">)")
+  let found = alt_re.find("ba").map(m => m.named_group("x").unwrap()).collect()
+  debug_inspect(found, content="[<StringView: \"b\">, <StringView: \"a\">]")
+  let replaced = alt_re.replace_by("ba", m => {
+    let g = m.named_group("x").unwrap()
+    "[\{g}]"
+  })
+  inspect(replaced, content="[b][a]")
+
+  // Supplementary Unicode characters in reused named groups.
+  let unicode_alt = @string.Regex("(?<x>😀)") | Regex("(?<x>𠮷)")
+  guard unicode_alt.execute("𠮷") is Some(m12) else { fail("expected match") }
+  debug_inspect(m12.named_group("x"), content="Some(<StringView: \"𠮷\">)")
+
+  // Case-insensitive groups combined with `|` reusing a group name.
+  let ci_alt = @string.Regex("(?i:(?<x>abc))") | Regex("(?i:(?<x>def))")
+  guard ci_alt.execute("DEF") is Some(m13) else { fail("expected match") }
+  debug_inspect(m13.named_group("x"), content="Some(<StringView: \"DEF\">)")
+}
+
+///|
+test "deep alternation and sequence chains compile without stack overflow" {
+  // Unanchored 6000-way alternation built via `|` (with supplementary char).
+  let mut alt = @string.Regex::string("w0😀;")
+  for i in 1..<6000 {
+    alt = alt | @string.Regex::string("w\{i};")
+  }
+  guard alt.execute("...w5999;...") is Some(m1) else { fail("expected match") }
+  inspect(m1.content(), content="w5999;")
+  assert_true(alt.execute("...w6000;...") is None)
+
+  // Wide alternation where branches reuse a named capture group.
+  let mut cap_alt = @string.Regex::string("c0;").capture("tag")
+  for i in 1..<6000 {
+    cap_alt = cap_alt | @string.Regex::string("c\{i};").capture("tag")
+  }
+  guard cap_alt.execute("...c5999;...") is Some(m_cap) else {
+    fail("expected match")
+  }
+  debug_inspect(
+    m_cap.named_group("tag"),
+    content="Some(<StringView: \"c5999;\">)",
+  )
+
+  // Anchored 6000-way alternation (all branches anchored -> exercises full is_anchored).
+  let anchor = re"^"
+  let mut anchored = anchor + @string.Regex::string("k0;")
+  for i in 1..<6000 {
+    anchored = anchored | (anchor + @string.Regex::string("k\{i};"))
+  }
+  guard anchored.execute("k5999;") is Some(m2) else { fail("expected match") }
+  inspect(m2.content(), content="k5999;")
+  assert_true(anchored.execute("xk5999;") is None)
+
+  // 5000 chained `+` sequences.
+  let mut seq = @string.Regex::string("a")
+  for _ in 1..<5000 {
+    seq = seq + @string.Regex::string("a")
+  }
+  guard seq.execute("b" + "a".repeat(5000) + "c") is Some(m3) else {
+    fail("expected match")
+  }
+  inspect(m3.content().length(), content="5000")
+
+  // 5000 alternating `+` and `|` nesting layers.
+  let mut mixed = @string.Regex::string("z")
+  for _ in 0..<5000 {
+    mixed = (mixed + @string.Regex::string("a")) | @string.Regex::string("b")
+  }
+  guard mixed.execute("b") is Some(m4) else { fail("expected match") }
+  inspect(m4.content(), content="b")
+
+  // Large parsed `(?i:...)` alternation exercises `pattern_map_char`.
+  let ci_sb = StringBuilder()
+  ci_sb.write_string("(?i:i0;")
+  for i in 1..<5000 {
+    ci_sb.write_string("|i\{i};")
+  }
+  ci_sb.write_string(")")
+  let ci_re = @string.Regex(ci_sb.to_string())
+  guard ci_re.execute("I4999;") is Some(m5) else { fail("expected match") }
+  inspect(m5.content(), content="I4999;")
+}

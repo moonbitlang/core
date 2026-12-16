@@ -28,18 +28,71 @@ fn hex2i(hex : StringView) -> Int32 {
 }
 
 ///|
+priv enum MapCharTask {
+  Visit(@re.Pattern)
+  BuildSeq(Int32)
+  BuildAlt(Int32)
+  BuildQuantifier(@re.Quantifier)
+  BuildCapture(String?)
+}
+
+///|
 fn pattern_map_char(
   pat : @re.Pattern,
   f : (@re.RecharSet) -> @re.RecharSet,
 ) -> @re.Pattern {
-  match pat.desc {
-    Capture(name~, pat) => @re.capture(name?, pattern_map_char(pat, f))
-    Quantifier(quant, pat) => @re.quantifier(pattern_map_char(pat, f), quant)
-    Alternation(pats) => @re.alt(pats.map(p => pattern_map_char(p, f)))
-    Sequence(pats) => @re.seq(pats.map(p => pattern_map_char(p, f)))
-    Char(c) => @re.char(f(c))
-    Assertion(a) => @re.assertion(a)
+  let work : Array[MapCharTask] = [Visit(pat)]
+  let results : Array[@re.Pattern] = []
+  while work.pop() is Some(task) {
+    match task {
+      Visit(cur) =>
+        match cur.desc {
+          Capture(name~, pat) => {
+            work.push(BuildCapture(name))
+            work.push(Visit(pat))
+          }
+          Quantifier(quant, pat) => {
+            work.push(BuildQuantifier(quant))
+            work.push(Visit(pat))
+          }
+          Alternation(pats) => {
+            work.push(BuildAlt(pats.length()))
+            for i in (pats.length() - 1)>=..0 {
+              work.push(Visit(pats[i]))
+            }
+          }
+          Sequence(pats) => {
+            work.push(BuildSeq(pats.length()))
+            for i in (pats.length() - 1)>=..0 {
+              work.push(Visit(pats[i]))
+            }
+          }
+          Char(c) => results.push(@re.char(f(c)))
+          Assertion(a) => results.push(@re.assertion(a))
+        }
+      BuildSeq(count) => {
+        let start = results.length() - count
+        let exprs = ReadOnlyArray::from_array(results[start:])
+        results.truncate(start)
+        results.push(@re.seq(exprs))
+      }
+      BuildAlt(count) => {
+        let start = results.length() - count
+        let exprs = ReadOnlyArray::from_array(results[start:])
+        results.truncate(start)
+        results.push(@re.alt(exprs))
+      }
+      BuildQuantifier(quant) => {
+        let inner = results.pop().unwrap()
+        results.push(@re.quantifier(inner, quant))
+      }
+      BuildCapture(name) => {
+        let inner = results.pop().unwrap()
+        results.push(@re.capture(name?, inner))
+      }
+    }
   }
+  results.pop().unwrap()
 }
 
 ///|

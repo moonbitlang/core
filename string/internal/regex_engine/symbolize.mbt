@@ -18,12 +18,15 @@ fn symbolize(
   symbol_map~ : @symbol_map.SymbolMap,
   expr : Pattern,
 ) -> Unit {
-  fn aux(expr : Pattern) {
-    match expr.desc {
+  let stack : Array[Pattern] = [expr]
+  while stack.pop() is Some(cur) {
+    match cur.desc {
       Char(s) => symbol_map.split(s)
-      Sequence(l) => l.each(aux)
-      Alternation(l) => l.each(aux)
-      Quantifier(_, r) => aux(r)
+      Sequence(l) | Alternation(l) =>
+        for i in (l.length() - 1)>=..0 {
+          stack.push(l[i])
+        }
+      Quantifier(_, r) | Capture(r, ..) => stack.push(r)
       Assertion(StartOfLine) | Assertion(EndOfLine) =>
         symbol_map.split(RecharSet::char('\n'))
       Assertion(StartOfWord)
@@ -33,9 +36,6 @@ fn symbolize(
           symbol_map.split(split)
         }
       Assertion(StartOfInput) | Assertion(EndOfInput) => ()
-      Capture(r, ..) => aux(r)
     }
   }
-
-  aux(expr)
 }

@@ -77,13 +77,111 @@ fn re_lower_cset(cs : @re.RecharSet) -> @re.Pattern {
 }
 
 ///|
-fn re_lower_to_utf16(ast : @re.Pattern) -> @re.Pattern {
-  match ast.desc {
-    Char(cs) => re_lower_cset(cs)
-    Sequence(exprs) => @re.seq(exprs.map(e => re_lower_to_utf16(e)))
-    Alternation(exprs) => @re.alt(exprs.map(e => re_lower_to_utf16(e)))
-    Quantifier(q, expr) => @re.quantifier(re_lower_to_utf16(expr), q)
-    Capture(name~, expr) => @re.capture(name?, re_lower_to_utf16(expr))
-    Assertion(a) => @re.assertion(a)
+priv enum LowerUtf16Task {
+  Visit(@re.Pattern)
+  BuildSeq(Int32)
+  BuildAlt(Int32)
+  BuildQuantifier(@re.Quantifier)
+  BuildCapture(String?)
+}
+
+///|
+fn flatten_seq_into(pat : @re.Pattern, out : Array[@re.Pattern]) -> Unit {
+  let stack : Array[@re.Pattern] = [pat]
+  while stack.pop() is Some(cur) {
+    match cur.desc {
+      Sequence(exprs) =>
+        for i in (exprs.length() - 1)>=..0 {
+          stack.push(exprs[i])
+        }
+      _ => out.push(cur)
+    }
   }
+}
+
+///|
+fn flatten_alt_into(pat : @re.Pattern, out : Array[@re.Pattern]) -> Unit {
+  let stack : Array[@re.Pattern] = [pat]
+  while stack.pop() is Some(cur) {
+    match cur.desc {
+      Alternation(exprs) =>
+        for i in (exprs.length() - 1)>=..0 {
+          stack.push(exprs[i])
+        }
+      _ => out.push(cur)
+    }
+  }
+}
+
+///|
+fn re_lower_to_utf16(ast : @re.Pattern) -> @re.Pattern {
+  let work : Array[LowerUtf16Task] = [Visit(ast)]
+  let results : Array[@re.Pattern] = []
+  let flat : Array[@re.Pattern] = []
+  while work.pop() is Some(task) {
+    match task {
+      Visit(pat) =>
+        match pat.desc {
+          Char(cs) => results.push(re_lower_cset(cs))
+          Assertion(a) => results.push(@re.assertion(a))
+          Quantifier(q, expr) => {
+            work.push(BuildQuantifier(q))
+            work.push(Visit(expr))
+          }
+          Capture(name~, expr) => {
+            work.push(BuildCapture(name))
+            work.push(Visit(expr))
+          }
+          Sequence(_) => {
+            flat.clear()
+            flatten_seq_into(pat, flat)
+            if flat.is_empty() {
+              results.push(@re.epsilon)
+            } else if flat.length() == 1 {
+              work.push(Visit(flat[0]))
+            } else {
+              work.push(BuildSeq(flat.length()))
+              for i in (flat.length() - 1)>=..0 {
+                work.push(Visit(flat[i]))
+              }
+            }
+          }
+          Alternation(_) => {
+            flat.clear()
+            flatten_alt_into(pat, flat)
+            if flat.is_empty() {
+              results.push(@re.empty)
+            } else if flat.length() == 1 {
+              work.push(Visit(flat[0]))
+            } else {
+              work.push(BuildAlt(flat.length()))
+              for i in (flat.length() - 1)>=..0 {
+                work.push(Visit(flat[i]))
+              }
+            }
+          }
+        }
+      BuildSeq(count) => {
+        let start = results.length() - count
+        let exprs = ReadOnlyArray::from_array(results[start:])
+        results.truncate(start)
+        results.push(@re.seq(exprs))
+      }
+      BuildAlt(count) => {
+        let start = results.length() - count
+        let exprs = ReadOnlyArray::from_array(results[start:])
+        results.truncate(start)
+        results.push(@re.alt(exprs))
+      }
+      BuildQuantifier(q) => {
+        let expr = results.pop().unwrap()
+        results.push(@re.quantifier(expr, q))
+      }
+      BuildCapture(name) => {
+        let expr = results.pop().unwrap()
+        results.push(@re.capture(name?, expr))
+      }
+    }
+  }
+  results.pop().unwrap()
 }

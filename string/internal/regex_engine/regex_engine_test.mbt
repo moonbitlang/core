@@ -258,3 +258,90 @@ test "slot indices above 2047 keep matching" {
   @test.assert_eq(m.group(0), Some((0, n + 1)))
   @test.assert_eq(m.group(1), Some((0, 1)))
 }
+
+///|
+test "deeply nested alternation and sequence patterns compile without stack overflow" {
+  let a = @regex_engine.char(@regex_engine.RecharSet::char('a'))
+  let b = @regex_engine.char(@regex_engine.RecharSet::char('b'))
+  let mut deep_alt = @regex_engine.seq([@regex_engine.start_of_input, a])
+  for _ in 1..<50000 {
+    deep_alt = @regex_engine.alt([
+      deep_alt,
+      @regex_engine.seq([@regex_engine.start_of_input, b]),
+    ])
+  }
+  assert_true(deep_alt.is_anchored())
+  let re = @regex_engine.compile(profile~, deep_alt)
+  guard re.execute("b", 0) is Some(m) else { fail("Expected match") }
+  @test.assert_eq(m.group(0), Some((0, 1)))
+  assert_true(re.execute("xb", 0) is None)
+
+  // Deeply alternating Sequence/Alternation/Capture/Quantifier layers.
+  let mut deep_mix = a
+  for _ in 0..<5000 {
+    deep_mix = @regex_engine.alt([
+      @regex_engine.seq([
+        @regex_engine.capture(
+          @regex_engine.quantifier(deep_mix, {
+            min: 1,
+            max: Some(1),
+            mode: Greedy,
+          }),
+        ),
+        a,
+      ]),
+      b,
+    ])
+  }
+  assert_false(deep_mix.is_anchored())
+  let re_mix = @regex_engine.compile(profile~, deep_mix)
+  guard re_mix.execute("b", 0) is Some(m2) else { fail("Expected match") }
+  @test.assert_eq(m2.group(0), Some((0, 1)))
+
+  // Right-nested 50,000-branch alternation and is_anchored edge cases.
+  let mut right_alt = @regex_engine.seq([@regex_engine.start_of_input, a])
+  for _ in 1..<50000 {
+    right_alt = @regex_engine.alt([
+      @regex_engine.seq([@regex_engine.start_of_input, b]),
+      right_alt,
+    ])
+  }
+  assert_true(right_alt.is_anchored())
+  let re_right = @regex_engine.compile(profile~, right_alt)
+  guard re_right.execute("a", 0) is Some(m3) else { fail("Expected match") }
+  @test.assert_eq(m3.group(0), Some((0, 1)))
+
+  assert_true(@regex_engine.empty.is_anchored())
+  assert_false(@regex_engine.epsilon.is_anchored())
+  assert_true(
+    @regex_engine.alt([@regex_engine.empty, @regex_engine.start_of_input]).is_anchored(),
+  )
+  assert_false(@regex_engine.alt([@regex_engine.empty, a]).is_anchored())
+  assert_true(
+    @regex_engine.seq([@regex_engine.epsilon, @regex_engine.start_of_input]).is_anchored(),
+  )
+  assert_false(@regex_engine.seq([@regex_engine.epsilon, a]).is_anchored())
+  assert_true(
+    @regex_engine.alt([
+      @regex_engine.seq([a, @regex_engine.start_of_input]),
+      @regex_engine.seq([@regex_engine.start_of_input, b]),
+    ]).is_anchored(),
+  )
+  assert_false(
+    @regex_engine.alt([@regex_engine.seq([a, @regex_engine.start_of_input]), b]).is_anchored(),
+  )
+  assert_false(
+    @regex_engine.quantifier(@regex_engine.start_of_input, {
+      min: 0,
+      max: Some(1),
+      mode: Greedy,
+    }).is_anchored(),
+  )
+  assert_true(
+    @regex_engine.quantifier(@regex_engine.start_of_input, {
+      min: 1,
+      max: Some(1),
+      mode: Greedy,
+    }).is_anchored(),
+  )
+}
