@@ -74,3 +74,13 @@ test "bench @math.acos, 1024 arguments in [-1, 1]" (it : @bench.T) {
 test "bench @math.atan2, 1024 argument pairs" (it : @bench.T) {
   bench_binary(it, @math.atan2)
 }
+
+///|
+test "bench atan, 1024 arguments in [-10, 10]" (it : @bench.T) {
+  bench_unary(it, atan, bench_inputs(-10.0, 10.0))
+}
+
+///|
+test "bench @math.atan, 1024 arguments in [-10, 10]" (it : @bench.T) {
+  bench_unary(it, @math.atan, bench_inputs(-10.0, 10.0))
+}

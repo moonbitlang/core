@@ -14,9 +14,9 @@
 
 ///|
 /// A handle to an running process, can be used for waiting etc.
-#valtype
 pub struct Process {
   pid : Int32
+  mut reaped : Bool
   priv handle : IoHandle?
 }
 
@@ -53,7 +53,7 @@ pub fn Process::from_pid(pid : Int32, context~ : String) -> Process raise {
     )
     |> Some
   }
-  { pid, handle, }
+  { pid, reaped: false, handle, }
 }
 
 ///|
@@ -95,23 +95,29 @@ type SpawnJobEnv = UInt64
 /// Wait for the termination of a process
 #cfg(platform="windows")
 pub async fn Process::wait_pid(self : Process, context~ : String) -> Int32 {
-  self.wait_pid_windows(context~)
+  let status = self.wait_pid_windows(context~)
+  self.reaped = true
+  status
 }
 
 ///|
 /// Wait for the termination of a process
 #cfg(all(target="native", not(platform="windows")))
 pub async fn Process::wait_pid(self : Process, context~ : String) -> Int32 {
-  self.wait_pid_unix(context~)
+  let status = self.wait_pid_unix(context~)
+  self.reaped = true
+  status
 }
 
 ///|
 /// Wait for the termination of a process
 #cfg(target="wasm")
 pub async fn Process::wait_pid(self : Process, context~ : String) -> Int32 {
-  match platform {
+  let status = match platform {
     Linux | MacOS => self.wait_pid_unix(context~)
     Windows => self.wait_pid_windows(context~)
     Platform::.. => panic()
   }
+  self.reaped = true
+  status
 }

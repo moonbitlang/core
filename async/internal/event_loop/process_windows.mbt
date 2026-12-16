@@ -45,7 +45,7 @@ pub async fn spawn_windows(
     kind=Unknown,
     is_async=false,
   )
-  { pid, handle: Some(handle), }
+  { pid, reaped: false, handle: Some(handle), }
 }
 
 ///|
