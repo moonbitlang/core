@@ -21,11 +21,22 @@ extern "C" fn init_bio_method(
 
 ///|
 #cfg(not(platform="windows"))
+let bio_method_initialized : @lazy.Lazy[Result[Unit, Error]] = Lazy(() => {
+  try {
+    @tls_util.setup_tls_library()
+    init_bio_method((bio, dst, len) => bio.read(dst, len)) <| ((bio, src, len) => {
+      bio.write(src, len)
+    })
+    Ok(())
+  } catch {
+    err => Err(err)
+  }
+})
+
+///|
+#cfg(not(platform="windows"))
 fn load_openssl() -> Unit raise {
-  @tls_util.setup_tls_library()
-  init_bio_method((bio, dst, len) => bio.read(dst, len)) <| ((bio, src, len) => {
-    bio.write(src, len)
-  })
+  bio_method_initialized.force().unwrap_or_error()
 }
 
 ///|
@@ -222,6 +233,14 @@ extern "C" fn err_peek_error_code() -> UInt64 = "moonbit_rt_tls_peek_error_code"
 
 ///|
 #cfg(not(platform="windows"))
+fn clear_tls_errors() -> Unit {
+  while err_peek_error_code() != 0 {
+    ignore(@tls_util.get_tls_error())
+  }
+}
+
+///|
+#cfg(not(platform="windows"))
 #external
 priv type BIO
 
@@ -280,7 +299,7 @@ fn BIO::read(bio : BIO, dst : @c_buffer.Buffer, len : Int32) -> Int32 {
 #cfg(not(platform="windows"))
 fn BIO::write(bio : BIO, src : @c_buffer.Buffer, len : Int32) -> Int32 {
   let ep = bio.get_endpoint()
-  guard ep.state is Normal else { -1 }
+  guard ep.state is Normal && ep.write_error is None else { -1 }
   let end = ep.write_buf.start + ep.write_buf.len
   let remaining = ep.write_buf.buf.length() - end
   guard remaining > 0 else {
@@ -290,6 +309,7 @@ fn BIO::write(bio : BIO, src : @c_buffer.Buffer, len : Int32) -> Int32 {
   let len = @cmp.minimum(len, remaining)
   src.blit_to_bytes(dst=ep.write_buf.buf, dst_offset=end, len~)
   ep.write_buf.len += len
+  ep.write_seq += 1
   len
 }
 
@@ -342,6 +362,7 @@ fn[R : @io.BinaryReader, W : @io.BinaryWriter] Tls::from_pair(
 async fn SSL_CTX::client_with_custom_root(root_cert : String) -> SSL_CTX {
   let ctx = SSL_CTX::client(load_default_verify_path=false)
   if ctx.is_null() {
+    clear_tls_errors()
     return ctx
   }
   errdefer ctx.free()
@@ -356,10 +377,18 @@ async fn SSL_CTX::client_with_custom_root(root_cert : String) -> SSL_CTX {
 
 ///|
 #cfg(not(platform="windows"))
-async fn Tls::handle_error(self : Tls, err : Int32) -> Unit {
+async fn Tls::handle_error(
+  self : Tls,
+  err : Int32,
+  write_seq~ : Int64 = -1,
+) -> Unit {
   match err {
     SSL_ERROR_WANT_READ => {
-      self.transport.flush_write()
+      if write_seq < 0 {
+        self.transport.flush_write()
+      } else {
+        self.transport.flush_write_since(write_seq)
+      }
       self.transport.read_more()
     }
     SSL_ERROR_WANT_WRITE => {
@@ -369,18 +398,49 @@ async fn Tls::handle_error(self : Tls, err : Int32) -> Unit {
       // so OpenSSL keeps reporting `SSL_ERROR_WANT_WRITE` instead of failing.
       match self.transport.state {
         Normal => ()
-        Closed => raise @io.UnexpectedEof
-        Error(err) => raise err
+        Closed => {
+          clear_tls_errors()
+          raise @io.UnexpectedEof
+        }
+        Error(err) => {
+          clear_tls_errors()
+          raise err
+        }
       }
-      self.transport.write_buf.enlarge_to(1)
+      if self.transport.write_error is Some(err) {
+        clear_tls_errors()
+        raise err
+      }
     }
-    SSL_ERROR_SSL | SSL_ERROR_SYSCALL =>
-      raise TlsError(@tls_util.get_tls_error())
-    SSL_ERROR_ZERO_RETURN =>
+    SSL_ERROR_SSL => raise TlsError(@tls_util.get_tls_error())
+    SSL_ERROR_SYSCALL =>
+      match self.transport.state {
+        Normal =>
+          if self.transport.write_error is Some(err) {
+            clear_tls_errors()
+            raise err
+          } else {
+            raise TlsError(@tls_util.get_tls_error())
+          }
+        Closed => {
+          clear_tls_errors()
+          raise @io.UnexpectedEof
+        }
+        Error(err) => {
+          clear_tls_errors()
+          raise err
+        }
+      }
+    SSL_ERROR_ZERO_RETURN => {
+      clear_tls_errors()
       // `SSL_ERROR_ZERO_RETURN` during handshake is unexpected.
       // `impl @io.BinaryReader` will handle `SSL_ERROR_ZERO_RETURN` before `handle_error`
       raise @io.UnexpectedEof
-    err => abort("unexpected error code \{err} from OpenSSL")
+    }
+    err => {
+      clear_tls_errors()
+      abort("unexpected error code \{err} from OpenSSL")
+    }
   }
 }
 
@@ -410,6 +470,7 @@ pub async fn[R : @io.BinaryReader, W : @io.BinaryWriter] Tls::client_from_pair(
     CustomPemFile(root_cert) => SSL_CTX::client_with_custom_root(root_cert)
   }
   guard !ctx.is_null() else {
+    clear_tls_errors()
     raise TlsError("failed to initialize SSL client context")
   }
   let self = Tls::from_pair(ctx, r, w, is_client=true, host~, require_shutdown~)
@@ -428,8 +489,9 @@ pub async fn[R : @io.BinaryReader, W : @io.BinaryWriter] Tls::client_from_pair(
       }
     }
   }
-  while self.ssl.connect() is ret && ret <= 0 {
-    self.handle_error(self.ssl.get_error(ret))
+  while (self.transport.write_seq, self.ssl.connect()) is (write_seq, ret) &&
+        ret <= 0 {
+    self.handle_error(self.ssl.get_error(ret), write_seq~)
   }
   self.transport.flush_write()
   self
@@ -444,17 +506,29 @@ impl @io.BinaryReaderImpl for Tls with fn raw_read_impl(
   max_len~,
 ) {
   let controller = @io.BinaryReaderImpl::get_controller(self.transport.reader)
-  let n = while self.ssl.read(buf, offset, max_len) is ret {
+  while (self.transport.write_seq, self.ssl.read(buf, offset, max_len))
+        is (write_seq, ret) {
     if ret > 0 {
+      self.transport.flush_write_since(write_seq)
       break ret
     }
     let err = self.ssl.get_error(ret)
     if err is SSL_ERROR_ZERO_RETURN {
       // the peer initiates closure
-      self.shutdown()
+      self.shutdown() catch {
+        err if !self.closed &&
+          !@coroutine.is_being_cancelled() &&
+          is_peer_closed_write_error(err) => clear_tls_errors()
+        err => {
+          clear_tls_errors()
+          raise err
+        }
+      }
+      clear_tls_errors()
       break 0
     }
     if self.transport.state is Closed && controller.buffered().length() is 0 {
+      clear_tls_errors()
       // The peer closed the connection without performing TLS shutdown
       if self.require_shutdown {
         raise @io.UnexpectedEof
@@ -462,13 +536,10 @@ impl @io.BinaryReaderImpl for Tls with fn raw_read_impl(
         break 0
       }
     }
-    self.handle_error(err)
+    self.handle_error(err, write_seq~)
   } nobreak {
     0
   }
-  // imposible
-  self.transport.flush_write()
-  n
 }
 
 ///|
@@ -491,11 +562,14 @@ impl @io.BinaryWriterImpl for Tls with fn raw_write_impl(
   offset~,
   len~,
 ) {
-  let n = while self.ssl.write(buf, offset, len) is ret {
+  self.transport.check_write()
+  self.transport.flush_write()
+  let n = while (self.transport.write_seq, self.ssl.write(buf, offset, len))
+                is (write_seq, ret) {
     if ret > 0 {
       break ret
     }
-    self.handle_error(self.ssl.get_error(ret))
+    self.handle_error(self.ssl.get_error(ret), write_seq~)
   } nobreak {
     0
   }
@@ -565,12 +639,16 @@ pub async fn Tls::shutdown(self : Tls) -> Unit {
   self.shutdown = true
   match self.transport.state {
     Normal => ()
-    Closed => raise @io.UnexpectedEof
+    Closed => return
     Error(err) => raise err
   }
-  while self.ssl.shutdown() is ret && ret < 0 {
+  if self.transport.write_error is Some(err) {
+    raise err
+  }
+  while (self.transport.write_seq, self.ssl.shutdown()) is (write_seq, ret) &&
+        ret < 0 {
     let err = self.ssl.get_error(ret)
-    self.handle_error(err)
+    self.handle_error(err, write_seq~)
   } nobreak {
     self.transport.flush_write()
   }

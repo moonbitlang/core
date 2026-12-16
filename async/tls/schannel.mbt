@@ -146,7 +146,11 @@ async fn Tls::connect(self : Tls) -> Unit {
   }
   let controller = @io.BinaryReaderImpl::get_controller(self.transport.reader)
   let write_buf = self.transport.write_buf
+  self.transport.flush_write()
   for ;; {
+    if write_buf.buf.length() - write_buf.start - write_buf.len == 0 {
+      self.transport.flush_write()
+    }
     let read_buf = controller.buffered()
     let ret = self.context.connect(
       host,
@@ -154,7 +158,7 @@ async fn Tls::connect(self : Tls) -> Unit {
       in_buffer_offset=read_buf.start_offset(),
       in_buffer_len=read_buf.length(),
       out_buffer=write_buf.buf,
-      out_buffer_offset=write_buf.start,
+      out_buffer_offset=write_buf.start + write_buf.len,
       out_buffer_len=write_buf.buf.length() - write_buf.start - write_buf.len,
     )
     controller.drop(self.context.bytes_read())
@@ -164,7 +168,10 @@ async fn Tls::connect(self : Tls) -> Unit {
         self.transport.flush_write()
         break
       }
-      WantRead => self.transport.read_more()
+      WantRead => {
+        self.transport.flush_write()
+        self.transport.read_more()
+      }
       WantWrite => self.transport.flush_write()
       Error => {
         let errno = @errno_util.get_errno()
@@ -242,7 +249,11 @@ pub async fn[R : @io.BinaryReader, W : @io.BinaryWriter] Tls::client_from_pair(
 async fn Tls::accept(self : Tls) -> Unit {
   let controller = @io.BinaryReaderImpl::get_controller(self.transport.reader)
   let write_buf = self.transport.write_buf
+  self.transport.flush_write()
   for ;; {
+    if write_buf.buf.length() - write_buf.start - write_buf.len == 0 {
+      self.transport.flush_write()
+    }
     let read_buf = controller.buffered()
     let ret = self.context.accept(
       in_buffer=read_buf.data(),
@@ -259,7 +270,10 @@ async fn Tls::accept(self : Tls) -> Unit {
         self.transport.flush_write()
         break
       }
-      WantRead => self.transport.read_more()
+      WantRead => {
+        self.transport.flush_write()
+        self.transport.read_more()
+      }
       WantWrite => self.transport.flush_write()
       Error => {
         let errno = @errno_util.get_errno()
@@ -318,11 +332,22 @@ impl @io.BinaryReaderImpl for Tls with fn raw_read_impl(
     match ret {
       Completed => {
         let msg_size = self.context.bytes_read()
-        controller.drop(self.context.header_size())
-        self.curr_msg_trailer = self.context.msg_trailer()
-        self.curr_msg_remaining = msg_size -
-          self.context.header_size() -
-          self.curr_msg_trailer
+        let header_size = self.context.header_size()
+        let trailer = self.context.msg_trailer()
+        guard header_size >= 0 &&
+          trailer >= 0 &&
+          msg_size >= header_size &&
+          msg_size <= read_buf.length() &&
+          msg_size - header_size >= trailer else {
+          raise TlsError("invalid decrypted TLS record sizes")
+        }
+        controller.drop(header_size)
+        self.curr_msg_trailer = trailer
+        self.curr_msg_remaining = msg_size - header_size - trailer
+        if self.curr_msg_remaining == 0 {
+          controller.drop(self.curr_msg_trailer)
+          self.curr_msg_trailer = 0
+        }
       }
       WantRead if read_buf.length() == 0 && self.transport.state is Closed =>
         // The peer closed the connection without performing TLS shutdown
@@ -333,7 +358,12 @@ impl @io.BinaryReaderImpl for Tls with fn raw_read_impl(
         }
       WantRead => self.transport.read_more()
       Eof => {
-        self.shutdown()
+        self.shutdown() catch {
+          err if !self.closed &&
+            !@coroutine.is_being_cancelled() &&
+            is_peer_closed_write_error(err) => ()
+          err => raise err
+        }
         return 0
       }
       WantWrite => panic()
@@ -360,6 +390,7 @@ impl @io.BinaryReaderImpl for Tls with fn raw_read_impl(
   self.curr_msg_remaining -= len
   if self.curr_msg_remaining == 0 {
     controller.drop(self.curr_msg_trailer)
+    self.curr_msg_trailer = 0
   }
   len
 }
@@ -382,6 +413,8 @@ impl @io.BinaryWriterImpl for Tls with fn raw_write_impl(
   offset~,
   len~,
 ) {
+  self.transport.check_write()
+  self.transport.flush_write()
   let write_buf = self.transport.write_buf
   guard! write_buf.len == 0
   let max_len = write_buf.buf.length() -
@@ -445,6 +478,10 @@ pub async fn Tls::shutdown(self : Tls) -> Unit {
     Closed => return
     Error(err) => raise err
   }
+  if self.transport.write_error is Some(err) {
+    raise err
+  }
+  self.transport.flush_write()
   if self.context.shutdown() is err && err != 0 {
     raise TlsError(@errno_util.errno_to_string(err))
   }
@@ -594,4 +631,8 @@ let _unused : Unit = {
   ignore((_ : @lazy.Lazy[Int32]) => ())
   ignore((_ : @ref.Ref[Int32]) => ())
   ignore(() => @tls_util.get_tls_error())
+  ignore((transport : Transport) => {
+    transport.write_seq += 1
+    transport.flush_write_since(0)
+  })
 }

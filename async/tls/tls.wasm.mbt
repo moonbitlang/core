@@ -380,7 +380,12 @@ impl @io.BinaryReaderImpl for Tls with fn raw_read_impl(
     match n {
       n if n > 0 => return n
       TLS_CLOSED => {
-        self.shutdown()
+        self.shutdown() catch {
+          err if !self.closed &&
+            !@coroutine.is_being_cancelled() &&
+            is_peer_closed_write_error(err) => ()
+          err => raise err
+        }
         return 0
       }
       TLS_RENEGOTIATION =>
@@ -432,6 +437,7 @@ impl @io.BinaryWriterImpl for Tls with fn raw_write_impl(
   offset~,
   len~,
 ) {
+  self.transport.check_write()
   self.transport.flush_write()
   let controller = @io.BinaryReaderImpl::get_controller(self.transport.reader)
   let write_buf = self.transport.write_buf
@@ -470,10 +476,13 @@ impl @io.BinaryWriterImpl for Tls with fn raw_write_impl(
           continue
         } else if self.conn.wants_read() {
           self.transport.read_more()
-        } else if self.conn.wants_write() {
-          return 0
+        } else if self.conn.wants_write() || write_buf.len > 0 {
+          guard write_buf.len > 0 else {
+            raise TlsError("TLS write blocked without buffered output")
+          }
+          self.transport.flush_write()
         } else {
-          return 0
+          raise TlsError("TLS write stalled")
         }
       TLS_CLOSED => raise @io.UnexpectedEof
       TLS_ERROR => raise TlsError(self.conn.take_error_message())
@@ -530,6 +539,9 @@ pub async fn Tls::shutdown(self : Tls) -> Unit {
     Normal => ()
     Closed => return
     Error(err) => raise err
+  }
+  if self.transport.write_error is Some(err) {
+    raise err
   }
   self.transport.flush_write()
   match self.conn.shutdown() {
@@ -607,4 +619,8 @@ pub fn Tls::server_endpoint_channel_binding(self : Tls) -> Bytes raise {
 let _unused : Unit = {
   ignore((tls : Tls) => tls.is_client)
   ignore((transport : Transport) => transport.flush_write())
+  ignore((transport : Transport) => {
+    transport.write_seq += 1
+    transport.flush_write_since(0)
+  })
 }
