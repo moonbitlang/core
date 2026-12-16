@@ -224,9 +224,11 @@ pub fn debug_inspect(
     // the cost of a passing call.
     let loc = loc.to_json_string()
     let args_loc = args_loc.to_json()
+    let expect = @json.Json::string(want).stringify()
+    let actual = @json.Json::string(actual).stringify()
     raise InspectError(
       (
-        $|@EXPECT_FAILED {"loc": \{loc}, "args_loc": \{args_loc}, "expect": \{want.escape()}, "actual": \{actual.escape()} }
+        $|@EXPECT_FAILED {"loc": \{loc}, "args_loc": \{args_loc}, "expect": \{expect}, "actual": \{actual} }
       ),
     )
   }
@@ -251,7 +253,11 @@ pub fn[T : Eq + Debug] assert_eq(
         let repr_a = Repr(a)
         let repr_b = Repr(b)
         // Unpruned, so a difference below the default depth is still shown.
-        let diff = pretty_print_delta(diff_repr(repr_a, repr_b), use_ansi=false)
+        // `assert_eq` checks exact equality, so don't hide small double deltas.
+        let diff = pretty_print_delta(
+          diff_repr(repr_a, repr_b, max_relative_error=0.0),
+          use_ansi=false,
+        )
         (
           $|`\{render_pruned(repr_a, None)} != \{render_pruned(repr_b, None)}`
           $|diff:
