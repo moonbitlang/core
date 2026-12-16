@@ -219,3 +219,177 @@ test "internal_search reuses its offsets" {
   debug_inspect(offsets, content="<FixedArray: [0, 1, -1, -1, 0, 1]>")
   assert_true(regex.internal_search(b"c") is None)
 }
+
+///|
+test "BytesRegex: deep alternation and sequence combinators" {
+  // Deep left-nested alternation via repeated `|` (all-unanchored, last-unanchored, all-anchored).
+  let mut alt_re = @bytes.BytesRegex("b0x")
+  let mut anchored_alt_re = @bytes.BytesRegex("^a0$")
+  for i in 1..<6000 {
+    alt_re = alt_re | BytesRegex("b\{i}x")
+    anchored_alt_re = anchored_alt_re | BytesRegex("^a\{i}$")
+  }
+  guard alt_re.execute(b"xx b5999x yy") is Some(m1) else {
+    fail("expected match in deep unanchored alternation")
+  }
+  debug_inspect(
+    m1.content().to_owned(),
+    content=(
+      #|<Bytes: [0x62, 0x35, 0x39, 0x39, 0x39, 0x78]>
+    ),
+  )
+  guard anchored_alt_re.execute(b"a5999") is Some(m2) else {
+    fail("expected match in deep anchored alternation")
+  }
+  debug_inspect(
+    m2.content().to_owned(),
+    content=(
+      #|<Bytes: [0x61, 0x35, 0x39, 0x39, 0x39]>
+    ),
+  )
+  assert_true(anchored_alt_re.execute(b"xa5999") is None)
+  let tail_unanchored_re = anchored_alt_re | BytesRegex("tail")
+  guard tail_unanchored_re.execute(b"xx tail yy") is Some(m_tail) else {
+    fail("expected unanchored match when only last branch is unanchored")
+  }
+  debug_inspect(
+    m_tail.content().to_owned(),
+    content=(
+      #|<Bytes: [0x74, 0x61, 0x69, 0x6c]>
+    ),
+  )
+
+  // 50,000-branch `|` chain exceeds native 8MB stack when recursive.
+  let branch_a = @bytes.BytesRegex("^a$")
+  let mut deep_50k = branch_a
+  for _ in 0..<50000 {
+    deep_50k = deep_50k | branch_a
+  }
+  deep_50k = deep_50k | BytesRegex("^target$")
+  guard deep_50k.execute(b"target") is Some(m_50k) else {
+    fail("expected match in 50k alternation")
+  }
+  debug_inspect(
+    m_50k.content().to_owned(),
+    content=(
+      #|<Bytes: [0x74, 0x61, 0x72, 0x67, 0x65, 0x74]>
+    ),
+  )
+  assert_true(deep_50k.execute(b"xtarget") is None)
+
+  // Deep `+` sequence chain.
+  let mut seq_re = @bytes.BytesRegex("a")
+  for _ in 1..<5000 {
+    seq_re = seq_re + BytesRegex("a")
+  }
+  let input_5000 = Bytes::make(5000, b'a')
+  guard seq_re.execute(input_5000) is Some(m3) else {
+    fail("expected match in deep sequence")
+  }
+  assert_eq(m3.content().length(), 5000)
+  assert_true(seq_re.execute(Bytes::make(4999, b'a')) is None)
+
+  // Deep alternating `+` and `|` combinators.
+  let mut mixed_re = @bytes.BytesRegex("a")
+  for _ in 0..<5000 {
+    mixed_re = (mixed_re + BytesRegex("x")) | BytesRegex("y")
+  }
+  guard mixed_re.execute(b"yx") is Some(m4) else {
+    fail("expected match in deep mixed alternation/sequence")
+  }
+  debug_inspect(
+    m4.content().to_owned(),
+    content=(
+      #|<Bytes: [0x79, 0x78]>
+    ),
+  )
+}
+
+///|
+test "BytesRegex: repeated named groups across combinators" {
+  let alt_re = @bytes.BytesRegex("(?<x>a)") | BytesRegex("(?<x>b)")
+  guard alt_re.execute(b"a") is Some(m1) else { fail("expected match on a") }
+  debug_inspect(
+    m1.named_group("x").map(g => g.to_owned()),
+    content=(
+      #|Some(<Bytes: [0x61]>)
+    ),
+  )
+  guard alt_re.execute(b"b") is Some(m2) else { fail("expected match on b") }
+  debug_inspect(
+    m2.named_group("x").map(g => g.to_owned()),
+    content=(
+      #|Some(<Bytes: [0x62]>)
+    ),
+  )
+
+  // Empty capture in a later branch must be returned (start >= 0 && end >= 0).
+  let opt_alt_re = @bytes.BytesRegex("(?<x>a)") | BytesRegex("(?<x>b?)")
+  guard opt_alt_re.execute(b"c") is Some(m3) else {
+    fail("expected empty match on c")
+  }
+  debug_inspect(
+    m3.named_group("x").map(g => g.to_owned()),
+    content=(
+      #|Some(<Bytes: []>)
+    ),
+  )
+  let empty_alt_re = @bytes.BytesRegex("(?<x>a)") | BytesRegex("(?<x>)")
+  let data = b"zza"
+  let slice = data[1:]
+  guard empty_alt_re.execute(slice) is Some(m4) else {
+    fail("expected empty match on slice")
+  }
+  debug_inspect(
+    m4
+    .named_group("x")
+    .map(g => (g.to_owned(), g.start_offset() - slice.start_offset())),
+    content=(
+      #|Some((<Bytes: []>, 0))
+    ),
+  )
+  guard empty_alt_re.execute(slice, last_index=1) is Some(m5) else {
+    fail("expected match at last_index=1")
+  }
+  debug_inspect(
+    m5
+    .named_group("x")
+    .map(g => (g.to_owned(), g.start_offset() - slice.start_offset())),
+    content=(
+      #|Some((<Bytes: [0x61]>, 1))
+    ),
+  )
+
+  // Repeated named groups via `+`: skip non-participating first group, keep first participating.
+  let seq_opt_re = @bytes.BytesRegex("(?<x>a)?") + BytesRegex("(?<x>b)")
+  guard seq_opt_re.execute(b"b") is Some(m6) else {
+    fail("expected match on b")
+  }
+  debug_inspect(
+    m6.named_group("x").map(g => g.to_owned()),
+    content=(
+      #|Some(<Bytes: [0x62]>)
+    ),
+  )
+  guard seq_opt_re.execute(b"ab") is Some(m7) else {
+    fail("expected match on ab")
+  }
+  debug_inspect(
+    m7.named_group("x").map(g => g.to_owned()),
+    content=(
+      #|Some(<Bytes: [0x61]>)
+    ),
+  )
+
+  // Participating empty capture comes before later non-empty capture with same name.
+  let seq_empty_re = @bytes.BytesRegex("(?<x>a?)") + BytesRegex("(?<x>b)")
+  guard seq_empty_re.execute(b"b") is Some(m8) else {
+    fail("expected match on b")
+  }
+  debug_inspect(
+    m8.named_group("x").map(g => g.to_owned()),
+    content=(
+      #|Some(<Bytes: []>)
+    ),
+  )
+}

@@ -239,3 +239,69 @@ test "slot indices above 2047 keep matching" {
   @test.assert_eq(m.group(0), Some((0, n + 1)))
   @test.assert_eq(m.group(1), Some((0, 1)))
 }
+
+///|
+test "deep Pattern::is_anchored and compile preserve semantics iteratively" {
+  let a = @regex_engine.char(@regex_engine.ByteSet::char('a'))
+  let b = @regex_engine.char(@regex_engine.ByteSet::char('b'))
+  let anchored_a = @regex_engine.seq([@regex_engine.start_of_input, a])
+
+  // Deep left-nested Alternation (50k exceeds native 8MB stack if recursive).
+  let mut all_anchored = anchored_a
+  for _ in 0..<50000 {
+    all_anchored = @regex_engine.alt([all_anchored, anchored_a])
+  }
+  assert_true(all_anchored.is_anchored())
+  assert_false(@regex_engine.alt([all_anchored, a]).is_anchored())
+  assert_false(@regex_engine.alt([a, all_anchored]).is_anchored())
+  let compiled_50k = @regex_engine.compile(
+    @regex_engine.alt([
+      all_anchored,
+      @regex_engine.seq([@regex_engine.start_of_input, b]),
+    ]),
+  )
+  guard compiled_50k.execute(b"b", 0) is Some(m50k) else {
+    fail("Expected 50k alternation match")
+  }
+  @test.assert_eq(m50k.group(0), Some((0, 1)))
+
+  // Deep mixed Sequence / Alternation / Capture / Quantifier.
+  let mut mixed = a
+  for i in 0..<3000 {
+    let wrapped = if i % 2 == 0 {
+      @regex_engine.capture(mixed)
+    } else {
+      @regex_engine.quantifier(mixed, { min: 1, max: Some(1), mode: Greedy, })
+    }
+    mixed = @regex_engine.alt([@regex_engine.seq([wrapped, b]), a])
+  }
+  assert_false(mixed.is_anchored())
+  let anchored_tail = @regex_engine.seq([mixed, @regex_engine.start_of_input])
+  assert_true(anchored_tail.is_anchored())
+  assert_false(
+    @regex_engine.quantifier(anchored_tail, {
+      min: 0,
+      max: Some(1),
+      mode: Greedy,
+    }).is_anchored(),
+  )
+
+  // Deep mixed tree compiles and preserves left-to-right pre-order group numbering.
+  let mut tree = @regex_engine.capture(name="leaf", a)
+  for _ in 0..<3000 {
+    tree = @regex_engine.alt([
+      @regex_engine.seq([tree, b]),
+      @regex_engine.capture(name="alt", b),
+    ])
+  }
+  let re = @regex_engine.compile(tree)
+  let names = re.group_names()
+  @test.assert_eq(names.length(), 3002)
+  @test.assert_eq(names[0], None)
+  @test.assert_eq(names[1], Some("leaf"))
+  @test.assert_eq(names[2], Some("alt"))
+  guard re.execute(b"xb", 0) is Some(m) else { fail("Expected match") }
+  @test.assert_eq(m.group(0), Some((1, 2)))
+  @test.assert_eq(m.group(1), None)
+  @test.assert_eq(m.group(3001), Some((1, 2)))
+}

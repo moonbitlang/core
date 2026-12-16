@@ -110,44 +110,88 @@ fn lower_assertion(asrt : Assertion) -> Ir {
 }
 
 ///|
+priv enum LowerTask {
+  Visit(Pattern)
+  BuildSeq(Int32)
+  BuildAlt(Int32)
+  BuildRepeat(min~ : Int32, max~ : Int32?, greedy~ : Bool, nullable~ : Bool)
+  BuildGroup(Int32)
+}
+
+///|
 /// Number capture groups in pre-order and map character sets to symbols.
 fn Builder::lower(self : Builder, pat : Pattern) -> Ir {
-  match pat.desc {
-    Char(set) => IChar(self.table.map_set(set))
-    Sequence(pats) => ISeq([ for p in pats => self.lower(p) ])
-    Alternation(_) => {
-      // Flatten left-nested alternations built by repeated `|` so that
-      // neither this pass nor code emission recurses once per operand.
-      let flat : Array[Pattern] = []
-      let stack : Array[Pattern] = [pat]
-      while stack.pop() is Some(p) {
+  let tasks : Array[LowerTask] = [Visit(pat)]
+  let values : Array[Ir] = []
+  while tasks.pop() is Some(task) {
+    match task {
+      Visit(p) =>
         match p.desc {
-          Alternation(ps) =>
-            for i in (ps.length() - 1)>=..0 {
-              stack.push(ps[i])
+          Char(set) => values.push(IChar(self.table.map_set(set)))
+          Sequence(pats) => {
+            tasks.push(BuildSeq(pats.length()))
+            for i in (pats.length() - 1)>=..0 {
+              tasks.push(Visit(pats[i]))
             }
-          _ => flat.push(p)
+          }
+          Alternation(_) => {
+            // Flatten left-nested alternations built by repeated `|` so that
+            // neither this pass nor code emission recurses once per operand.
+            let flat : Array[Pattern] = []
+            let work : Array[Pattern] = [p]
+            while work.pop() is Some(cur) {
+              match cur.desc {
+                Alternation(ps) =>
+                  for i in (ps.length() - 1)>=..0 {
+                    work.push(ps[i])
+                  }
+                _ => flat.push(cur)
+              }
+            }
+            tasks.push(BuildAlt(flat.length()))
+            for i in (flat.length() - 1)>=..0 {
+              tasks.push(Visit(flat[i]))
+            }
+          }
+          Quantifier(q, inner) => {
+            let greedy = q.mode is Greedy
+            tasks.push(
+              BuildRepeat(
+                min=q.min,
+                max=q.max,
+                greedy~,
+                nullable=inner.nullable,
+              ),
+            )
+            tasks.push(Visit(inner))
+          }
+          Capture(name~, inner) => {
+            let index = self.groups.length()
+            self.groups.push(name)
+            tasks.push(BuildGroup(index))
+            tasks.push(Visit(inner))
+          }
+          Assertion(asrt) => values.push(lower_assertion(asrt))
         }
+      BuildSeq(n) => {
+        let start = values.length() - n
+        values.push(ISeq(values.drain(start, values.length())))
       }
-      IAlt(flat.map(p => self.lower(p)))
+      BuildAlt(n) => {
+        let start = values.length() - n
+        values.push(IAlt(values.drain(start, values.length())))
+      }
+      BuildRepeat(min~, max~, greedy~, nullable~) => {
+        let inner = values.unsafe_pop()
+        values.push(IRepeat(inner, min~, max~, greedy~, nullable~))
+      }
+      BuildGroup(index) => {
+        let inner = values.unsafe_pop()
+        values.push(IGroup(index, inner))
+      }
     }
-    Quantifier(q, inner) => {
-      let greedy = q.mode is Greedy
-      IRepeat(
-        self.lower(inner),
-        min=q.min,
-        max=q.max,
-        greedy~,
-        nullable=inner.nullable,
-      )
-    }
-    Capture(name~, inner) => {
-      let index = self.groups.length()
-      self.groups.push(name)
-      IGroup(index, self.lower(inner))
-    }
-    Assertion(asrt) => lower_assertion(asrt)
   }
+  values.unsafe_pop()
 }
 
 ///|
@@ -173,71 +217,157 @@ fn Builder::set_choice(
 }
 
 ///|
+priv enum EmitTask {
+  Emit(Ir, Int32)
+  EmitNext(Ir)
+  FinishGroup(Int32)
+  FinishAlt(Int32)
+  FinishRepeatNullable(plus~ : Int32, greedy~ : Bool, next~ : Int32)
+  FinishRepeatLoop(
+    loop_node~ : Int32,
+    greedy~ : Bool,
+    next~ : Int32,
+    keep_body~ : Bool,
+  )
+  FinishRepeatOpt(
+    greedy~ : Bool,
+    next~ : Int32,
+    remaining~ : Int32,
+    inner~ : Ir,
+  )
+}
+
+///|
 /// Emit nodes matching `ir` and then continuing at `next`; returns the entry
 /// node. The shapes follow the compiler's `Regex_compile2.build_tnfa`.
 fn Builder::emit(self : Builder, ir : Ir, next : Int32) -> Int32 {
-  match ir {
-    IChar(set) => self.insert(Char(set, next))
-    ISeq(irs) =>
-      for i = irs.length() - 1, next = next; i >= 0; {
-        continue i - 1, self.emit(irs[i], next)
-      } nobreak {
-        next
-      }
-    IAlt(irs) =>
-      match irs {
-        [] => self.insert(Char(ByteSet::empty(), next))
-        [ir] => self.emit(ir, next)
-        _ =>
-          self.insert(
-            Union(FixedArray::makei(irs.length(), i => self.emit(irs[i], next))),
-          )
-      }
-    IGroup(index, inner) => {
-      let close = self.insert(Tag(index * 2 + 1, next))
-      let body = self.emit(inner, close)
-      self.insert(Tag(index * 2, body))
-    }
-    IAfter(cat) => self.insert(After(self.after_bit(cat), next))
-    IBefore(cat) => self.insert(Before(cat, next))
-    IRepeat(inner, min~, max~, greedy~, nullable~) => {
-      let rest = match max {
-        None =>
-          if min == 0 {
-            if nullable {
-              // `x*` with nullable `x` is `(x+)?`, which keeps leftmost-first
-              // semantics when an iteration can match the empty string.
-              let plus = self.insert(Accept)
-              let body = self.emit(inner, plus)
-              self.set_choice(plus, greedy, body, next)
-              self.choice(greedy, body, next)
+  let tasks : Array[EmitTask] = [Emit(ir, next)]
+  let entries : Array[Int32] = []
+  while tasks.pop() is Some(task) {
+    match task {
+      Emit(ir, next) =>
+        match ir {
+          IChar(set) => entries.push(self.insert(Char(set, next)))
+          ISeq(irs) =>
+            if irs.is_empty() {
+              entries.push(next)
             } else {
-              let star = self.insert(Accept)
-              let body = self.emit(inner, star)
-              self.set_choice(star, greedy, body, next)
-              star
+              for i in 0..<(irs.length() - 1) {
+                tasks.push(EmitNext(irs[i]))
+              }
+              tasks.push(Emit(irs[irs.length() - 1], next))
             }
-          } else {
-            // The last mandatory copy loops: `x{n,}` is `x{n-1}x+`.
-            let plus = self.insert(Accept)
-            let body = self.emit(inner, plus)
-            self.set_choice(plus, greedy, body, next)
-            body
+          IAlt(irs) =>
+            match irs {
+              [] => entries.push(self.insert(Char(ByteSet::empty(), next)))
+              [ir] => tasks.push(Emit(ir, next))
+              _ => {
+                tasks.push(FinishAlt(irs.length()))
+                for i in (irs.length() - 1)>=..0 {
+                  tasks.push(Emit(irs[i], next))
+                }
+              }
+            }
+          IGroup(index, inner) => {
+            let close = self.insert(Tag(index * 2 + 1, next))
+            tasks.push(FinishGroup(index))
+            tasks.push(Emit(inner, close))
           }
-        Some(max) =>
-          for i = max - min, rest = next; i > 0; {
-            let body = self.emit(inner, rest)
-            continue i - 1, self.choice(greedy, body, next)
-          } nobreak {
-            rest
+          IAfter(cat) =>
+            entries.push(self.insert(After(self.after_bit(cat), next)))
+          IBefore(cat) => entries.push(self.insert(Before(cat, next)))
+          IRepeat(inner, min~, max~, greedy~, nullable~) => {
+            let mandatory = if max is None && min > 0 { min - 1 } else { min }
+            for _ in 0..<mandatory {
+              tasks.push(EmitNext(inner))
+            }
+            match max {
+              None =>
+                if min == 0 {
+                  if nullable {
+                    // `x*` with nullable `x` is `(x+)?`, which keeps leftmost-first
+                    // semantics when an iteration can match the empty string.
+                    let plus = self.insert(Accept)
+                    tasks.push(FinishRepeatNullable(plus~, greedy~, next~))
+                    tasks.push(Emit(inner, plus))
+                  } else {
+                    let star = self.insert(Accept)
+                    tasks.push(
+                      FinishRepeatLoop(
+                        loop_node=star,
+                        greedy~,
+                        next~,
+                        keep_body=false,
+                      ),
+                    )
+                    tasks.push(Emit(inner, star))
+                  }
+                } else {
+                  // The last mandatory copy loops: `x{n,}` is `x{n-1}x+`.
+                  let plus = self.insert(Accept)
+                  tasks.push(
+                    FinishRepeatLoop(
+                      loop_node=plus,
+                      greedy~,
+                      next~,
+                      keep_body=true,
+                    ),
+                  )
+                  tasks.push(Emit(inner, plus))
+                }
+              Some(max) => {
+                let opt = max - min
+                if opt > 0 {
+                  tasks.push(
+                    FinishRepeatOpt(greedy~, next~, remaining=opt, inner~),
+                  )
+                  tasks.push(Emit(inner, next))
+                } else {
+                  entries.push(next)
+                }
+              }
+            }
           }
+        }
+      EmitNext(ir) => {
+        let next = entries.unsafe_pop()
+        tasks.push(Emit(ir, next))
       }
-      let mandatory = if max is None && min > 0 { min - 1 } else { min }
-      for i = mandatory, rest = rest; i > 0; {
-        continue i - 1, self.emit(inner, rest)
-      } nobreak {
-        rest
+      FinishGroup(index) => {
+        let body = entries.unsafe_pop()
+        entries.push(self.insert(Tag(index * 2, body)))
+      }
+      FinishAlt(n) => {
+        let start = entries.length() - n
+        let targets = FixedArray::makei(n, i => entries[start + i])
+        for _ in 0..<n {
+          ignore(entries.unsafe_pop())
+        }
+        entries.push(self.insert(Union(targets)))
+      }
+      FinishRepeatNullable(plus~, greedy~, next~) => {
+        let body = entries.unsafe_pop()
+        self.set_choice(plus, greedy, body, next)
+        entries.push(self.choice(greedy, body, next))
+      }
+      FinishRepeatLoop(loop_node~, greedy~, next~, keep_body~) => {
+        let body = entries.unsafe_pop()
+        self.set_choice(loop_node, greedy, body, next)
+        entries.push(if keep_body { body } else { loop_node })
+      }
+      FinishRepeatOpt(greedy~, next~, remaining~, inner~) => {
+        let body = entries.unsafe_pop()
+        let rest = self.choice(greedy, body, next)
+        if remaining > 1 {
+          tasks.push(
+            FinishRepeatOpt(greedy~, next~, remaining=remaining - 1, inner~),
+          )
+          tasks.push(Emit(inner, rest))
+        } else {
+          entries.push(rest)
+        }
       }
     }
   }
+  entries.unsafe_pop()
 }
