@@ -235,6 +235,42 @@ pub fn Test::writeln(self : Test, obj : &Show) -> Unit {
 }
 
 ///|
+fn json_escape_string(s : String) -> String {
+  let len = s.length()
+  let buf = StringBuilder(
+    capacity=if len <= 0x7ffffffd { len + 2 } else { len },
+  )
+  buf.write_char('"')
+  let mut run_start = 0
+  for i in 0..<len {
+    let code = s[i]
+    let esc = match code {
+      '"' => "\\\""
+      '\\' => "\\\\"
+      '\b' => "\\b"
+      '\f' => "\\f"
+      '\n' => "\\n"
+      '\r' => "\\r"
+      '\t' => "\\t"
+      0..<0x20 => "\\u00\{code.to_byte().to_hex()}"
+      _ => continue
+    }
+    if i > run_start {
+      buf.write_view(s.exact_view(start=run_start, end=i))
+    }
+    buf.write_string(esc)
+    run_start = i + 1
+  }
+  if run_start == 0 {
+    buf.write_string(s)
+  } else if run_start < len {
+    buf.write_view(s.exact_view(start=run_start, end=len))
+  }
+  buf.write_char('"')
+  buf.to_string()
+}
+
+///|
 /// Take a snapshot of the current buffer and write to a file.
 /// 
 /// ```mbt check
@@ -255,8 +291,8 @@ pub fn Test::snapshot(
 ) -> Unit raise SnapshotError {
   let loc = loc.to_json_string()
   let args_loc = args_loc.to_json()
-  let actual = self.buffer.to_string().escape()
-  let expect = filename.escape()
+  let actual = json_escape_string(self.buffer.to_string())
+  let expect = json_escape_string(filename)
   // always raise SnapshotError, moon will handle this
   raise SnapshotError(
     (
