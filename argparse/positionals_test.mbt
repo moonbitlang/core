@@ -450,3 +450,203 @@ test "allow_hyphen positional in a subcommand yields to a negated global flag" {
     ),
   )
 }
+
+///|
+test "optional single positional reserves tokens for later required positional" {
+  let implicit_opt = @argparse.Command("demo", positionals=[
+    PositionArg("opt"),
+    PositionArg("req", num_args=@argparse.ValueRange::single()),
+  ])
+  let parsed_implicit = implicit_opt.parse(argv=["file.txt"], env=empty_env()) catch {
+    _ => panic()
+  }
+  @debug.debug_inspect(
+    parsed_implicit.values,
+    content=(
+      #|{ "req": ["file.txt"] }
+    ),
+  )
+  let two_implicit = implicit_opt.parse(argv=["a", "file.txt"], env=empty_env()) catch {
+    _ => panic()
+  }
+  @debug.debug_inspect(
+    two_implicit.values,
+    content=(
+      #|{ "opt": ["a"], "req": ["file.txt"] }
+    ),
+  )
+
+  let explicit_opt = @argparse.Command("demo", positionals=[
+    PositionArg("opt", num_args=ValueRange(lower=0, upper=1), default_values=[
+      "default_opt",
+    ]),
+    PositionArg("req", num_args=@argparse.ValueRange::single()),
+  ])
+  let parsed_explicit = explicit_opt.parse(argv=["file.txt"], env=empty_env()) catch {
+    _ => panic()
+  }
+  @debug.debug_inspect(
+    parsed_explicit.values,
+    content=(
+      #|{ "opt": ["default_opt"], "req": ["file.txt"] }
+    ),
+  )
+  @debug.debug_inspect(
+    parsed_explicit.sources,
+    content=(
+      #|{ "opt": Default, "req": Argv }
+    ),
+  )
+
+  let opt_then_two = @argparse.Command("demo", positionals=[
+    PositionArg("opt"),
+    PositionArg("req2", num_args=ValueRange(lower=2)),
+  ])
+  let two_for_req2 = opt_then_two.parse(argv=["x", "y"], env=empty_env()) catch {
+    _ => panic()
+  }
+  @debug.debug_inspect(
+    two_for_req2.values,
+    content=(
+      #|{ "req2": ["x", "y"] }
+    ),
+  )
+
+  let multi_opt = @argparse.Command("demo", positionals=[
+    PositionArg("first"),
+    PositionArg("second"),
+    PositionArg("req", num_args=@argparse.ValueRange::single()),
+  ])
+  let one_tok = multi_opt.parse(argv=["only"], env=empty_env()) catch {
+    _ => panic()
+  }
+  @debug.debug_inspect(
+    one_tok.values,
+    content=(
+      #|{ "req": ["only"] }
+    ),
+  )
+  let two_tok = multi_opt.parse(argv=["a", "only"], env=empty_env()) catch {
+    _ => panic()
+  }
+  @debug.debug_inspect(
+    two_tok.values,
+    content=(
+      #|{ "first": ["a"], "req": ["only"] }
+    ),
+  )
+}
+
+///|
+test "allow_hyphen optional single positional does not swallow token needed by required positional" {
+  let opt_hyphen_req_plain = @argparse.Command("demo", positionals=[
+    PositionArg("opt", allow_hyphen_values=true),
+    PositionArg("req", num_args=@argparse.ValueRange::single()),
+  ])
+  inspect(
+    hyphen_positional_outcome(opt_hyphen_req_plain, ["-x"]),
+    content=(
+      #|error: unexpected argument '-x' found
+    ),
+  )
+
+  let opt_plain_req_hyphen = @argparse.Command("demo", positionals=[
+    PositionArg("opt"),
+    PositionArg(
+      "req",
+      num_args=@argparse.ValueRange::single(),
+      allow_hyphen_values=true,
+    ),
+  ])
+  inspect(
+    hyphen_positional_outcome(opt_plain_req_hyphen, ["-x"]),
+    content=(
+      #|ok ({}, { "req": ["-x"] })
+    ),
+  )
+
+  let both_hyphen = @argparse.Command("demo", positionals=[
+    PositionArg("opt", allow_hyphen_values=true),
+    PositionArg(
+      "req",
+      num_args=@argparse.ValueRange::single(),
+      allow_hyphen_values=true,
+    ),
+  ])
+  inspect(
+    hyphen_positional_outcome(both_hyphen, ["-x"]),
+    content=(
+      #|ok ({}, { "req": ["-x"] })
+    ),
+  )
+  inspect(
+    hyphen_positional_outcome(both_hyphen, ["-x", "-y"]),
+    content=(
+      #|ok ({}, { "opt": ["-x"], "req": ["-y"] })
+    ),
+  )
+}
+
+///|
+test "allow_hyphen positional yields to built-in help and version forms" {
+  let cmd = @argparse.Command(
+    "demo",
+    version="1.2.3",
+    flags=[FlagArg("verbose", short='v')],
+    positionals=[
+      PositionArg(
+        "rest",
+        num_args=ValueRange(lower=0),
+        allow_hyphen_values=true,
+      ),
+    ],
+  )
+  inspect(
+    hyphen_positional_outcome(cmd, ["--help=1"]),
+    content=(
+      #|error: unexpected argument '--help=1' found
+    ),
+  )
+  inspect(
+    hyphen_positional_outcome(cmd, ["--version=1"]),
+    content=(
+      #|error: unexpected argument '--version=1' found
+    ),
+  )
+  inspect(
+    hyphen_positional_outcome(cmd, ["-h=1"]),
+    content=(
+      #|error: unexpected argument '-h=1' found
+    ),
+  )
+  inspect(
+    hyphen_positional_outcome(cmd, ["-V=1"]),
+    content=(
+      #|error: unexpected argument '-V=1' found
+    ),
+  )
+  assert_true(cmd.parse_outcome(argv=["-hv"]) is Help(_))
+  assert_true(cmd.parse_outcome(argv=["-Vv"]) is Version("1.2.3"))
+
+  let disabled = @argparse.Command(
+    "demo",
+    disable_help_flag=true,
+    disable_version_flag=true,
+    version="1.2.3",
+    positionals=[
+      PositionArg(
+        "rest",
+        num_args=ValueRange(lower=0),
+        allow_hyphen_values=true,
+      ),
+    ],
+  )
+  inspect(
+    hyphen_positional_outcome(disabled, [
+      "--help=1", "--version=1", "-hv", "-Vv",
+    ]),
+    content=(
+      #|ok ({}, { "rest": ["--help=1", "--version=1", "-hv", "-Vv"] })
+    ),
+  )
+}

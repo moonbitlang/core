@@ -977,3 +977,614 @@ test "nested global count keeps argv over env across two levels" {
     leaf.flag_counts.get("v") is None,
   )
 }
+
+///|
+test "child global override deduplicates help, lookup indexes, and group usage" {
+  let cmd = @argparse.Command(
+    "app",
+    options=[
+      OptionArg("format", short='f', long="format", global=true, default_values=[
+        "text",
+      ]),
+      OptionArg("mode", short='r', long="root-mode", global=true),
+      OptionArg("root", long="root", global=true, default_values=["."]),
+    ],
+    subcommands=[
+      Command(
+        "run",
+        groups=[ArgGroup("req_mode", required=true, args=["mode"])],
+        options=[
+          OptionArg("format", short='F', long="format", global=true, default_values=[
+            "json",
+          ]),
+          OptionArg("mode", short='c', long="child-mode", global=true),
+        ],
+      ),
+    ],
+  )
+
+  guard cmd.parse_outcome(argv=["run", "--help"]) is Help(run_help) else {
+    fail("expected help")
+  }
+  inspect(
+    run_help,
+    content=(
+      #|Usage: app run [options]
+      #|
+      #|Options:
+      #|  -h, --help               Show help information.
+      #|  --root <root>            [default: .]
+      #|  -F, --format <format>    [default: json]
+      #|  -c, --child-mode <mode>  
+      #|
+      #|Groups:
+      #|  req_mode [required]  -c, --child-mode <mode>
+    ),
+  )
+
+  // Stale parent long and short flags for overridden globals are rejected on child.
+  inspect(
+    @test.expect_error(() => {
+      cmd.parse(argv=["run", "--root-mode", "x"], env=empty_env())
+    }),
+    content=(
+      #|error: unexpected argument '--root-mode' found
+      #|
+      #|Usage: app run [options]
+      #|
+      #|Options:
+      #|  -h, --help               Show help information.
+      #|  --root <root>            [default: .]
+      #|  -F, --format <format>    [default: json]
+      #|  -c, --child-mode <mode>  
+      #|
+      #|Groups:
+      #|  req_mode [required]  -c, --child-mode <mode>
+      #|
+    ),
+  )
+  inspect(
+    @test.expect_error(() => cmd.parse(argv=["run", "-r", "x"], env=empty_env())),
+    content=(
+      #|error: unexpected argument '-r' found
+      #|
+      #|  tip: a similar argument exists: '-F'
+      #|
+      #|Usage: app run [options]
+      #|
+      #|Options:
+      #|  -h, --help               Show help information.
+      #|  --root <root>            [default: .]
+      #|  -F, --format <format>    [default: json]
+      #|  -c, --child-mode <mode>  
+      #|
+      #|Groups:
+      #|  req_mode [required]  -c, --child-mode <mode>
+      #|
+    ),
+  )
+  inspect(
+    @test.expect_error(() => {
+      cmd.parse(argv=["run", "-f", "yaml"], env=empty_env())
+    }),
+    content=(
+      #|error: unexpected argument '-f' found
+      #|
+      #|  tip: a similar argument exists: '-F'
+      #|
+      #|Usage: app run [options]
+      #|
+      #|Options:
+      #|  -h, --help               Show help information.
+      #|  --root <root>            [default: .]
+      #|  -F, --format <format>    [default: json]
+      #|  -c, --child-mode <mode>  
+      #|
+      #|Groups:
+      #|  req_mode [required]  -c, --child-mode <mode>
+      #|
+    ),
+  )
+
+  // Group error uses child's overridden definition rather than parent's.
+  inspect(
+    @test.expect_error(() => cmd.parse(argv=["run"], env=empty_env())),
+    content=(
+      #|error: the following required arguments were not provided:
+      #|  <--child-mode <mode>>
+      #|
+      #|Usage: app run [options]
+      #|
+      #|Options:
+      #|  -h, --help               Show help information.
+      #|  --root <root>            [default: .]
+      #|  -F, --format <format>    [default: json]
+      #|  -c, --child-mode <mode>  
+      #|
+      #|Groups:
+      #|  req_mode [required]  -c, --child-mode <mode>
+      #|
+    ),
+  )
+
+  // Child override flags work, and parent spelling before subcommand still works.
+  let via_child = cmd.parse(
+    argv=["run", "--child-mode", "fast"],
+    env=empty_env(),
+  ) catch {
+    _ => panic()
+  }
+  assert_true(
+    via_child.values is { "mode": ["fast"], "format": ["json"], .. } &&
+    via_child.subcommand is Some(("run", sub)) &&
+    sub.values is { "mode": ["fast"], "format": ["json"], .. },
+  )
+  let via_parent = cmd.parse(
+    argv=["--root-mode", "safe", "run"],
+    env=empty_env(),
+  ) catch {
+    _ => panic()
+  }
+  assert_true(
+    via_parent.values is { "mode": ["safe"], "format": ["json"], .. } &&
+    via_parent.subcommand is Some(("run", sub2)) &&
+    sub2.values is { "mode": ["safe"], "format": ["json"], .. },
+  )
+}
+
+///|
+test "child global override updates visibility and restores built-in help" {
+  let cmd = @argparse.Command(
+    "app",
+    flags=[
+      FlagArg("secret", short='s', long="secret", global=true),
+      FlagArg("custom_help", short='h', long="help", global=true),
+    ],
+    subcommands=[
+      Command("run", flags=[
+        FlagArg("secret", short='s', long="secret", hidden=true, global=true),
+        FlagArg("custom_help", short='?', long="my-help", global=true),
+      ]),
+    ],
+  )
+
+  // Overriding `--secret` with `hidden=true` hides it from child help and suggestions.
+  guard cmd.parse_outcome(argv=["run", "--help"]) is Help(run_help) else {
+    fail("expected built-in help on run")
+  }
+  inspect(
+    run_help,
+    content=(
+      #|Usage: app run [options]
+      #|
+      #|Options:
+      #|  -h, --help     Show help information.
+      #|  -?, --my-help  
+    ),
+  )
+  assert_true(cmd.parse_outcome(argv=["run", "-h"]) is Help(_))
+  inspect(
+    @test.expect_error(() => cmd.parse(argv=["run", "--secrt"], env=empty_env())),
+    content=(
+      #|error: unexpected argument '--secrt' found
+      #|
+      #|Usage: app run [options]
+      #|
+      #|Options:
+      #|  -h, --help     Show help information.
+      #|  -?, --my-help  
+      #|
+    ),
+  )
+}
+
+///|
+test "child global override frees long and short flags for sibling reuse" {
+  let cmd = @argparse.Command(
+    "app",
+    flags=[
+      FlagArg("verbose", short='v', long="verbose", negatable=true, global=true),
+    ],
+    options=[
+      OptionArg("mode", short='r', long="root-mode", global=true),
+      OptionArg("alpha", short='a', long="alpha", global=true),
+      OptionArg("beta", short='b', long="beta", global=true),
+    ],
+    subcommands=[
+      Command(
+        "run",
+        flags=[
+          FlagArg(
+            "verbose",
+            short='d',
+            long="loud",
+            negatable=true,
+            global=true,
+          ),
+          FlagArg("quiet_check", short='v', long="no-verbose"),
+        ],
+        options=[
+          OptionArg("mode", short='c', long="child-mode", global=true),
+          OptionArg("retry", short='r', long="root-mode"),
+        ],
+      ),
+      Command("swap", options=[
+        OptionArg("alpha", short='b', long="beta", global=true),
+        OptionArg("beta", short='a', long="alpha", global=true),
+      ]),
+    ],
+  )
+
+  guard cmd.parse_outcome(argv=["run", "--help"]) is Help(run_help) else {
+    fail("expected help for run")
+  }
+  inspect(
+    run_help,
+    content=(
+      #|Usage: app run [options]
+      #|
+      #|Options:
+      #|  -h, --help               Show help information.
+      #|  -a, --alpha <alpha>      
+      #|  -b, --beta <beta>        
+      #|  -d, --[no-]loud          
+      #|  -v, --no-verbose         
+      #|  -c, --child-mode <mode>  
+      #|  -r, --root-mode <retry>  
+    ),
+  )
+
+  let parsed = cmd.parse(
+    argv=["run", "-r", "3", "--child-mode", "fast", "-v", "--no-loud"],
+    env=empty_env(),
+  ) catch {
+    _ => panic()
+  }
+  guard parsed.subcommand is Some(("run", run_matches)) else {
+    fail("expected run subcommand")
+  }
+  @debug.debug_inspect(parsed.values.get("mode"), content="Some([\"fast\"])")
+  @debug.debug_inspect(parsed.flags.get("verbose"), content="Some(false)")
+  @debug.debug_inspect(parsed.values.get("retry"), content="None")
+  @debug.debug_inspect(
+    run_matches.values.get("mode"),
+    content="Some([\"fast\"])",
+  )
+  @debug.debug_inspect(run_matches.flags.get("verbose"), content="Some(false)")
+  @debug.debug_inspect(run_matches.values.get("retry"), content="Some([\"3\"])")
+  @debug.debug_inspect(
+    run_matches.flags.get("quiet_check"),
+    content="Some(true)",
+  )
+
+  let split_scope = cmd.parse(
+    argv=[
+      "--root-mode", "parent", "--verbose", "run", "--root-mode", "5", "--no-verbose",
+    ],
+    env=empty_env(),
+  ) catch {
+    _ => panic()
+  }
+  guard split_scope.subcommand is Some(("run", split_run)) else {
+    fail("expected run subcommand")
+  }
+  @debug.debug_inspect(
+    split_scope.values.get("mode"),
+    content="Some([\"parent\"])",
+  )
+  @debug.debug_inspect(split_scope.flags.get("verbose"), content="Some(true)")
+  @debug.debug_inspect(
+    split_run.values.get("mode"),
+    content="Some([\"parent\"])",
+  )
+  @debug.debug_inspect(split_run.flags.get("verbose"), content="Some(true)")
+  @debug.debug_inspect(split_run.values.get("retry"), content="Some([\"5\"])")
+  @debug.debug_inspect(split_run.flags.get("quiet_check"), content="Some(true)")
+
+  let swapped = cmd.parse(
+    argv=["swap", "-a", "from-a", "--beta", "from-b"],
+    env=empty_env(),
+  ) catch {
+    _ => panic()
+  }
+  guard swapped.subcommand is Some(("swap", swap_matches)) else {
+    fail("expected swap subcommand")
+  }
+  @debug.debug_inspect(
+    swapped.values.get("alpha"),
+    content="Some([\"from-b\"])",
+  )
+  @debug.debug_inspect(swapped.values.get("beta"), content="Some([\"from-a\"])")
+  @debug.debug_inspect(
+    swap_matches.values.get("alpha"),
+    content="Some([\"from-b\"])",
+  )
+  @debug.debug_inspect(
+    swap_matches.values.get("beta"),
+    content="Some([\"from-a\"])",
+  )
+}
+
+///|
+test "child global override off -h lets sibling local flag reuse -h" {
+  let cmd = @argparse.Command(
+    "app",
+    flags=[FlagArg("custom_help", short='h', long="help", global=true)],
+    subcommands=[
+      Command("run", flags=[
+        FlagArg("custom_help", short='?', long="my-help", global=true),
+        FlagArg("human", short='h', long="human"),
+      ]),
+    ],
+  )
+
+  guard cmd.parse_outcome(argv=["run", "--help"]) is Help(run_help) else {
+    fail("expected built-in --help on run")
+  }
+  inspect(
+    run_help,
+    content=(
+      #|Usage: app run [options]
+      #|
+      #|Options:
+      #|  --help         Show help information.
+      #|  -?, --my-help  
+      #|  -h, --human    
+    ),
+  )
+
+  guard cmd.parse_outcome(argv=["run", "-h"]) is Parsed(h_parsed) else {
+    fail("expected -h to parse sibling local flag")
+  }
+  guard h_parsed.subcommand is Some(("run", run_h)) else {
+    fail("expected run subcommand")
+  }
+  @debug.debug_inspect(run_h.flags.get("human"), content="Some(true)")
+  @debug.debug_inspect(run_h.flags.get("custom_help"), content="None")
+
+  let with_help_action = @argparse.Command(
+    "app",
+    flags=[
+      FlagArg(
+        "custom_help",
+        short='h',
+        long="alt-help",
+        action=Help,
+        global=true,
+      ),
+    ],
+    subcommands=[
+      Command("run", flags=[
+        FlagArg(
+          "custom_help",
+          short='?',
+          long="alt-help",
+          action=Help,
+          global=true,
+        ),
+        FlagArg("human", short='h', long="human"),
+      ]),
+    ],
+  )
+  guard with_help_action.parse_outcome(argv=["run", "--help"])
+    is Help(action_help) else {
+    fail("expected built-in --help")
+  }
+  inspect(
+    action_help,
+    content=(
+      #|Usage: app run [options]
+      #|
+      #|Options:
+      #|  --help          Show help information.
+      #|  -?, --alt-help  
+      #|  -h, --human     
+    ),
+  )
+  guard with_help_action.parse_outcome(argv=["run", "-h"])
+    is Parsed(action_h_parsed) else {
+    fail("expected -h to parse sibling local flag")
+  }
+  guard action_h_parsed.subcommand is Some(("run", action_run_h)) else {
+    fail("expected run subcommand")
+  }
+  @debug.debug_inspect(action_run_h.flags.get("human"), content="Some(true)")
+  assert_true(with_help_action.parse_outcome(argv=["run", "-?"]) is Help(_))
+}
+
+///|
+test "multi-level parent -> child -> grandchild global override parsing and help" {
+  let cmd = @argparse.Command(
+    "app",
+    options=[
+      OptionArg(
+        "mode",
+        short='r',
+        long="root-mode",
+        default_values=["root-def"],
+        global=true,
+      ),
+      OptionArg(
+        "format",
+        short='f',
+        long="format",
+        default_values=["text"],
+        global=true,
+      ),
+    ],
+    subcommands=[
+      Command(
+        "mid",
+        flags=[FlagArg("raw", short='r', long="root-mode")],
+        options=[
+          OptionArg(
+            "mode",
+            short='m',
+            long="mid-mode",
+            default_values=["mid-def"],
+            global=true,
+          ),
+        ],
+        subcommands=[
+          Command(
+            "leaf",
+            flags=[FlagArg("legacy_root", short='r', long="root-mode")],
+            options=[
+              OptionArg(
+                "mode",
+                short='l',
+                long="leaf-mode",
+                default_values=["leaf-def"],
+                global=true,
+              ),
+              OptionArg("mirror", short='m', long="mid-mode"),
+            ],
+          ),
+        ],
+      ),
+    ],
+  )
+
+  guard cmd.parse_outcome(argv=["mid", "--help"]) is Help(mid_help) else {
+    fail("expected mid help")
+  }
+  guard cmd.parse_outcome(argv=["help", "mid"]) is Help(mid_help_sub) else {
+    fail("expected help mid")
+  }
+  assert_eq(mid_help, mid_help_sub)
+  inspect(
+    mid_help,
+    content=(
+      #|Usage: app mid [options] [command]
+      #|
+      #|Commands:
+      #|  leaf  
+      #|  help  Print help for the subcommand(s).
+      #|
+      #|Options:
+      #|  -h, --help             Show help information.
+      #|  -f, --format <format>  [default: text]
+      #|  -r, --root-mode        
+      #|  -m, --mid-mode <mode>  [default: mid-def]
+    ),
+  )
+
+  guard cmd.parse_outcome(argv=["mid", "leaf", "--help"]) is Help(leaf_help) else {
+    fail("expected leaf help")
+  }
+  guard cmd.parse_outcome(argv=["help", "mid", "leaf"]) is Help(leaf_help_sub) else {
+    fail("expected help mid leaf")
+  }
+  assert_eq(leaf_help, leaf_help_sub)
+  inspect(
+    leaf_help,
+    content=(
+      #|Usage: app mid leaf [options]
+      #|
+      #|Options:
+      #|  -h, --help               Show help information.
+      #|  -f, --format <format>    [default: text]
+      #|  -r, --root-mode          
+      #|  -l, --leaf-mode <mode>   [default: leaf-def]
+      #|  -m, --mid-mode <mirror>  
+    ),
+  )
+
+  inspect(
+    nested_global_levels(cmd, "mode", ["mid"]),
+    content="mid-def | mid-def",
+  )
+  inspect(
+    nested_global_levels(cmd, "mode", ["mid", "leaf"]),
+    content="leaf-def | leaf-def | leaf-def",
+  )
+  inspect(
+    nested_global_levels(cmd, "mode", [
+      "--root-mode", "from-root", "mid", "-r", "leaf", "-m", "mval",
+    ]),
+    content="from-root | from-root | from-root",
+  )
+
+  let parsed = cmd.parse(
+    argv=["mid", "leaf", "-l", "fast", "-m", "mval", "-r", "-f", "json"],
+    env=empty_env(),
+  ) catch {
+    _ => panic()
+  }
+  guard parsed.subcommand is Some(("mid", mid_m)) else { fail("expected mid") }
+  guard mid_m.subcommand is Some(("leaf", leaf_m)) else {
+    fail("expected leaf")
+  }
+  @debug.debug_inspect(parsed.values.get("mode"), content="Some([\"fast\"])")
+  @debug.debug_inspect(mid_m.values.get("mode"), content="Some([\"fast\"])")
+  @debug.debug_inspect(leaf_m.values.get("mode"), content="Some([\"fast\"])")
+  @debug.debug_inspect(parsed.values.get("format"), content="Some([\"json\"])")
+  @debug.debug_inspect(mid_m.values.get("format"), content="Some([\"json\"])")
+  @debug.debug_inspect(leaf_m.values.get("format"), content="Some([\"json\"])")
+  @debug.debug_inspect(mid_m.flags.get("raw"), content="None")
+  @debug.debug_inspect(leaf_m.values.get("mirror"), content="Some([\"mval\"])")
+  @debug.debug_inspect(leaf_m.flags.get("legacy_root"), content="Some(true)")
+
+  let leaf_mid_long = cmd.parse(
+    argv=["mid", "leaf", "--mid-mode", "mval"],
+    env=empty_env(),
+  ) catch {
+    _ => panic()
+  }
+  guard leaf_mid_long.subcommand is Some(("mid", lml_mid)) &&
+    lml_mid.subcommand is Some(("leaf", lml_leaf)) else {
+    fail("expected leaf")
+  }
+  @debug.debug_inspect(
+    lml_leaf.values.get("mode"),
+    content="Some([\"leaf-def\"])",
+  )
+  @debug.debug_inspect(
+    lml_leaf.values.get("mirror"),
+    content="Some([\"mval\"])",
+  )
+
+  let root_to_leaf = cmd.parse(
+    argv=["--root-mode", "from-root", "mid", "-r", "leaf", "-m", "mval"],
+    env=empty_env(),
+  ) catch {
+    _ => panic()
+  }
+  guard root_to_leaf.subcommand is Some(("mid", rtl_mid)) else {
+    fail("expected mid")
+  }
+  guard rtl_mid.subcommand is Some(("leaf", rtl_leaf)) else {
+    fail("expected leaf")
+  }
+  @debug.debug_inspect(rtl_mid.flags.get("raw"), content="Some(true)")
+  @debug.debug_inspect(
+    rtl_leaf.values.get("mirror"),
+    content="Some([\"mval\"])",
+  )
+  @debug.debug_inspect(
+    rtl_leaf.values.get("mode"),
+    content="Some([\"from-root\"])",
+  )
+
+  inspect(
+    @test.expect_error(() => {
+      cmd.parse(argv=["mid", "--leaf-mode", "x"], env=empty_env())
+    }),
+    content=(
+      #|error: unexpected argument '--leaf-mode' found
+      #|
+      #|Usage: app mid [options] [command]
+      #|
+      #|Commands:
+      #|  leaf  
+      #|  help  Print help for the subcommand(s).
+      #|
+      #|Options:
+      #|  -h, --help             Show help information.
+      #|  -f, --format <format>  [default: text]
+      #|  -r, --root-mode        
+      #|  -m, --mid-mode <mode>  [default: mid-def]
+      #|
+    ),
+  )
+}
