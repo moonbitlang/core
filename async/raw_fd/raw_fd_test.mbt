@@ -186,3 +186,324 @@ async test "socket as raw fd" {
     "client received \"1234\"", "server received \"ABCD\"", "client received \"ABCD\"",
   ])
 }
+
+///|
+async test "RawFd closes fd on cancellation" {
+  let async_modes = if @event_loop.platform is Windows {
+    [false]
+  } else {
+    [false, true]
+  }
+  for is_async in async_modes {
+    let (r, w) = @fd_util.pipe(
+      read_end_is_async=is_async,
+      write_end_is_async=false,
+      context="RawFd closes read end on cancellation",
+    )
+    let w_raw = @raw_fd.RawFd(w)
+    defer w_raw.close()
+    let mut reached_after = false
+    @async.with_task_group(group => {
+      let task = group.spawn(() => {
+        let r_raw = @raw_fd.RawFd(r)
+        reached_after = true
+        r_raw.close()
+      })
+      task.cancel()
+    })
+    assert_false(reached_after)
+    try w_raw.write_once(b"x") catch {
+      @os_error.OsError(_) => ()
+      err => raise err
+    } noraise {
+      _ => fail("expected write to fail after read end closed")
+    }
+    let (r2, w2) = @fd_util.pipe(
+      read_end_is_async=false,
+      write_end_is_async=is_async,
+      context="RawFd closes write end on cancellation",
+    )
+    let r2_raw = @raw_fd.RawFd(r2)
+    defer r2_raw.close()
+    let mut reached_after_w = false
+    @async.with_task_group(group => {
+      let task = group.spawn(() => {
+        let w2_raw = @raw_fd.RawFd(w2)
+        reached_after_w = true
+        w2_raw.close()
+      })
+      task.cancel()
+    })
+    assert_false(reached_after_w)
+    let buf = FixedArray::make(4, b'\x00')
+    assert_eq(r2_raw.read_into_once(buf.mut_view()), 0)
+  }
+}
+
+///|
+async test "RawFdStream closes fd on cancellation" {
+  let async_modes = if @event_loop.platform is Windows {
+    [false]
+  } else {
+    [false, true]
+  }
+  for is_async in async_modes {
+    let (r, w) = @fd_util.pipe(
+      read_end_is_async=is_async,
+      write_end_is_async=false,
+      context="RawFdStream closes read end on cancellation",
+    )
+    let w_raw = @raw_fd.RawFd(w)
+    defer w_raw.close()
+    let mut reached_after = false
+    @async.with_task_group(group => {
+      let task = group.spawn(() => {
+        let r_stream = @raw_fd.RawFdStream(r)
+        reached_after = true
+        r_stream.close()
+      })
+      task.cancel()
+    })
+    assert_false(reached_after)
+    try w_raw.write_once(b"x") catch {
+      @os_error.OsError(_) => ()
+      err => raise err
+    } noraise {
+      _ => fail("expected write to fail after stream read end closed")
+    }
+    let (r2, w2) = @fd_util.pipe(
+      read_end_is_async=false,
+      write_end_is_async=is_async,
+      context="RawFdStream closes write end on cancellation",
+    )
+    let r2_stream = @raw_fd.RawFdStream(r2)
+    defer r2_stream.close()
+    let mut reached_after_w = false
+    @async.with_task_group(group => {
+      let task = group.spawn(() => {
+        let w2_stream = @raw_fd.RawFdStream(w2)
+        reached_after_w = true
+        w2_stream.close()
+      })
+      task.cancel()
+    })
+    assert_false(reached_after_w)
+    assert_true(r2_stream.read() is None)
+  }
+}
+
+///|
+async test "RawFd and RawFdStream handle invalid fd" {
+  try @raw_fd.RawFd(@fd_util.invalid_fd) catch {
+    @os_error.OsError(_, context~, ..) =>
+      assert_eq(context, "@raw_fd.RawFd::new()")
+    err => raise err
+  } noraise {
+    raw => {
+      raw.close()
+      fail("expected invalid fd to fail")
+    }
+  }
+  try @raw_fd.RawFdStream(@fd_util.invalid_fd) catch {
+    @os_error.OsError(_, context~, ..) =>
+      assert_eq(context, "@raw_fd.RawFdStream()")
+    err => raise err
+  } noraise {
+    stream => {
+      stream.close()
+      fail("expected invalid fd to fail")
+    }
+  }
+  // Cancelled task with invalid fd must propagate cancellation, not a secondary close error.
+  let mut cancel_res_raw : Bool? = Some(true)
+  let mut cancel_res_stream : Bool? = Some(true)
+  @async.with_task_group(group => {
+    let t1 = group.spawn(() => {
+      cancel_res_raw = @async.handle_cancellation(() => {
+        let raw = @raw_fd.RawFd(@fd_util.invalid_fd)
+        raw.close()
+        true
+      })
+    })
+    t1.cancel()
+    let t2 = group.spawn(() => {
+      cancel_res_stream = @async.handle_cancellation(() => {
+        let stream = @raw_fd.RawFdStream(@fd_util.invalid_fd)
+        stream.close()
+        true
+      })
+    })
+    t2.cancel()
+  })
+  assert_true(cancel_res_raw is None)
+  assert_true(cancel_res_stream is None)
+}
+
+///|
+test "RawFd and RawFdStream close socket on cancellation and handle already-closed fd" {
+  @event_loop.with_event_loop(() => {
+    // Socket cancellation checks (isolated so closed fd numbers cannot be reused concurrently)
+    let sock1 = @raw_fd_test_util.make_udp_socket()
+    guard @fd_util.fd_is_valid(sock1) else {
+      @os_error.check_errno("make_udp_socket()")
+    }
+    let mut reached_sock1 = false
+    @async.with_task_group(group => {
+      let task = group.spawn(() => {
+        let sock_raw = @raw_fd.RawFd(sock1)
+        reached_sock1 = true
+        sock_raw.close()
+      })
+      task.cancel()
+    })
+    assert_false(reached_sock1)
+    try @event_loop.kind_of_fd(sock1, context="check closed socket") catch {
+      @os_error.OsError(_) => ()
+      err => raise err
+    } noraise {
+      _ => fail("expected socket fd to be closed")
+    }
+    let sock2 = @raw_fd_test_util.make_udp_socket()
+    guard @fd_util.fd_is_valid(sock2) else {
+      @os_error.check_errno("make_udp_socket()")
+    }
+    let mut reached_sock2 = false
+    @async.with_task_group(group => {
+      let task = group.spawn(() => {
+        let sock_stream = @raw_fd.RawFdStream(sock2)
+        reached_sock2 = true
+        sock_stream.close()
+      })
+      task.cancel()
+    })
+    assert_false(reached_sock2)
+    try
+      @event_loop.kind_of_fd(sock2, context="check closed stream socket")
+    catch {
+      @os_error.OsError(_) => ()
+      err => raise err
+    } noraise {
+      _ => fail("expected stream socket fd to be closed")
+    }
+    // Already-closed fd must propagate kind_of_fd failure rather than masking it.
+    let (r1, w1) = @fd_util.pipe(
+      read_end_is_async=false,
+      write_end_is_async=false,
+      context="already-closed RawFd test",
+    )
+    defer (try! @fd_util.close(w1, kind=Pipe, context="close w1"))
+    @fd_util.close(r1, kind=Pipe, context="pre-close r1")
+    try @raw_fd.RawFd(r1) catch {
+      @os_error.OsError(_, context~, ..) =>
+        assert_eq(context, "@raw_fd.RawFd::new()")
+      err => raise err
+    } noraise {
+      raw => {
+        raw.close()
+        fail("expected already-closed fd to fail")
+      }
+    }
+    let (r2, w2) = @fd_util.pipe(
+      read_end_is_async=false,
+      write_end_is_async=false,
+      context="already-closed RawFdStream test",
+    )
+    defer (try! @fd_util.close(w2, kind=Pipe, context="close w2"))
+    @fd_util.close(r2, kind=Pipe, context="pre-close r2")
+    try @raw_fd.RawFdStream(r2) catch {
+      @os_error.OsError(_, context~, ..) =>
+        assert_eq(context, "@raw_fd.RawFdStream()")
+      err => raise err
+    } noraise {
+      stream => {
+        stream.close()
+        fail("expected already-closed fd to fail")
+      }
+    }
+    let (r3, w3) = @fd_util.pipe(
+      read_end_is_async=false,
+      write_end_is_async=false,
+      context="cancelled already-closed RawFd test",
+    )
+    defer (try! @fd_util.close(w3, kind=Pipe, context="close w3"))
+    @fd_util.close(r3, kind=Pipe, context="pre-close r3")
+    let mut cancel_res_closed : Bool? = Some(true)
+    @async.with_task_group(group => {
+      let t = group.spawn(() => {
+        cancel_res_closed = @async.handle_cancellation(() => {
+          let raw = @raw_fd.RawFd(r3)
+          raw.close()
+          true
+        })
+      })
+      t.cancel()
+    })
+    assert_true(cancel_res_closed is None)
+  })
+}
+
+///|
+async test "RawFd and RawFdStream valid paths do not double-close" {
+  let buf = FixedArray::make(4, b'\x00')
+  let async_modes = if @event_loop.platform is Windows {
+    [false]
+  } else {
+    [false, true]
+  }
+  for is_async in async_modes {
+    let (r1, w1) = @fd_util.pipe(
+      read_end_is_async=is_async,
+      write_end_is_async=is_async,
+      context="valid RawFd 1",
+    )
+    let r1_raw = @raw_fd.RawFd(r1)
+    defer r1_raw.close()
+    let w1_raw = @raw_fd.RawFd(w1)
+    defer w1_raw.close()
+    assert_eq(w1_raw.write_once(b"ok"), 2)
+    assert_eq(r1_raw.read_into_once(buf.mut_view()), 2)
+    assert_eq(buf.unsafe_reinterpret_as_bytes()[:2], b"ok")
+    r1_raw.close()
+    assert_false(@fd_util.fd_is_valid(r1_raw.fd()))
+    let (r2, w2) = @fd_util.pipe(
+      read_end_is_async=is_async,
+      write_end_is_async=is_async,
+      context="valid RawFd 2",
+    )
+    let r2_raw = @raw_fd.RawFd(r2)
+    defer r2_raw.close()
+    let w2_raw = @raw_fd.RawFd(w2)
+    defer w2_raw.close()
+    // Idempotent close after reuse must not double-close the new descriptor.
+    r1_raw.close()
+    assert_eq(w2_raw.write_once(b"hi"), 2)
+    assert_eq(r2_raw.read_into_once(buf.mut_view()), 2)
+    assert_eq(buf.unsafe_reinterpret_as_bytes()[:2], b"hi")
+
+    let (sr1, sw1) = @fd_util.pipe(
+      read_end_is_async=is_async,
+      write_end_is_async=is_async,
+      context="valid RawFdStream 1",
+    )
+    let sr1_stream = @raw_fd.RawFdStream(sr1)
+    defer sr1_stream.close()
+    let sw1_stream = @raw_fd.RawFdStream(sw1)
+    defer sw1_stream.close()
+    sw1_stream.write(b"ok")
+    assert_eq(sr1_stream.read_exactly(2), b"ok")
+    sr1_stream.close()
+    assert_false(@fd_util.fd_is_valid(sr1_stream.fd()))
+    let (sr2, sw2) = @fd_util.pipe(
+      read_end_is_async=is_async,
+      write_end_is_async=is_async,
+      context="valid RawFdStream 2",
+    )
+    let sr2_stream = @raw_fd.RawFdStream(sr2)
+    defer sr2_stream.close()
+    let sw2_stream = @raw_fd.RawFdStream(sw2)
+    defer sw2_stream.close()
+    sr1_stream.close()
+    sw2_stream.write(b"hi")
+    assert_eq(sr2_stream.read_exactly(2), b"hi")
+  }
+}
