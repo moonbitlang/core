@@ -203,3 +203,52 @@ async test "Timer::refresh already cancelled" {
     ),
   )
 }
+
+///|
+async test "Timer::wake + same-tick Timer::refresh with multiple waiters" {
+  let timer = @async.Timer(150)
+  @async.with_task_group() <| group => {
+    group.spawn_bg() <| () => {
+      timer.wait()
+      timer.refresh()
+    }
+    group.spawn_bg() <| () => { timer.wait() }
+  }
+  let refreshed_at = @async.now()
+  timer.wait()
+  assert_true(@async.now() - refreshed_at >= 100)
+}
+
+///|
+async test "concurrent sleep and Timer expiration with cancellations" {
+  let mut completed = 0
+  let mut cancelled = 0
+  let timers : Array[@async.Timer] = []
+  for _ in 0..<8 {
+    timers.push(Timer(60))
+  }
+  @async.with_task_group() <| group => {
+    for i in 0..<8 {
+      let timer = timers[i]
+      group.spawn_bg() <| () => {
+        try timer.wait() catch {
+          @async.TimerCancelled => cancelled += 1
+          err => raise err
+        } noraise {
+          _ => {
+            completed += 1
+            if i + 1 < timers.length() && i % 2 == 0 {
+              timers[i + 1].cancel()
+            }
+          }
+        }
+      }
+      group.spawn_bg() <| () => {
+        @async.sleep(60)
+        completed += 1
+      }
+    }
+  }
+  assert_eq(completed + cancelled, 16)
+  assert_true(completed >= 8)
+}
