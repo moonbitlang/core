@@ -301,3 +301,105 @@ test "Bytes::to_json escapes non-printable bytes as lowercase hex" {
     ),
   )
 }
+
+///|
+test "Json::equal on deep nested arrays and objects" {
+  let depth = 10000
+  let a1 : Json = for _ in 1..<=depth; j = (1 : Json) {
+    continue [j]
+  } nobreak {
+    j
+  }
+  let a2 : Json = for _ in 1..<=depth; j = (1 : Json) {
+    continue [j]
+  } nobreak {
+    j
+  }
+  let a3 : Json = for _ in 1..<=depth; j = (2 : Json) {
+    continue [j]
+  } nobreak {
+    j
+  }
+  assert_true(a1 == a2)
+  assert_false(a1 == a3)
+
+  let o1 : Json = for _ in 1..<=depth; j = (1 : Json) {
+    continue { "k": j }
+  } nobreak {
+    j
+  }
+  let o2 : Json = for _ in 1..<=depth; j = (1 : Json) {
+    continue { "k": j }
+  } nobreak {
+    j
+  }
+  let o3 : Json = for _ in 1..<=depth; j = (2 : Json) {
+    continue { "k": j }
+  } nobreak {
+    j
+  }
+  assert_true(o1 == o2)
+  assert_false(o1 == o3)
+
+  // Deep alternating array/object
+  let m1 : Json = for i in 1..<=depth; j = ({ "leaf": 42 } : Json) {
+    if i % 2 == 0 {
+      continue { "a": j, "b": 1 }
+    } else {
+      continue [j, "tail"]
+    }
+  } nobreak {
+    j
+  }
+  let m2 : Json = for i in 1..<=depth; j = ({ "leaf": 42 } : Json) {
+    if i % 2 == 0 {
+      continue { "b": 1, "a": j }
+    } else {
+      continue [j, "tail"]
+    }
+  } nobreak {
+    j
+  }
+  let m3 : Json = for i in 1..<=depth; j = ({ "leaf": 43 } : Json) {
+    if i % 2 == 0 {
+      continue { "a": j, "b": 1 }
+    } else {
+      continue [j, "tail"]
+    }
+  } nobreak {
+    j
+  }
+  assert_true(m1 == m2)
+  assert_false(m1 == m3)
+}
+
+///|
+test "Json::equal does not treat NaN as equal to itself" {
+  let nan_json = Json::number(@double.not_a_number)
+  let other_nan = Json::number(@double.not_a_number)
+  assert_false(nan_json == nan_json)
+  assert_false(nan_json == other_nan)
+  let arr_nan = Json::array([nan_json])
+  assert_false(arr_nan == arr_nan)
+  let obj_nan = Json::object({ "nan": nan_json })
+  assert_false(obj_nan == obj_nan)
+
+  let depth = 10000
+  let deep_arr_nan : Json = for _ in 1..<=depth; j = nan_json {
+    continue [j]
+  } nobreak {
+    j
+  }
+  assert_false(deep_arr_nan == deep_arr_nan)
+
+  let deep_obj_nan : Json = for _ in 1..<=depth; j = nan_json {
+    continue { "k": j }
+  } nobreak {
+    j
+  }
+  assert_false(deep_obj_nan == deep_obj_nan)
+
+  // Signed zero and repr semantics preserved
+  assert_true(Json::number(0.0) == Json::number(-0.0))
+  assert_true(Json::number(1.0, repr="1.0") == Json::number(1.0))
+}
