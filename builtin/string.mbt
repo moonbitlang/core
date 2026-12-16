@@ -706,6 +706,9 @@ pub fn String::char_length_eq(
   end? : Int32,
 ) -> Bool {
   let end = if end is Some(o) { o } else { self.length() }
+  if start < end && (start < 0 || end > self.length()) {
+    abort("index out of bounds")
+  }
   for index = start, count = 0
       index < end && count < len
       index = index + 1, count = count + 1 {
@@ -740,14 +743,14 @@ pub fn String::char_length_eq(
   end? : Int32,
 ) -> Bool {
   let end = if end is Some(o) { o } else { self.length() }
-  // The offsets are not validated, so only a range inside `self` takes the
-  // SIMD path; any other range runs the scalar walk below, as before.
-  if len >= CHAR_LENGTH_SIMD_THRESHOLD &&
-    end - start >= CHAR_LENGTH_SIMD_THRESHOLD &&
-    start >= 0 &&
-    start <= end &&
-    end <= self.length() {
-    return string_char_length_cmp_simd(self, len, start, end, exact=true)
+  if start < end {
+    if start < 0 || end > self.length() {
+      abort("index out of bounds")
+    }
+    if len >= CHAR_LENGTH_SIMD_THRESHOLD &&
+      end - start >= CHAR_LENGTH_SIMD_THRESHOLD {
+      return string_char_length_cmp_simd(self, len, start, end, exact=true)
+    }
   }
   for index = start, count = 0
       index < end && count < len
@@ -783,6 +786,9 @@ pub fn String::char_length_ge(
   end? : Int32,
 ) -> Bool {
   let end = if end is Some(o) { o } else { self.length() }
+  if start < end && (start < 0 || end > self.length()) {
+    abort("index out of bounds")
+  }
   for index = start, count = 0
       index < end && count < len
       index = index + 1, count = count + 1 {
@@ -817,14 +823,14 @@ pub fn String::char_length_ge(
   end? : Int32,
 ) -> Bool {
   let end = if end is Some(o) { o } else { self.length() }
-  // The offsets are not validated, so only a range inside `self` takes the
-  // SIMD path; any other range runs the scalar walk below, as before.
-  if len >= CHAR_LENGTH_SIMD_THRESHOLD &&
-    end - start >= CHAR_LENGTH_SIMD_THRESHOLD &&
-    start >= 0 &&
-    start <= end &&
-    end <= self.length() {
-    return string_char_length_cmp_simd(self, len, start, end, exact=false)
+  if start < end {
+    if start < 0 || end > self.length() {
+      abort("index out of bounds")
+    }
+    if len >= CHAR_LENGTH_SIMD_THRESHOLD &&
+      end - start >= CHAR_LENGTH_SIMD_THRESHOLD {
+      return string_char_length_cmp_simd(self, len, start, end, exact=false)
+    }
   }
   for index = start, count = 0
       index < end && count < len

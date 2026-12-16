@@ -2155,14 +2155,21 @@ pub fn[T] Array::resize(self : Array[T], new_len : Int32, f : T) -> Unit {
 /// ```
 pub fn[T] Array::flatten(self : Array[Array[T]]) -> Array[T] {
   let len = for x in self; len = 0 {
-    continue len + x.length()
+    let x_len = x.length()
+    guard x_len >= 0 && x_len <= 0x7FFFFFFF - len else {
+      abort("Array::flatten length overflow")
+    }
+    continue len + x_len
   } nobreak {
     len
   }
   let res = Array::unsafe_make_uninit(len)
   for xs in self; i = 0 {
-    res.unsafe_blit(i, xs, 0, xs.length())
-    continue i + xs.length()
+    let xs_len = xs.length()
+    if xs_len > 0 {
+      res.unsafe_blit(i, xs, 0, xs_len)
+    }
+    continue i + xs_len
   }
   res
 }
@@ -2787,8 +2794,11 @@ pub fn[T] Array::from_iter(iter : Iter[T]) -> Array[T] {
 pub fn[T] Array::push_iter(self : Self[T], iter : Iter[T]) -> Unit {
   // This function used by [Array spread operator](https://docs.moonbitlang.com/en/latest/language/fundamentals.html#spread-operator)
   // it can't be removed and deprecated
-  if iter.size_hint() is Some(n) {
-    self.reserve_capacity(self.length() + n)
+  if iter.size_hint() is Some(n) && n > 0 {
+    let len = self.length()
+    if n <= 0x7FFFFFFF - len {
+      self.reserve_capacity(len + n)
+    }
   }
   for x in iter {
     self.push(x)

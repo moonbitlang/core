@@ -397,3 +397,67 @@ test "panic char_length_ge rejects the first unit above the trailing surrogate r
   let s = "a".repeat(16) + char_length_units([0xD800, 0xE000]) + "b".repeat(8)
   ignore(s.char_length_ge(24))
 }
+
+///|
+test "char_length_eq/ge: equal bounds read nothing" {
+  let s = "abc"
+  assert_true(s.char_length_eq(0, start=0, end=0))
+  assert_true(s.char_length_eq(0, start=3, end=3))
+  assert_false(s.char_length_eq(1, start=3, end=3))
+  assert_true(s.char_length_ge(0, start=3, end=3))
+  assert_false(s.char_length_ge(1, start=3, end=3))
+}
+
+///|
+test "panic char_length_eq rejects end past string length" {
+  ignore("abc".char_length_eq(10000000, start=0, end=10000000))
+}
+
+///|
+test "panic char_length_eq rejects small end past string length" {
+  ignore("abc".char_length_eq(10, start=0, end=10))
+}
+
+///|
+test "panic char_length_eq rejects negative start" {
+  ignore("abc".char_length_eq(1, start=-1, end=2))
+}
+
+///|
+test "panic char_length_eq rejects negative start even when len is 0" {
+  ignore("abc".char_length_eq(0, start=-1, end=2))
+}
+
+///|
+test "panic char_length_ge rejects end past string length" {
+  ignore("abc".char_length_ge(10000000, start=0, end=10000000))
+}
+
+///|
+test "panic char_length_ge rejects negative start" {
+  ignore("abc".char_length_ge(1, start=-1))
+}
+
+///|
+test "panic char_length_eq SIMD threshold rejects negative start" {
+  let s = "a".repeat(20)
+  ignore(s.char_length_eq(16, start=-1, end=20))
+}
+
+///|
+test "panic char_length_ge SIMD threshold rejects negative start" {
+  let s = "a".repeat(20)
+  ignore(s.char_length_ge(16, start=-1, end=20))
+}
+
+///|
+test "panic char_length_eq SIMD threshold rejects end past string length" {
+  let s = "a".repeat(20)
+  ignore(s.char_length_eq(16, start=0, end=25))
+}
+
+///|
+test "panic char_length_ge SIMD threshold rejects end past string length" {
+  let s = "a".repeat(20)
+  ignore(s.char_length_ge(16, start=0, end=25))
+}
