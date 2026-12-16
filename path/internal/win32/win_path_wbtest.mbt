@@ -326,7 +326,7 @@ test "WinPath parse extreme" {
   inspect(WinPath::parse("\\\\?"), content="\\?")
   inspect(WinPath::parse("\\\\."), content="\\")
   inspect(WinPath::parse("\\\\?\\\\foo"), content="\\\\?\\foo")
-  inspect(root("\\\\?\\\\foo"), content="\\\\?\\\\")
+  inspect(root("\\\\?\\\\foo"), content="\\\\?\\\\foo")
   inspect(WinPath::parse("//?/a/b"), content="\\\\?\\a\\b")
   inspect(WinPath::parse("\\\\?a\\b"), content="\\\\?a\\b\\")
   inspect(WinPath::parse("\\\\..\\a"), content="\\\\..\\a\\")
@@ -413,6 +413,81 @@ test "Win32 namespace roots preserve root boundaries in parse, resolve, and rela
     relative_with_current_dir("\\\\.\\COM1", base="\\\\.\\pipe\\", unavailable),
     content="\\\\.\\COM1",
   )
+
+  // Redundant separators and ./.. before namespace roots preserve clamping & raw root_end.
+  inspect(WinPath::parse("\\\\?\\\\C:\\..\\x"), content="\\\\?\\C:\\x")
+  inspect(WinPath::parse("\\\\?\\.\\C:\\..\\x"), content="\\\\?\\C:\\x")
+  inspect(WinPath::parse("\\\\?\\..\\C:\\..\\x"), content="\\\\?\\C:\\x")
+  inspect(WinPath::parse("\\\\.\\\\pipe\\\\..\\x"), content="\\\\.\\pipe\\x")
+  inspect(WinPath::parse("\\\\.\\.\\pipe\\..\\x"), content="\\\\.\\pipe\\x")
+  inspect(
+    WinPath::parse("\\\\?\\UNC\\\\server\\share\\..\\..\\x"),
+    content="\\\\?\\UNC\\server\\share\\x",
+  )
+  inspect(
+    WinPath::parse("\\\\?\\\\UNC\\server\\share"),
+    content="\\\\?\\UNC\\server\\share\\",
+  )
+  inspect(
+    WinPath::parse("\\\\?\\UNC\\server\\.\\share"),
+    content="\\\\?\\UNC\\server\\share\\",
+  )
+  inspect(
+    WinPath::parse("\\\\?\\UNC\\.\\server\\share"),
+    content="\\\\?\\UNC\\server\\share\\",
+  )
+  inspect(
+    WinPath::parse("\\\\?\\UNC\\..\\server\\share"),
+    content="\\\\?\\UNC\\server\\share\\",
+  )
+  inspect(
+    WinPath::parse("\\\\?\\.\\UNC\\server\\share"),
+    content="\\\\?\\UNC\\server\\share\\",
+  )
+  inspect(
+    WinPath::parse("\\\\?\\UNC\\server\\..\\other\\share\\..\\..\\x"),
+    content="\\\\?\\UNC\\other\\share\\x",
+  )
+  inspect(
+    WinPath::parse("\\\\?\\UNC\\server\\..\\share"),
+    content="\\\\?\\UNC\\share",
+  )
+  inspect(root("\\\\?\\\\"), content="\\\\?\\")
+  inspect(root("\\\\.\\\\"), content="\\\\.\\")
+  inspect(root("\\\\?\\..\\a"), content="\\\\?\\")
+  inspect(root("\\\\?\\UNC\\server\\.."), content="\\\\?\\UNC\\")
+  inspect(
+    root("\\\\?\\UNC\\\\server\\share\\file"),
+    content="\\\\?\\UNC\\\\server\\share\\",
+  )
+  inspect(
+    resolve_with_current_dir("\\\\?\\\\C:\\..\\x", unavailable),
+    content="\\\\?\\C:\\x",
+  )
+  inspect(
+    resolve_with_current_dir("\\\\?\\UNC\\\\server\\share", unavailable),
+    content="\\\\?\\UNC\\server\\share\\",
+  )
+  inspect(
+    resolve_with_current_dir("\\\\.\\\\pipe\\\\", unavailable),
+    content="\\\\.\\pipe\\",
+  )
+  inspect(
+    relative_with_current_dir(
+      "\\\\?\\UNC\\a\\.\\b\\y",
+      base="\\\\?\\UNC\\\\a\\b\\x",
+      unavailable,
+    ),
+    content="..\\y",
+  )
+  inspect(
+    relative_with_current_dir(
+      "\\\\?\\.\\C:\\..\\b",
+      base="\\\\?\\\\C:\\a",
+      unavailable,
+    ),
+    content="..\\b",
+  )
   inspect(calls, content="0")
 
   // Drive-less rooted paths anchor onto namespace cwd roots when applicable.
@@ -421,7 +496,19 @@ test "Win32 namespace roots preserve root boundaries in parse, resolve, and rela
     content="\\\\?\\C:\\foo",
   )
   inspect(
+    resolve_with_cwd("\\foo", "\\\\?\\\\C:\\work"),
+    content="\\\\?\\C:\\foo",
+  )
+  inspect(
+    resolve_with_cwd("\\foo", "\\\\?\\.\\C:\\work"),
+    content="\\\\?\\C:\\foo",
+  )
+  inspect(
     resolve_with_cwd("/", "\\\\?\\UNC\\server\\share\\dir"),
+    content="\\\\?\\UNC\\server\\share\\",
+  )
+  inspect(
+    resolve_with_cwd("/", "\\\\?\\UNC\\\\server\\.\\share\\dir"),
     content="\\\\?\\UNC\\server\\share\\",
   )
   inspect(
@@ -430,4 +517,35 @@ test "Win32 namespace roots preserve root boundaries in parse, resolve, and rela
   )
   inspect(resolve_with_cwd("\\foo", "\\\\.\\COM1"), content="\\foo")
   inspect(resolve_with_cwd("\\foo", "\\\\?\\"), content="\\foo")
+  inspect(resolve_with_cwd("\\foo", "\\\\?\\\\"), content="\\foo")
+
+  // Verify normalize and resolve idempotency across edge cases.
+  let edge_cases : Array[String] = [
+    "\\\\?\\", "\\\\?\\\\", "\\\\?\\.", "\\\\?\\.\\", "\\\\?\\..", "\\\\?\\..\\",
+    "\\\\?\\.\\..", "\\\\?\\..\\a", "\\\\?\\..\\a\\..", "\\\\?\\\\C:\\..\\x", "\\\\?\\.\\C:\\..\\x",
+    "\\\\?\\..\\C:\\..\\x", "\\\\?\\.\\C:", "\\\\?\\..\\C:\\", "\\\\.\\", "\\\\.\\\\",
+    "\\\\.\\.", "\\\\.\\..", "\\\\.\\..\\a", "\\\\.\\\\pipe\\\\", "\\\\.\\.\\pipe\\",
+    "\\\\.\\..\\pipe\\..\\x", "\\\\.\\\\COM1", "\\\\.\\..\\COM1\\", "\\\\?\\UNC",
+    "\\\\?\\UNC\\", "\\\\?\\UNC\\\\", "\\\\?\\UNC\\.", "\\\\?\\UNC\\..", "\\\\?\\UNC\\server",
+    "\\\\?\\UNC\\server\\", "\\\\?\\UNC\\server\\.", "\\\\?\\UNC\\server\\.\\", "\\\\?\\UNC\\server\\..",
+    "\\\\?\\UNC\\server\\..\\", "\\\\?\\UNC\\server\\..\\share", "\\\\?\\UNC\\server\\..\\share\\",
+    "\\\\?\\UNC\\server\\..\\other\\share", "\\\\?\\UNC\\server\\..\\other\\share\\..\\..\\x",
+    "\\\\?\\UNC\\server\\share", "\\\\?\\UNC\\\\server\\share", "\\\\?\\\\UNC\\server\\share",
+    "\\\\?\\UNC\\server\\.\\share", "\\\\?\\UNC\\.\\server\\share", "\\\\?\\UNC\\..\\server\\share",
+    "\\\\?\\.\\UNC\\server\\share", "\\\\?\\..\\UNC\\server\\share", "\\\\?\\UNC\\\\server\\\\share\\..\\..\\x\\",
+    "\\\\.\\UNC\\server\\.\\share\\..\\..\\x", "//?//C:/../x", "//?/./UNC//server/./share/../../x",
+    "//././pipe/../x",
+  ]
+  for p in edge_cases {
+    let norm = normalize(p)
+    if normalize(norm) != norm {
+      fail("normalize not idempotent for \{p}: \{norm} vs \{normalize(norm)}")
+    }
+    let res = resolve_with_current_dir(p, unavailable)
+    if resolve_with_current_dir(res, unavailable) != res {
+      fail(
+        "resolve not idempotent for \{p}: \{res} vs \{resolve_with_current_dir(res, unavailable)}",
+      )
+    }
+  }
 }

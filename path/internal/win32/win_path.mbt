@@ -238,15 +238,27 @@ fn parse_windows_components(
 }
 
 ///|
-fn parse_namespace_path(
+fn next_win_component(path : StringView) -> (StringView, Bool, StringView)? {
+  lexmatch path {
+    (re"^[/\\]*" + (re"[^/\\]+" as part) + (re"[/\\]*" as sep), after=rest) =>
+      Some((part, !sep.is_empty(), rest))
+    _ => None
+  }
+}
+
+///|
+fn compute_raw_namespace_root_end(
   path : StringView,
-  ns : WinNamespace,
   ns_rest : StringView,
-) -> (WinPrefix, Int32, StringView, Bool) {
-  lexmatch ns_rest {
+) -> Int32 {
+  let trimmed = lexmatch ns_rest {
+    (re"^[/\\]+", after=s) => s
+    _ => ns_rest
+  }
+  lexmatch trimmed {
     (
-      (re"^[Uu][Nn][Cc]" as unc) +
-      re"[/\\]" +
+      re"^[Uu][Nn][Cc]" +
+      re"[/\\]+" +
       (re"[^/\\]+" as hostname) +
       re"[/\\]+" +
       (re"[^/\\]+" as shared_folder) +
@@ -254,52 +266,82 @@ fn parse_namespace_path(
       after=rest,
     ) =>
       if !(hostname is ("." | "..")) && !(shared_folder is ("." | "..")) {
-        return (
-          NamespaceUNC(
-            ns~,
-            unc=unc.to_owned(),
-            hostname=hostname.to_owned(),
-            shared_folder=shared_folder.to_owned(),
-          ),
-          path.length() - rest.length(),
-          rest,
-          false,
-        )
+        return path.length() - rest.length()
       }
     _ => ()
   }
-  lexmatch ns_rest {
-    ((re"^[^/\\]+" as root_part) + (re"[/\\]?" as sep), after=rest) =>
+  lexmatch trimmed {
+    ((re"^[^/\\]+" as root_part) + re"[/\\]?", after=rest) =>
       if !(root_part is ("." | "..")) {
-        return (
-          NamespaceRoot(
-            ns~,
-            root=root_part.to_owned(),
-            trailing_sep=!sep.is_empty(),
-          ),
-          path.length() - rest.length(),
-          rest,
-          false,
-        )
+        return path.length() - rest.length()
       }
     _ => ()
   }
-  lexmatch ns_rest {
-    (re"^[/\\]", after=rest) =>
-      (NamespacePrefix(ns), path.length() - rest.length(), rest, false)
-    _ => (NamespacePrefix(ns), 4, ns_rest, false)
+  4
+}
+
+///|
+fn parse_namespace_path(
+  path : StringView,
+  ns : WinNamespace,
+  ns_rest : StringView,
+) -> (WinPrefix, Int32, Array[StringView]) {
+  let root_end = compute_raw_namespace_root_end(path, ns_rest)
+  let first_root : (StringView, Bool, StringView)? = for cursor = ns_rest {
+    match next_win_component(cursor) {
+      Some(("." | "..", _, rest)) => continue rest
+      Some(found) => break Some(found)
+      None => break None
+    }
   }
+  guard first_root is Some((root_part, has_sep, rest_after_root)) else {
+    return (NamespacePrefix(ns), root_end, [])
+  }
+  if root_part.equal_ignore_ascii_case("UNC") && has_sep {
+    let (prefix, components) = for hostname = (None : StringView?), unc_cursor = rest_after_root {
+      match next_win_component(unc_cursor) {
+        Some((".", _, next_rest)) => continue hostname, next_rest
+        Some(("..", _, next_rest)) => continue None, next_rest
+        Some((part, _, next_rest)) =>
+          match hostname {
+            None => continue Some(part), next_rest
+            Some(host) =>
+              break (
+                NamespaceUNC(
+                  ns~,
+                  unc=root_part.to_owned(),
+                  hostname=host.to_owned(),
+                  shared_folder=part.to_owned(),
+                ),
+                parse_windows_components(next_rest, allow_above_root=false),
+              )
+          }
+        None => {
+          let components : Array[StringView] = match hostname {
+            Some(host) => [host]
+            None => []
+          }
+          break (
+            NamespaceRoot(ns~, root=root_part.to_owned(), trailing_sep=true),
+            components,
+          )
+        }
+      }
+    }
+    return (prefix, root_end, components)
+  }
+  (
+    NamespaceRoot(ns~, root=root_part.to_owned(), trailing_sep=has_sep),
+    root_end,
+    parse_windows_components(rest_after_root, allow_above_root=false),
+  )
 }
 
 ///|
 fn WinPath::parse(path : StringView) -> WinPath {
   let trailing_separator = path is [.., '/' | '\\']
-  let (prefix, root_end, rest, allow_above_root) : (
-    WinPrefix,
-    Int32,
-    StringView,
-    Bool,
-  ) = lexmatch path {
+  let (prefix, root_end, components) : (WinPrefix, Int32, Array[StringView]) = lexmatch
+    path {
     (re"^[/\\]{2}\?[/\\]", after=ns_rest) =>
       parse_namespace_path(path, Verbatim, ns_rest)
     (re"^[/\\]{2}\.[/\\]", after=ns_rest) =>
@@ -318,20 +360,23 @@ fn WinPath::parse(path : StringView) -> WinPath {
           shared_folder=shared_folder.to_owned(),
         ),
         path.length() - rest.length(),
-        rest,
-        false,
+        parse_windows_components(rest, allow_above_root=false),
       )
     (re"^[A-Za-z]:[/\\]", after=rest) =>
-      (VolumeLetterRoot(path.unsafe_get(0).unsafe_to_char()), 3, rest, false)
+      (
+        VolumeLetterRoot(path.unsafe_get(0).unsafe_to_char()),
+        3,
+        parse_windows_components(rest, allow_above_root=false),
+      )
     (re"^[A-Za-z]:", after=rest) =>
-      (VolumeLetter(path.unsafe_get(0).unsafe_to_char()), 2, rest, true)
-    (re"^[/\\]", after=rest) => (Root, 1, rest, false)
-    _ => (None, 0, path, true)
+      (
+        VolumeLetter(path.unsafe_get(0).unsafe_to_char()),
+        2,
+        parse_windows_components(rest, allow_above_root=true),
+      )
+    (re"^[/\\]", after=rest) =>
+      (Root, 1, parse_windows_components(rest, allow_above_root=false))
+    _ => (None, 0, parse_windows_components(path, allow_above_root=true))
   }
-  {
-    prefix,
-    trailing_separator,
-    components: parse_windows_components(rest, allow_above_root~),
-    root_end,
-  }
+  { prefix, trailing_separator, components, root_end, }
 }
