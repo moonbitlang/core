@@ -678,6 +678,10 @@ pub fn String::offset_of_nth_char(
   if i >= 0 {
     // forward case
     self.offset_of_nth_char_forward(i, start_offset=start, end_offset=end)
+  } else if i < start - end {
+    // Each character takes at least one code unit. Check the bound before
+    // negating i, since the minimum Int32 has no positive counterpart.
+    None
   } else {
     // backward case
     self.offset_of_nth_char_backward(-i, start_offset=start, end_offset=end)
