@@ -138,3 +138,90 @@ test "expect_error fails when the callback does not raise" {
     _ => @test.fail("expected Failure from expect_error")
   }
 }
+
+///|
+fn capture_snapshot_json(
+  t : @test.Test,
+  filename : String,
+) -> (String, String, String) raise {
+  let SnapshotError(msg) = @test.expect_error(() => t.snapshot(filename~))
+  guard msg.strip_prefix("@SNAPSHOT_TESTING ") is Some(json_view) else {
+    @test.fail("expected @SNAPSHOT_TESTING prefix")
+  }
+  guard @json.parse(json_view)
+    is Object(
+      {
+        "loc": Object({ "start_line": Number(_), .. }),
+        "args_loc": Array(args),
+        "expect": String(expect),
+        "actual": String(actual),
+        "snapshot": True,
+        ..
+      },
+    ) else {
+    @test.fail("unexpected JSON structure: \{json_view}")
+  }
+  assert_true(args.length() >= 1)
+  (expect, actual, msg)
+}
+
+///|
+test "Test::snapshot emits valid RFC 8259 JSON for control chars, escapes, and unicode" {
+  let t = @test.Test("snapshot_json_test")
+  let ansi_and_specials = "\u{1b}[31mred\u{1b}[0m \u{00} \b \f \r \t \" \\ ' / \u{7f} \u{2028}\u{2029} 中文 🚀"
+  t.writeln(ansi_and_specials)
+  let filename = "dir/\u{1b}file\u{00}\f\"\\'中文🎉.snap"
+  let (expect, actual, _) = capture_snapshot_json(t, filename)
+  @test.assert_eq(expect, filename)
+  @test.assert_eq(actual, ansi_and_specials + "\n")
+}
+
+///|
+test "Test::snapshot escapes all 0x00..=0x1f control characters as valid RFC 8259 JSON" {
+  let all_controls = String::from_array(
+    Array::makei(32, fn(i) { i.unsafe_to_char() }),
+  )
+  let t = @test.Test("all_controls")
+  t.writeln(all_controls)
+  let (expect, actual, raw_msg) = capture_snapshot_json(t, all_controls)
+  @test.assert_eq(expect, all_controls)
+  @test.assert_eq(actual, all_controls + "\n")
+  guard raw_msg.after("\"expect\": ") is Some(after_expect) else {
+    @test.fail("missing expect field")
+  }
+  guard after_expect.before(", \"snapshot\": true}") is Some(expect_and_actual) else {
+    @test.fail("missing snapshot suffix")
+  }
+  inspect(
+    expect_and_actual,
+    content=(
+      #|"\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f", "actual": "\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f\n"
+    ),
+  )
+}
+
+///|
+test "Test::snapshot handles empty strings, plain strings, and escapes next to surrogate pairs" {
+  let t_empty = @test.Test("empty")
+  let (empty_expect, empty_actual, _) = capture_snapshot_json(t_empty, "")
+  @test.assert_eq(empty_expect, "")
+  @test.assert_eq(empty_actual, "")
+
+  let t_surrogate = @test.Test("surrogate_boundary")
+  let body = "🚀\u{1b}🎉\"中文\\'\b\f\n\r\t🤣"
+  t_surrogate.write(body)
+  let filename = "🎉\u{00}\"'\\🚀.txt"
+  let (surr_expect, surr_actual, _) = capture_snapshot_json(
+    t_surrogate, filename,
+  )
+  @test.assert_eq(surr_expect, filename)
+  @test.assert_eq(surr_actual, body)
+
+  let t_plain = @test.Test("plain")
+  t_plain.write("plain ASCII and 中文 🚀 ' / ~")
+  let (plain_expect, plain_actual, _) = capture_snapshot_json(
+    t_plain, "plain.txt",
+  )
+  @test.assert_eq(plain_expect, "plain.txt")
+  @test.assert_eq(plain_actual, "plain ASCII and 中文 🚀 ' / ~")
+}
