@@ -148,7 +148,6 @@ pub async fn run(
   // The caller of `run` has no way to obtain this channel,
   // so close it immediately to avoid leak & hang up.
   stdin.close()
-  let pid = process.pid
   let mut exit_code = 0
   let mut stdout_result = None
   let mut stderr_result = None
@@ -169,7 +168,7 @@ pub async fn run(
       None => {
         @async.protect_from_cancel() <| () => {
           @async.with_task_group() <| group => {
-            group.spawn_bg(no_wait=true, () => cancel_handler(pid))
+            group.spawn_bg(no_wait=true, () => cancel_handler(process))
             ignore <| process.wait_pid(context~)
           }
         }
@@ -355,7 +354,7 @@ pub async fn spawn(
         let mut result = 0
         @async.protect_from_cancel() <| () => {
           @async.with_task_group() <| group => {
-            group.spawn_bg(no_wait=true, () => cancel_handler(pid))
+            group.spawn_bg(no_wait=true, () => cancel_handler(process))
             result = process.wait_pid(context~)
           }
         }
