@@ -532,17 +532,23 @@ pub impl Shl for BigInt with fn shl(self : BigInt, n : Int32) -> BigInt {
   }
   let words = n / 64
   let bits = n % 64
-  let len = self.len + words + 1
+  let extra = if bits == 0 { 0 } else { 1 }
+  let len64 = self.len.to_int64() + words.to_int64() + extra.to_int64()
+  if len64 > Int64(2147483647) {
+    abort("BigInt::shl: result length exceeds Int32::max_value")
+  }
+  let len = len64.to_int()
   let limbs = make(len)
   if bits == 0 {
     limbs.unsafe_blit(words, self.limbs, 0, self.len)
+    { limbs, sign: self.sign, len, }
   } else {
     let shifted = make(self.len)
     let carry = shl_vu(shifted, self.limbs, bits, self.len)
     limbs.unsafe_blit(words, shifted, 0, self.len)
     limbs.unsafe_set(words + self.len, carry)
+    { limbs, sign: self.sign, len: normalize_len(limbs, len), }
   }
-  { limbs, sign: self.sign, len: normalize_len(limbs, len), }
 }
 
 ///|
@@ -643,14 +649,37 @@ pub fn BigInt::pow(self : BigInt, exp : BigInt, modulus? : BigInt) -> BigInt {
   }
   match modulus {
     None => {
-      let bits = exp.bit_length()
-      for i in 0..<bits; result = one, base = self {
-        let result = if exp.test_bit(i) { result * base } else { result }
-        let base = if i + 1 < bits { base * base } else { base }
-        continue result, base
-      } nobreak {
-        result
+      if exp.is_zero() {
+        return one
       }
+      if self.is_zero() {
+        return zero
+      }
+      if self == one {
+        return one
+      }
+      if self == neg_one {
+        return if (exp.limbs.unsafe_get(0) & 1) == 0 { one } else { neg_one }
+      }
+      let top = exp.limbs.unsafe_get(exp.len - 1)
+      let top_bits = RADIX_BIT_LEN - nlz(top)
+      let mut result = self
+      for b in (top_bits - 1)>..0 {
+        result = result * result
+        if ((top >> b) & 1) != 0 {
+          result = result * self
+        }
+      }
+      for i in (exp.len - 1)>..0 {
+        let word = exp.limbs.unsafe_get(i)
+        for b in RADIX_BIT_LEN>..0 {
+          result = result * result
+          if ((word >> b) & 1) != 0 {
+            result = result * self
+          }
+        }
+      }
+      result
     }
     Some(m) => {
       if m.is_zero() || m.sign == Negative {
@@ -668,6 +697,12 @@ pub fn BigInt::pow(self : BigInt, exp : BigInt, modulus? : BigInt) -> BigInt {
       if base.is_zero() {
         return zero
       }
+      if base == one {
+        return one
+      }
+      if base == m - one {
+        return if (exp.limbs.unsafe_get(0) & 1) == 0 { one } else { base }
+      }
       if (m.limbs.unsafe_get(0) & 1) == 1 {
         base.pow_mont(exp, m)
       } else {
@@ -678,28 +713,29 @@ pub fn BigInt::pow(self : BigInt, exp : BigInt, modulus? : BigInt) -> BigInt {
 }
 
 ///|
-/// Bit `i` of the magnitude.
-fn BigInt::test_bit(self : BigInt, i : Int32) -> Bool {
-  let w = i / 64
-  if w >= self.len {
-    return false
-  }
-  ((self.limbs.unsafe_get(w) >> (i % 64)) & 1) == 1
-}
-
-///|
 /// Square-and-multiply with an explicit reduction each step. Used when the
 /// modulus is even, where Montgomery does not apply (it needs `m` invertible
-/// mod 2^64).
+/// mod 2^64). Requires `0 < self < m`, `exp > 0`, `m >= 2`.
 fn BigInt::pow_mod_plain(self : BigInt, exp : BigInt, m : BigInt) -> BigInt {
-  let bits = exp.bit_length()
-  for i in 0..<bits; result = one, base = self {
-    let result = if exp.test_bit(i) { result * base % m } else { result }
-    let base = if i + 1 < bits { base * base % m } else { base }
-    continue result, base
-  } nobreak {
-    result
+  let top = exp.limbs.unsafe_get(exp.len - 1)
+  let top_bits = RADIX_BIT_LEN - nlz(top)
+  let mut result = self
+  for b in (top_bits - 1)>..0 {
+    result = result * result % m
+    if ((top >> b) & 1) != 0 {
+      result = result * self % m
+    }
   }
+  for i in (exp.len - 1)>..0 {
+    let word = exp.limbs.unsafe_get(i)
+    for b in RADIX_BIT_LEN>..0 {
+      result = result * result % m
+      if ((word >> b) & 1) != 0 {
+        result = result * self % m
+      }
+    }
+  }
+  result
 }
 
 ///|
@@ -829,22 +865,35 @@ fn BigInt::to_string_radix(self : BigInt, radix : Int32) -> String {
 }
 
 ///|
+fn radix_pow2_digit_len(bit_len : Int64, shift : Int32) -> Int64 {
+  let shift64 = shift.to_int64()
+  (bit_len + shift64 - Int64(1)) / shift64
+}
+
+///|
 fn BigInt::to_string_radix_pow2(self : BigInt, shift : Int32) -> String {
   let is_negative = self.sign == Negative
   let value = self.abs()
-  let bit_len = value.bit_length()
-  let digit_len = (bit_len + shift - 1) / shift
-  let builder = StringBuilder(
-    capacity=digit_len + (if is_negative { 1 } else { 0 }),
-  )
+  let radix_bits = RADIX_BIT_LEN.to_int64()
+  let bit_len = value.len.to_int64() * radix_bits -
+    nlz(value.limbs.unsafe_get(value.len - 1)).to_int64()
+  let shift64 = shift.to_int64()
+  let digit_len64 = radix_pow2_digit_len(bit_len, shift)
+  let total_len64 = digit_len64 +
+    (if is_negative { Int64(1) } else { Int64(0) })
+  if total_len64 > Int64(2147483647) {
+    abort("BigInt::to_string: string length exceeds Int32::max_value")
+  }
+  let digit_len = digit_len64.to_int()
+  let builder = StringBuilder(capacity=total_len64.to_int())
   if is_negative {
     builder.write_char('-')
   }
   let mask = (UInt64(1) << shift) - 1
   for pos in digit_len>..0 {
-    let bit_index = pos * shift
-    let limb_index = bit_index / RADIX_BIT_LEN
-    let offset = bit_index % RADIX_BIT_LEN
+    let bit_index = pos.to_int64() * shift64
+    let limb_index = (bit_index / radix_bits).to_int()
+    let offset = (bit_index % radix_bits).to_int()
     let mut chunk = value.limbs.unsafe_get(limb_index) >> offset
     if offset + shift > RADIX_BIT_LEN && limb_index + 1 < value.len {
       chunk = chunk |
@@ -907,15 +956,17 @@ fn BigInt::from_string_radix_pow2(
     return zero
   }
   let len = digits.length()
-  let total_bits = (len - first) * shift
-  let limbs_len = (total_bits + RADIX_BIT_LEN - 1) / RADIX_BIT_LEN
+  let shift64 = shift.to_int64()
+  let radix_bits = RADIX_BIT_LEN.to_int64()
+  let total_bits = (len - first).to_int64() * shift64
+  let limbs_len = ((total_bits + radix_bits - Int64(1)) / radix_bits).to_int()
   let limbs = FixedArray::make(limbs_len, UInt64(0))
-  for i in len>..first; bit_pos = 0 {
+  for i in len>..first; bit_pos = Int64(0) {
     guard digit_from_char(digits.unsafe_get(i)) is Some(digit) && digit < radix else {
       syntax_err()
     }
-    let limb_index = bit_pos / RADIX_BIT_LEN
-    let offset = bit_pos % RADIX_BIT_LEN
+    let limb_index = (bit_pos / radix_bits).to_int()
+    let offset = (bit_pos % radix_bits).to_int()
     let value = digit.to_uint64()
     limbs.unsafe_set(
       limb_index,
@@ -925,7 +976,7 @@ fn BigInt::from_string_radix_pow2(
       let hi = value >> (RADIX_BIT_LEN - offset)
       limbs.unsafe_set(limb_index + 1, limbs.unsafe_get(limb_index + 1) | hi)
     }
-    continue bit_pos + shift
+    continue bit_pos + shift64
   }
   { limbs, sign, len: normalize_len(limbs, limbs_len), }
 }
@@ -977,6 +1028,16 @@ pub fn parse_bigint(str : StringView, base~ : Int32 = 10) -> BigInt raise {
 }
 
 ///|
+fn from_octets_limbs_len(byte_len : Int32) -> Int32 {
+  let full_limbs = byte_len / 8
+  if byte_len % 8 == 0 {
+    full_limbs
+  } else {
+    full_limbs + 1
+  }
+}
+
+///|
 /// Creates a magnitude from unsigned big-endian bytes.
 pub fn BigInt::from_octets(input : BytesView, signum~ : Int32 = 1) -> BigInt {
   if signum == 0 || input.length() == 0 {
@@ -988,7 +1049,7 @@ pub fn BigInt::from_octets(input : BytesView, signum~ : Int32 = 1) -> BigInt {
   let byte_len = input.length()
   let full_limbs = byte_len / 8
   let head_len = byte_len % 8
-  let limbs_len = if head_len == 0 { full_limbs } else { full_limbs + 1 }
+  let limbs_len = from_octets_limbs_len(byte_len)
   let limbs = FixedArray::make(limbs_len, UInt64(0))
   // Assemble the partial most-significant limb.
   for i in 0..<head_len {
@@ -998,11 +1059,30 @@ pub fn BigInt::from_octets(input : BytesView, signum~ : Int32 = 1) -> BigInt {
     )
   }
   // Each remaining limb is one full-width big-endian word.
+  // Assemble byte-by-byte rather than using `[u64be(word), ..]` because C
+  // static `Bytes` literals have only 4-byte alignment and `BytesView` can
+  // start at any byte offset, so 64-bit loads can trigger alignment UB.
+  let data = input.data()
+  let start = input.start_offset()
   for i in 0..<full_limbs {
-    guard! input[byte_len - 8 - i * 8:] is [u64be(word), ..]
+    let base = start + byte_len - 8 - i * 8
+    let word = (data.unsafe_get(base).to_uint64() << 56) |
+      (data.unsafe_get(base + 1).to_uint64() << 48) |
+      (data.unsafe_get(base + 2).to_uint64() << 40) |
+      (data.unsafe_get(base + 3).to_uint64() << 32) |
+      (data.unsafe_get(base + 4).to_uint64() << 24) |
+      (data.unsafe_get(base + 5).to_uint64() << 16) |
+      (data.unsafe_get(base + 6).to_uint64() << 8) |
+      data.unsafe_get(base + 7).to_uint64()
     limbs.unsafe_set(i, word)
   }
   { limbs, sign: Positive, len: normalize_len(limbs, limbs_len), }
+}
+
+///|
+fn octets_byte_length(len : Int32, top_limb : UInt64) -> Int64 {
+  let top_bytes = (71 - nlz(top_limb)) / 8
+  (len - 1).to_int64() * Int64(8) + top_bytes.to_int64()
 }
 
 ///|
@@ -1018,7 +1098,14 @@ pub fn BigInt::to_octets(self : BigInt, length? : Int32) -> Bytes {
   if self.sign == Negative {
     abort("negative BigInt")
   }
-  let value_length = (self.bit_length() + 7) / 8
+  let value_length64 = octets_byte_length(
+    self.len,
+    self.limbs.unsafe_get(self.len - 1),
+  )
+  if value_length64 > Int64(2147483647) {
+    abort("BigInt::to_octets: length exceeds Int32::max_value")
+  }
+  let value_length = value_length64.to_int()
   let result_length = maximum_int(minimum_length, value_length)
   let result = FixedArray::make(result_length, b'\x00')
   for i in 0..<value_length {
@@ -1370,6 +1457,12 @@ pub fn BigInt::compare_uint64(self : BigInt, other : UInt64) -> Int32 {
 #inline
 fn is_neg(x : BigInt) -> Bool {
   x.sign == Negative
+}
+
+///|
+#inline
+fn exceeds_1024_bits(x : BigInt) -> Bool {
+  x.len > 16
 }
 
 ///|

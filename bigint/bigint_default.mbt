@@ -855,34 +855,35 @@ pub impl Shl for BigInt with fn shl(self : BigInt, n : Int32) -> BigInt {
   if n < 0 {
     abort("negative shift count")
   }
-  if !self.is_zero() {
-    let new_limbs = FixedArray::make(
-      self.len + (n + RADIX_BIT_LEN - 1) / RADIX_BIT_LEN, // ceiling(n / RADIX_BIT_LEN)
-      UInt(0),
-    )
-    let a = self.limbs
-    let r = n % RADIX_BIT_LEN
-    let lz = n / RADIX_BIT_LEN // number of leading zeros
-    let mut len = self.len + lz
-    if r != 0 {
-      let carry = for i in 0..<self.len; carry = UInt64(0) {
-        let carry = carry | (a[i].to_uint64() << r)
-        new_limbs[i + lz] = (carry & RADIX_MASK).to_uint()
-        continue carry >> RADIX_BIT_LEN
-      } nobreak {
-        carry
-      }
-      if carry != 0 {
-        new_limbs[self.len + lz] = carry.to_uint()
-        len += 1
-      }
-    } else {
-      new_limbs.unsafe_blit(lz, self.limbs, 0, self.len)
-    }
-    { limbs: new_limbs, sign: self.sign, len, }
-  } else {
-    zero
+  if self.is_zero() || n == 0 {
+    return self
   }
+  let a = self.limbs
+  let r = n % RADIX_BIT_LEN
+  let lz = n / RADIX_BIT_LEN // number of leading zeros
+  let extra = if r == 0 { 0 } else { 1 }
+  let alloc_len64 = self.len.to_int64() + lz.to_int64() + extra.to_int64()
+  if alloc_len64 > Int64(2147483647) {
+    abort("BigInt::shl: result length exceeds Int32::max_value")
+  }
+  let new_limbs = FixedArray::make(alloc_len64.to_int(), UInt(0))
+  let mut len = self.len + lz
+  if r != 0 {
+    let carry = for i in 0..<self.len; carry = UInt64(0) {
+      let carry = carry | (a[i].to_uint64() << r)
+      new_limbs[i + lz] = (carry & RADIX_MASK).to_uint()
+      continue carry >> RADIX_BIT_LEN
+    } nobreak {
+      carry
+    }
+    if carry != 0 {
+      new_limbs[self.len + lz] = carry.to_uint()
+      len += 1
+    }
+  } else {
+    new_limbs.unsafe_blit(lz, self.limbs, 0, self.len)
+  }
+  { limbs: new_limbs, sign: self.sign, len, }
 }
 
 ///|
@@ -1125,7 +1126,7 @@ pub fn BigInt::to_string(self : BigInt, radix~ : Int32 = 10) -> String {
   // The following value should fit well into an Int without precision loss.
   // This is an approximation of the number of slots needed to represent the decimal value.
   let decimal_len = unchecked_double_to_int(
-    (self.len * RADIX_BIT_LEN).to_double() *
+    (self.len.to_int64() * RADIX_BIT_LEN.to_int64()).to_double() *
     DECIMAL_RATIO /
     decimal_radix_bit_len.to_double() +
     1,
@@ -1198,7 +1199,14 @@ fn BigInt::to_string_radix(self : BigInt, radix : Int32) -> String {
       }
       // Digits in radix >= 3 never exceed the bit count, so this bounds the
       // number of slots.
-      let slots = self.len * RADIX_BIT_LEN / chunk_len + 2
+      let slots64 = self.len.to_int64() *
+        RADIX_BIT_LEN.to_int64() /
+        chunk_len.to_int64() +
+        Int64(2)
+      if slots64 > Int64(2147483647) {
+        abort("BigInt::to_string: string length exceeds Int32::max_value")
+      }
+      let slots = slots64.to_int()
       let v = Array::make(slots, Int64(0))
       let mut v_idx = 0
       for i in self.len>..0 {
@@ -1214,7 +1222,11 @@ fn BigInt::to_string_radix(self : BigInt, radix : Int32) -> String {
           x /= chunk
         }
       }
-      let cap = v_idx * chunk_len + 1 // +1 for an optional sign
+      let cap64 = v_idx.to_int64() * chunk_len.to_int64() + Int64(1) // +1 for an optional sign
+      if cap64 > Int64(2147483647) {
+        abort("BigInt::to_string: string length exceeds Int32::max_value")
+      }
+      let cap = cap64.to_int()
       let chars = FixedArray::make(cap, '0')
       let mut pos = cap
       // Lower slots each contribute exactly chunk_len digits, zero-padded.
@@ -1242,22 +1254,35 @@ fn BigInt::to_string_radix(self : BigInt, radix : Int32) -> String {
 }
 
 ///|
+fn radix_pow2_digit_len(bit_len : Int64, shift : Int32) -> Int64 {
+  let shift64 = shift.to_int64()
+  (bit_len + shift64 - Int64(1)) / shift64
+}
+
+///|
 fn BigInt::to_string_radix_pow2(self : BigInt, shift : Int32) -> String {
   let is_negative = self.sign == Negative
   let value = if is_negative { -self } else { self }
-  let bit_len = value.bit_length()
-  let digit_len = (bit_len + shift - 1) / shift
-  let builder = StringBuilder(
-    capacity=digit_len + (if is_negative { 1 } else { 0 }),
-  )
+  let radix_bits = RADIX_BIT_LEN.to_int64()
+  let bit_len = value.len.to_int64() * radix_bits -
+    value.limbs[value.len - 1].clz().to_int64()
+  let shift64 = shift.to_int64()
+  let digit_len64 = radix_pow2_digit_len(bit_len, shift)
+  let total_len64 = digit_len64 +
+    (if is_negative { Int64(1) } else { Int64(0) })
+  if total_len64 > Int64(2147483647) {
+    abort("BigInt::to_string: string length exceeds Int32::max_value")
+  }
+  let digit_len = digit_len64.to_int()
+  let builder = StringBuilder(capacity=total_len64.to_int())
   if is_negative {
     builder.write_char('-')
   }
   let mask = (UInt64(1) << shift) - UInt64(1)
   for pos in digit_len>..0 {
-    let bit_index = pos * shift
-    let limb_index = bit_index / RADIX_BIT_LEN
-    let offset = bit_index % RADIX_BIT_LEN
+    let bit_index = pos.to_int64() * shift64
+    let limb_index = (bit_index / radix_bits).to_int()
+    let offset = (bit_index % radix_bits).to_int()
     let mut chunk = value.limbs[limb_index].to_uint64() >> offset
     if offset + shift > RADIX_BIT_LEN && limb_index + 1 < value.len {
       chunk = chunk |
@@ -1326,22 +1351,24 @@ fn BigInt::from_string_radix_pow2(
   }
   let len = digits.length()
   let digits_count = len - first
-  let total_bits = digits_count * shift
-  let b_len = (total_bits + RADIX_BIT_LEN - 1) / RADIX_BIT_LEN
+  let shift64 = shift.to_int64()
+  let radix_bits = RADIX_BIT_LEN.to_int64()
+  let total_bits = digits_count.to_int64() * shift64
+  let b_len = ((total_bits + radix_bits - Int64(1)) / radix_bits).to_int()
   let limbs = FixedArray::make(b_len, UInt(0))
-  for i in len>..first; bit_pos = 0 {
+  for i in len>..first; bit_pos = Int64(0) {
     guard digit_from_char(digits.unsafe_get(i)) is Some(digit) && digit < radix else {
       syntax_err()
     }
-    let limb_index = bit_pos / RADIX_BIT_LEN
-    let offset = bit_pos % RADIX_BIT_LEN
+    let limb_index = (bit_pos / radix_bits).to_int()
+    let offset = (bit_pos % radix_bits).to_int()
     let val = digit.reinterpret_as_uint().to_uint64()
     limbs[limb_index] = (limbs[limb_index].to_uint64() | (val << offset)).to_uint()
     if offset + shift > RADIX_BIT_LEN {
       let hi = val >> (RADIX_BIT_LEN - offset)
       limbs[limb_index + 1] = (limbs[limb_index + 1].to_uint64() | hi).to_uint()
     }
-    continue bit_pos + shift
+    continue bit_pos + shift64
   }
   let b_len = normalize_len(limbs, b_len)
   let sign = if b_len == 1 && limbs[0] == 0 { Positive } else { sign }
@@ -1510,44 +1537,91 @@ pub fn BigInt::pow(self : BigInt, exp : BigInt, modulus? : BigInt) -> BigInt {
   if exp.sign == Negative {
     abort("negative exponent")
   }
-  let bits = exp.bit_length()
   match modulus {
-    None =>
-      for i in 0..<bits; result = BigInt(1), base = self {
-        let result = if exp.pow_exponent_bit(i) {
-          result * base
-        } else {
-          result
-        }
-        let base = if i + 1 < bits { base * base } else { base }
-        continue result, base
-      } nobreak {
-        result
+    None => {
+      if exp.is_zero() {
+        return one
       }
+      if self.is_zero() {
+        return zero
+      }
+      if self == one {
+        return one
+      }
+      if self == neg_one {
+        return if (exp.limbs[0] & UInt(1)) == UInt(0) { one } else { neg_one }
+      }
+      let top = exp.limbs[exp.len - 1]
+      let top_bits = RADIX_BIT_LEN - top.clz()
+      let mut result = self
+      for b in (top_bits - 1)>..0 {
+        result = result * result
+        if ((top >> b) & UInt(1)) != UInt(0) {
+          result = result * self
+        }
+      }
+      for i in (exp.len - 1)>..0 {
+        let word = exp.limbs[i]
+        for b in RADIX_BIT_LEN>..0 {
+          result = result * result
+          if ((word >> b) & UInt(1)) != UInt(0) {
+            result = result * self
+          }
+        }
+      }
+      result
+    }
     Some(modulus) => {
       guard! !(modulus.is_zero() || modulus.sign == Negative)
-      let init_result = BigInt(1) % modulus
-      let init_base = (self % modulus + modulus) % modulus
-      for i in 0..<bits; result = init_result, base = init_base {
-        let result = if exp.pow_exponent_bit(i) {
-          result * base % modulus
-        } else {
-          result
-        }
-        let base = if i + 1 < bits { base * base % modulus } else { base }
-        continue result, base
-      } nobreak {
-        result
+      if modulus == one {
+        return zero
       }
+      if exp.is_zero() {
+        return one
+      }
+      let r = self % modulus
+      let base = if r.sign == Negative { r + modulus } else { r }
+      if base.is_zero() {
+        return zero
+      }
+      if base == one {
+        return one
+      }
+      if base == modulus - one {
+        return if (exp.limbs[0] & UInt(1)) == UInt(0) { one } else { base }
+      }
+      let top = exp.limbs[exp.len - 1]
+      let top_bits = RADIX_BIT_LEN - top.clz()
+      let mut result = base
+      for b in (top_bits - 1)>..0 {
+        result = result * result % modulus
+        if ((top >> b) & UInt(1)) != UInt(0) {
+          result = result * base % modulus
+        }
+      }
+      for i in (exp.len - 1)>..0 {
+        let word = exp.limbs[i]
+        for b in RADIX_BIT_LEN>..0 {
+          result = result * result % modulus
+          if ((word >> b) & UInt(1)) != UInt(0) {
+            result = result * base % modulus
+          }
+        }
+      }
+      result
     }
   }
 }
 
 ///|
-/// Requires a nonnegative exponent and 0 <= i < its bit length.
-fn BigInt::pow_exponent_bit(self : BigInt, i : Int32) -> Bool {
-  let word = self.limbs.unsafe_get(i / RADIX_BIT_LEN)
-  ((word >> (i % RADIX_BIT_LEN)) & UInt(1)) != UInt(0)
+fn from_octets_limbs_len(byte_len : Int32) -> Int32 {
+  let bytes_per_limb = RADIX_BIT_LEN / 8
+  let full_limbs = byte_len / bytes_per_limb
+  if byte_len % bytes_per_limb == 0 {
+    full_limbs
+  } else {
+    full_limbs + 1
+  }
 }
 
 ///|
@@ -1592,15 +1666,15 @@ pub fn BigInt::from_octets(input : BytesView, signum~ : Int32 = 1) -> BigInt {
   if len == 0 {
     return zero
   }
-  let div = len * 8 / RADIX_BIT_LEN
-  let mod = len * 8 % RADIX_BIT_LEN // number of bits in the first limb
-  let limbs_len = if mod == 0 { div } else { div + 1 }
+  let byte_per_limb = RADIX_BIT_LEN / 8
+  let div = len / byte_per_limb
+  let head_len = len % byte_per_limb // number of bytes in the most significant limb
+  let limbs_len = from_octets_limbs_len(len)
   let limbs = FixedArray::make(limbs_len, UInt(0))
   // head at most significant limb
-  for i in 0..<(mod / 8) {
+  for i in 0..<head_len {
     limbs[limbs_len - 1] = (limbs[limbs_len - 1] << 8) | input[i].to_uint()
   }
-  let byte_per_limb = RADIX_BIT_LEN / 8
   // tail: at RADIX_BIT_LEN == 32 a limb is exactly one big-endian 32-bit word,
   // so the shift-accumulate loop collapses to a single u32be read. That
   // constant is pinned by a test in bigint_default_wbtest.mbt, so narrowing it
@@ -1610,6 +1684,14 @@ pub fn BigInt::from_octets(input : BytesView, signum~ : Int32 = 1) -> BigInt {
     limbs[i] = word
   }
   { limbs, sign: Positive, len: normalize_len(limbs, limbs_len), }
+}
+
+///|
+fn octets_byte_length(len : Int32, top_limb : UInt32) -> Int64 {
+  let head_bits = RADIX_BIT_LEN - top_limb.clz()
+  let tail_len = len - 1
+  ((head_bits + 7) / 8).to_int64() +
+  tail_len.to_int64() * (RADIX_BIT_LEN / 8).to_int64()
 }
 
 ///|
@@ -1653,10 +1735,11 @@ pub fn BigInt::to_octets(self : BigInt, length? : Int32) -> Bytes {
   if self.sign == Negative {
     abort("negative BigInt")
   }
-  let head_bits = 32 - self.limbs[self.len - 1].reinterpret_as_int().clz()
-  let tail_len = self.len - 1
-  let len = (head_bits + 7) / 8 + tail_len * (RADIX_BIT_LEN / 8)
-  let len = max(length, len)
+  let len64 = octets_byte_length(self.len, self.limbs[self.len - 1])
+  if len64 > Int64(2147483647) {
+    abort("BigInt::to_octets: length exceeds Int32::max_value")
+  }
+  let len = max(length, len64.to_int())
   let result = FixedArray::make(len, b'\x00')
   for i in 0..<len {
     if i / 4 >= self.len {
@@ -2390,6 +2473,12 @@ pub fn BigInt::compare_uint64(self : BigInt, other : UInt64) -> Int32 {
 #inline
 fn is_neg(x : BigInt) -> Bool {
   x.sign == Negative
+}
+
+///|
+#inline
+fn exceeds_1024_bits(x : BigInt) -> Bool {
+  x.len > 32
 }
 
 ///|
