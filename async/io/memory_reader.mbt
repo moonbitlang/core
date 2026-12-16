@@ -75,7 +75,9 @@ impl BinaryReaderImpl for MemoryReader with fn raw_read_impl(
   max_len~,
 ) {
   let n = BinaryReaderImpl::raw_read_impl(self.reader, buf, offset~, max_len~)
-  self.writer.check_error()
+  if n == 0 {
+    self.writer.check_error()
+  }
   n
 }
 

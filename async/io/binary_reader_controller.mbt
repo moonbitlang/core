@@ -111,7 +111,7 @@ pub fn BinaryReaderController::drop(
   self : BinaryReaderController,
   n : Int32,
 ) -> Unit {
-  guard! n <= self.buf_len
+  guard! n >= 0 && n <= self.buf_len
   self.buf_len -= n
   if self.buf_len == 0 {
     self.buf_start = BUFFER_PREFIX_SIZE
