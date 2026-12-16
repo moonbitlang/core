@@ -137,6 +137,9 @@ let one : BigInt = {
   len: 1,
 }
 
+///|
+let neg_one : BigInt = { limbs: one.limbs, sign: Negative, len: 1, }
+
 // Conversion Functions
 
 ///|
@@ -164,6 +167,9 @@ pub fn BigInt::from_int(n : Int32) -> BigInt {
   }
   if n == 1 {
     return one
+  }
+  if n == -1 {
+    return neg_one
   }
   let (sign, mag) = if n < 0 {
     (Negative, UInt(0) - n.reinterpret_as_uint())
@@ -229,6 +235,9 @@ pub fn BigInt::from_int64(n : Int64) -> BigInt {
   }
   if n == Int64(1) {
     return one
+  }
+  if n == Int64(-1) {
+    return neg_one
   }
   let (sign, mag) = if n < Int64(0) {
     (Negative, UInt64(0) - n.reinterpret_as_uint64())
