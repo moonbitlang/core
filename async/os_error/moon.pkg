@@ -31,6 +31,7 @@ options(
     "error_kind.mbt": [ "native", "wasm", "js" ],
     "extends.mbt": [ "native", "wasm", "js" ],
     "os_error_test.mbt": [ "native", "wasm", "js" ],
+    "os_error_wbtest.mbt": [ "native", "wasm" ],
     "os_error_js_test.mbt": [ "js" ],
     "os_error_js_wbtest.mbt": [ "js" ],
   },

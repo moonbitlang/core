@@ -87,3 +87,15 @@ pub let windows_ERROR_NOT_EMPTY : Int32 = 4307
 ///|
 /// `ERROR_INVALID_PARAMETER`
 pub let windows_ERROR_INVALID_PARAMETER : Int32 = 87
+
+///|
+/// `WSAEACCES`
+pub let windows_WSAEACCES : Int32 = 10013
+
+///|
+/// `WSAEOPNOTSUPP`
+pub let windows_WSAEOPNOTSUPP : Int32 = 10045
+
+///|
+/// `WSAECONNREFUSED`
+pub let windows_WSAECONNREFUSED : Int32 = 10061
