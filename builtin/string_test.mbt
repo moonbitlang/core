@@ -304,6 +304,15 @@ test "offset_of_nth_char backward out of range" {
 }
 
 ///|
+test "offset_of_nth_char at the minimum Int32" {
+  debug_inspect("abc".offset_of_nth_char(@int.MIN_VALUE), content="None")
+  debug_inspect("".offset_of_nth_char(@int.MIN_VALUE), content="None")
+  let view = "x😀ay"[1:4]
+  debug_inspect(view.offset_of_nth_char(@int.MIN_VALUE), content="None")
+  debug_inspect(view.offset_of_nth_char(-2), content="Some(0)")
+}
+
+///|
 test "String get_char invalid surrogate pair" {
   let invalid = String::from_array([(0xD800).unsafe_to_char(), 'a'])
   debug_inspect(invalid.get_char(0), content="None")
