@@ -74,13 +74,13 @@ fn set_global_cancellation_signals_ffi(
 ) -> Unit = "moonbitlang/async" "signal/set_global_cancellation_signals"
 
 ///|
-let global_signal_handler_initialized : @ref.Ref[Bool] = Ref(false)
+let global_cancellation_signals : @ref.Ref[ReadOnlyArray[Int32]?] = Ref(None)
 
 ///|
-/// Set the list of global cancellation signals.
-/// Can be invoked after the event loop started or invoked multiple times.
-pub fn set_global_cancellation_signals(signals : ReadOnlyArray[Int32]) -> Unit {
-  global_signal_handler_initialized.val = true
+let global_signal_handler_started : @ref.Ref[Bool] = Ref(false)
+
+///|
+fn apply_global_cancellation_signals(signals : ReadOnlyArray[Int32]) -> Unit {
   let signals = ReadOnlyArray::from_array([..signals, SIGWINCH])
   set_global_cancellation_signals_ffi(
     all_signals,
@@ -88,6 +88,19 @@ pub fn set_global_cancellation_signals(signals : ReadOnlyArray[Int32]) -> Unit {
     signals,
     signals.length(),
   )
+}
+
+///|
+/// Set the list of global cancellation signals.
+/// Can be invoked before or after the event loop starts, or invoked multiple times.
+/// Outside an active signal handler, the configuration is saved and applied when
+/// the next event loop sets up its signal handler (after `init_thread_pool_ffi`
+/// captures `old_sigmask` on Unix).
+pub fn set_global_cancellation_signals(signals : ReadOnlyArray[Int32]) -> Unit {
+  global_cancellation_signals.val = Some(signals)
+  if curr_loop.val is Some(_) && global_signal_handler_started.val {
+    apply_global_cancellation_signals(signals)
+  }
 }
 
 ///|
@@ -119,16 +132,19 @@ fn terminate_signal_handler_ffi() -> Unit = "moonbitlang/async" "signal/terminat
 ///|
 #cfg(not(platform="windows"))
 fn setup_signal_handler_unix() -> Unit {
-  if !global_signal_handler_initialized.val {
-    set_global_cancellation_signals(all_signals)
-  }
+  apply_global_cancellation_signals(
+    global_cancellation_signals.val.unwrap_or(all_signals),
+  )
   start_signal_handler_ffi()
+  global_signal_handler_started.val = true
 }
 
 ///|
 #cfg(not(platform="windows"))
 fn EventLoop::terminate_signal_handler_unix(evloop : EventLoop) -> Unit raise {
-  global_signal_handler_initialized.val = false
+  global_signal_handler_started.val = false
+  // Stops the `sigwait` worker and restores `SIGWINCH`'s handler; `pthread_sigmask`
+  // is restored to `old_sigmask` when `EventLoop::destroy` tears down the thread pool.
   terminate_signal_handler_ffi()
   if evloop.killed_by_signal is Some(signal) {
     raise KilledBySignal(signal)
@@ -147,12 +163,13 @@ fn set_console_control_handler(add : Int32) -> Int32 = "moonbitlang/async" "sign
 ///|
 #cfg(any(target="wasm", platform="windows"))
 fn setup_signal_handler_windows() -> Unit raise {
-  if !global_signal_handler_initialized.val {
-    set_global_cancellation_signals(all_signals)
-  }
+  apply_global_cancellation_signals(
+    global_cancellation_signals.val.unwrap_or(all_signals),
+  )
   if set_console_control_handler(1) is 0 {
     @os_error.check_errno("setup_signal_handler()")
   }
+  global_signal_handler_started.val = true
 }
 
 ///|
@@ -160,6 +177,7 @@ fn setup_signal_handler_windows() -> Unit raise {
 fn EventLoop::terminate_signal_handler_windows(
   evloop : EventLoop,
 ) -> Unit raise {
+  global_signal_handler_started.val = false
   if set_console_control_handler(0) is 0 {
     @os_error.check_errno("terminate_signal_handler()")
   }
@@ -189,7 +207,6 @@ fn setup_signal_handler() -> Unit raise {
 ///|
 #cfg(platform="windows")
 fn EventLoop::terminate_signal_handler(evloop : EventLoop) -> Unit raise {
-  global_signal_handler_initialized.val = false
   evloop.terminate_signal_handler_windows()
 }
 
@@ -206,7 +223,6 @@ fn setup_signal_handler() -> Unit raise {
 ///|
 #cfg(target="wasm")
 fn EventLoop::terminate_signal_handler(evloop : EventLoop) -> Unit raise {
-  global_signal_handler_initialized.val = false
   match platform {
     Linux | MacOS => evloop.terminate_signal_handler_unix()
     Windows => evloop.terminate_signal_handler_windows()
