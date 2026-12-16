@@ -63,6 +63,9 @@ let one : BigInt = {
   len: 1,
 }
 
+///|
+let neg_one : BigInt = { limbs: one.limbs, sign: Negative, len: 1, }
+
 // Construction
 
 ///|
@@ -112,6 +115,9 @@ pub fn BigInt::from_int64(n : Int64) -> BigInt {
   }
   if n == Int64(1) {
     return one
+  }
+  if n == Int64(-1) {
+    return neg_one
   }
   if n < Int64(0) {
     // Negating Int64::MIN overflows, so go through the unsigned domain.

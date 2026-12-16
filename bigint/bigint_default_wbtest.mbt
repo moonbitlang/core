@@ -215,3 +215,13 @@ test "decimal_limb_capacity holds every decimal input" {
     assert_true(capacity >= needed, msg="len = \{len}")
   }
 }
+
+///|
+test "from_int and from_int64 cache -1" {
+  let a = BigInt::from_int(-1)
+  let b = BigInt::from_int64(Int64(-1))
+  inspect(a, content="-1")
+  inspect(b, content="-1")
+  assert_true(physical_equal(a.limbs, one.limbs))
+  assert_true(physical_equal(b.limbs, one.limbs))
+}
