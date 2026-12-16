@@ -118,9 +118,18 @@ impl WatcherBackend for KqueueWatcher with fn add_file(
   self,
   path,
   is_dir~,
+  follow_symlink~,
   identity~,
   context~,
 ) {
+  let kind = @event_loop.file_kind_by_path(
+    path,
+    parent=@fd_util.invalid_fd,
+    follow_symlink~,
+    context~,
+  )
+  let matches_kind = if is_dir { kind is Directory } else { kind is Regular }
+  guard matches_kind else { return @fd_util.invalid_fd }
   let (file, _) = @event_loop.open(
     path,
     0,
@@ -147,9 +156,11 @@ impl WatcherBackend for KqueueWatcher with fn remove_file(self, fd, context~) {
   // closing the fd (which must be the last fd pointing to the file description)
   // automatically unregister the event for kqueue
   ignore(context)
-  let file = self.watched[fd]
-  file.io.close()
-  self.watched.remove(fd)
+  guard @fd_util.fd_is_valid(fd) else { return }
+  if self.watched.get(fd) is Some(file) {
+    file.io.close()
+    self.watched.remove(fd)
+  }
 }
 
 ///|
@@ -240,8 +251,8 @@ async fn KqueueWatcher::process_events(
   }
   for i in 0..<n {
     let fd = self.event_buffer.fd(i)
-    if self.event_buffer.has_modify(i) {
-      let { identity, .. } = self.watched[fd]
+    if self.event_buffer.has_modify(i) &&
+      self.watched.get(fd) is Some({ identity, .. }) {
       self.watcher.mark_as_modified(identity)
     }
   }

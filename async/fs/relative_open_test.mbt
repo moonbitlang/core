@@ -56,3 +56,64 @@ async test "relative remove" {
   dir.remove("file")
   assert_false(@fs.exists("\{new_path}/file"))
 }
+
+///|
+async test "closed Directory::open and Directory::remove do not touch CWD" {
+  let dir_path = "_build/closed_dir_cwd_guard_dir"
+  let victim = "_build/closed_dir_cwd_victim.txt"
+  let create_victim = "_build/closed_dir_cwd_create_victim.txt"
+  @fs.remove(dir_path, recursive=true, allow_missing=true)
+  @fs.remove(victim, allow_missing=true)
+  @fs.remove(create_victim, allow_missing=true)
+  @fs.mkdir(dir_path, recursive=true)
+  @fs.write_text(victim, "keep")
+  defer @fs.remove(dir_path, recursive=true, allow_missing=true)
+  defer @fs.remove(victim, allow_missing=true)
+  defer @fs.remove(create_victim, allow_missing=true)
+
+  let dir = @fs.opendir(dir_path)
+  dir.close()
+
+  assert_true(
+    @test.expect_error_async(() => dir.open(victim, mode=ReadOnly))
+    is @os_error.OsError(_),
+  )
+  assert_true(
+    @test.expect_error_async(() => {
+      dir.open(create_victim, mode=WriteOnly, create_mode=CreateNew)
+    })
+    is @os_error.OsError(_),
+  )
+  assert_false(@fs.exists(create_victim))
+
+  assert_true(
+    @test.expect_error_async(() => dir.remove(victim)) is @os_error.OsError(_),
+  )
+  assert_true(
+    @test.expect_error_async(() => dir.remove(victim, allow_missing=true))
+    is @os_error.OsError(_),
+  )
+  assert_true(
+    @test.expect_error_async(() => {
+      dir.remove("_build/closed_dir_nonexistent", allow_missing=true)
+    })
+    is @os_error.OsError(_),
+  )
+  assert_true(@fs.exists(victim))
+  inspect(@fs.read_text(victim), content="keep")
+}
+
+///|
+async test "closed File::as_dir raises OsError instead of wrapping invalid_fd" {
+  let dir_path = "_build/closed_file_as_dir_test"
+  @fs.remove(dir_path, recursive=true, allow_missing=true)
+  @fs.mkdir(dir_path, recursive=true)
+  defer @fs.remove(dir_path, recursive=true, allow_missing=true)
+
+  let dir_file = @fs.open(dir_path, mode=ReadOnly)
+  guard! dir_file.kind() is Directory
+  dir_file.close()
+  assert_true(
+    @test.expect_error(() => dir_file.as_dir()) is @os_error.OsError(_),
+  )
+}

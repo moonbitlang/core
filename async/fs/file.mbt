@@ -391,10 +391,10 @@ fn unlock_ffi(fd : @fd_util.Fd) -> Int32 = "moonbitlang/async" "fs/unlock_file"
 ///|
 /// Unlock a file that was previously locked by this process.
 pub fn File::unlock(self : File) -> Unit {
-  if unlock_ffi(self.fd()) < 0 {
-    // swallow the error so that we can use `unlock` in `defer`.
-    // TODO: remove the `try!` after we support raising error in `defer`.
-    try! @os_error.check_errno("@fs.File::unlock()")
+  let fd = self.fd()
+  if @fd_util.fd_is_valid(fd) {
+    // swallow the error so that we can use `unlock` in `defer`
+    ignore(unlock_ffi(fd))
   }
 }
 
@@ -436,12 +436,13 @@ pub async fn file_size(path : StringView) -> Int64 {
 /// result directory object is closed.
 /// If `as_dir` fails, the input file will be closed automatically.
 pub fn File::as_dir(self : File) -> Directory raise {
+  let context = "@fs.File::as_dir()"
+  guard @fd_util.fd_is_valid(self.io.fd()) else {
+    raise @os_error.from_errno(@errno_util.invalid_handle, context~)
+  }
   guard self.io.kind() is Directory else {
     self.close()
-    raise @os_error.from_errno(
-      @errno_util.not_directory,
-      context="@fs.File::as_dir()",
-    )
+    raise @os_error.from_errno(@errno_util.not_directory, context~)
   }
   self.text.close()
   Directory::from_io_handle(self.io)

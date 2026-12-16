@@ -75,10 +75,12 @@ impl WatcherBackend for WindowsWatcher with fn add_file(
   _self,
   _path,
   is_dir~,
+  follow_symlink~,
   identity~,
   context~,
 ) {
   ignore(is_dir)
+  ignore(follow_symlink)
   ignore(identity)
   ignore(context)
   @fd_util.invalid_fd

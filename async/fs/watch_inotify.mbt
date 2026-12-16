@@ -121,15 +121,28 @@ impl WatcherBackend for InotifyWatcher with fn add_file(
   self,
   path,
   is_dir~,
+  follow_symlink~,
   identity~,
   context~,
 ) {
+  let kind = @event_loop.file_kind_by_path(
+    path,
+    parent=@fd_util.invalid_fd,
+    follow_symlink~,
+    context~,
+  )
+  let matches_kind = if is_dir { kind is Directory } else { kind is Regular }
+  guard matches_kind else { return @fd_util.invalid_fd }
   let wd = @event_loop.inotify_add_watch(
     self.inotify.fd(),
     path,
     is_dir~,
     context~,
   )
+  // Guard against symlink TOCTOU races returning an already-watched wd
+  if self.watched.contains(wd) {
+    return @fd_util.invalid_fd
+  }
   self.watched[wd] = identity
   wd
 }
@@ -153,20 +166,19 @@ fn InotifyWatcher::remove_file_ffi(
 
 ///|
 #cfg(any(target="wasm", not(platform="windows")))
+const LINUX_EINVAL : Int32 = 22
+
+///|
+#cfg(any(target="wasm", not(platform="windows")))
 impl WatcherBackend for InotifyWatcher with fn remove_file(self, wd, context~) {
-  guard self.watched.contains(wd) else {
-    // `inotify` sometimes perform auto removal when file is deleted
+  guard @fd_util.fd_is_valid(wd) && self.watched.contains(wd) else {
+    // `inotify` sometimes performs auto removal when file is deleted,
+    // and non-regular/symlink entries do not hold an OS watch descriptor.
     return
   }
-  // We do not remove `wd` from `self.watched` here,
-  // because when performing `inotify_rm`, it is possible that some events on te wd
-  // has already been generated and queued.
-  //
-  // `inotify` generates a `IN_IGNORED` event for every removed file,
-  // implicity or explicitly.
-  // We rely on `IN_IGNORED` as the source of truth for the end of watching a file.
+  self.watched.remove(wd)
   let ret = InotifyWatcher::remove_file_ffi(self.inotify.fd(), wd)
-  if ret < 0 {
+  if ret < 0 && @errno_util.get_errno() != LINUX_EINVAL {
     @os_error.check_errno(context)
   }
 }
