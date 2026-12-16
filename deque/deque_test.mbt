@@ -336,6 +336,12 @@ test "blit_to self overlap copies as memmove" {
       #|<Deque: [1, 1, 2, 3, 4]>
     ),
   )
+  // Shift the head away from zero while keeping spare capacity.
+  let q = @deque.from_array([9, 1, 2, 3, 4])
+  q.reserve_capacity(12)
+  ignore(q.pop_front())
+  q.blit_to(q, len=3, src_offset=0, dst_offset=1)
+  assert_eq(q.to_array(), [1, 1, 2, 3])
 }
 
 ///|

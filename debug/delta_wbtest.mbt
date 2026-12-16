@@ -84,6 +84,14 @@ test "Repr is readonly but constructible via smart ctors" {
 }
 
 ///|
+test "traversing a map with identity preserves its tag and entries" {
+  let value = Repr::map([(Repr::string("k"), Repr::integer("7"))])
+  guard value.traverse(x => x) is Map([MapEntry(StringLit("k"), Integer("7"))]) else {
+    fail("expected a Map with the original entry")
+  }
+}
+
+///|
 test "diff: extra elements on left are marked Extra1" {
   let x = Repr::array([Repr::integer("1"), Repr::integer("2")])
   let y = Repr::array([Repr::integer("1")])
