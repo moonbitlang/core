@@ -125,7 +125,14 @@ pub struct Conn {
   // PING should be replied with a PONG with exactly the same payload,
   // so here we use the payload of PING frames to identify
   // different PING requests.
-  priv pings : Map[Bytes, @coroutine.Coroutine]
+  priv pings : Map[Bytes, PingWaiter]
+}
+
+///|
+priv struct PingWaiter {
+  mut done : Bool
+  mut waiting : Bool
+  coro : @coroutine.Coroutine
 }
 
 ///|
@@ -181,6 +188,15 @@ fn Conn::new(
 }
 
 ///|
+fn Conn::wake_pings(self : Conn) -> Unit {
+  for _, waiter in self.pings {
+    if waiter.waiting {
+      waiter.coro.wake()
+    }
+  }
+}
+
+///|
 /// Close a WebSocket connection.
 /// The underlying HTTP connection will be closed as well.
 pub fn Conn::close(self : Conn) -> Unit {
@@ -192,6 +208,7 @@ pub fn Conn::close(self : Conn) -> Unit {
   if self.closed is None {
     self.closed = Some(ConnectionClosed(Normal, None))
   }
+  self.wake_pings()
   self.transport.close()
   self.text.close()
 }
@@ -212,6 +229,7 @@ pub async fn Conn::send_close(
     raise err
   } else {
     self.closed = Some(ConnectionClosed(code, reason))
+    self.wake_pings()
     self.send_close_unchecked(code, reason?)
   }
 }
@@ -258,8 +276,10 @@ async fn Conn::flush_frame_unprotected(
 
   // actually send the frame
   let data = self.write_buf.unsafe_reinterpret_as_bytes()[frame_start:frame_end]
+  defer {
+    self.write_len = 0
+  }
   self.transport.write(data)
-  self.write_len = 0
 }
 
 ///|
@@ -268,25 +288,36 @@ async fn Conn::send_close_unchecked(
   code : CloseCode,
   reason? : String,
 ) -> Unit {
-  self.write_lock.acquire()
-  defer self.write_lock.release()
-
-  // discard current message and send the `close` frame
-  self.write_buf.unsafe_write_uint16_be(self.payload_start, code.to_uint16())
   let reason_bytes = @utf8.encode(reason.unwrap_or(""))
   if reason_bytes.length() > 123 {
     // Close reason too long
     // TODO: should we close the connection anyway?
     fail("Close reason too long")
   }
-  self.write_buf.blit_from_bytes(
-    self.payload_start + 2,
+  let len = 2 + reason_bytes.length()
+  let payload_start = if self.write_mask is Some(_) { 2 + MASK_SIZE } else { 2 }
+  let frame = FixedArray::make(payload_start + len, b'\x00')
+  frame[0] = 0x88
+  frame[1] = if self.write_mask is Some(_) {
+    0x80 | len.to_byte()
+  } else {
+    len.to_byte()
+  }
+  frame.unsafe_write_uint16_be(payload_start, code.to_uint16())
+  frame.blit_from_bytes(
+    payload_start + 2,
     reason_bytes,
     0,
     reason_bytes.length(),
   )
-  self.write_len = 2 + reason_bytes.length()
-  self.flush_frame_unprotected(Close, fin=true)
+  if self.write_mask is Some(rand) {
+    frame.unsafe_write_uint32_be(2, rand.uint())
+    let mask = frame.unsafe_reinterpret_as_bytes()[2:2 + MASK_SIZE]
+    mask_payload(frame, mask, offset=payload_start, len~)
+  }
+  self.write_lock.acquire()
+  defer self.write_lock.release()
+  self.transport.write(frame.unsafe_reinterpret_as_bytes())
 }
 
 ///|
@@ -298,6 +329,7 @@ async fn[X] Conn::protocol_error(
   let err : WebSocketError = ProtocolError(reason)
   if self.closed is None {
     self.closed = Some(err)
+    self.wake_pings()
     self.send_close_unchecked(code, reason~)
   }
   raise err
@@ -410,6 +442,9 @@ async fn Conn::handle_ping(self : Conn, frame : FrameHeader) -> Unit {
   }
   self.write_lock.acquire()
   defer self.write_lock.release()
+  if self.closed is Some(err) {
+    raise err
+  }
   self.transport.write(pong_message.unsafe_reinterpret_as_bytes())
 }
 
@@ -427,8 +462,12 @@ async fn Conn::handle_pong(self : Conn, frame : FrameHeader) -> Unit {
     mask_payload(msg, mask, offset=0, len~)
   }
   let msg = msg.unsafe_reinterpret_as_bytes()
-  if self.pings.get(msg) is Some(coro) {
-    coro.wake()
+  if self.pings.get(msg) is Some(waiter) {
+    waiter.done = true
+    self.pings.remove(msg)
+    if waiter.waiting {
+      waiter.coro.wake()
+    }
   }
 }
 
@@ -472,7 +511,9 @@ async fn Conn::handle_close(self : Conn, frame : FrameHeader) -> Unit {
     // the `close` packet we receive is empty
     (Normal, None)
   }
+  guard self.closed is None else { return }
   self.closed = Some(ConnectionClosed(close_code, reason))
+  self.wake_pings()
   if self.write_mask is Some(rand) {
     reply.unsafe_write_uint32_be(2, rand.uint())
     let mask = reply.unsafe_reinterpret_as_bytes()[2:2 + MASK_SIZE]
@@ -685,6 +726,9 @@ pub fn Conn::start_message(self : Conn, kind : MessageKind) -> Unit {
   guard self.write_opcode is None else {
     abort("cannot start a new message before the last message end")
   }
+  if self.closed is Some(_) {
+    return
+  }
   self.write_opcode = Some(
     match kind {
       Text => Text
@@ -700,11 +744,19 @@ pub fn Conn::start_message(self : Conn, kind : MessageKind) -> Unit {
 ///
 /// `end_message` must be called after the `start_message`.
 pub async fn Conn::end_message(self : Conn) -> Unit {
+  if self.closed is Some(err) {
+    self.write_opcode = None
+    raise err
+  }
   guard self.write_opcode is Some(opcode) else {
     abort("`end_message` called outside a message")
   }
   self.write_lock.acquire()
   defer self.write_lock.release()
+  if self.closed is Some(err) {
+    self.write_opcode = None
+    raise err
+  }
   self.write_opcode = None
   if self.is_first_frame {
     self.flush_frame_unprotected(opcode, fin=true)
@@ -717,12 +769,19 @@ pub async fn Conn::end_message(self : Conn) -> Unit {
 /// Flush buffered content in current message,
 /// ensure that all currently written content are immediately delivered to the peer.
 async fn Conn::flush(self : Conn) -> Unit {
+  if self.closed is Some(err) {
+    raise err
+  }
   guard self.write_len > 0 else {  }
   guard self.write_opcode is Some(opcode) else {
     abort("writing to WebSocket outside a message")
   }
   self.write_lock.acquire()
   defer self.write_lock.release()
+  if self.closed is Some(err) {
+    raise err
+  }
+  guard self.write_len > 0 else {  }
   if self.is_first_frame {
     self.flush_frame_unprotected(opcode, fin=false)
     self.is_first_frame = false
@@ -745,11 +804,17 @@ impl @io.BinaryWriterImpl for Conn with fn raw_write_impl(
   offset~,
   len~,
 ) {
+  if self.closed is Some(err) {
+    raise err
+  }
   if self.payload_start + self.write_len >= self.write_buf.length() {
     self.flush()
   }
   self.write_lock.acquire()
   defer self.write_lock.release()
+  if self.closed is Some(err) {
+    raise err
+  }
   let write_buf_offset = self.payload_start + self.write_len
   let len = @cmp.minimum(len, self.write_buf.length() - write_buf_offset)
   self.write_buf.blit_from_bytes(write_buf_offset, buf, offset, len)
@@ -780,6 +845,9 @@ pub extend Conn with @io.BinaryWriter::{write, write_reader, flush_partial_data}
 /// Convenient helper for sending a single text message.
 /// To send large message lazily, see `start_message`.
 pub async fn Conn::send_text(self : Conn, text : StringView) -> Unit {
+  if self.closed is Some(err) {
+    raise err
+  }
   self.start_message(Text)
   self.text.write(text)
   self.end_message()
@@ -789,6 +857,9 @@ pub async fn Conn::send_text(self : Conn, text : StringView) -> Unit {
 /// Convenient helper for sending a single binary message.
 /// To send large message lazily, see `start_message`.
 pub async fn Conn::send_binary(self : Conn, data : BytesView) -> Unit {
+  if self.closed is Some(err) {
+    raise err
+  }
   self..start_message(Binary)..write(data).end_message()
 }
 
@@ -809,12 +880,30 @@ pub async fn Conn::send_binary(self : Conn, data : BytesView) -> Unit {
 /// If a PING request with the same message body is still waiting for reply,
 /// `.ping()` will fail immediately with error.
 pub async fn Conn::ping(self : Conn, msg? : BytesView) -> Unit {
+  if self.closed is Some(err) {
+    raise err
+  }
   let msg = match msg {
-    Some(msg) => msg
+    Some(msg) => msg.to_owned()
     None => @tls_util.rand_bytes(64)
   }
   let len = msg.length()
   guard! len <= 125
+  guard !self.pings.contains(msg) else {
+    raise Failure::Failure(
+      "A PING request with the same payload is already pending",
+    )
+  }
+  let waiter : PingWaiter = {
+    done: false,
+    waiting: false,
+    coro: @coroutine.current_coroutine(),
+  }
+  self.pings[msg] = waiter
+  defer (if self.pings.get(msg) is Some(current) &&
+    physical_equal(current, waiter) {
+    self.pings.remove(msg)
+  })
   let payload_start = if self.write_mask is Some(_) { 2 + MASK_SIZE } else { 2 }
   let frame = FixedArray::make(payload_start + len, b'\x00')
   frame[0] = 0x89
@@ -823,7 +912,7 @@ pub async fn Conn::ping(self : Conn, msg? : BytesView) -> Unit {
   } else {
     len.to_byte()
   }
-  frame.blit_from_bytesview(payload_start, msg)
+  frame.blit_from_bytes(payload_start, msg, 0, len)
   if self.write_mask is Some(rand) {
     frame.unsafe_write_uint32_be(2, rand.uint())
     let mask = frame.unsafe_reinterpret_as_bytes()[2:2 + MASK_SIZE]
@@ -832,15 +921,20 @@ pub async fn Conn::ping(self : Conn, msg? : BytesView) -> Unit {
   {
     self.write_lock.acquire()
     defer self.write_lock.release()
+    if self.closed is Some(err) {
+      raise err
+    }
     self.transport.write(frame.unsafe_reinterpret_as_bytes())
   }
-  let msg = msg.to_owned()
-  guard !self.pings.contains(msg) else {
-    raise Failure::Failure(
-      "A PING request with the same payload is already pending",
-    )
+  defer {
+    waiter.waiting = false
   }
-  self.pings[msg] = @coroutine.current_coroutine()
-  defer self.pings.remove(msg)
-  @coroutine.suspend()
+  while !waiter.done {
+    if self.closed is Some(err) {
+      raise err
+    }
+    waiter.waiting = true
+    @coroutine.suspend()
+    waiter.waiting = false
+  }
 }
