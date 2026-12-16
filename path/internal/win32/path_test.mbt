@@ -87,9 +87,10 @@ test "dirname node fixtures" {
     content="\\\\server\\share\\folder",
   )
   inspect(@win32.dirname("\\\\?\\C:\\temp\\file"), content="\\\\?\\C:\\temp")
+  // Win32 namespace UNC share root keeps its full root boundary, unlike Node.
   inspect(
     @win32.dirname("\\\\?\\UNC\\server\\share\\file"),
-    content="\\\\?\\UNC\\server\\share",
+    content="\\\\?\\UNC\\server\\share\\",
   )
   inspect(@win32.dirname(".\\a"), content=".")
   inspect(@win32.dirname("..\\a"), content="..")
@@ -152,11 +153,15 @@ test "root node fixtures" {
   inspect(@win32.root("\\\\?\\C:\\foo"), content="\\\\?\\C:\\")
   inspect(@win32.root("\\\\?\\foo\\bar"), content="\\\\?\\foo\\")
   inspect(@win32.root("\\\\?\\foo"), content="\\\\?\\foo")
+  // Win32 namespace UNC share root keeps its full root boundary, unlike Node.
   inspect(
     @win32.root("\\\\?\\UNC\\server\\share\\file"),
-    content="\\\\?\\UNC\\",
+    content="\\\\?\\UNC\\server\\share\\",
   )
-  inspect(@win32.root("\\\\?\\UNC\\server\\share"), content="\\\\?\\UNC\\")
+  inspect(
+    @win32.root("\\\\?\\UNC\\server\\share"),
+    content="\\\\?\\UNC\\server\\share",
+  )
   inspect(
     @win32.root("\\\\?\\Volume{abc}\\file"),
     content="\\\\?\\Volume{abc}\\",
@@ -311,25 +316,30 @@ test "normalize node fixtures" {
     @win32.normalize("\\\\?\\UNC\\server\\share\\folder\\..\\file"),
     content="\\\\?\\UNC\\server\\share\\file",
   )
+  // Win32 namespace roots clamp `..` and preserve trailing `\` at the root,
+  // unlike Node which lets `..` pop namespace root components.
   inspect(
     @win32.normalize("\\\\?\\UNC\\server\\share\\.."),
-    content="\\\\?\\UNC\\server",
+    content="\\\\?\\UNC\\server\\share\\",
   )
   inspect(
     @win32.normalize("\\\\?\\UNC\\server\\share\\folder\\.."),
-    content="\\\\?\\UNC\\server\\share",
+    content="\\\\?\\UNC\\server\\share\\",
   )
-  inspect(@win32.normalize("\\\\?\\foo\\.."), content="\\\\?\\")
-  inspect(@win32.normalize("\\\\?\\foo\\bar\\.."), content="\\\\?\\foo")
-  inspect(@win32.normalize("\\\\.\\COM1\\.."), content="\\\\.\\")
-  inspect(@win32.normalize("\\\\.\\COM1\\bar\\.."), content="\\\\.\\COM1")
-  inspect(@win32.normalize("\\\\?\\Volume{abc}\\.."), content="\\\\?\\")
+  inspect(@win32.normalize("\\\\?\\foo\\.."), content="\\\\?\\foo\\")
+  inspect(@win32.normalize("\\\\?\\foo\\bar\\.."), content="\\\\?\\foo\\")
+  inspect(@win32.normalize("\\\\.\\COM1\\.."), content="\\\\.\\COM1\\")
+  inspect(@win32.normalize("\\\\.\\COM1\\bar\\.."), content="\\\\.\\COM1\\")
+  inspect(
+    @win32.normalize("\\\\?\\Volume{abc}\\.."),
+    content="\\\\?\\Volume{abc}\\",
+  )
   inspect(
     @win32.normalize("\\\\?\\Volume{abc}\\bar\\.."),
-    content="\\\\?\\Volume{abc}",
+    content="\\\\?\\Volume{abc}\\",
   )
-  inspect(@win32.normalize("\\\\?\\C:\\foo\\.."), content="\\\\?\\C:")
-  inspect(@win32.normalize("\\\\?\\C:\\.."), content="\\\\?\\")
+  inspect(@win32.normalize("\\\\?\\C:\\foo\\.."), content="\\\\?\\C:\\")
+  inspect(@win32.normalize("\\\\?\\C:\\.."), content="\\\\?\\C:\\")
   inspect(
     @win32.normalize("\\\\?\\UNC\\server\\"),
     content="\\\\?\\UNC\\server\\",
@@ -410,12 +420,13 @@ test "relative node fixtures" {
     @win32.relative(base="\\\\server1\\share", "\\\\server2\\share\\file"),
     content="\\\\server2\\share\\file",
   )
+  // Distinct Win32 namespace UNC shares do not share an ancestor, unlike Node.
   inspect(
     @win32.relative(
       base="\\\\?\\UNC\\server\\share",
       "\\\\?\\UNC\\server\\other\\file",
     ),
-    content="..\\other\\file",
+    content="\\\\?\\UNC\\server\\other\\file",
   )
   inspect(@win32.relative(base="C:\\a", "C:\\b"), content="..\\b")
   inspect(@win32.relative(base="C:\\a\\b", "C:\\c\\d"), content="..\\..\\c\\d")
@@ -461,13 +472,14 @@ test "resolve drops trailing separators except regular roots" {
     @win32.resolve("\\\\?\\UNC\\server\\share\\file\\"),
     content="\\\\?\\UNC\\server\\share\\file",
   )
-  inspect(@win32.resolve("\\\\?\\C:\\"), content="\\\\?\\C:")
+  // Win32 namespace roots preserve their trailing separator on resolve.
+  inspect(@win32.resolve("\\\\?\\C:\\"), content="\\\\?\\C:\\")
   inspect(
     @win32.resolve("\\\\?\\UNC\\server\\share\\"),
-    content="\\\\?\\UNC\\server\\share",
+    content="\\\\?\\UNC\\server\\share\\",
   )
   inspect(@win32.resolve("\\\\?\\UNC\\server\\"), content="\\\\?\\UNC\\server")
-  inspect(@win32.resolve("\\\\.\\COM1\\"), content="\\\\.\\COM1")
+  inspect(@win32.resolve("\\\\.\\COM1\\"), content="\\\\.\\COM1\\")
   inspect(@win32.resolve("C:\\"), content="C:\\")
   inspect(@win32.resolve("\\\\server\\share\\"), content="\\\\server\\share\\")
 }
@@ -577,7 +589,7 @@ test "dirname extreme" {
   )
   inspect(
     @win32.dirname("\\\\?\\UNC\\server\\share\\.."),
-    content="\\\\?\\UNC\\server\\share",
+    content="\\\\?\\UNC\\server\\share\\",
   )
   // Node treats a bare `\\?\`/`\\.\` prefix as a UNC path with hostname
   // `?`/`.`; keep the full prefix instead.
@@ -664,7 +676,7 @@ test "root extreme" {
   inspect(@win32.root("\\\\?\\UNC\\server"), content="\\\\?\\UNC\\")
   inspect(
     @win32.root("\\\\?\\UNC\\server\\share\\file"),
-    content="\\\\?\\UNC\\",
+    content="\\\\?\\UNC\\server\\share\\",
   )
 }
 
@@ -713,12 +725,12 @@ test "normalize extreme" {
   )
   inspect(
     @win32.normalize("\\\\?\\UNC\\server\\share\\..\\.."),
-    content="\\\\?\\UNC",
+    content="\\\\?\\UNC\\server\\share\\",
   )
-  inspect(@win32.normalize("\\\\?\\UNC\\server\\.."), content="\\\\?\\UNC")
+  inspect(@win32.normalize("\\\\?\\UNC\\server\\.."), content="\\\\?\\UNC\\")
   inspect(@win32.normalize("\\\\?\\..\\a"), content="\\\\?\\a")
   inspect(@win32.normalize("\\\\.\\..\\a"), content="\\\\.\\a")
-  inspect(@win32.normalize("\\\\.\\COM1\\..\\..\\a"), content="\\\\.\\a")
+  inspect(@win32.normalize("\\\\.\\COM1\\..\\..\\a"), content="\\\\.\\COM1\\a")
   // Node normalizes bare `\\?\`/`\\.\` prefixes into `\?\`/`\`; keep the
   // full prefix instead.
   inspect(@win32.normalize("\\\\?\\"), content="\\\\?\\")
@@ -740,7 +752,7 @@ test "normalize extreme" {
   inspect(@win32.normalize("\\\\?\\C:"), content="\\\\?\\C:")
   inspect(@win32.normalize("C:a\\..\\.."), content="C:..")
   inspect(@win32.normalize("C:a\\..\\b"), content="C:b")
-  inspect(@win32.normalize("\\\\?\\C:\\.."), content="\\\\?\\")
+  inspect(@win32.normalize("\\\\?\\C:\\.."), content="\\\\?\\C:\\")
   inspect(@win32.normalize("..."), content="...")
   inspect(@win32.normalize("...."), content="....")
   inspect(@win32.normalize("C:\\...\\a"), content="C:\\...\\a")
@@ -830,4 +842,114 @@ test "relative extreme" {
     content="a",
   )
   inspect(@win32.relative(base="C:\\ab", "c:\\a"), content="..\\a")
+}
+
+///|
+test "win32 namespace roots" {
+  // normalize clamps `..` at namespace roots
+  inspect(@win32.normalize("\\\\?\\C:\\..\\x"), content="\\\\?\\C:\\x")
+  inspect(@win32.normalize("//?/C:/../x"), content="\\\\?\\C:\\x")
+  inspect(@win32.normalize("\\\\.\\pipe\\..\\x"), content="\\\\.\\pipe\\x")
+  inspect(
+    @win32.normalize("\\\\?\\UNC\\server\\share\\..\\..\\x"),
+    content="\\\\?\\UNC\\server\\share\\x",
+  )
+  inspect(
+    @win32.normalize("\\\\?\\unc\\server\\share\\..\\..\\x"),
+    content="\\\\?\\unc\\server\\share\\x",
+  )
+  inspect(
+    @win32.normalize("\\\\?\\Volume{abc}\\..\\x"),
+    content="\\\\?\\Volume{abc}\\x",
+  )
+  inspect(
+    @win32.normalize("\\\\?\\GLOBALROOT\\..\\x"),
+    content="\\\\?\\GLOBALROOT\\x",
+  )
+  inspect(@win32.normalize("\\\\.\\C:\\..\\x"), content="\\\\.\\C:\\x")
+
+  // resolve preserves trailing `\` on namespace roots and strips on non-roots
+  inspect(@win32.resolve("\\\\?\\C:\\"), content="\\\\?\\C:\\")
+  inspect(@win32.resolve("\\\\?\\C:"), content="\\\\?\\C:")
+  inspect(@win32.resolve("\\\\?\\C:\\a\\"), content="\\\\?\\C:\\a")
+  inspect(
+    @win32.resolve("\\\\?\\UNC\\server\\share\\"),
+    content="\\\\?\\UNC\\server\\share\\",
+  )
+  inspect(
+    @win32.resolve("\\\\?\\UNC\\server\\share"),
+    content="\\\\?\\UNC\\server\\share\\",
+  )
+  inspect(
+    @win32.resolve("\\\\?\\Volume{abc}\\"),
+    content="\\\\?\\Volume{abc}\\",
+  )
+  inspect(@win32.resolve("\\\\?\\Volume{abc}"), content="\\\\?\\Volume{abc}")
+  inspect(@win32.resolve("\\\\.\\pipe\\"), content="\\\\.\\pipe\\")
+  inspect(@win32.resolve("\\\\.\\COM1"), content="\\\\.\\COM1")
+  inspect(@win32.resolve("\\\\.\\COM1\\"), content="\\\\.\\COM1\\")
+  inspect(@win32.resolve("\\\\?\\"), content="\\\\?\\")
+  inspect(@win32.resolve("\\\\.\\"), content="\\\\.\\")
+
+  // join clamps `..` at namespace roots
+  inspect(@win32.join("\\\\?\\C:\\", "..\\x"), content="\\\\?\\C:\\x")
+  inspect(@win32.join("\\\\?\\C:\\a", "..\\.."), content="\\\\?\\C:\\")
+  inspect(
+    @win32.join("\\\\?\\UNC\\server\\share", "..\\..\\x"),
+    content="\\\\?\\UNC\\server\\share\\x",
+  )
+  inspect(@win32.join("\\\\.\\pipe\\", "..\\x"), content="\\\\.\\pipe\\x")
+  inspect(
+    @win32.join("\\\\?\\Volume{abc}", "..\\x"),
+    content="\\\\?\\Volume{abc}\\x",
+  )
+
+  // relative requires matching namespace roots/prefixes
+  inspect(
+    @win32.relative(base="\\\\?\\C:\\a", "\\\\?\\D:\\b"),
+    content="\\\\?\\D:\\b",
+  )
+  inspect(@win32.relative(base="\\\\?\\C:\\a", "\\\\?\\c:\\b"), content="..\\b")
+  inspect(@win32.relative(base="\\\\?\\C:\\", "\\\\?\\C:\\a"), content="a")
+  inspect(@win32.relative(base="\\\\?\\C:\\a", "\\\\?\\C:\\"), content="..")
+  inspect(
+    @win32.relative(base="\\\\?\\C:", "\\\\?\\C:\\a"),
+    content="\\\\?\\C:\\a",
+  )
+  inspect(
+    @win32.relative(base="\\\\?\\C:\\a", "\\\\?\\C:"),
+    content="\\\\?\\C:",
+  )
+  inspect(
+    @win32.relative(base="\\\\.\\C:\\a", "\\\\?\\C:\\a"),
+    content="\\\\?\\C:\\a",
+  )
+  inspect(
+    @win32.relative(base="\\\\?\\UNC\\a\\b\\", "\\\\?\\UNC\\a\\c\\"),
+    content="\\\\?\\UNC\\a\\c\\",
+  )
+  inspect(
+    @win32.relative(base="\\\\?\\UNC\\a\\b\\x", "\\\\?\\UNC\\a\\b\\y"),
+    content="..\\y",
+  )
+  inspect(
+    @win32.relative(base="\\\\?\\UNC\\a\\b\\", "\\\\?\\unc\\a\\b\\"),
+    content="",
+  )
+  inspect(
+    @win32.relative(base="\\\\.\\pipe\\", "\\\\.\\COM1"),
+    content="\\\\.\\COM1",
+  )
+  inspect(
+    @win32.relative(base="\\\\.\\pipe\\a", "\\\\.\\pipe\\b"),
+    content="..\\b",
+  )
+  inspect(
+    @win32.relative(base="\\\\?\\Volume{1}\\y", "\\\\?\\Volume{2}\\x"),
+    content="\\\\?\\Volume{2}\\x",
+  )
+  inspect(
+    @win32.relative(base="\\\\?\\Volume{1}\\x", "\\\\?\\Volume{1}\\y"),
+    content="..\\y",
+  )
 }

@@ -3,7 +3,7 @@
 This internal package implements string operations for `@path.Path`.
 Applications should import `moonbitlang/core/path`.
 
-This package provides Node-compatible Windows path manipulation utilities. It handles paths using backslashes (`\`) as the output separator and accepts both `/` and `\` as input separators.
+This package provides Node-compatible Windows path manipulation utilities, except that Win32 namespace roots (`\\?\C:\`, `\\?\UNC\server\share\`, `\\?\Volume{...}\`, `\\.\device\`, and bare `\\?\` / `\\.\`) are preserved as root boundaries rather than following Node's mangling of those prefixes. It handles paths using backslashes (`\`) as the output separator and accepts both `/` and `\` as input separators.
 
 ## Overview
 
@@ -265,8 +265,8 @@ The implementation handles various Windows-specific edge cases:
 
 - Drive-relative paths (`C:folder`) are treated as relative, not absolute
 - Empty paths return appropriate default values
-- `normalize` preserves trailing separators where semantically important; `resolve` removes trailing separators except regular roots
-- All Windows path prefix types are properly recognized
-- The functions follow Node `path.win32` behavior for this package's existing API surface
+- `normalize` preserves trailing separators where semantically important; `resolve` removes trailing separators except roots (including Win32 namespace roots such as `\\?\C:\`, `\\?\UNC\server\share\`, `\\?\Volume{...}\`, and `\\.\device\`)
+- All Windows path prefix types are properly recognized, with `..` clamped at namespace roots and `relative` requiring matching namespace roots/prefixes
+- The functions follow Node `path.win32` behavior except where preserving Win32 namespace root boundaries (Node allows `..` to pop namespace roots, strips trailing `\` on `\\?\C:\` and `\\?\UNC\server\share\`, and treats `"?"` / `"."` / `"UNC"` as shared components in `relative`)
 
 This makes the package reliable for real-world path manipulation in Windows environments, handling the complexity of Windows path formats while providing a clean, consistent API.
