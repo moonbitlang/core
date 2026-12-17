@@ -225,3 +225,10 @@ test "doubles with many significant digits use the slow path" {
     content="true",
   )
 }
+
+///|
+test "double leading zeros with underscore" {
+  // Leading zeros with underscore and > 19 digits total
+  inspect(@strconv.parse_double("0_00000000000000000001"), content="1")
+  inspect(@strconv.parse_double("-0_00000000000000000001"), content="-1")
+}
