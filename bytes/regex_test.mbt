@@ -219,3 +219,15 @@ test "internal_search reuses its offsets" {
   debug_inspect(offsets, content="<FixedArray: [0, 1, -1, -1, 0, 1]>")
   assert_true(regex.internal_search(b"c") is None)
 }
+
+///|
+test "BytesRegex: repeated named groups across combinators" {
+  let alt_re = @bytes.BytesRegex("(?<x>a)") | BytesRegex("(?<x>b)")
+  guard alt_re.execute(b"b") is Some(m2) else { fail("expected match on b") }
+  debug_inspect(
+    m2.named_group("x").map(g => g.to_owned()),
+    content=(
+      #|Some(<Bytes: [0x62]>)
+    ),
+  )
+}
