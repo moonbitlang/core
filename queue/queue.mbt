@@ -41,15 +41,6 @@ pub fn[A] Queue::Queue(arr : ArrayView[A], capacity? : Int32) -> Queue[A] {
 }
 
 ///|
-#deprecated("Use @debug.Debug instead of Show for debugging purposes. See https://github.com/moonbitlang/core/blob/main/debug/README.mbt.md")
-pub impl[A : Show] Show for Queue[A]
-
-///|
-pub impl[A : Show] Show for Queue[A] with fn output(self, logger) {
-  logger.write_iter(self.iter(), prefix="@queue.from_array([", suffix="])")
-}
-
-///|
 /// Tests if two queues hold the same elements in the same order.
 pub impl[A : Eq] Eq for Queue[A] with fn equal(self, other) {
   self.inner == other.inner

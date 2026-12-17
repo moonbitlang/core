@@ -747,19 +747,6 @@ pub impl[A : Eq] Eq for Vector[A] with fn equal(self, other) {
 }
 
 ///|
-#deprecated("Use @debug.Debug instead of Show for debugging purposes. See https://github.com/moonbitlang/core/blob/main/debug/README.mbt.md")
-pub impl[A : Show] Show for Vector[A]
-
-///|
-pub impl[A : Show] Show for Vector[A] with fn output(self, logger) {
-  logger.write_iter(
-    self.iter(),
-    prefix="@immut/vector.from_array([",
-    suffix="])",
-  )
-}
-
-///|
 pub impl[A : @json.ToJson] @json.ToJson for Vector[A] with fn to_json(self) {
   [
     for value in self => value

@@ -321,22 +321,6 @@ pub fn[A] PriorityQueue::is_empty(self : PriorityQueue[A]) -> Bool {
 }
 
 ///|
-#deprecated("Use @debug.Debug instead of Show for debugging purposes. See https://github.com/moonbitlang/core/blob/main/debug/README.mbt.md")
-pub impl[A : Show + Compare] Show for PriorityQueue[A]
-
-///|
-pub impl[A : Show + Compare] Show for PriorityQueue[A] with fn output(
-  self,
-  logger,
-) {
-  logger.write_iter(
-    self.iter(),
-    prefix="@priority_queue.from_array([",
-    suffix="])",
-  )
-}
-
-///|
 pub impl[K] Default for PriorityQueue[K] with fn default() {
   new_priority_queue()
 }

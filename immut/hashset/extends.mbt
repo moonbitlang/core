@@ -36,8 +36,3 @@ pub extend HashSet with Eq::{not_equal}
 #deprecated("Use `Hash::hash_combine` instead", skip_current_package=true)
 #doc(hidden)
 pub extend HashSet with Hash::{hash_combine}
-
-///|
-#deprecated("Use `@debug.Debug` instead of `Show` for collections", skip_current_package=true)
-#doc(hidden)
-pub extend HashSet with Show::{to_string}
