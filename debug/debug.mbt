@@ -224,9 +224,11 @@ pub fn debug_inspect(
     // the cost of a passing call.
     let loc = loc.to_json_string()
     let args_loc = args_loc.to_json()
+    let expect = @json.Json::string(want).stringify()
+    let actual = @json.Json::string(actual).stringify()
     raise InspectError(
       (
-        $|@EXPECT_FAILED {"loc": \{loc}, "args_loc": \{args_loc}, "expect": \{want.escape()}, "actual": \{actual.escape()} }
+        $|@EXPECT_FAILED {"loc": \{loc}, "args_loc": \{args_loc}, "expect": \{expect}, "actual": \{actual} }
       ),
     )
   }
