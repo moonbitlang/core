@@ -679,8 +679,9 @@ pub fn String::offset_of_nth_char(
     // forward case
     self.offset_of_nth_char_forward(i, start_offset=start, end_offset=end)
   } else if i < start - end {
-    // Each character takes at least one code unit. Check the bound before
-    // negating i, since the minimum Int32 has no positive counterpart.
+    // The UTF-16 code unit count is an upper bound on the code point count.
+    // Surrogate pairs can make the backward scan reject an index within
+    // that bound. Comparing before negation also avoids overflow for MIN_INT.
     None
   } else {
     // backward case
