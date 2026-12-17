@@ -69,5 +69,6 @@ options(
     "redirect_test.mbt": [ "native", "wasm" ],
     "spawn_in_group_test.mbt": [ "native", "wasm" ],
     "wait_test.mbt": [ "native", "wasm" ],
+    "process_wbtest.mbt": [ "native", "wasm" ],
   },
 )
