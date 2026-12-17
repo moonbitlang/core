@@ -258,8 +258,10 @@ async fn Conn::flush_frame_unprotected(
 
   // actually send the frame
   let data = self.write_buf.unsafe_reinterpret_as_bytes()[frame_start:frame_end]
+  defer {
+    self.write_len = 0
+  }
   self.transport.write(data)
-  self.write_len = 0
 }
 
 ///|
@@ -268,25 +270,36 @@ async fn Conn::send_close_unchecked(
   code : CloseCode,
   reason? : String,
 ) -> Unit {
-  self.write_lock.acquire()
-  defer self.write_lock.release()
-
-  // discard current message and send the `close` frame
-  self.write_buf.unsafe_write_uint16_be(self.payload_start, code.to_uint16())
   let reason_bytes = @utf8.encode(reason.unwrap_or(""))
   if reason_bytes.length() > 123 {
     // Close reason too long
     // TODO: should we close the connection anyway?
     fail("Close reason too long")
   }
-  self.write_buf.blit_from_bytes(
-    self.payload_start + 2,
+  let len = 2 + reason_bytes.length()
+  let payload_start = if self.write_mask is Some(_) { 2 + MASK_SIZE } else { 2 }
+  let frame = FixedArray::make(payload_start + len, b'\x00')
+  frame[0] = 0x88
+  frame[1] = if self.write_mask is Some(_) {
+    0x80 | len.to_byte()
+  } else {
+    len.to_byte()
+  }
+  frame.unsafe_write_uint16_be(payload_start, code.to_uint16())
+  frame.blit_from_bytes(
+    payload_start + 2,
     reason_bytes,
     0,
     reason_bytes.length(),
   )
-  self.write_len = 2 + reason_bytes.length()
-  self.flush_frame_unprotected(Close, fin=true)
+  if self.write_mask is Some(rand) {
+    frame.unsafe_write_uint32_be(2, rand.uint())
+    let mask = frame.unsafe_reinterpret_as_bytes()[2:2 + MASK_SIZE]
+    mask_payload(frame, mask, offset=payload_start, len~)
+  }
+  self.write_lock.acquire()
+  defer self.write_lock.release()
+  self.transport.write(frame.unsafe_reinterpret_as_bytes())
 }
 
 ///|
@@ -685,6 +698,9 @@ pub fn Conn::start_message(self : Conn, kind : MessageKind) -> Unit {
   guard self.write_opcode is None else {
     abort("cannot start a new message before the last message end")
   }
+  if self.closed is Some(_) {
+    return
+  }
   self.write_opcode = Some(
     match kind {
       Text => Text
@@ -700,11 +716,19 @@ pub fn Conn::start_message(self : Conn, kind : MessageKind) -> Unit {
 ///
 /// `end_message` must be called after the `start_message`.
 pub async fn Conn::end_message(self : Conn) -> Unit {
+  if self.closed is Some(err) {
+    self.write_opcode = None
+    raise err
+  }
   guard self.write_opcode is Some(opcode) else {
     abort("`end_message` called outside a message")
   }
   self.write_lock.acquire()
   defer self.write_lock.release()
+  if self.closed is Some(err) {
+    self.write_opcode = None
+    raise err
+  }
   self.write_opcode = None
   if self.is_first_frame {
     self.flush_frame_unprotected(opcode, fin=true)
@@ -717,12 +741,19 @@ pub async fn Conn::end_message(self : Conn) -> Unit {
 /// Flush buffered content in current message,
 /// ensure that all currently written content are immediately delivered to the peer.
 async fn Conn::flush(self : Conn) -> Unit {
+  if self.closed is Some(err) {
+    raise err
+  }
   guard self.write_len > 0 else {  }
   guard self.write_opcode is Some(opcode) else {
     abort("writing to WebSocket outside a message")
   }
   self.write_lock.acquire()
   defer self.write_lock.release()
+  if self.closed is Some(err) {
+    raise err
+  }
+  guard self.write_len > 0 else {  }
   if self.is_first_frame {
     self.flush_frame_unprotected(opcode, fin=false)
     self.is_first_frame = false
@@ -745,11 +776,17 @@ impl @io.BinaryWriterImpl for Conn with fn raw_write_impl(
   offset~,
   len~,
 ) {
+  if self.closed is Some(err) {
+    raise err
+  }
   if self.payload_start + self.write_len >= self.write_buf.length() {
     self.flush()
   }
   self.write_lock.acquire()
   defer self.write_lock.release()
+  if self.closed is Some(err) {
+    raise err
+  }
   let write_buf_offset = self.payload_start + self.write_len
   let len = @cmp.minimum(len, self.write_buf.length() - write_buf_offset)
   self.write_buf.blit_from_bytes(write_buf_offset, buf, offset, len)
@@ -780,6 +817,9 @@ pub extend Conn with @io.BinaryWriter::{write, write_reader, flush_partial_data}
 /// Convenient helper for sending a single text message.
 /// To send large message lazily, see `start_message`.
 pub async fn Conn::send_text(self : Conn, text : StringView) -> Unit {
+  if self.closed is Some(err) {
+    raise err
+  }
   self.start_message(Text)
   self.text.write(text)
   self.end_message()
@@ -789,6 +829,9 @@ pub async fn Conn::send_text(self : Conn, text : StringView) -> Unit {
 /// Convenient helper for sending a single binary message.
 /// To send large message lazily, see `start_message`.
 pub async fn Conn::send_binary(self : Conn, data : BytesView) -> Unit {
+  if self.closed is Some(err) {
+    raise err
+  }
   self..start_message(Binary)..write(data).end_message()
 }
 
