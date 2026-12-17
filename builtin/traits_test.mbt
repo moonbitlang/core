@@ -91,3 +91,74 @@ test "Logger defaults" {
   Logger::write_char(logger, '!')
   inspect(logger.output, content="hi!")
 }
+
+///|
+test "Logger::write_substring valid ranges" {
+  let sb = StringBuilder()
+  sb.write_substring("hello", 1, 3)
+  sb.write_substring("hello", 0, 0)
+  sb.write_substring("hello", 5, 0)
+  sb.write_substring("ab😀cd", 2, 2)
+  inspect(sb.to_string(), content="ell😀")
+  let logger = TestLogger::{ output: "", }
+  let sink : &Logger = logger
+  sink.write_substring("xxab😀cdyy", 2, 6)
+  inspect(logger.output, content="ab😀cd")
+}
+
+///|
+test "panic Logger::write_substring rejects negative start and MIN_VALUE len overflow" {
+  let sb = StringBuilder()
+  sb.write_substring("hello", -2, -2147483648)
+}
+
+///|
+test "panic Logger::write_substring rejects positive len overflow" {
+  let sb = StringBuilder()
+  sb.write_substring("hello", 1, 2147483647)
+}
+
+///|
+test "panic Logger::write_substring rejects start past length" {
+  let sb = StringBuilder()
+  sb.write_substring("hello", 2147483647, 1)
+}
+
+///|
+test "panic Logger::write_substring rejects negative start" {
+  let sb = StringBuilder()
+  sb.write_substring("hello", -1, 3)
+}
+
+///|
+test "panic Logger::write_substring rejects negative len" {
+  let sb = StringBuilder()
+  sb.write_substring("hello", 0, -1)
+}
+
+///|
+test "panic Logger::write_substring rejects range past end" {
+  let sb = StringBuilder()
+  sb.write_substring("hello", 0, 6)
+}
+
+///|
+test "panic Logger::write_substring rejects end split surrogate pair" {
+  let sb = StringBuilder()
+  sb.write_substring("ab😀cd", 0, 3)
+}
+
+///|
+test "panic Logger::write_substring rejects start inside surrogate pair" {
+  let sb = StringBuilder()
+  sb.write_substring("ab😀cd", 3, 3)
+}
+
+///|
+test "StringView replace_all and case conversions preserve view slices" {
+  let v = "zzab😀cdab😀yy"[2:12]
+  inspect(v.replace_all(old="ab", new="XY"), content="XY😀cdXY😀")
+  inspect(v.replace_all(old="cd", new="!"), content="ab😀!ab😀")
+  inspect("zzab😀CDab"[:10][2:].to_lower(), content="ab😀cdab")
+  inspect("zzab😀CDab"[:10][2:].to_upper(), content="AB😀CDAB")
+}
