@@ -90,3 +90,17 @@ test "BigInt::to_double agrees with decimal parsing" {
     check(midpoint + 1)
   }
 }
+
+///|
+test "BigInt::to_double handles huge magnitudes across all targets" {
+  inspect((@bigint.BigInt(1) << 10000).to_double(), content="Infinity")
+  inspect((-(@bigint.BigInt(1) << 10000)).to_double(), content="-Infinity")
+}
+
+///|
+#cfg(not(target="js"))
+test "BigInt::to_double with huge BigInt overflowing bit_length" {
+  let x = @bigint.BigInt(0x8000_0000) << 2_147_483_616
+  inspect(x.to_double(), content="Infinity")
+  inspect((-x).to_double(), content="-Infinity")
+}
