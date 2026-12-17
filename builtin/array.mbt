@@ -2155,14 +2155,21 @@ pub fn[T] Array::resize(self : Array[T], new_len : Int32, f : T) -> Unit {
 /// ```
 pub fn[T] Array::flatten(self : Array[Array[T]]) -> Array[T] {
   let len = for x in self; len = 0 {
-    continue len + x.length()
+    let x_len = x.length()
+    guard x_len >= 0 && x_len <= 0x7FFFFFFF - len else {
+      abort("Array::flatten length overflow")
+    }
+    continue len + x_len
   } nobreak {
     len
   }
   let res = Array::unsafe_make_uninit(len)
   for xs in self; i = 0 {
-    res.unsafe_blit(i, xs, 0, xs.length())
-    continue i + xs.length()
+    let xs_len = xs.length()
+    if xs_len > 0 {
+      res.unsafe_blit(i, xs, 0, xs_len)
+    }
+    continue i + xs_len
   }
   res
 }
