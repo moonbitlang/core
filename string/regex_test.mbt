@@ -1014,7 +1014,7 @@ test "internal_search reuses its offsets" {
 ///|
 test "named_group/reused_across_combinators" {
   // Alternation reusing the same group name across branches.
-  let alt_re = @string.Regex("(?<x>a)") | Regex("(?<x>b)")
+  let alt_re = re"(?<x>a)" | re"(?<x>b)"
   guard alt_re.execute("a") is Some(m1) else { fail("expected match") }
   debug_inspect(m1.named_group("x"), content="Some(<StringView: \"a\">)")
   guard alt_re.execute("b") is Some(m2) else { fail("expected match") }
@@ -1027,12 +1027,12 @@ test "named_group/reused_across_combinators" {
   debug_inspect(m3.named_group("x"), content="Some(<StringView: \"b\">)")
 
   // Empty capture in a later branch must return Some("") rather than None.
-  let anchored_opt = @string.Regex("^(?<x>a)$") | Regex("^(?<x>b?)$")
+  let anchored_opt = re"^(?<x>a)$" | re"^(?<x>b?)$"
   guard anchored_opt.execute("") is Some(m4) else { fail("expected match") }
   debug_inspect(m4.named_group("x"), content="Some(<StringView: \"\">)")
   guard anchored_opt.execute("b") is Some(m5) else { fail("expected match") }
   debug_inspect(m5.named_group("x"), content="Some(<StringView: \"b\">)")
-  let unanchored_opt = @string.Regex("(?<x>a)") | Regex("(?<x>b?)")
+  let unanchored_opt = re"(?<x>a)" | re"(?<x>b?)"
   guard unanchored_opt.execute("z") is Some(m6) else { fail("expected match") }
   debug_inspect(m6.named_group("x"), content="Some(<StringView: \"\">)")
 
@@ -1044,7 +1044,7 @@ test "named_group/reused_across_combinators" {
   debug_inspect(m8.named_group("x"), content="Some(<StringView: \"a\">)")
 
   // Sequence `+` where both same-named groups participate keeps the first.
-  let both_seq = @string.Regex("(?<x>a)") + Regex("(?<x>b)")
+  let both_seq = re"(?<x>a)" + re"(?<x>b)"
   guard both_seq.execute("ab") is Some(m9) else { fail("expected match") }
   debug_inspect(m9.named_group("x"), content="Some(<StringView: \"a\">)")
 
@@ -1070,12 +1070,12 @@ test "named_group/reused_across_combinators" {
   inspect(replaced, content="[b][a]")
 
   // Supplementary Unicode characters in reused named groups.
-  let unicode_alt = @string.Regex("(?<x>😀)") | Regex("(?<x>𠮷)")
+  let unicode_alt = re"(?<x>😀)" | re"(?<x>𠮷)"
   guard unicode_alt.execute("𠮷") is Some(m12) else { fail("expected match") }
   debug_inspect(m12.named_group("x"), content="Some(<StringView: \"𠮷\">)")
 
   // Case-insensitive groups combined with `|` reusing a group name.
-  let ci_alt = @string.Regex("(?i:(?<x>abc))") | Regex("(?i:(?<x>def))")
+  let ci_alt = re"(?i:(?<x>abc))" | re"(?i:(?<x>def))"
   guard ci_alt.execute("DEF") is Some(m13) else { fail("expected match") }
   debug_inspect(m13.named_group("x"), content="Some(<StringView: \"DEF\">)")
 }
