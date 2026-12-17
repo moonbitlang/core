@@ -96,6 +96,21 @@ test "SortedMap ordered duplicate keeps first key and last value" {
 }
 
 ///|
+test "descending bulk input keeps the first equal key and the last value" {
+  let entries : Array[(SameRankKey, String)] = [
+    ({ rank: 2, label: "top", }, "a"),
+    ({ rank: 1, label: "first", }, "b"),
+    ({ rank: 1, label: "second", }, "c"),
+  ]
+  let bulk = @sorted_map.SortedMap(entries)
+  let single = @sorted_map.from_iter(entries.iter())
+  let observe = (kv : (SameRankKey, String)) => (kv.0.label, kv.1)
+  let expected = [("first", "c"), ("top", "a")]
+  assert_eq(bulk.to_array().map(observe), expected)
+  assert_eq(single.to_array().map(observe), expected)
+}
+
+///|
 test "SortedMap large unordered duplicate keeps first key and last value" {
   let items = Array::makei(70, i => {
     if i == 5 {

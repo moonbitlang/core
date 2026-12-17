@@ -295,12 +295,30 @@ test "slice" {
 }
 
 ///|
+test "ArrayView::each visits only the slice in order" {
+  let input = [2, 4, 8, 3, 7]
+  let view = input[1:4]
+  let seen = []
+  view.each(x => seen.push(x))
+  assert_eq(seen, [4, 8, 3])
+}
+
+///|
 test "each" {
   let v = [1, 2, 3, 4, 5]
   let s = v[2:5]
   let mut sum = 0
   s.each(x => sum += x)
   inspect(sum, content="12")
+}
+
+///|
+test "ArrayView::eachi visits only the slice in order" {
+  let input = [2, 4, 8, 3, 7]
+  let view = input[1:4]
+  let seen = []
+  view.eachi((i, x) => seen.push(i + x))
+  assert_eq(seen, [4, 9, 5])
 }
 
 ///|
@@ -447,6 +465,21 @@ test "arrayview_rev_foldi" {
 }
 
 ///|
+test "ArrayView::map visits only the slice in order" {
+  let input = [2, 4, 8, 3, 7]
+  let view = input[1:4]
+  let seen = []
+  assert_eq(
+    view.map(x => {
+      seen.push(x)
+      x + 1
+    }),
+    [5, 9, 4],
+  )
+  assert_eq(seen, [4, 8, 3])
+}
+
+///|
 test "arrayview_map" {
   let arr = [1, 2, 3]
   let mapped = arr[1:].map(x => x * 2)
@@ -454,6 +487,21 @@ test "arrayview_map" {
   inspect(mapped[0], content="4")
   inspect(mapped[1], content="6")
   @json.json_inspect(([1] : Array[Int32])[1:].map(x => x), content=[])
+}
+
+///|
+test "ArrayView::mapi visits only the slice in order" {
+  let input = [2, 4, 8, 3, 7]
+  let view = input[1:4]
+  let seen = []
+  assert_eq(
+    view.mapi((i, x) => {
+      seen.push(x)
+      i + x + 1
+    }),
+    [5, 10, 6],
+  )
+  assert_eq(seen, [4, 8, 3])
 }
 
 ///|
