@@ -2787,8 +2787,11 @@ pub fn[T] Array::from_iter(iter : Iter[T]) -> Array[T] {
 pub fn[T] Array::push_iter(self : Self[T], iter : Iter[T]) -> Unit {
   // This function used by [Array spread operator](https://docs.moonbitlang.com/en/latest/language/fundamentals.html#spread-operator)
   // it can't be removed and deprecated
-  if iter.size_hint() is Some(n) {
-    self.reserve_capacity(self.length() + n)
+  if iter.size_hint() is Some(n) && n > 0 {
+    let len = self.length()
+    if n <= 0x7FFFFFFF - len {
+      self.reserve_capacity(len + n)
+    }
   }
   for x in iter {
     self.push(x)
