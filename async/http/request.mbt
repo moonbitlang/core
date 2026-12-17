@@ -39,11 +39,23 @@ fn resolve_url(uri : StringView) -> (Protocol, String, StringView) raise {
       raise UnsupportedProtocol(scheme.to_owned())
     }
   }
-  let (host, path) = if uri.find("/") is Some(i) {
-    uri.split_at(i)
-  } else {
-    (uri, "/")
+  let uri = match uri.find_code_unit('#') {
+    Some(i) => uri[:i]
+    None => uri
   }
+  let (host, path) : (StringView, StringView) = match
+    uri.find_by(c => c is ('/' | '?')) {
+    Some(i) => {
+      let (host, rest) = uri.split_at(i)
+      if rest is ['/', ..] {
+        (host, rest)
+      } else {
+        (host, "/\{rest}")
+      }
+    }
+    None => (uri, "/")
+  }
+  guard !host.is_empty() else { raise InvalidFormat }
   (protocol, host.to_owned(), path)
 }
 
