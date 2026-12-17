@@ -1010,3 +1010,67 @@ test "internal_search reuses its offsets" {
   debug_inspect(offsets, content="<FixedArray: [0, 1, -1, -1, 0, 1]>")
   assert_true(regex.internal_search("c") is None)
 }
+
+///|
+test "deep alternation and sequence chains compile without stack overflow" {
+  // Unanchored 6000-way alternation built via `|` (with supplementary char).
+  let mut alt = @string.Regex::string("w0😀;")
+  for i in 1..<6000 {
+    alt = alt | @string.Regex::string("w\{i};")
+  }
+  guard alt.execute("...w5999;...") is Some(m1) else { fail("expected match") }
+  inspect(m1.content(), content="w5999;")
+  assert_true(alt.execute("...w6000;...") is None)
+
+  // Wide alternation with named capture groups.
+  let mut cap_alt = @string.Regex::string("c0;").capture("tag0")
+  for i in 1..<6000 {
+    cap_alt = cap_alt | @string.Regex::string("c\{i};").capture("tag\{i}")
+  }
+  guard cap_alt.execute("...c5999;...") is Some(m_cap) else {
+    fail("expected match")
+  }
+  debug_inspect(
+    m_cap.named_group("tag5999"),
+    content="Some(<StringView: \"c5999;\">)",
+  )
+
+  // Anchored 6000-way alternation (all branches anchored -> exercises full is_anchored).
+  let anchor = re"^"
+  let mut anchored = anchor + @string.Regex::string("k0;")
+  for i in 1..<6000 {
+    anchored = anchored | (anchor + @string.Regex::string("k\{i};"))
+  }
+  guard anchored.execute("k5999;") is Some(m2) else { fail("expected match") }
+  inspect(m2.content(), content="k5999;")
+  assert_true(anchored.execute("xk5999;") is None)
+
+  // 5000 chained `+` sequences.
+  let mut seq = @string.Regex::string("a")
+  for _ in 1..<5000 {
+    seq = seq + @string.Regex::string("a")
+  }
+  guard seq.execute("b" + "a".repeat(5000) + "c") is Some(m3) else {
+    fail("expected match")
+  }
+  inspect(m3.content().length(), content="5000")
+
+  // 5000 alternating `+` and `|` nesting layers.
+  let mut mixed = @string.Regex::string("z")
+  for _ in 0..<5000 {
+    mixed = (mixed + @string.Regex::string("a")) | @string.Regex::string("b")
+  }
+  guard mixed.execute("b") is Some(m4) else { fail("expected match") }
+  inspect(m4.content(), content="b")
+
+  // Large parsed `(?i:...)` alternation exercises `pattern_map_char`.
+  let ci_sb = StringBuilder()
+  ci_sb.write_string("(?i:i0;")
+  for i in 1..<5000 {
+    ci_sb.write_string("|i\{i};")
+  }
+  ci_sb.write_string(")")
+  let ci_re = @string.Regex(ci_sb.to_string())
+  guard ci_re.execute("I4999;") is Some(m5) else { fail("expected match") }
+  inspect(m5.content(), content="I4999;")
+}

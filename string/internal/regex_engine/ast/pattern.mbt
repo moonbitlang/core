@@ -65,15 +65,75 @@ pub enum PatternDesc {
 ///|
 /// Return whether the pattern is anchored to input boundaries.
 pub fn Pattern::is_anchored(self : Pattern) -> Bool {
-  match self.desc {
-    Char(_) => false
-    Sequence(exprs) => exprs.any(e => e.is_anchored())
-    Alternation(exprs) => exprs.all(e => e.is_anchored())
-    Quantifier(q, expr) => q.min > 0 && expr.is_anchored()
-    Capture(expr, ..) => expr.is_anchored()
-    Assertion(StartOfInput) => true
-    Assertion(_) => false
+  // Pending `(is_all, exprs, next_idx)` frames for Alternation (AND) and
+  // Sequence (OR) nodes.
+  let frames : Array[(Bool, ReadOnlyArray[Pattern], Int32)] = []
+  let mut cur = self
+  let mut res = false
+  let mut has_next = true
+  while has_next {
+    while true {
+      match cur.desc {
+        Char(_) => {
+          res = false
+          break
+        }
+        Assertion(StartOfInput) => {
+          res = true
+          break
+        }
+        Assertion(_) => {
+          res = false
+          break
+        }
+        Capture(expr, ..) => cur = expr
+        Quantifier(q, expr) =>
+          if q.min > 0 {
+            cur = expr
+          } else {
+            res = false
+            break
+          }
+        Sequence(exprs) =>
+          match exprs {
+            [] => {
+              res = false
+              break
+            }
+            [first] => cur = first
+            _ => {
+              frames.push((false, exprs, 1))
+              cur = exprs[0]
+            }
+          }
+        Alternation(exprs) =>
+          match exprs {
+            [] => {
+              res = true
+              break
+            }
+            [first] => cur = first
+            _ => {
+              frames.push((true, exprs, 1))
+              cur = exprs[0]
+            }
+          }
+      }
+    }
+    has_next = false
+    while frames.pop() is Some((is_all, exprs, next_idx)) {
+      if is_all != res {
+        continue
+      }
+      if next_idx + 1 < exprs.length() {
+        frames.push((is_all, exprs, next_idx + 1))
+      }
+      cur = exprs[next_idx]
+      has_next = true
+      break
+    }
   }
+  res
 }
 
 ///|
