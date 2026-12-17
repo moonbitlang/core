@@ -52,7 +52,7 @@ priv struct Entry[K] {
 ///
 /// ```mbt check
 /// test {
-///   let set = @set.Set(["three", "eight", "one"])
+///   let set = @set.Set(items=["three", "eight", "one"])
 ///   @test.assert_eq(set.contains("two"), false)
 ///   @test.assert_eq(set.contains("three"), true)
 ///   set.insert("three") // no effect since it already exists
@@ -125,17 +125,30 @@ fn capacity_for_length(length : Int32) -> Int32 {
 }
 
 ///|
-/// Creates a hash set containing all elements from the given array, preserving insertion order.
+/// Creates a set from `items`, keeping the first occurrence of each element
+/// in insertion order.
 /// The optional `capacity` reserves room for at least that many total elements
-/// without growing, including the elements in `arr`. A hint smaller than
-/// `arr.length()` is ignored. Without a hint, an empty set uses a small default
+/// without growing, including the elements in `items`. A hint smaller than
+/// `items.length()` is ignored. Without a hint, an empty set uses a small default
 /// size. Aborts if `capacity` is negative or if the requested element count
 /// exceeds the supported table size.
-#alias(from_array)
-#as_free_fn(from_array)
+#label_migration(items, allow_positional=true)
+pub fn[K : Hash + Eq] Set::Set(
+  items~ : ArrayView[K],
+  capacity? : Int32,
+) -> Set[K] {
+  Set::from_array(items, capacity?)
+}
+
+///|
+/// Creates an insertion-ordered set with the same capacity hint as `Set(items=arr, capacity=n)`.
+#as_free_fn
 #alias(of, deprecated="Use from_array instead")
 #as_free_fn(of, deprecated="Use from_array instead")
-pub fn[K : Hash + Eq] Set::Set(arr : ArrayView[K], capacity? : Int32) -> Set[K] {
+pub fn[K : Hash + Eq] Set::from_array(
+  arr : ArrayView[K],
+  capacity? : Int32,
+) -> Set[K] {
   let length = arr.length()
   let capacity = match capacity {
     Some(capacity) => {
@@ -173,7 +186,7 @@ pub fn[K : Hash + Eq] Set::Set(arr : ArrayView[K], capacity? : Int32) -> Set[K] 
 ///
 /// ```mbt check
 /// test {
-///   let set : @set.Set[String] = Set([])
+///   let set : @set.Set[String] = Set(items=[])
 ///   set.insert("key")
 ///   inspect(set.contains("key"), content="true")
 ///   set.insert("key") // no effect since it already exists
@@ -273,7 +286,7 @@ fn[K] Set::set_entry(self : Set[K], entry : Entry[K], new_idx : Int32) -> Unit {
 ///
 /// ```mbt check
 /// test {
-///   let set : @set.Set[String] = Set([])
+///   let set : @set.Set[String] = Set(items=[])
 ///   inspect(set.insert_and_check("key"), content="true") // First insertion
 ///   inspect(set.insert_and_check("key"), content="false") // Already exists
 ///   inspect(set.length(), content="1")
@@ -330,7 +343,7 @@ fn[K : Eq] Set::contains_with_hash(
 ///
 /// ```mbt check
 /// test {
-///   let set = @set.Set(["a", "b"])
+///   let set = @set.Set(items=["a", "b"])
 ///   set.remove("a")
 ///   inspect(set.contains("a"), content="false")
 ///   inspect(set.length(), content="1")
@@ -369,7 +382,7 @@ pub fn[K : Hash + Eq] Set::remove(self : Set[K], key : K) -> Unit {
 ///
 /// ```mbt check
 /// test {
-///   let set = @set.Set(["a", "b"])
+///   let set = @set.Set(items=["a", "b"])
 ///   inspect(set.remove_and_check("a"), content="true") // Successfully removed
 ///   inspect(set.remove_and_check("a"), content="false") // Already removed
 ///   inspect(set.length(), content="1")
@@ -668,7 +681,7 @@ pub fn[K] Set::copy(self : Set[K]) -> Set[K] {
 ///
 /// ```mbt check
 /// test {
-///   let set = @set.Set([1, 2, 3, 4])
+///   let set = @set.Set(items=[1, 2, 3, 4])
 ///   set.retain(x => x % 2 == 0)
 ///   debug_inspect(set.to_array(), content="[2, 4]")
 /// }
@@ -711,10 +724,9 @@ pub fn[K] Set::retain(self : Set[K], f : (K) -> Bool) -> Unit {
 /// `true` means *keep*, as with `Array::filter`. To filter in place instead,
 /// use `Set::retain`.
 ///
-/// The result is sized for the elements kept, like `Set([...])`. It is faster
-/// than rebuilding from a comprehension such as `Set([for k in s if f(k) => k])`
-/// because each element's stored hash is reused: elements are never hashed
-/// again.
+/// The result is sized for the elements kept. Filtering reuses each element's
+/// stored hash, saving the cost of hashing it again in a comprehension such
+/// as `Set(items=[for k in s if f(k) => k])`.
 ///
 /// If `f` structurally modifies `self` (adds or removes keys, or clears it),
 /// the result is unspecified, though memory-safe.
@@ -723,7 +735,7 @@ pub fn[K] Set::retain(self : Set[K], f : (K) -> Bool) -> Unit {
 ///
 /// ```mbt check
 /// test {
-///   let set = @set.Set([1, 2, 3, 4])
+///   let set = @set.Set(items=[1, 2, 3, 4])
 ///   let even = set.filter(x => x % 2 == 0)
 ///   debug_inspect(even.to_array(), content="[2, 4]")
 ///   inspect(set.length(), content="4")
@@ -817,8 +829,8 @@ pub fn[K : Eq] Set::union(self : Set[K], other : Set[K]) -> Set[K] {
 ///
 /// ```mbt check
 /// test {
-///   let set = @set.Set([3, 1])
-///   set.union_in_place(Set([2, 3, 4]))
+///   let set = @set.Set(items=[3, 1])
+///   set.union_in_place(Set(items=[2, 3, 4]))
 ///   debug_inspect(set.to_array(), content="[3, 1, 2, 4]")
 /// }
 /// ```
@@ -896,7 +908,7 @@ pub impl[X : @json.ToJson] @json.ToJson for Set[X] with fn to_json(self) {
 
 ///|
 /// Decodes a set from a JSON array, the form `to_json` produces. Elements
-/// keep their array order; a repeated element is kept once, as in `Set([...])`.
+/// keep their array order. As in `Set(items=[...])`, duplicates are kept once.
 ///
 /// # Example
 ///
@@ -913,7 +925,7 @@ pub impl[X : @json.FromJson + Hash + Eq] @json.FromJson for Set[X] with fn from_
   guard json is Array(arr) else {
     raise path.error("@set.from_json: expected array")
   }
-  // Sized the way `Set([...])` sizes itself for this many elements.
+  // Use the same sizing as the Set constructor.
   let res : Set[X] = new_set(
     if arr.is_empty() {
       default_init_capacity

@@ -34,7 +34,7 @@ test "BigInt constructor from prelude" {
 
 ///|
 test "Set constructor from prelude" {
-  let set = Set([1, 2, 3, 4])
+  let set = Set(items=[1, 2, 3, 4])
   inspect(set.length(), content="4")
   inspect(set.contains(3), content="true")
 }

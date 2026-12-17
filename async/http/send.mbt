@@ -36,7 +36,7 @@ priv struct Sender {
 }
 
 ///|
-let forbidden_headers : @set.Set[CaseInsensitiveString] = Set([
+let forbidden_headers : @set.Set[CaseInsensitiveString] = Set(items=[
   "Host", "User-Agent", "Accept-Encoding", "Content-Length", "Transfer-Encoding",
 ])
 

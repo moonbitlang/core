@@ -15,7 +15,7 @@
 ///|
 test "capacity hint reserves room for that many entries" {
   for n in [0, 1, 2, 3, 6, 7, 12, 13, 14, 16, 100, 1000] {
-    let m : Set[Int32] = Set([], capacity=n)
+    let m : Set[Int32] = Set(items=[], capacity=n)
     let buckets = m.capacity
     for i in 0..<n {
       m.insert(i)
@@ -28,7 +28,7 @@ test "capacity hint reserves room for that many entries" {
 test "capacity hint counts the initial entries" {
   for n in [1, 2, 13, 16, 100] {
     // One entry comes from the array, so n - 1 more fit without growing.
-    let m : Set[Int32] = Set([-1], capacity=n)
+    let m : Set[Int32] = Set(items=[-1], capacity=n)
     let buckets = m.capacity
     for i in 0..<(n - 1) {
       m.insert(i)
@@ -40,5 +40,5 @@ test "capacity hint counts the initial entries" {
 ///|
 test "panic Set capacity hint exceeds the maximum entry count" {
   // One more than floor(2^30 * 13 / 16); reject before allocating.
-  let _ : Set[Int32] = Set([], capacity=0x34000001)
+  let _ : Set[Int32] = Set(items=[], capacity=0x34000001)
 }

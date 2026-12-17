@@ -217,7 +217,7 @@ test "shrink builtin map" {
 
 ///|
 test "shrink linked set" {
-  let input = @set.Set([StableInt(2), StableInt(1)])
+  let input = @set.Set(items=[StableInt(2), StableInt(1)])
   let candidates = @shrink.Shrink::shrink(input)
     .map(@set.Set::to_array)
     .collect()

@@ -14,7 +14,7 @@
 
 ///|
 test "insert of a present key does not grow a full Set" {
-  let set : Set[Int32] = Set([])
+  let set : Set[Int32] = Set(items=[])
   for i in 0..<set.grow_at {
     set.insert(i)
   }

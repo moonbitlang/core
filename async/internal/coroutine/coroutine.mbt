@@ -162,7 +162,7 @@ pub fn spawn(f : async () -> Unit, loc~ : SourceLoc) -> Coroutine {
     state: Running,
     ready: true,
     shielded: false,
-    downstream: Set([]),
+    downstream: Set(items=[]),
     coro_id: scheduler.coro_id,
     cancelled: false,
     loc,

@@ -15,9 +15,9 @@
 ///|
 /// Creates an empty insertion-ordered hash set with an optional initial capacity.
 ///
-/// Deprecated: use `Set([], capacity=...)` instead.
-#deprecated("Use `Set([], capacity=...)` instead")
-#as_free_fn(deprecated="Use `Set([], capacity=...)` instead")
+/// Deprecated: use `Set(items=[], capacity=...)` instead.
+#deprecated("Use `Set(items=[], capacity=...)` instead")
+#as_free_fn(deprecated="Use `Set(items=[], capacity=...)` instead")
 pub fn[K] Set::new(capacity~ : Int32 = default_init_capacity) -> Set[K] {
   new_set(capacity)
 }

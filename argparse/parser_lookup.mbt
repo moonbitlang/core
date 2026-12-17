@@ -58,7 +58,7 @@ fn collect_globals(args : Array[Arg]) -> Array[Arg] {
 
 ///|
 fn collect_non_global_names(args : Array[Arg]) -> @set.Set[String] {
-  Set([ for arg in args if !arg.global => arg.name ])
+  Set(items=[ for arg in args if !arg.global => arg.name ])
 }
 
 ///|

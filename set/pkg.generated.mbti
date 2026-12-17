@@ -12,11 +12,8 @@ import {
 
 // Types and methods
 type Set[K]
-#alias(from_array)
-#alias(of, deprecated)
-#as_free_fn(of, deprecated)
-#as_free_fn(from_array)
-pub fn[K : Hash + Eq] Set::Set(ArrayView[K], capacity? : Int32) -> Self[K]
+#label_migration(items, allow_positional=true)
+pub fn[K : Hash + Eq] Set::Set(items~ : ArrayView[K], capacity? : Int32) -> Self[K]
 #deprecated
 pub fn[K] Set::capacity(Self[K]) -> Int32
 pub fn[K] Set::clear(Self[K]) -> Unit
@@ -28,6 +25,10 @@ pub fn[K] Set::each(Self[K], (K) -> Unit raise?) -> Unit raise?
 pub fn[K] Set::eachi(Self[K], (Int32, K) -> Unit raise?) -> Unit raise?
 pub fn[K : Eq] Set::equal(Self[K], Self[K]) -> Bool
 pub fn[K] Set::filter(Self[K], (K) -> Bool raise?) -> Self[K] raise?
+#alias(of, deprecated)
+#as_free_fn(of, deprecated)
+#as_free_fn
+pub fn[K : Hash + Eq] Set::from_array(ArrayView[K], capacity? : Int32) -> Self[K]
 #alias(from_iterator, deprecated)
 #as_free_fn(from_iterator, deprecated)
 #as_free_fn

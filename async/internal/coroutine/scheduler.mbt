@@ -26,7 +26,7 @@ pub let scheduler : Scheduler = {
   coro_id: 0,
   curr_coro: None,
   run_later: Deque([]),
-  all_coros: Set([]),
+  all_coros: Set(items=[]),
 }
 
 ///|

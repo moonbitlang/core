@@ -36,15 +36,22 @@ test "default" {
 }
 
 ///|
+test "from_array keeps positional items" {
+  let expected = @set.Set(items=[3, 1, 3], capacity=8)
+  assert_eq(@set.Set::from_array([3, 1, 3], capacity=8), expected)
+  assert_eq(@set.from_array([3, 1, 3]), expected)
+}
+
+///|
 test "copy empty" {
-  let m : @set.Set[Int32] = Set([])
+  let m : @set.Set[Int32] = Set(items=[])
   let copied = m.copy()
   inspect(copied.length(), content="0")
 }
 
 ///|
 test "insert" {
-  let m = @set.Set([])
+  let m = @set.Set(items=[])
   m.insert("a")
   m.insert("b")
   m.insert("c")
@@ -56,7 +63,7 @@ test "insert" {
 
 ///|
 test "insert remove" {
-  let m = @set.Set([])
+  let m = @set.Set(items=[])
   m.insert("a")
   m.insert("b")
   m.insert("c")
@@ -73,7 +80,7 @@ test "insert remove" {
 
 ///|
 test "of" {
-  let m = @set.Set(["a", "b", "c"])
+  let m = @set.Set(items=["a", "b", "c"])
   assert_true(m.contains("a"))
   assert_true(m.contains("b"))
   assert_true(m.contains("c"))
@@ -83,7 +90,7 @@ test "of" {
 ///|
 test "from_array" {
   let arr : ReadOnlyArray[String] = ["a", "b", "c"]
-  let m = @set.Set(arr)
+  let m = @set.Set(items=arr)
   assert_true(m.contains("a"))
   assert_true(m.contains("b"))
   assert_true(m.contains("c"))
@@ -92,7 +99,7 @@ test "from_array" {
 
 ///|
 test "size" {
-  let m = @set.Set([])
+  let m = @set.Set(items=[])
   assert_eq(m.length(), 0)
   m.insert("a")
   assert_eq(m.length(), 1)
@@ -100,7 +107,7 @@ test "size" {
 
 ///|
 test "is_empty" {
-  let m = @set.Set([])
+  let m = @set.Set(items=[])
   assert_eq(m.is_empty(), true)
   m.insert("a")
   assert_eq(m.is_empty(), false)
@@ -110,21 +117,21 @@ test "is_empty" {
 
 ///|
 test "is_disjoint prefers shorter iteration" {
-  let m1 = @set.Set([1, 2, 3, 4])
-  let m2 = @set.Set([5])
+  let m1 = @set.Set(items=[1, 2, 3, 4])
+  let m2 = @set.Set(items=[5])
   inspect(m1.is_disjoint(m2), content="true")
 }
 
 ///|
 test "is_disjoint detects overlap in else branch" {
-  let m1 = @set.Set([1, 2, 3, 4])
-  let m2 = @set.Set([4])
+  let m1 = @set.Set(items=[1, 2, 3, 4])
+  let m2 = @set.Set(items=[4])
   inspect(m1.is_disjoint(m2), content="false")
 }
 
 ///|
 test "remove stops on shorter probe" {
-  let set : @set.Set[Key] = Set([])
+  let set : @set.Set[Key] = Set(items=[])
   set.insert({ id: 1, hash_value: 0, })
   set.insert({ id: 2, hash_value: 1, })
   set.remove({ id: 3, hash_value: 0, })
@@ -133,7 +140,7 @@ test "remove stops on shorter probe" {
 
 ///|
 test "each" {
-  let m = @set.Set(["a", "b", "c"])
+  let m = @set.Set(items=["a", "b", "c"])
   let mut sum = ""
   m.each(k => sum += k)
   inspect(sum, content="abc")
@@ -142,7 +149,7 @@ test "each" {
 ///|
 test "iter" {
   let buf = StringBuilder(capacity=20)
-  let map = @set.Set(["a", "b", "c"])
+  let map = @set.Set(items=["a", "b", "c"])
   map.iter().each(e => buf <+ "[\{e}]")
   inspect(buf, content="[a][b][c]")
   buf.reset()
@@ -152,7 +159,7 @@ test "iter" {
 
 ///|
 test "iteri" {
-  let m = @set.Set(["1", "2", "3"])
+  let m = @set.Set(items=["1", "2", "3"])
   let mut s = ""
   let mut sum = 0
   m.eachi((i, k) => {
@@ -165,8 +172,8 @@ test "iteri" {
 
 ///|
 test "union" {
-  let m1 = @set.Set(["a", "b", "c"])
-  let m2 = @set.Set(["b", "c", "d"])
+  let m1 = @set.Set(items=["a", "b", "c"])
+  let m2 = @set.Set(items=["b", "c", "d"])
   let m = m1.union(m2)
   assert_eq(m.length(), 4)
   assert_true(m.contains("a"))
@@ -177,8 +184,8 @@ test "union" {
 
 ///|
 test "intersection" {
-  let m1 = @set.Set(["a", "b", "c"])
-  let m2 = @set.Set(["b", "c", "d"])
+  let m1 = @set.Set(items=["a", "b", "c"])
+  let m2 = @set.Set(items=["b", "c", "d"])
   let m = m1.intersection(m2)
   assert_eq(m.length(), 2)
   assert_false(m.contains("a"))
@@ -189,8 +196,8 @@ test "intersection" {
 
 ///|
 test "difference" {
-  let m1 = @set.Set(["a", "b", "c"])
-  let m2 = @set.Set(["b", "c", "d"])
+  let m1 = @set.Set(items=["a", "b", "c"])
+  let m2 = @set.Set(items=["b", "c", "d"])
   let m = m1.difference(m2)
   assert_eq(m.length(), 1)
   assert_true(m.contains("a"))
@@ -201,8 +208,8 @@ test "difference" {
 
 ///|
 test "symmetric_difference" {
-  let m1 = @set.Set(["a", "b", "c"])
-  let m2 = @set.Set(["b", "c", "d"])
+  let m1 = @set.Set(items=["a", "b", "c"])
+  let m2 = @set.Set(items=["b", "c", "d"])
   let m = m1.symmetric_difference(m2)
   assert_eq(m.length(), 2)
   assert_true(m.contains("a"))
@@ -222,7 +229,7 @@ test "array unique via Set" {
 
 ///|
 test "remove_and_shift_back" {
-  let m = @set.Set([])
+  let m = @set.Set(items=[])
   m.insert("a")
   m.insert("b")
   m.insert("c")
@@ -236,7 +243,7 @@ test "remove_and_shift_back" {
 
 ///|
 test "clear_and_reinsert" {
-  let m = @set.Set([])
+  let m = @set.Set(items=[])
   m.insert("a")
   m.insert("b")
   m.clear()
@@ -279,7 +286,7 @@ test "from_iter empty iter" {
 
 ///|
 test "remove item causes break when psl < i" {
-  let set = @set.Set([])
+  let set = @set.Set(items=[])
   set.insert(1)
   set.insert(11) // This goes to a different bucket due to hash collision
   set.remove(21) // Key doesn't exist, will cause psl < i and break
@@ -288,12 +295,12 @@ test "remove item causes break when psl < i" {
 
 ///|
 test "to_array_empty" {
-  debug_inspect((Set([]) : @set.Set[Int32]).to_array(), content="[]")
+  debug_inspect((Set(items=[]) : @set.Set[Int32]).to_array(), content="[]")
 }
 
 ///|
 test "to_array_non_empty" {
-  let set = @set.Set([])
+  let set = @set.Set(items=[])
   set.insert(1)
   set.insert(2)
   set.insert(3)
@@ -302,44 +309,44 @@ test "to_array_non_empty" {
 
 ///|
 test "equal: different size" {
-  let set1 = @set.Set([])
+  let set1 = @set.Set(items=[])
   set1.insert(1)
-  let set2 = @set.Set([])
+  let set2 = @set.Set(items=[])
   inspect(set1 == set2, content="false")
 }
 
 ///|
 test "equal: different keys" {
-  let set1 = @set.Set([])
+  let set1 = @set.Set(items=[])
   set1.insert(1)
-  let set2 = @set.Set([])
+  let set2 = @set.Set(items=[])
   set2.insert(2)
   inspect(set1 == set2, content="false")
 }
 
 ///|
 test "equal: same sets" {
-  let set1 = @set.Set([])
+  let set1 = @set.Set(items=[])
   set1.insert(1)
-  let set2 = @set.Set([])
+  let set2 = @set.Set(items=[])
   set2.insert(1)
   inspect(set1 == set2, content="true")
 }
 
 ///|
 test "equal: empty sets" {
-  let set1 : @set.Set[Int32] = Set([])
-  let set2 : @set.Set[Int32] = Set([])
+  let set1 : @set.Set[Int32] = Set(items=[])
+  let set2 : @set.Set[Int32] = Set(items=[])
   inspect(set1 == set2, content="true")
 }
 
 ///|
 test "equal: same elements different order" {
-  let set1 = @set.Set([])
+  let set1 = @set.Set(items=[])
   set1.insert(1)
   set1.insert(2)
   set1.insert(3)
-  let set2 = @set.Set([])
+  let set2 = @set.Set(items=[])
   set2.insert(3)
   set2.insert(2)
   set2.insert(1)
@@ -348,11 +355,11 @@ test "equal: same elements different order" {
 
 ///|
 test "equal: subset" {
-  let set1 = @set.Set([])
+  let set1 = @set.Set(items=[])
   set1.insert(1)
   set1.insert(2)
   set1.insert(3)
-  let set2 = @set.Set([])
+  let set2 = @set.Set(items=[])
   set2.insert(1)
   set2.insert(2)
   inspect(set1 == set2, content="false")
@@ -361,8 +368,8 @@ test "equal: subset" {
 
 ///|
 test "equal: large sets" {
-  let set1 = @set.Set([])
-  let set2 = @set.Set([])
+  let set1 = @set.Set(items=[])
+  let set2 = @set.Set(items=[])
   for i in 0..<100 {
     set1.insert(i)
     set2.insert(i)
@@ -372,8 +379,8 @@ test "equal: large sets" {
 
 ///|
 test "equal: large sets with one difference" {
-  let set1 = @set.Set([])
-  let set2 = @set.Set([])
+  let set1 = @set.Set(items=[])
+  let set2 = @set.Set(items=[])
   for i in 0..<100 {
     set1.insert(i)
     if i != 50 {
@@ -387,11 +394,11 @@ test "equal: large sets with one difference" {
 
 ///|
 test "equal: after removal" {
-  let set1 = @set.Set([])
+  let set1 = @set.Set(items=[])
   set1.insert(1)
   set1.insert(2)
   set1.insert(3)
-  let set2 = @set.Set([])
+  let set2 = @set.Set(items=[])
   set2.insert(1)
   set2.insert(2)
   set2.insert(3)
@@ -403,11 +410,11 @@ test "equal: after removal" {
 
 ///|
 test "equal: after clear" {
-  let set1 = @set.Set([])
+  let set1 = @set.Set(items=[])
   set1.insert(1)
   set1.insert(2)
   set1.insert(3)
-  let set2 = @set.Set([])
+  let set2 = @set.Set(items=[])
   inspect(set1 == set2, content="false")
   set1.clear()
   inspect(set1 == set2, content="true")
@@ -415,11 +422,11 @@ test "equal: after clear" {
 
 ///|
 test "equal: with string elements" {
-  let set1 = @set.Set([])
+  let set1 = @set.Set(items=[])
   set1.insert("apple")
   set1.insert("banana")
   set1.insert("cherry")
-  let set2 = @set.Set([])
+  let set2 = @set.Set(items=[])
   set2.insert("apple")
   set2.insert("banana")
   set2.insert("cherry")
@@ -430,7 +437,7 @@ test "equal: with string elements" {
 
 ///|
 test "equal: reflexivity" {
-  let set = @set.Set([])
+  let set = @set.Set(items=[])
   set.insert(1)
   set.insert(2)
   set.insert(3)
@@ -440,12 +447,12 @@ test "equal: reflexivity" {
 ///|
 test "remove_and_check when key not found in empty slot" {
   // Try to remove from empty set
-  inspect(@set.Set([]).remove_and_check(1), content="false")
+  inspect(@set.Set(items=[]).remove_and_check(1), content="false")
 }
 
 ///|
 test "trigger grow" {
-  let set = @set.Set([], capacity=2)
+  let set = @set.Set(items=[], capacity=2)
   for i in 0..<10 {
     assert_true(set.insert_and_check(i))
   }
@@ -459,7 +466,7 @@ test "trigger grow" {
 
 ///|
 test "grow rehashes collision cluster in insertion order" {
-  let set : @set.Set[Key] = Set([], capacity=2)
+  let set : @set.Set[Key] = Set(items=[], capacity=2)
   for i in 0..<12 {
     set.insert({ id: i, hash_value: i % 4, })
   }
@@ -477,18 +484,18 @@ test "grow rehashes collision cluster in insertion order" {
 
 ///|
 test "is_disjoint" {
-  let set1 = @set.Set(["a", "b"])
-  let set2 = @set.Set(["c", "d"])
-  let set3 = @set.Set(["b", "c"])
+  let set1 = @set.Set(items=["a", "b"])
+  let set2 = @set.Set(items=["c", "d"])
+  let set3 = @set.Set(items=["b", "c"])
   inspect(set1.is_disjoint(set2), content="true")
   inspect(set1.is_disjoint(set3), content="false")
 }
 
 ///|
 test "is_subset" {
-  let set1 = @set.Set(["a", "b"])
-  let set2 = @set.Set(["a", "b", "c"])
-  let set3 = @set.Set(["a", "d"])
+  let set1 = @set.Set(items=["a", "b"])
+  let set2 = @set.Set(items=["a", "b", "c"])
+  let set3 = @set.Set(items=["a", "d"])
   inspect(set1.is_subset(set2), content="true")
   inspect(set1.is_subset(set3), content="false")
   inspect(set2.is_subset(set1), content="false")
@@ -496,9 +503,9 @@ test "is_subset" {
 
 ///|
 test "is_superset" {
-  let set1 = @set.Set(["a", "b", "c"])
-  let set2 = @set.Set(["a", "b"])
-  let set3 = @set.Set(["a", "d"])
+  let set1 = @set.Set(items=["a", "b", "c"])
+  let set2 = @set.Set(items=["a", "b"])
+  let set3 = @set.Set(items=["a", "d"])
   inspect(set1.is_superset(set2), content="true")
   inspect(set1.is_superset(set3), content="false")
   inspect(set2.is_superset(set1), content="false")
@@ -506,8 +513,8 @@ test "is_superset" {
 
 ///|
 test "bitwise_operations" {
-  let set1 = @set.Set(["a", "b", "c"])
-  let set2 = @set.Set(["b", "c", "d"])
+  let set1 = @set.Set(items=["a", "b", "c"])
+  let set2 = @set.Set(items=["b", "c", "d"])
 
   // Intersection (&)
   let intersection = set1 & set2
@@ -536,7 +543,7 @@ test "bitwise_operations" {
 ///|
 /// A set with colliding hashes and some elements already removed.
 fn filter_fixture() -> @set.Set[Int32] {
-  let s : @set.Set[Int32] = Set([], capacity=2)
+  let s : @set.Set[Int32] = Set(items=[], capacity=2)
   for i in 0..<200 {
     s.insert(i * 64)
   }
@@ -565,7 +572,7 @@ test "filter keeps order and lookups after removals and collisions" {
 
 ///|
 test "filter propagates errors" {
-  let s = @set.Set(["a", "b"])
+  let s = @set.Set(items=["a", "b"])
   let raised = try {
     ignore(s.filter(k => if k == "b" { raise Failure("no") } else { true }))
     false
@@ -652,9 +659,9 @@ test "union_in_place matches union, in order, and leaves other unchanged" {
   ]
   for case in cases {
     let (a, b) = case
-    let expected = @set.Set(a).union(Set(b)).to_array()
-    let s = @set.Set(a)
-    let other = @set.Set(b)
+    let expected = @set.Set(items=a).union(Set(items=b)).to_array()
+    let s = @set.Set(items=a)
+    let other = @set.Set(items=b)
     s.union_in_place(other)
     assert_eq(s.to_array(), expected)
     assert_eq(s.length(), expected.length())
@@ -672,7 +679,7 @@ test "union_in_place matches union, in order, and leaves other unchanged" {
 ///|
 test "each: callback adds and removes elements" {
   // Which elements `each` visits is unspecified, but the set stays consistent.
-  let s = @set.Set([1, 2, 3, 4])
+  let s = @set.Set(items=[1, 2, 3, 4])
   let mut done = false
   s.each(k => {
     if k == 2 && !done {
@@ -691,7 +698,7 @@ test "each: callback adds and removes elements" {
 
 ///|
 test "iter: set cleared mid-iteration" {
-  let s = @set.Set([1, 2, 3])
+  let s = @set.Set(items=[1, 2, 3])
   let mut n = 0
   for _ in s.iter() {
     n += 1
@@ -704,7 +711,7 @@ test "iter: set cleared mid-iteration" {
 
 ///|
 test "retain: callback removes another element" {
-  let s = @set.Set([1, 2, 3, 4])
+  let s = @set.Set(items=[1, 2, 3, 4])
   s.retain(k => {
     if k == 1 {
       s.remove(3)
@@ -718,5 +725,5 @@ test "retain: callback removes another element" {
 
 ///|
 test "panic Set constructor negative capacity" {
-  let _ : @set.Set[Int32] = Set([], capacity=-1)
+  let _ : @set.Set[Int32] = Set(items=[], capacity=-1)
 }

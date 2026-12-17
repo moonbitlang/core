@@ -309,7 +309,7 @@ pub async fn Watcher::Watcher(
     root_id,
     base_path: path,
     watched: Map([]),
-    pending_remove: Set([]),
+    pending_remove: Set(items=[]),
     ignored_paths,
     report_child_event,
     synchronize_task: None,
@@ -327,7 +327,7 @@ pub async fn Watcher::Watcher(
   let root = {
     wd: root_wd,
     identity: root_id,
-    paths: Set([]),
+    paths: Set(items=[]),
     is_dir: true,
     children: Map([]),
     modified: true,
@@ -598,7 +598,7 @@ async fn Watcher::get_file_at(
   let new_file = {
     wd,
     identity,
-    paths: Set([]),
+    paths: Set(items=[]),
     is_dir,
     children: Map([]),
     modified: is_dir, // new directory need rescan

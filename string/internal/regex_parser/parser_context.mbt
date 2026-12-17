@@ -26,7 +26,7 @@ priv struct ParserContext {
 
 ///|
 fn ParserContext::new(profile~ : @re.Profile, base~ : Int32) -> ParserContext {
-  { profile, base, ignore_case: false, depth: 0, group_names: Set([]), }
+  { profile, base, ignore_case: false, depth: 0, group_names: Set(items=[]), }
 }
 
 ///|

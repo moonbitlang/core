@@ -23,13 +23,13 @@ priv struct ValidationCtx {
 
 ///|
 fn ValidationCtx::new(
-  inherited_global_names~ : @set.Set[String] = Set([]),
+  inherited_global_names~ : @set.Set[String] = Set(items=[]),
 ) -> ValidationCtx {
   {
     inherited_global_names: inherited_global_names.copy(),
-    seen_names: Set([]),
-    seen_long: Set([]),
-    seen_short: Set([]),
+    seen_names: Set(items=[]),
+    seen_long: Set(items=[]),
+    seen_short: Set(items=[]),
     args: [],
   }
 }
@@ -329,8 +329,8 @@ fn validate_group_defs(
   args : Array[Arg],
   groups : Array[ArgGroup],
 ) -> Unit raise ArgBuildError {
-  let seen : @set.Set[String] = Set([])
-  let arg_seen : @set.Set[String] = Set([ for arg in args => arg.name ])
+  let seen : @set.Set[String] = Set(items=[])
+  let arg_seen : @set.Set[String] = Set(items=[ for arg in args => arg.name ])
   for group in groups {
     if !seen.insert_and_check(group.name) {
       raise Unsupported("duplicate group: \{group.name}")
@@ -368,7 +368,7 @@ fn validate_group_refs(
   if groups.is_empty() {
     return
   }
-  let arg_index : @set.Set[String] = Set([ for arg in args => arg.name ])
+  let arg_index : @set.Set[String] = Set(items=[ for arg in args => arg.name ])
   for group in groups {
     for name in group.args {
       if !arg_index.contains(name) {
@@ -410,7 +410,7 @@ fn validate_subcommand_defs(subs : Array[Command]) -> Unit raise ArgBuildError {
   if subs.is_empty() {
     return
   }
-  let seen : @set.Set[String] = Set([])
+  let seen : @set.Set[String] = Set(items=[])
   for sub in subs {
     if !seen.insert_and_check(sub.name) {
       raise Unsupported("duplicate subcommand: \{sub.name}")
@@ -500,8 +500,10 @@ fn validate_groups(
     return
   }
   let group_presence = Map([])
-  let group_seen : @set.Set[String] = Set([ for group in groups => group.name ])
-  let arg_seen : @set.Set[String] = Set([ for arg in args => arg.name ])
+  let group_seen : @set.Set[String] = Set(
+    items=[ for group in groups => group.name ],
+  )
+  let arg_seen : @set.Set[String] = Set(items=[ for arg in args => arg.name ])
   for group in groups {
     let count = args.count_if(arg => {
       arg_in_group(arg, group) && matches_has_value_or_flag(matches, arg.name)

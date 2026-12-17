@@ -94,7 +94,7 @@ fn EventLoop::new(max_worker_count~ : Int32) -> EventLoop raise {
     notify_recv,
     max_worker_count,
     job_id: 0,
-    job_queue: Set([]),
+    job_queue: Set(items=[]),
     idle_workers: Deque([]),
     running_workers: Map([]),
     jobs: Map([]),

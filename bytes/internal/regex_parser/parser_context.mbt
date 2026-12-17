@@ -25,7 +25,7 @@ priv struct ParserContext {
 
 ///|
 fn ParserContext::new(base~ : Int32) -> ParserContext {
-  { base, ignore_case: false, depth: 0, group_names: Set([]), }
+  { base, ignore_case: false, depth: 0, group_names: Set(items=[]), }
 }
 
 ///|

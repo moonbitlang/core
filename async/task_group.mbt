@@ -244,7 +244,7 @@ pub async fn with_task_group(
   loc~ : SourceLoc,
 ) -> Unit {
   let tg = {
-    children: Set([]),
+    children: Set(items=[]),
     parent: @coroutine.current_coroutine(),
     waiting: 0,
     state: Running,

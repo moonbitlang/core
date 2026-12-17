@@ -89,7 +89,7 @@ pub impl[T : Shrink + Compare] Shrink for @immut_sorted_set.SortedSet[T] with fn
 
 ///|
 pub impl[T : Shrink + Eq + Hash] Shrink for @set.Set[T] with fn shrink(xs) {
-  Shrink::shrink(xs.to_array()).map(candidate => Set(candidate))
+  Shrink::shrink(xs.to_array()).map(candidate => Set(items=candidate))
 }
 
 ///|

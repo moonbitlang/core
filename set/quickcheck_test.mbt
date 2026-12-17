@@ -72,7 +72,7 @@ fn agrees_with_model(set : @set.Set[Int32], model : Array[Int32]) -> Bool {
 test "quickcheck: insert/remove sequences agree with an ordered array model" {
   @quickcheck.check(
     (ops : Array[(Int32, Int32)]) => {
-      let set : @set.Set[Int32] = Set([])
+      let set : @set.Set[Int32] = Set(items=[])
       let model : Array[Int32] = []
       for op in ops {
         // A small key space deliberately re-adds present keys and removes
@@ -105,7 +105,7 @@ test "quickcheck: unlinking head, tail, and middle keeps the chain intact" {
   @quickcheck.check(
     (xs : Array[Int32]) => {
       let model = first_occurrences(xs.map(x => x % 31))
-      let set = @set.Set(model)
+      let set = @set.Set(items=model)
       guard set.to_array() == model else { return false }
       while model.length() > 0 {
         // Rotate through removing the first, last, and middle element of the
@@ -142,7 +142,7 @@ test "quickcheck: construction keeps first-occurrence order and iterators agree"
     (xs : Array[Int32]) => {
       let keys = xs.map(x => x % 31)
       let expected = first_occurrences(keys)
-      let set = @set.Set(keys)
+      let set = @set.Set(items=keys)
       let via_each : Array[Int32] = []
       set.each(k => via_each.push(k))
       let via_eachi : Array[Int32] = []
@@ -161,7 +161,7 @@ test "quickcheck: construction keeps first-occurrence order and iterators agree"
       indices_ok &&
       @set.from_iter(keys.iter()).to_array() == expected &&
       set.copy().to_array() == expected &&
-      set == Set(expected)
+      set == Set(items=expected)
     },
     count=300,
   )
@@ -174,8 +174,8 @@ test "quickcheck: set algebra matches array references, order included" {
       let (xs, ys) = input
       let a_keys = first_occurrences(xs.map(x => x % 31))
       let b_keys = first_occurrences(ys.map(x => x % 31))
-      let a = @set.Set(a_keys)
-      let b = @set.Set(b_keys)
+      let a = @set.Set(items=a_keys)
+      let b = @set.Set(items=b_keys)
       // union: elements of `a` in order, then novel elements of `b` in order.
       let union_ref = a_keys.copy()
       for k in b_keys {
@@ -210,7 +210,7 @@ test "quickcheck: set algebra matches array references, order included" {
 ///|
 test "quickcheck: insertion order survives repeated rehashing" {
   @quickcheck.check((xs : Array[Int32]) => {
-    let set : @set.Set[Int32] = Set([])
+    let set : @set.Set[Int32] = Set(items=[])
     let model : Array[Int32] = []
     // Churn a small key space first so the linked list contains entries that
     // were removed and re-added before any growth happens.
@@ -257,8 +257,8 @@ test "quickcheck: set algebra keeps insertion order and matches a model" {
     }
     let xs = dedup(xs)
     let ys = dedup(ys)
-    let a = @set.Set(xs)
-    let b = @set.Set(ys)
+    let a = @set.Set(items=xs)
+    let b = @set.Set(items=ys)
     let only_x = xs.filter(x => !ys.contains(x))
     let only_y = ys.filter(y => !xs.contains(y))
     a.union(b).to_array() == xs + only_y &&

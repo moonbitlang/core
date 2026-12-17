@@ -18,7 +18,7 @@ let set_bench_n = 50000
 ///|
 test "bench Set::insert n=50000" (it : @bench.T) {
   it.bench(fn() {
-    let s = @set.Set([])
+    let s = @set.Set(items=[])
     for i in 0..<set_bench_n {
       s.insert(i * 1103515245)
     }
@@ -28,7 +28,7 @@ test "bench Set::insert n=50000" (it : @bench.T) {
 
 ///|
 test "bench Set::contains n=50000" (it : @bench.T) {
-  let s = @set.Set([])
+  let s = @set.Set(items=[])
   for i in 0..<set_bench_n {
     s.insert(i * 1103515245)
   }
@@ -45,7 +45,7 @@ test "bench Set::contains n=50000" (it : @bench.T) {
 
 ///|
 test "bench Set::contains miss n=50000" (it : @bench.T) {
-  let s = @set.Set([])
+  let s = @set.Set(items=[])
   for i in 0..<set_bench_n {
     s.insert(i * 1103515245)
   }
@@ -66,7 +66,7 @@ test "bench Set::contains miss n=50000" (it : @bench.T) {
 /// cost cannot be isolated from the insertion cost.
 test "bench Set::insert+remove n=50000" (it : @bench.T) {
   it.bench(fn() {
-    let s = @set.Set([])
+    let s = @set.Set(items=[])
     for i in 0..<set_bench_n {
       s.insert(i * 1103515245)
     }
@@ -79,7 +79,7 @@ test "bench Set::insert+remove n=50000" (it : @bench.T) {
 
 ///|
 fn filter_bench_set() -> @set.Set[String] {
-  Set([ for i in 0..<set_bench_n => "key-number-\{i}-with-some-length" ])
+  Set(items=[ for i in 0..<set_bench_n => "key-number-\{i}-with-some-length" ])
 }
 
 ///|
@@ -92,6 +92,6 @@ test "bench Set::filter n=50000" (it : @bench.T) {
 test "bench Set comprehension filter n=50000" (it : @bench.T) {
   let s = filter_bench_set()
   it.bench(fn() {
-    it.keep(@set.Set([ for k in s if k.length() % 2 == 0 => k ]).length())
+    it.keep(@set.Set(items=[ for k in s if k.length() % 2 == 0 => k ]).length())
   })
 }
