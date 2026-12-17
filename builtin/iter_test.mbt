@@ -1333,3 +1333,57 @@ test "find_by propagates callback errors" {
   )
   debug_inspect("abc".find_by(c => c == 'c'), content="Some(2)")
 }
+
+///|
+test "Iter::intersperse size_hint overflow returns None and take/to_array succeeds" {
+  let mut it = [1, 2].iter()
+  for _ in 0..<30 {
+    it = it.intersperse(0)
+  }
+  debug_inspect(it.size_hint(), content="Some(1073741825)")
+  let it31 = it.intersperse(0)
+  debug_inspect(it31.size_hint(), content="None")
+  debug_inspect(it31.take(5).to_array(), content="[1, 0, 0, 0, 0]")
+  // Boundary: 0x40000000 * 2 - 1 == 0x7FFFFFFF fits in Int32; +1 overflows.
+  let max_fit : Iter[Int32] = Iter(() => Some(1), size_hint=0x40000000)
+  debug_inspect(max_fit.intersperse(0).size_hint(), content="Some(2147483647)")
+  let over : Iter[Int32] = Iter(() => Some(1), size_hint=0x40000001)
+  debug_inspect(over.intersperse(0).size_hint(), content="None")
+}
+
+///|
+test "Iter::concat size_hint overflow returns None" {
+  let a : Iter[Int32] = Iter(() => Some(1), size_hint=0x40000000)
+  let b : Iter[Int32] = Iter(() => Some(2), size_hint=0x3FFFFFFF)
+  debug_inspect(a.concat(b).size_hint(), content="Some(2147483647)")
+  let c : Iter[Int32] = Iter(() => Some(1), size_hint=0x40000000)
+  let d : Iter[Int32] = Iter(() => Some(2), size_hint=0x40000000)
+  let combined = c.concat(d)
+  debug_inspect(combined.size_hint(), content="None")
+  debug_inspect(combined.take(3).to_array(), content="[1, 1, 1]")
+  let e : Iter[Int32] = Iter(() => Some(1), size_hint=0x7FFFFFFF)
+  let f : Iter[Int32] = Iter(() => Some(2), size_hint=1)
+  debug_inspect(e.concat(f).size_hint(), content="None")
+}
+
+///|
+test "Array::push_iter ignores overflowing size_hint" {
+  let arr = [1, 2]
+  arr.push_iter(Iter(() => None, size_hint=0x7FFFFFFF))
+  debug_inspect(arr, content="[1, 2]")
+  let arr2 = [1, 2]
+  let mut emitted = false
+  let it = Iter(
+    fn() {
+      if emitted {
+        None
+      } else {
+        emitted = true
+        Some(3)
+      }
+    },
+    size_hint=0x7FFFFFFF,
+  )
+  arr2.push_iter(it)
+  debug_inspect(arr2, content="[1, 2, 3]")
+}
