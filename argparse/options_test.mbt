@@ -932,3 +932,101 @@ test "defaults and value range helpers through public API" {
     ),
   )
 }
+
+///|
+test "built-in and user help/version short flags reject inline =" {
+  let builtin_cmd = @argparse.Command("demo", version="1.2.3", flags=[
+    FlagArg("v", short='v'),
+  ])
+  inspect(
+    @test.expect_error(() => builtin_cmd.parse(argv=["-h=1"], env=empty_env())),
+    content=(
+      #|error: unexpected argument '-h=1' found
+      #|
+      #|Usage: demo [options]
+      #|
+      #|Options:
+      #|  -h, --help     Show help information.
+      #|  -V, --version  Show version information.
+      #|  -v, --v        
+      #|
+    ),
+  )
+  inspect(
+    @test.expect_error(() => builtin_cmd.parse(argv=["-h="], env=empty_env())),
+    content=(
+      #|error: unexpected argument '-h=' found
+      #|
+      #|Usage: demo [options]
+      #|
+      #|Options:
+      #|  -h, --help     Show help information.
+      #|  -V, --version  Show version information.
+      #|  -v, --v        
+      #|
+    ),
+  )
+  inspect(
+    @test.expect_error(() => builtin_cmd.parse(argv=["-V=1"], env=empty_env())),
+    content=(
+      #|error: unexpected argument '-V=1' found
+      #|
+      #|Usage: demo [options]
+      #|
+      #|Options:
+      #|  -h, --help     Show help information.
+      #|  -V, --version  Show version information.
+      #|  -v, --v        
+      #|
+    ),
+  )
+  inspect(
+    @test.expect_error(() => builtin_cmd.parse(argv=["-vh=1"], env=empty_env())),
+    content=(
+      #|error: unexpected argument '-vh=1' found
+      #|
+      #|Usage: demo [options]
+      #|
+      #|Options:
+      #|  -h, --help     Show help information.
+      #|  -V, --version  Show version information.
+      #|  -v, --v        
+      #|
+    ),
+  )
+
+  let custom_cmd = @argparse.Command("demo", version="1.2.3", flags=[
+    FlagArg("assist", short='?', action=Help),
+    FlagArg("show", short='S', action=Version),
+  ])
+  inspect(
+    @test.expect_error(() => custom_cmd.parse(argv=["-?=1"], env=empty_env())),
+    content=(
+      #|error: unexpected argument '-?=1' found
+      #|
+      #|Usage: demo [options]
+      #|
+      #|Options:
+      #|  -h, --help     Show help information.
+      #|  -V, --version  Show version information.
+      #|  -?, --assist   
+      #|  -S, --show     
+      #|
+    ),
+  )
+  inspect(
+    @test.expect_error(() => custom_cmd.parse(argv=["-S=1"], env=empty_env())),
+    content=(
+      #|error: unexpected argument '-S=1' found
+      #|
+      #|Usage: demo [options]
+      #|
+      #|Options:
+      #|  -h, --help     Show help information.
+      #|  -V, --version  Show version information.
+      #|  -?, --assist   
+      #|  -S, --show     
+      #|
+    ),
+  )
+}

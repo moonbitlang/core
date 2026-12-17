@@ -456,7 +456,15 @@ fn parse_command_impl(
       raise_version(command_version(cmd))
     }
     if should_parse_as_positional(
-        arg, positionals, positional_values, long_index, short_index,
+        arg,
+        positionals,
+        positional_values,
+        long_index,
+        short_index,
+        builtin_help_short~,
+        builtin_help_long~,
+        builtin_version_short~,
+        builtin_version_long~,
       ) {
       positional_values.push(arg)
       positional_arg_found = true
@@ -537,9 +545,15 @@ fn parse_command_impl(
       for group = shorts {
         guard group is [short, .. rest] else { break }
         if short == 'h' && builtin_help_short {
+          if rest.has_prefix("=") {
+            raise ArgParseError::InvalidArgument(arg)
+          }
           raise_context_help(cmd, inherited_globals, command_path)
         }
         if short == 'V' && builtin_version_short {
+          if rest.has_prefix("=") {
+            raise ArgParseError::InvalidArgument(arg)
+          }
           raise_version(command_version(cmd))
         }
         let spec = match short_index.get(short) {
@@ -572,14 +586,22 @@ fn parse_command_impl(
           break
         } else {
           match spec.info {
-            FlagInfo(action=Help, ..) =>
+            FlagInfo(action=Help, ..) => {
+              if rest.has_prefix("=") {
+                raise ArgParseError::InvalidArgument(arg)
+              }
               raise_context_help(cmd, inherited_globals, command_path)
-            FlagInfo(action=Version, ..) =>
+            }
+            FlagInfo(action=Version, ..) => {
+              if rest.has_prefix("=") {
+                raise ArgParseError::InvalidArgument(arg)
+              }
               raise_version(
                 version_text_for_short_action(
                   cmd, short, inherited_version_short,
                 ),
               )
+            }
             _ => apply_flag(matches, spec, Argv)
           }
         }

@@ -450,3 +450,67 @@ test "allow_hyphen positional in a subcommand yields to a negated global flag" {
     ),
   )
 }
+
+///|
+test "allow_hyphen positional yields to built-in help and version forms" {
+  let cmd = @argparse.Command(
+    "demo",
+    version="1.2.3",
+    flags=[FlagArg("verbose", short='v')],
+    positionals=[
+      PositionArg(
+        "rest",
+        num_args=ValueRange(lower=0),
+        allow_hyphen_values=true,
+      ),
+    ],
+  )
+  inspect(
+    hyphen_positional_outcome(cmd, ["--help=1"]),
+    content=(
+      #|error: unexpected argument '--help=1' found
+    ),
+  )
+  inspect(
+    hyphen_positional_outcome(cmd, ["--version=1"]),
+    content=(
+      #|error: unexpected argument '--version=1' found
+    ),
+  )
+  inspect(
+    hyphen_positional_outcome(cmd, ["-h=1"]),
+    content=(
+      #|error: unexpected argument '-h=1' found
+    ),
+  )
+  inspect(
+    hyphen_positional_outcome(cmd, ["-V=1"]),
+    content=(
+      #|error: unexpected argument '-V=1' found
+    ),
+  )
+  assert_true(cmd.parse_outcome(argv=["-hv"]) is Help(_))
+  assert_true(cmd.parse_outcome(argv=["-Vv"]) is Version("1.2.3"))
+
+  let disabled = @argparse.Command(
+    "demo",
+    disable_help_flag=true,
+    disable_version_flag=true,
+    version="1.2.3",
+    positionals=[
+      PositionArg(
+        "rest",
+        num_args=ValueRange(lower=0),
+        allow_hyphen_values=true,
+      ),
+    ],
+  )
+  inspect(
+    hyphen_positional_outcome(disabled, [
+      "--help=1", "--version=1", "-hv", "-Vv",
+    ]),
+    content=(
+      #|ok ({}, { "rest": ["--help=1", "--version=1", "-hv", "-Vv"] })
+    ),
+  )
+}
