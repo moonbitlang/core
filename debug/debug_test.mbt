@@ -270,3 +270,23 @@ test "assert_eq failure message shows a deep difference" {
     ),
   )
 }
+
+///|
+test "assert_eq marks difference for closely-spaced doubles" {
+  inspect(
+    output(() => @debug.assert_eq((1.0, 1), (1.0 + 1.0e-13, 1))),
+    content=(
+      #|FAILED: `(1, 1) != (1.0000000000001, 1)`
+      #|diff:
+      #|(-1 +1.0000000000001, 1)
+    ),
+  )
+  inspect(
+    output(() => @debug.assert_eq(1.0, 1.0 + 1.0e-13)),
+    content=(
+      #|FAILED: `1 != 1.0000000000001`
+      #|diff:
+      #|-1 +1.0000000000001
+    ),
+  )
+}
