@@ -86,6 +86,25 @@ test "map" {
 }
 
 ///|
+test "map and mapi preserve the order and multiplicity of visits" {
+  let xs = @list.List([4, 8, 3])
+  let seen = []
+  let it = xs.map(x => {
+    seen.push(x)
+    x + 1
+  })
+  assert_eq(it.to_array(), [5, 9, 4])
+  assert_eq(seen, [4, 8, 3])
+  seen.clear()
+  let indexed = xs.mapi((i, x) => {
+    seen.push(x)
+    i + x
+  })
+  assert_eq(indexed.to_array(), [4, 9, 5])
+  assert_eq(seen, [4, 8, 3])
+}
+
+///|
 test "mapi" {
   let ls = @list.List([1, 2, 3, 4, 5])
   let el : @list.List[Int32] = List([])
@@ -127,11 +146,55 @@ test "to_array" {
 }
 
 ///|
+test "filter and filter_map visit each item including rejected items" {
+  let xs = @list.List([4, 8, 3])
+  let seen = []
+  let ys = xs.filter(x => {
+    seen.push(x)
+    x < 6
+  })
+  assert_eq(ys.to_array(), [4, 3])
+  assert_eq(seen, [4, 8, 3])
+  seen.clear()
+  let zs = xs.filter_map(x => {
+    seen.push(x)
+    if x < 6 {
+      Some(x)
+    } else {
+      None
+    }
+  })
+  assert_eq(zs.to_array(), [4, 3])
+  assert_eq(seen, [4, 8, 3])
+}
+
+///|
 test "filter" {
   let ls = @list.List([1, 2, 3, 4, 5])
   let rs : @list.List[Int32] = List([])
   debug_inspect(ls.filter(x => x % 2 == 0), content="<List: [2, 4]>")
   debug_inspect(rs.filter(x => x % 2 == 0), content="<List: []>")
+}
+
+///|
+test "all and any stop immediately at the decisive item" {
+  let xs = @list.List([4, 8, 3])
+  let seen = []
+  assert_false(
+    xs.all(x => {
+      seen.push(x)
+      x < 8
+    }),
+  )
+  assert_eq(seen, [4, 8])
+  seen.clear()
+  assert_true(
+    xs.any(x => {
+      seen.push(x)
+      x == 8
+    }),
+  )
+  assert_eq(seen, [4, 8])
 }
 
 ///|
@@ -245,6 +308,25 @@ test "rev_fold" {
 }
 
 ///|
+test "fold and foldi visit the accumulator exactly once per step" {
+  let xs = @list.List([4, 8, 3])
+  let seen = []
+  let sum = xs.fold(init=0, (acc, x) => {
+    seen.push(acc)
+    acc + x
+  })
+  assert_eq(sum, 15)
+  assert_eq(seen, [0, 4, 12])
+  seen.clear()
+  let indexed = xs.foldi(init=0, (i, acc, x) => {
+    seen.push(i)
+    acc + x
+  })
+  assert_eq(indexed, 15)
+  assert_eq(seen, [0, 1, 2])
+}
+
+///|
 test "foldi" {
   let ls = @list.List([1, 2, 3, 4, 5])
   let el : @list.List[Int32] = List([])
@@ -271,6 +353,17 @@ test "zip" {
     ls.zip(rs),
     content="<List: [(1, 6), (2, 7), (3, 8), (4, 9), (5, 10)]>",
   )
+}
+
+///|
+test "flat_map invokes the callback for the first, middle and last items once" {
+  let seen = []
+  let ys = @list.List([4, 8, 3]).flat_map(x => {
+    seen.push(x)
+    List([x, x])
+  })
+  assert_eq(ys.to_array(), [4, 4, 8, 8, 3, 3])
+  assert_eq(seen, [4, 8, 3])
 }
 
 ///|
@@ -464,6 +557,17 @@ test "take_while" {
 }
 
 ///|
+test "drop_while leaves the suffix after the first rejection untouched" {
+  let visits = []
+  let out = @list.List([4, 8, 3]).drop_while(x => {
+    visits.push(x)
+    x < 8
+  })
+  assert_eq(out.to_array(), [8, 3])
+  assert_eq(visits, [4, 8])
+}
+
+///|
 test "drop_while" {
   let ls = @list.List([0, 1, 2, 3, 4]).drop_while(x => x < 3)
   let el : @list.List[Int32] = @list.List([]).drop_while(_e => true)
@@ -520,6 +624,29 @@ test "lookup" {
     ),
   )
   debug_inspect(ls.lookup(4), content="None")
+}
+
+///|
+test "find and find_index stop at the first match" {
+  let xs = @list.List([4, 8, 3])
+  let seen = []
+  assert_eq(
+    xs.find(x => {
+      seen.push(x)
+      x == 8
+    }),
+    Some(8),
+  )
+  assert_eq(seen, [4, 8])
+  seen.clear()
+  assert_eq(
+    xs.find_index(x => {
+      seen.push(x)
+      x == 8
+    }),
+    Some(1),
+  )
+  assert_eq(seen, [4, 8])
 }
 
 ///|

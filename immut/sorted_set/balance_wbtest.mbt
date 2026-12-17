@@ -116,6 +116,13 @@ test "remove rebalances: minimal repro" {
 }
 
 ///|
+test "strictly descending bulk input builds a size-balanced tree" {
+  let tree = sorted_set_from_array([7, 6, 5, 4, 3, 2, 1])
+  assert_true(is_valid(tree))
+  assert_true(height(tree) == 3)
+}
+
+///|
 test "height of sequentially built sets" {
   let mut asc : SortedSet[Int32] = SortedSet::empty()
   let mut desc : SortedSet[Int32] = SortedSet::empty()

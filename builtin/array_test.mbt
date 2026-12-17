@@ -767,6 +767,24 @@ test "array_unsafe_pop_back" {
 }
 
 ///|
+test "array predicates stop at the decisive value" {
+  let visits = []
+  let xs = [4, 8, 3]
+  let hit = x => {
+    visits.push(x)
+    x == 8
+  }
+  assert_true(xs.any(hit))
+  assert_eq(visits, [4, 8])
+  visits.clear()
+  assert_false(xs.all(x => !hit(x)))
+  assert_eq(visits, [4, 8])
+  visits.clear()
+  assert_eq(xs.search_by(hit), Some(1))
+  assert_eq(visits, [4, 8])
+}
+
+///|
 test "array_search_by" {
   debug_inspect([1, 2, 3, 4, 5].search_by(x => x % 2 == 0), content="Some(1)")
   debug_inspect([1, 2, 3, 4, 5].search_by(x => x > 5), content="None")
