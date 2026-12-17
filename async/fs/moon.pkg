@@ -83,6 +83,8 @@ options(
     "watch_inotify.mbt": [ "native", "wasm" ],
     "watch_kqueue.mbt": [ "native", "wasm" ],
     "watch_test.mbt": [ "native", "wasm" ],
+    "watch_fifo_test.mbt": [ "native", "wasm" ],
+    "watch_symlink_test.mbt": [ "native", "wasm" ],
     "watch_unix.mbt": [ "native", "wasm" ],
     "watch_windows.mbt": [ "native", "wasm" ],
   },
