@@ -14,13 +14,13 @@
 
 ///|
 fn suggest_long(name : StringView, long_index : Map[String, Arg]) -> String? {
-  let candidates = long_index.keys().collect()
+  let candidates = [ for k, arg in long_index if !arg.hidden => k ]
   suggest_name(name, candidates).map(best => "--\{best}")
 }
 
 ///|
 fn suggest_short(short : Char, short_index : Map[Char, Arg]) -> String? {
-  let candidates = short_index.keys().map(c => c.to_string()).collect()
+  let candidates = [ for k, arg in short_index if !arg.hidden => k.to_string() ]
   let input = short.to_string()
   suggest_name(input, candidates).map(best => "-\{best}")
 }
