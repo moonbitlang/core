@@ -141,3 +141,25 @@ test "parse_double_inf" {
   @test.assert_eq(parse_double("+INFINITY"), @double.infinity)
   @test.assert_eq(parse_double("-INFINITY"), @double.neg_infinity)
 }
+
+///|
+test "parse_number leading zeros with underscore" {
+  let inspect_num = (s : String) => {
+    try parse_number(s) catch {
+      e => "Err(\{e})"
+    } noraise {
+      Some(n) =>
+        "Some((\{n.exponent}, \{n.mantissa}, \{n.negative}, \{n.many_digits}))"
+      None => "None"
+    }
+  }
+  // Leading zero + underscore with > 19 total digits stays valid
+  inspect(
+    inspect_num("0_00000000000000000001"),
+    content="Some((0, 1, false, false))",
+  )
+  inspect(
+    inspect_num("-0_00000000000000000001"),
+    content="Some((0, 1, true, false))",
+  )
+}

@@ -79,8 +79,6 @@ fn parse_scientific(s : StringView) -> (StringView, Int64)? {
 ///|
 /// Parse the number from the string, raising `Failure` if invalid.
 fn parse_number(s : StringView) -> Number? raise {
-  let start = s
-
   // handle optional +/- sign
   let (s, negative) = match s {
     ['-', .. rest] => (rest, true)
@@ -89,6 +87,7 @@ fn parse_number(s : StringView) -> Number? raise {
   if s.is_empty() {
     return None
   }
+  let start = s
 
   // parse initial digits before dot
   let (s, mantissa, consumed) = parse_digits(s, 0UL)
@@ -136,8 +135,10 @@ fn parse_number(s : StringView) -> Number? raise {
   let mut many_digits = false
   for s = start {
     match s {
-      ['0' | '.' as ch, .. rest] => {
-        n_digits -= (ch.to_int() - 46) / 2 // '0' = b'.' + 2
+      ['0' | '.' | '_' as ch, .. rest] => {
+        if ch == '0' {
+          n_digits -= 1
+        }
         continue rest
       }
       _ => break
