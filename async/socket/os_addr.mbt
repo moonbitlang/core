@@ -86,6 +86,9 @@ fn init_ipv6_addr(
 
 ///|
 fn OsAddr::new_ipv6(ip : Bytes, port : Int32, scope_id~ : UInt32) -> OsAddr {
+  guard ip.length() == 16 else {
+    abort("invalid IPv6 address length: expected 16 bytes, got \{ip.length()}")
+  }
   let addr = Bytes::make(ipv6_addr_size, 0)
   init_ipv6_addr(addr, ip, port, scope_id~)
   OsAddr(addr)
@@ -111,10 +114,9 @@ fn OsAddr::empty(family : AddrFamily) -> OsAddr {
 }
 
 ///|
-/// Get the IPv4 address of a network address. The address must be an IPv4 address
 #cfg(target="native")
 #borrow(addr)
-extern "C" fn OsAddr::ip(addr : OsAddr) -> UInt32 = "moonbit_rt_ip_addr_get_ip"
+extern "C" fn ip_addr_get_ip(addr : OsAddr) -> UInt32 = "moonbit_rt_ip_addr_get_ip"
 
 ///|
 #cfg(target="wasm")
@@ -124,16 +126,19 @@ fn ip_addr_get_ip(addr : OsAddr, addr_len~ : Int32 = addr.0.length()) -> UInt32 
 
 ///|
 /// Get the IPv4 address of a network address. The address must be an IPv4 address
-#cfg(target="wasm")
 fn OsAddr::ip(addr : OsAddr) -> UInt32 {
+  guard addr.0.length() >= ipv4_addr_size else {
+    abort(
+      "invalid OsAddr length: expected at least \{ipv4_addr_size} bytes, got \{addr.0.length()}",
+    )
+  }
   ip_addr_get_ip(addr)
 }
 
 ///|
-/// Get the port number of a network address
 #cfg(target="native")
 #borrow(addr)
-extern "C" fn OsAddr::port(addr : OsAddr) -> Int32 = "moonbit_rt_ip_addr_get_port"
+extern "C" fn ip_addr_get_port(addr : OsAddr) -> Int32 = "moonbit_rt_ip_addr_get_port"
 
 ///|
 #cfg(target="wasm")
@@ -146,16 +151,19 @@ fn ip_addr_get_port(
 
 ///|
 /// Get the port number of a network address
-#cfg(target="wasm")
 fn OsAddr::port(addr : OsAddr) -> Int32 {
+  guard addr.0.length() >= ipv4_addr_size else {
+    abort(
+      "invalid OsAddr length: expected at least \{ipv4_addr_size} bytes, got \{addr.0.length()}",
+    )
+  }
   ip_addr_get_port(addr)
 }
 
 ///|
-/// Check if an network address is IPv6
 #cfg(target="native")
 #borrow(addr)
-extern "C" fn OsAddr::is_ipv6(addr : OsAddr) -> Bool = "moonbit_rt_addr_is_ipv6"
+extern "C" fn addr_is_ipv6(addr : OsAddr) -> Bool = "moonbit_rt_addr_is_ipv6"
 
 ///|
 #cfg(target="wasm")
@@ -165,8 +173,12 @@ fn addr_is_ipv6(addr : OsAddr, addr_len~ : Int32 = addr.0.length()) -> Bool = "m
 
 ///|
 /// Check if an network address is IPv6
-#cfg(target="wasm")
 fn OsAddr::is_ipv6(addr : OsAddr) -> Bool {
+  guard addr.0.length() >= ipv4_addr_size else {
+    abort(
+      "invalid OsAddr length: expected at least \{ipv4_addr_size} bytes, got \{addr.0.length()}",
+    )
+  }
   addr_is_ipv6(addr)
 }
 
@@ -211,16 +223,26 @@ let ipv6_bytes_offset : Int32 = OsAddr::get_ipv6_bytes_offset()
 ///|
 #cfg(target="native")
 #borrow(addr)
-extern "C" fn OsAddr::scope_id(addr : OsAddr) -> UInt32 = "moonbit_rt_addr_get_ipv6_scope_id"
+extern "C" fn addr_get_ipv6_scope_id(addr : OsAddr) -> UInt32 = "moonbit_rt_addr_get_ipv6_scope_id"
 
 ///|
 #cfg(target="wasm")
 #unsafe_skip_stub_check
 #borrow(addr)
-fn OsAddr::scope_id(
+fn addr_get_ipv6_scope_id(
   addr : OsAddr,
   addr_len~ : Int32 = addr.0.length(),
 ) -> UInt32 = "moonbitlang/async" "socket/addr_get_ipv6_scope_id"
+
+///|
+fn OsAddr::scope_id(addr : OsAddr) -> UInt32 {
+  guard addr.0.length() >= ipv6_addr_size else {
+    abort(
+      "invalid IPv6 OsAddr length: expected at least \{ipv6_addr_size} bytes, got \{addr.0.length()}",
+    )
+  }
+  addr_get_ipv6_scope_id(addr)
+}
 
 ///|
 priv struct AddrInfo(@event_loop.AddrInfo)
@@ -265,10 +287,14 @@ fn AddrInfo::fill_addr(
 ) -> Unit = "moonbitlang/async" "socket/addrinfo_fill_addr"
 
 ///|
-fn AddrInfo::to_addr(self : AddrInfo, port : UInt16) -> OsAddr {
-  let addr = Bytes::make(self.addr_size(), 0)
+fn AddrInfo::to_addr(self : AddrInfo, port : UInt16) -> OsAddr? {
+  let size = self.addr_size()
+  guard size > 0 && (size == ipv4_addr_size || size == ipv6_addr_size) else {
+    return None
+  }
+  let addr = Bytes::make(size, 0)
   self.fill_addr(addr, port.to_int())
-  OsAddr(addr)
+  Some(OsAddr(addr))
 }
 
 ///|
@@ -338,42 +364,22 @@ async fn OsAddr::resolve(
     Err(msg) => raise ResolveHostnameError(msg)
   }
   defer ai_root.free()
-  let first_addr = ai_root.to_addr(port)
-
-  // search for address with preferred protocol
-  match protocol {
-    FavorV4 | OnlyV4 => {
-      if !first_addr.is_ipv6() {
-        return first_addr
-      }
-      for ai = ai_root.next(); !ai.is_null(); ai = ai.next() {
-        let addr = ai.to_addr(port)
-        if !addr.is_ipv6() {
-          return addr
-        }
-      }
-      if protocol is OnlyV4 {
-        raise ResolveHostnameError("No available IPv4 address")
-      } else {
-        first_addr
-      }
+  let mut first_addr : OsAddr? = None
+  for ai = ai_root; !ai.is_null(); ai = ai.next() {
+    guard ai.to_addr(port) is Some(addr) else { continue }
+    if first_addr is None {
+      first_addr = Some(addr)
     }
-    FavorV6 | OnlyV6 => {
-      if first_addr.is_ipv6() {
-        return first_addr
-      }
-      for ai = ai_root.next(); !ai.is_null(); ai = ai.next() {
-        let addr = ai.to_addr(port)
-        if addr.is_ipv6() {
-          return addr
-        }
-      }
-      if protocol is OnlyV6 {
-        raise ResolveHostnameError("No available IPv6 address")
-      } else {
-        first_addr
-      }
+    match protocol {
+      NoPreference => return addr
+      FavorV4 | OnlyV4 => if !addr.is_ipv6() { return addr }
+      FavorV6 | OnlyV6 => if addr.is_ipv6() { return addr }
     }
-    NoPreference => first_addr
+  }
+  match (protocol, first_addr) {
+    (OnlyV4, _) => raise ResolveHostnameError("No available IPv4 address")
+    (OnlyV6, _) => raise ResolveHostnameError("No available IPv6 address")
+    (_, Some(addr)) => addr
+    (_, None) => raise ResolveHostnameError("No available IP address")
   }
 }
