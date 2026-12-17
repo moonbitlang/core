@@ -333,7 +333,12 @@ impl @io.BinaryReaderImpl for Tls with fn raw_read_impl(
         }
       WantRead => self.transport.read_more()
       Eof => {
-        self.shutdown()
+        self.shutdown() catch {
+          err if !self.closed &&
+            !@coroutine.is_being_cancelled() &&
+            is_peer_closed_write_error(err) => self.transport.write_buf.len = 0
+          err => raise err
+        }
         return 0
       }
       WantWrite => panic()

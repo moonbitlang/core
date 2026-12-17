@@ -9,7 +9,11 @@ import {
   "moonbitlang/core/encoding/pem",
   "moonbitlang/core/async/io",
   "moonbitlang/core/async/semaphore",
+  "moonbitlang/core/async/os_error",
   "moonbitlang/core/async/internal/c_buffer",
+  "moonbitlang/core/async/internal/coroutine",
+  "moonbitlang/core/async/internal/env_util",
+  "moonbitlang/core/async/internal/errno_util",
   "moonbitlang/core/async/internal/io_buffer",
   "moonbitlang/core/internal/os_string",
   "moonbitlang/core/async/fs",
@@ -21,9 +25,7 @@ import {
   "moonbitlang/core/lazy",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/cmp",
-  "moonbitlang/core/async/os_error",
   "moonbitlang/core/async/internal/tls_util",
-  "moonbitlang/core/async/internal/errno_util",
 }
 
 import {
@@ -44,6 +46,8 @@ options(
     "certificate_wbtest.mbt": [ "native", "wasm" ],
     "channel_binding_wbtest.mbt": [ "native", "wasm" ],
     "openssl.mbt": [ "native" ],
+    "openssl_wbtest.mbt": [ "native" ],
+    "regression_wbtest.mbt": [ "native", "wasm" ],
     "server_for_wbtest.mbt": [ "native", "wasm" ],
     "schannel.mbt": [ "native" ],
     "shutdown_wbtest.mbt": [ "native", "wasm" ],
