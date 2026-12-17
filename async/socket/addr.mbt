@@ -154,7 +154,7 @@ pub fn Addr::parse(src : StringView) -> Addr raise {
   let port = parse_port(port_str)
   let ip = IpAddr::parse_aux(
     ip_str,
-    require_bracket=false,
+    require_bracket=true,
     context="@socket.Addr::parse()",
   )
   { ip, port, }

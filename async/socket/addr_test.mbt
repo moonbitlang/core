@@ -211,3 +211,32 @@ test "Parse address with non-decimal numbers" {
     }
   }
 }
+
+///|
+test "Addr::parse rejects bare IPv6 addresses" {
+  let invalid = [
+    "2001:db8::1:80", "2001:db8:85a3::8a2e:370:7334", "::1:80", "::1", "::ffff:192.0.2.33:80",
+    "0:0:0:0:0:0:0:80", "fe80::1%1:80", "[127.0.0.1]:80", "[::1]:8080:9090",
+  ]
+  for raw in invalid {
+    try @socket.Addr::parse(raw) catch {
+      @socket.InvalidAddr => ()
+      err => fail("expected InvalidAddr for \{raw}, got \{err}")
+    } noraise {
+      addr => fail("expected InvalidAddr for \{raw}, got \{addr}")
+    }
+  }
+  assert_eq(
+    @socket.Addr::parse("[2001:db8::1]:80").to_string(),
+    "[2001:db8::1]:80",
+  )
+  assert_eq(
+    @socket.Addr::parse("[2001:db8:85a3::8a2e:370:7334]:80").to_string(),
+    "[2001:db8:85a3::8a2e:370:7334]:80",
+  )
+  assert_eq(@socket.Addr::parse("[::1]:80").to_string(), "[::1]:80")
+  assert_eq(
+    @socket.IpAddr::parse("2001:db8::1:80").to_string(),
+    "[2001:db8::1:80]",
+  )
+}
