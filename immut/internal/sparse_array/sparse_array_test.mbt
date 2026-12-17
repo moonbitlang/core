@@ -120,6 +120,25 @@ test "SparseArray::filter_map returns self when pred changes nothing" {
 }
 
 ///|
+test "filter_map evaluates the first changed entry once when copying the prefix" {
+  let xs = @sparse_array.from_sorted_fixed_array([0, 3, 7], ["a", "b", "c"])
+  let seen = []
+  let ys = xs.filter_map(x => {
+    seen.push(x)
+    if x == "b" {
+      None
+    } else {
+      Some(x)
+    }
+  })
+  guard ys is Some(kept) else { fail("unexpected empty result") }
+  assert_eq(kept.get(0), Some("a"))
+  assert_eq(kept.get(3), None)
+  assert_eq(kept.get(7), Some("c"))
+  assert_eq(seen, ["a", "b", "c"])
+}
+
+///|
 test "SparseArray::filter_map drops or replaces from any position" {
   let arr = @sparse_array.from_sorted_fixed_array([0, 3, 7, 31], [
     "a", "b", "c", "d",

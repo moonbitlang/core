@@ -279,6 +279,17 @@ test "fold" {
 }
 
 ///|
+test "filter checks every element once, including rejected elements" {
+  let visits = [0, 0, 0]
+  let out = @sorted_set.SortedSet([0, 1, 2]).filter(x => {
+    visits[x] += 1
+    x != 1
+  })
+  assert_eq(out.to_array(), [0, 2])
+  assert_eq(visits, [1, 1, 1])
+}
+
+///|
 test "filter" {
   debug_inspect(
     @sorted_set.SortedSet([1, 2, 3, 4, 5, 6]).filter(v => v % 2 == 0),

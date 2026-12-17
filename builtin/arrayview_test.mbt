@@ -888,6 +888,28 @@ test "ArrayView::count_if propagates error" {
 }
 
 ///|
+test "array views check neither the suffix nor elements outside the view" {
+  let xs = [6, 4, 8, 3, 5]
+  let view = xs[1:4]
+  let visits = []
+  let hit = x => {
+    visits.push(x)
+    x == 8
+  }
+  assert_true(view.any(hit))
+  assert_eq(visits, [4, 8])
+  visits.clear()
+  assert_false(view.all(x => !hit(x)))
+  assert_eq(visits, [4, 8])
+  visits.clear()
+  assert_eq(view.search_by(hit), Some(1))
+  assert_eq(visits, [4, 8])
+  visits.clear()
+  assert_eq(xs[1:3].search_by(hit), Some(1))
+  assert_eq(visits, [4, 8])
+}
+
+///|
 test "ArrayView::search_by basic" {
   let v = [1, 2, 3, 4, 5][:]
   debug_inspect(v.search_by(x => x > 3), content="Some(3)")
