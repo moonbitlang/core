@@ -13,17 +13,41 @@
 // limitations under the License.
 
 ///|
+fn has_arg_named(args : Array[Arg], name : String) -> Bool {
+  args.any(arg => arg.name == name)
+}
+
+///|
+fn effective_inherited_globals(
+  inherited_globals : Array[Arg],
+  args : Array[Arg],
+) -> Array[Arg] {
+  if inherited_globals.is_empty() || args.is_empty() {
+    return inherited_globals
+  }
+  inherited_globals.filter(g => !has_arg_named(args, g.name))
+}
+
+///|
 fn build_long_index(
   globals : Array[Arg],
   args : Array[Arg],
 ) -> Map[String, Arg] {
-  Map(
-    [
-      for arg in [..globals, ..args] if arg.info
-      is (FlagInfo(long~, ..) | OptionInfo(long~, ..)) &&
-      long is Some(name) => (name, arg)
-    ],
-  )
+  let index = Map([], capacity=globals.length() + args.length())
+  for arg in globals {
+    if !has_arg_named(args, arg.name) &&
+      arg.info is (FlagInfo(long~, ..) | OptionInfo(long~, ..)) &&
+      long is Some(name) {
+      index[name] = arg
+    }
+  }
+  for arg in args {
+    if arg.info is (FlagInfo(long~, ..) | OptionInfo(long~, ..)) &&
+      long is Some(name) {
+      index[name] = arg
+    }
+  }
+  index
 }
 
 ///|
@@ -42,13 +66,21 @@ fn lookup_negated_flag(
 
 ///|
 fn build_short_index(globals : Array[Arg], args : Array[Arg]) -> Map[Char, Arg] {
-  Map(
-    [
-      for arg in [..globals, ..args] if arg.info
-      is (FlagInfo(short~, ..) | OptionInfo(short~, ..)) &&
-      short is Some(value) => (value, arg)
-    ],
-  )
+  let index = Map([], capacity=globals.length() + args.length())
+  for arg in globals {
+    if !has_arg_named(args, arg.name) &&
+      arg.info is (FlagInfo(short~, ..) | OptionInfo(short~, ..)) &&
+      short is Some(value) {
+      index[value] = arg
+    }
+  }
+  for arg in args {
+    if arg.info is (FlagInfo(short~, ..) | OptionInfo(short~, ..)) &&
+      short is Some(value) {
+      index[value] = arg
+    }
+  }
+  index
 }
 
 ///|
