@@ -71,6 +71,9 @@ fn UnixEventLoopExtra::handle_event(
         self.completed_jobs_buffer,
       )
       if bytes_transferred < 0 {
+        if @errno_util.is_nonblocking_io_error() {
+          break
+        }
         @os_error.check_errno("runtime internal: failed to get completed job")
       }
       let n = bytes_transferred / 4
