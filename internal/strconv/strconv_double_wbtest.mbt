@@ -141,3 +141,44 @@ test "parse_double_inf" {
   @test.assert_eq(parse_double("+INFINITY"), @double.infinity)
   @test.assert_eq(parse_double("-INFINITY"), @double.neg_infinity)
 }
+
+///|
+test "parse_number huge exponent saturation" {
+  let zeros_65535 = String::make(65535, '0')
+  let huge_exp = String::make(25, '9')
+  let inspect_num = (s : String) => {
+    try parse_number(s) catch {
+      e => "Err(\{e})"
+    } noraise {
+      Some(n) =>
+        "Some((\{n.exponent}, \{n.mantissa}, \{n.negative}, \{n.many_digits}))"
+      None => "None"
+    }
+  }
+  // Unclamped below 0x1000_0000_0000L so fractional digits do not cancel it
+  inspect(
+    inspect_num("0." + zeros_65535 + "1e655360"),
+    content="Some((589824, 1, false, false))",
+  )
+  inspect(
+    inspect_num("0." + zeros_65535 + "1e65537"),
+    content="Some((1, 1, false, false))",
+  )
+  inspect(
+    inspect_num("0." + zeros_65535 + "1e-655360"),
+    content="Some((-720896, 1, false, false))",
+  )
+  // Exponent saturation (>= 0x1000_0000_0000L) forces many_digits = true
+  inspect(
+    inspect_num("1e" + huge_exp),
+    content="Some((99999999999999, 1, false, true))",
+  )
+  inspect(
+    inspect_num("1e-" + huge_exp),
+    content="Some((-99999999999999, 1, false, true))",
+  )
+  inspect(
+    inspect_num("0." + zeros_65535 + "1e" + huge_exp),
+    content="Some((99999999934463, 1, false, true))",
+  )
+}
