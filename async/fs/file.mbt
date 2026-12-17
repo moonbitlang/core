@@ -436,12 +436,13 @@ pub async fn file_size(path : StringView) -> Int64 {
 /// result directory object is closed.
 /// If `as_dir` fails, the input file will be closed automatically.
 pub fn File::as_dir(self : File) -> Directory raise {
+  let context = "@fs.File::as_dir()"
+  guard @fd_util.fd_is_valid(self.io.fd()) else {
+    raise @os_error.from_errno(@errno_util.invalid_handle, context~)
+  }
   guard self.io.kind() is Directory else {
     self.close()
-    raise @os_error.from_errno(
-      @errno_util.not_directory,
-      context="@fs.File::as_dir()",
-    )
+    raise @os_error.from_errno(@errno_util.not_directory, context~)
   }
   self.text.close()
   Directory::from_io_handle(self.io)
