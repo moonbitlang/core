@@ -1,0 +1,21 @@
+import {
+  "moonbitlang/core/builtin",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/encoding/utf8",
+}
+
+// Package "@tar": POSIX USTAR, PAX extended header, and GNU longname/longlink
+// tar archive reader and writer.
+
+import {
+  "moonbitlang/core/compress/gzip",
+  "moonbitlang/core/encoding/hex",
+} for "test"
+
+import {
+  "moonbitlang/core/bench",
+} for "wbtest"
+
+options(
+  "allow-experimental-packages": [ "moonbitlang/core/compress/gzip" ],
+)
