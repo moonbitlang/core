@@ -84,6 +84,11 @@ fn shr_as_uint(x : Int32, y : Int32) -> Int32 {
 ///|
 /// Given an index and a shift, return the index of the branch that contains the given index.
 fn radix_indexing(index : Int32, shift : Int32) -> Int32 {
+  // Strict (radix) levels above the 32-bit index width are always unary:
+  // a second child at shift >= 35 would require >= 2^35 elements, which
+  // exceeds Int32. Guard before shifting so `>> 35` does not wrap mod 32
+  // to `>> 3` and index past the single child.
+  guard shift < 32 else { return 0 }
   shr_as_uint(index, shift) & BITMASK
 }
 
