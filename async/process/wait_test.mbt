@@ -142,3 +142,25 @@ async test "signal exit code" {
     assert_eq(exit_code, -@signal.SIGINT.to_int())
   }
 }
+
+///|
+async test "wait_pid rejects non-positive pid without reaping other children" {
+  let sleep = sleep_prog.wait()
+  @async.with_task_group <| group => {
+    let child = @process.spawn(group, sleep, ["200"])
+    let seq = @process.Cmd::sequence([Cmd(sleep, ["200"]), Cmd(sleep, ["0"])]).spawn(
+      group,
+    )
+    assert_eq(seq.pid, 0)
+    let err0 = @test.expect_error_async(() => @process.wait_pid(seq.pid))
+    assert_true(err0.to_string().contains("@process.wait_pid()"))
+    let err_neg1 = @test.expect_error_async(() => @process.wait_pid(-1))
+    assert_true(err_neg1.to_string().contains("@process.wait_pid()"))
+    let err_neg_pgid = @test.expect_error_async(() => {
+      @process.wait_pid(-child.pid)
+    })
+    assert_true(err_neg_pgid.to_string().contains("@process.wait_pid()"))
+    inspect(child.wait(), content="0")
+    inspect(seq.wait(), content="0")
+  }
+}
