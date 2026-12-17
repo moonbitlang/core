@@ -18,5 +18,9 @@ import {
 } for "test"
 
 options(
-  targets: { "integration.wasm.mbt": [ "wasm" ] },
+  targets: {
+    "integration.wasm.mbt": [ "wasm" ],
+    "timer_js_test.mbt": [ "js" ],
+    "timer_wbtest.mbt": [ "native", "wasm" ],
+  },
 )

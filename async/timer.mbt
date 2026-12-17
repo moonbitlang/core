@@ -62,6 +62,7 @@ fn Timer::wake(timer : Timer, target_state : TimerState) -> Unit {
   for coro in timer.waiters {
     coro.wake()
   }
+  timer.waiters.clear()
   match timer.state {
     Running(t) => t.cancel()
     Detached | Terminated => ()
@@ -109,7 +110,13 @@ pub async fn Timer::wait(timer : Timer) -> Unit {
 
   let coro = @coroutine.current_coroutine()
   timer.waiters.insert(coro)
-  defer timer.waiters.remove(coro)
+  defer {
+    timer.waiters.remove(coro)
+    if timer.waiters.is_empty() && timer.state is Running(t) {
+      t.cancel()
+      timer.state = Detached
+    }
+  }
   @coroutine.suspend()
   if timer.state is Cancelled(err) {
     raise err
