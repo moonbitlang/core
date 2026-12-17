@@ -10,6 +10,8 @@ pub fn decode(BytesView) -> Array[Block] raise Malformed
 
 pub fn encode(StringView, BytesView) -> Bytes
 
+pub fn encode_all(ArrayView[Block]) -> Bytes
+
 // Errors
 #derive(@debug.Debug)
 type Malformed
@@ -22,6 +24,7 @@ pub struct Block {
   label : String
   bytes : Bytes
 }
+pub fn Block::encode(Self) -> Bytes
 pub fn Block::equal(Self, Self) -> Bool
 pub fn Block::hash(Self) -> Int32
 

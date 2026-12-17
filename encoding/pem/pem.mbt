@@ -388,8 +388,51 @@ pub fn encode(label : StringView, bytes : BytesView) -> Bytes {
     bytes.length().to_int64(),
   )
   let out = FixedArray::make(total_len, b'\x00')
+  ignore(write_block(out, 0, label, bytes))
+  out.unsafe_reinterpret_as_bytes()
+}
+
+///|
+/// Encodes this decoded block using the same wrapping and line endings as
+/// `encode`. Aborts if the output exceeds `Int32::max_value` bytes.
+pub fn Block::encode(self : Block) -> Bytes {
+  encode(self.label, self.bytes)
+}
+
+///|
+/// Encodes a sequence of decoded blocks in order, with no separator beyond
+/// each block's final newline. An empty sequence produces empty bytes.
+/// Comments and whitespace outside the original blocks are not preserved.
+/// Aborts if the combined output exceeds `Int32::max_value` bytes.
+pub fn encode_all(blocks : ArrayView[Block]) -> Bytes {
+  let mut total = 0L
+  for block in blocks {
+    let len = checked_encoded_length(
+      block.label.length().to_int64(),
+      block.bytes.length().to_int64(),
+    )
+    total += len.to_int64()
+    if total > MAX_ENCODED_LEN {
+      abort("encoding/pem: encoded bundle exceeds maximum byte length")
+    }
+  }
+  let out = FixedArray::make(total.to_int(), b'\x00')
   let mut pos = 0
-  pos = write_bytes(out, pos, PEM_START_NO_NL)
+  for block in blocks {
+    pos = write_block(out, pos, block.label, block.bytes)
+  }
+  out.unsafe_reinterpret_as_bytes()
+}
+
+///|
+/// Writes one block with a validated label and returns the next output offset.
+fn write_block(
+  out : FixedArray[Byte],
+  offset : Int32,
+  label : StringView,
+  bytes : BytesView,
+) -> Int32 {
+  let mut pos = write_bytes(out, offset, PEM_START_NO_NL)
   pos = write_ascii_label(out, pos, label)
   pos = write_bytes(out, pos, PEM_END_OF_LINE_NL)
   let raw_len = bytes.length()
@@ -435,6 +478,5 @@ pub fn encode(label : StringView, bytes : BytesView) -> Bytes {
   }
   pos = write_bytes(out, pos, PEM_END_NO_NL)
   pos = write_ascii_label(out, pos, label)
-  ignore(write_bytes(out, pos, PEM_END_OF_LINE_NL))
-  out.unsafe_reinterpret_as_bytes()
+  write_bytes(out, pos, PEM_END_OF_LINE_NL)
 }

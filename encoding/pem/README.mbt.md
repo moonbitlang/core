@@ -77,6 +77,20 @@ test "encode" {
 }
 ```
 
+Use `block.encode()` for one decoded block or `@pem.encode_all` for a bundle.
+Both produce canonical PEM with LF line endings and omit surrounding text.
+
+```mbt check
+///|
+test "re-encode decoded blocks" {
+  let a = @pem.encode("A", b"one")
+  let b = @pem.encode("B", b"two")
+  let blocks = @pem.decode(b"Preamble\n" + a + b)
+  inspect(blocks[0].encode() == a, content="true")
+  inspect(@pem.encode_all(blocks) == a + b, content="true")
+}
+```
+
 ## Malformed Input
 
 `decode` raises `Malformed` on invalid boundaries, invalid labels, legacy RFC

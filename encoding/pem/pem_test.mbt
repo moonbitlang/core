@@ -343,6 +343,18 @@ test "encode matches 64-char wrap on multi-line RSA key vector" {
 }
 
 ///|
+test "encode_all preserves block order, empty payloads and wrapping in a slice" {
+  let first = @pem.encode("EMPTY", b"")
+  let second = @pem.encode("WRAPPED", Bytes::make(49, b'a'))
+  let blocks = @pem.decode(second + first + second + first)
+  inspect(@pem.encode_all([]), content="b\"\"")
+  inspect(blocks[1].encode() == first, content="true")
+  inspect(blocks[2].encode() == second, content="true")
+  inspect(@pem.encode_all(blocks[1:3]) == first + second, content="true")
+  inspect(@pem.decode(@pem.encode_all(blocks)) == blocks, content="true")
+}
+
+///|
 test "encode line wrapping boundaries (0, 48, 49, 96 bytes)" {
   // 0 bytes
   let empty = @pem.encode("EMPTY", b"")
