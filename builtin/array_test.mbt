@@ -1638,3 +1638,25 @@ test "chunks accepts large positive sizes" {
 test "panic Array constructor negative capacity" {
   let _ : Array[Int32] = Array(capacity=-1)
 }
+
+///|
+test "array_flatten empty and sparse" {
+  let empty : Array[Array[Int32]] = []
+  debug_inspect(empty.flatten(), content="[]")
+  let empty_inner : Array[Array[Int32]] = [[], []]
+  debug_inspect(empty_inner.flatten(), content="[]")
+  let mixed = [[1], [], [2, 3], []]
+  debug_inspect(mixed.flatten(), content="[1, 2, 3]")
+}
+
+///|
+test "panic array_flatten length overflow to negative" {
+  let big = Array::make(1 << 16, b'\x00')
+  ignore(Array::make(32768, big).flatten())
+}
+
+///|
+test "panic array_flatten length wrap to zero" {
+  let big = Array::make(1 << 16, b'\x00')
+  ignore(Array::make(65536, big).flatten())
+}
