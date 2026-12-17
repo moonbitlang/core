@@ -138,3 +138,61 @@ test "SourceLocRepr::parse/special_filenames" {
     ),
   )
 }
+
+///|
+test "SourceLocRepr::to_json_string escapes control chars as valid RFC 8259 JSON" {
+  let filename = "dir/\u{1b}file\u{00}\b\f\r\t\"\\'中文🎉.mbt"
+  let json_str = SourceLocRepr::parse("\{filename}:1:2-3:4@mod").to_json_string()
+  inspect(
+    json_str,
+    content=(
+      #|{"filename":"dir/\u001bfile\u0000\b\f\r\t\"\\'中文🎉.mbt","start_line":1,"start_column":2,"end_line":3,"end_column":4}
+    ),
+  )
+}
+
+///|
+test "json_escape_string and json_escape_view_to follow RFC 8259" {
+  inspect(
+    json_escape_string(""),
+    content=(
+      #|""
+    ),
+  )
+  inspect(
+    json_escape_string("\"\\\b\f\n\r\t"),
+    content=(
+      #|"\"\\\b\f\n\r\t"
+    ),
+  )
+  inspect(
+    json_escape_string("\u{1b}[31mred\u{1b}[0m"),
+    content=(
+      #|"\u001b[31mred\u001b[0m"
+    ),
+  )
+  assert_true(json_escape_string("\u{7f}") == "\"\u{7f}\"")
+  assert_true(json_escape_string("\u{2028}\u{2029}") == "\"\u{2028}\u{2029}\"")
+  for i in 0..<32 {
+    let s = String::make(1, i.unsafe_to_char())
+    let expected = match i {
+      0x08 => "\"\\b\""
+      0x09 => "\"\\t\""
+      0x0a => "\"\\n\""
+      0x0c => "\"\\f\""
+      0x0d => "\"\\r\""
+      _ => "\"\\u00\{i.to_byte().to_hex()}\""
+    }
+    assert_true(json_escape_string(s) == expected)
+  }
+  let full = "xx\u{1b}ab😀\"\\cd\u{00}yy"
+  let sub = full.exact_view(start=2, end=full.length() - 2)
+  let sb = StringBuilder()
+  json_escape_view_to(sub, sb)
+  inspect(
+    sb.to_string(),
+    content=(
+      #|"\u001bab😀\"\\cd\u0000"
+    ),
+  )
+}
