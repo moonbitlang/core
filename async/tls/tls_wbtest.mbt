@@ -396,3 +396,43 @@ async test "`write` after a concurrent `read` failed or reached EOF" {
     ),
   )
 }
+
+///|
+async test "multi-record transfer across native and wasm backends" {
+  let payload = Bytes::makei(32768, i => ((i * 7 + 3) % 251).to_byte())
+  @async.with_task_group() <| root => {
+    let (client_read_from_server, server_write_to_client) = @pipe.pipe()
+    let (server_read_from_client, client_write_to_server) = @pipe.pipe()
+    let server_task = root.spawn(() => {
+      defer {
+        server_read_from_client.close()
+        server_write_to_client.close()
+      }
+      let server = test_server(
+        server_read_from_client,
+        server_write_to_client,
+        require_shutdown=true,
+      )
+      defer server.close()
+      let received = server.read_all()
+      server.shutdown()
+      received
+    })
+    root.spawn_bg() <| () => {
+      defer {
+        client_read_from_server.close()
+        client_write_to_server.close()
+      }
+      let client = Tls::client_from_pair(
+        client_read_from_server,
+        client_write_to_server,
+        trust=NoVerification,
+      )
+      defer client.close()
+      client.write(payload)
+      client.shutdown()
+      ignore(client.read_all())
+    }
+    @test.assert_eq(server_task.wait(), payload)
+  }
+}
