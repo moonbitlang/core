@@ -391,10 +391,10 @@ fn unlock_ffi(fd : @fd_util.Fd) -> Int32 = "moonbitlang/async" "fs/unlock_file"
 ///|
 /// Unlock a file that was previously locked by this process.
 pub fn File::unlock(self : File) -> Unit {
-  if unlock_ffi(self.fd()) < 0 {
-    // swallow the error so that we can use `unlock` in `defer`.
-    // TODO: remove the `try!` after we support raising error in `defer`.
-    try! @os_error.check_errno("@fs.File::unlock()")
+  let fd = self.fd()
+  if @fd_util.fd_is_valid(fd) {
+    // swallow the error so that we can use `unlock` in `defer`
+    ignore(unlock_ffi(fd))
   }
 }
 
