@@ -191,3 +191,38 @@ test "Debug for argparse enums" {
   @debug.debug_inspect(@argparse.OptionAction::Set, content="Set")
   @debug.debug_inspect(@argparse.OptionAction::Append, content="Append")
 }
+
+///|
+fn[T : Show] render_via_show_trait(value : T) -> String {
+  let sb = StringBuilder()
+  Show::output(value, sb)
+  sb.to_string()
+}
+
+///|
+test "Show for FlagAction and OptionAction is publicly exported" {
+  let flag_actions : Array[@argparse.FlagAction] = [
+    SetTrue,
+    SetFalse,
+    Count,
+    Help,
+    Version,
+  ]
+  inspect(
+    flag_actions.map(render_via_show_trait).join(", "),
+    content="SetTrue, SetFalse, Count, Help, Version",
+  )
+  inspect(@argparse.FlagAction::SetTrue, content="SetTrue")
+  inspect(@argparse.FlagAction::SetFalse, content="SetFalse")
+  inspect(@argparse.FlagAction::Count, content="Count")
+  inspect(@argparse.FlagAction::Help, content="Help")
+  inspect(@argparse.FlagAction::Version, content="Version")
+
+  let option_actions : Array[@argparse.OptionAction] = [Set, Append]
+  inspect(
+    option_actions.map(render_via_show_trait).join(", "),
+    content="Set, Append",
+  )
+  inspect(@argparse.OptionAction::Set, content="Set")
+  inspect(@argparse.OptionAction::Append, content="Append")
+}
