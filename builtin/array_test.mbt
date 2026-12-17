@@ -19,6 +19,23 @@ test "array_new" {
 }
 
 ///|
+test "Array copies the selected items and reserves total capacity" {
+  let source = ["a", "b", "c", "d"]
+  let arr = Array(items=source[1:3], capacity=3)
+  source[1] = "changed"
+  arr.push("e")
+  debug_inspect(
+    arr,
+    content=(
+      #|["b", "c", "e"]
+    ),
+  )
+  inspect(arr.capacity(), content="3")
+  debug_inspect(Array(items=[1, 2], capacity=1), content="[1, 2]")
+  debug_inspect(Array(items=[1, 2]), content="[1, 2]")
+}
+
+///|
 test "array_from_fixed_array" {
   let fixed_arr : FixedArray[Int32] = [1, 2, 3]
   let arr = Array::from_fixed_array(fixed_arr)

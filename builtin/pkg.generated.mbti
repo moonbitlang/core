@@ -937,7 +937,7 @@ pub fn ArgsLoc::to_string(Self) -> String
 pub impl Show for ArgsLoc
 
 type Array[T]
-pub fn[T] Array::Array(capacity? : Int32) -> Self[T]
+pub fn[T] Array::Array(items? : ArrayView[T], capacity? : Int32) -> Self[T]
 pub fn[T] Array::add(Self[T], Self[T]) -> Self[T]
 #alias(every)
 pub fn[T] Array::all(Self[T], (T) -> Bool raise?) -> Bool raise?

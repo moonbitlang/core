@@ -97,17 +97,11 @@ fn[T] Array::unsafe_resize_with_default(
 }
 
 ///|
-/// Creates a new empty array with an optional initial capacity.
+/// Creates an array containing a shallow copy of `items`, or an empty array
+/// when `items` is omitted.
 ///
-/// Parameters:
-///
-/// * `capacity` : The initial capacity of the array. If 0 (default), creates an
-/// array with minimum capacity.
-///
-/// Returns a new empty array of type `Array[T]` with the specified initial
-/// capacity.
-///
-/// Aborts if `capacity` is negative.
+/// `capacity` reserves space for that many elements in total, including
+/// `items`. A smaller hint keeps all the elements. Negative capacity aborts.
 ///
 /// Example:
 ///
@@ -118,14 +112,29 @@ fn[T] Array::unsafe_resize_with_default(
 ///   inspect(arr.capacity(), content="10")
 ///   let arr : Array[Int32] = Array()
 ///   inspect(arr.length(), content="0")
+///   let seeded = Array(items=[1, 2], capacity=8)
+///   inspect(seeded.length(), content="2")
+///   inspect(seeded.capacity(), content="8")
 /// }
 /// ```
-pub fn[T] Array::Array(capacity~ : Int32 = 0) -> Array[T] {
+pub fn[T] Array::Array(
+  items~ : ArrayView[T] = [],
+  capacity~ : Int32 = 0,
+) -> Array[T] {
   guard capacity >= 0 else { abort("capacity must be non-negative") }
-  if capacity == 0 {
-    []
+  let len = items.length()
+  if capacity <= len {
+    items.to_owned()
+  } else if len == 0 {
+    { buf: UninitializedArray::make(capacity), len, }
   } else {
-    { buf: UninitializedArray::make(capacity), len: 0, }
+    let buf = UninitializedArray::make_and_blit(
+      items.buf(),
+      allocate_len=capacity,
+      src_offset=items.start(),
+      len~,
+    )
+    { buf, len, }
   }
 }
 
