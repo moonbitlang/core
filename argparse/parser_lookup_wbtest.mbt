@@ -39,4 +39,18 @@ test "resolve_help_target merges inherited globals by name" {
   let help = render_help_for_context(target, globals, path)
   assert_true(help.contains("--mid-mode <mode>"))
   assert_true(!help.contains("--root-mode <mode>"))
+
+  let (mid_target, mid_globals, mid_path) = resolve_help_target(
+    root,
+    ["mid"],
+    true,
+    true,
+    [],
+    "demo",
+  ) catch {
+    _ => panic()
+  }
+  let mid_help = render_help_for_context(mid_target, mid_globals, mid_path)
+  assert_true(mid_help.contains("--mid-mode <mode>"))
+  assert_true(!mid_help.contains("--root-mode <mode>"))
 }
