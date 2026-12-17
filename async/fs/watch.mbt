@@ -129,6 +129,7 @@ priv trait WatcherBackend {
     Self,
     StringView,
     is_dir~ : Bool,
+    follow_symlink~ : Bool,
     identity~ : @event_loop.FileIdentity,
     context~ : String,
   ) -> @fd_util.Fd
@@ -323,7 +324,13 @@ pub async fn Watcher::Watcher(
     context~,
   )
   self.backend = Some(backend)
-  let root_wd = backend.add_file(path, is_dir=true, identity=root_id, context~)
+  let root_wd = backend.add_file(
+    path,
+    is_dir=true,
+    follow_symlink=true,
+    identity=root_id,
+    context~,
+  )
   let root = {
     wd: root_wd,
     identity: root_id,
@@ -594,7 +601,13 @@ async fn Watcher::get_file_at(
   guard self.backend is Some(backend) else {
     raise Failure::Failure("watcher already closed")
   }
-  let wd = backend.add_file(full_path, is_dir~, identity~, context~)
+  let wd = backend.add_file(
+    full_path,
+    is_dir~,
+    follow_symlink=false,
+    identity~,
+    context~,
+  )
   let new_file = {
     wd,
     identity,
@@ -779,7 +792,7 @@ fn Watcher::mark_as_modified(
   self : Watcher,
   id : @event_loop.FileIdentity,
 ) -> Unit {
-  let file = self.watched[id]
+  guard self.watched.get(id) is Some(file) else { return }
   if file.modified {
     return
   }
@@ -800,7 +813,7 @@ fn Watcher::add_dirty_child(
   name : String,
   child_id : @event_loop.FileIdentity,
 ) -> Unit {
-  let dir = self.watched[dir_id]
+  guard self.watched.get(dir_id) is Some(dir) else { return }
   let was_clean = dir.is_clean()
   dir.children_to_scan[name] = child_id
   if was_clean && dir_id != self.root_id {
