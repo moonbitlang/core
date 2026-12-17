@@ -65,14 +65,83 @@ pub enum PatternDesc {
 ///|
 /// Return whether the pattern is anchored to input boundaries.
 pub fn Pattern::is_anchored(self : Pattern) -> Bool {
-  match self.desc {
-    Char(_) => false
-    Sequence(exprs) => exprs.any(e => e.is_anchored())
-    Alternation(exprs) => exprs.all(e => e.is_anchored())
-    Quantifier(q, expr) => q.min > 0 && expr.is_anchored()
-    Capture(expr, ..) => expr.is_anchored()
-    Assertion(StartOfInput) => true
-    Assertion(_) => false
+  // Each frame is `(is_all, pending)` where `pending` holds remaining children
+  // in reverse order (top of `pending` is next to evaluate).
+  let stack : Array[(Bool, Array[Pattern])] = []
+  outer~: for cur = self; true; {
+    let res = match cur.desc {
+      Char(_) => false
+      Assertion(StartOfInput) => true
+      Assertion(_) => false
+      Capture(expr, ..) => continue outer~ expr
+      Quantifier(q, expr) =>
+        if q.min > 0 {
+          continue outer~ expr
+        } else {
+          false
+        }
+      Sequence(exprs) =>
+        match exprs {
+          [] => false
+          [expr] => continue outer~ expr
+          _ => {
+            if stack.last() is Some((false, pending)) {
+              for i in (exprs.length() - 1)>=..1 {
+                pending.push(exprs[i])
+              }
+            } else {
+              let pending : Array[Pattern] = []
+              for i in (exprs.length() - 1)>=..1 {
+                pending.push(exprs[i])
+              }
+              stack.push((false, pending))
+            }
+            continue outer~ exprs[0]
+          }
+        }
+      Alternation(exprs) =>
+        match exprs {
+          [] => true
+          [expr] => continue outer~ expr
+          _ => {
+            if stack.last() is Some((true, pending)) {
+              for i in (exprs.length() - 1)>=..1 {
+                pending.push(exprs[i])
+              }
+            } else {
+              let pending : Array[Pattern] = []
+              for i in (exprs.length() - 1)>=..1 {
+                pending.push(exprs[i])
+              }
+              stack.push((true, pending))
+            }
+            continue outer~ exprs[0]
+          }
+        }
+    }
+    let next = while stack.last() is Some((is_all, pending)) {
+      if res != is_all {
+        ignore(stack.pop())
+      } else {
+        match pending.pop() {
+          Some(expr) => {
+            if pending.is_empty() {
+              ignore(stack.pop())
+            }
+            break Some(expr)
+          }
+          None => ignore(stack.pop())
+        }
+      }
+    } nobreak {
+      None
+    }
+    match next {
+      Some(expr) => continue outer~ expr
+      None => return res
+    }
+  } nobreak {
+    false
   }
 }
 
