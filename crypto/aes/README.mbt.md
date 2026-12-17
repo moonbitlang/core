@@ -23,7 +23,7 @@ integrity using a 12-byte nonce and 16-byte authentication tag:
 test "aes128-gcm seal and open" {
   let key = @hex.decode("feffe9928665731c6d6a8f9467308308")
   let nonce = @hex.decode("cafebabefacedbaddecaf888")
-  let gcm = @aes.Gcm(key)
+  let gcm = @aes.Gcm(key~)
   let ct = gcm.seal(nonce~, b"hello moonbit", aad=b"header")
   let pt = gcm.open(nonce~, ct, aad=b"header")
   inspect(pt, content="b\"hello moonbit\"")
@@ -41,10 +41,10 @@ test "aes128-ctr stream roundtrip" {
   let key = @hex.decode("2b7e151628aed2a6abf7158809cf4f3c")
   let iv = @hex.decode("f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff")
   let buf = b"streaming counter mode".to_fixedarray()
-  let enc = @aes.Ctr(key, iv~)
+  let enc = @aes.Ctr(key~, iv~)
   enc.xor_key_stream(buf.mut_view(start=0, end=10))
   enc.xor_key_stream(buf.mut_view(start=10, end=buf.length()))
-  @aes.Ctr(key, iv~).xor_key_stream(buf.mut_view())
+  @aes.Ctr(key~, iv~).xor_key_stream(buf.mut_view())
   inspect(Bytes::from_array(buf), content="b\"streaming counter mode\"")
 }
 ```
@@ -55,7 +55,7 @@ test "aes128-ctr stream roundtrip" {
 ///|
 test "aes128 block roundtrip" {
   let key = @hex.decode("2b7e151628aed2a6abf7158809cf4f3c")
-  let cipher = @aes.Cipher(key)
+  let cipher = @aes.Cipher(key~)
   let block = @hex.decode("3243f6a8885a308d313198a2e0370734").to_fixedarray()
   cipher.encrypt_block(block.mut_view())
   inspect(

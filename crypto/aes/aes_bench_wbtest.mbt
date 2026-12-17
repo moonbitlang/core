@@ -14,7 +14,7 @@
 
 ///|
 test "bench aes128 encrypt 256 blocks (4 KiB)" (it : @bench.T) {
-  let cipher = try! Cipher(Bytes::make(16, b'\x42'))
+  let cipher = try! Cipher(key=Bytes::make(16, b'\x42'))
   let block = FixedArray::make(16, b'\x11')
   it.bench(fn() {
     for _ in 0..<256 {
@@ -26,7 +26,7 @@ test "bench aes128 encrypt 256 blocks (4 KiB)" (it : @bench.T) {
 
 ///|
 test "bench aes128 decrypt 256 blocks (4 KiB)" (it : @bench.T) {
-  let cipher = try! Cipher(Bytes::make(16, b'\x42'))
+  let cipher = try! Cipher(key=Bytes::make(16, b'\x42'))
   let block = FixedArray::make(16, b'\x11')
   it.bench(fn() {
     for _ in 0..<256 {
@@ -38,7 +38,7 @@ test "bench aes128 decrypt 256 blocks (4 KiB)" (it : @bench.T) {
 
 ///|
 test "bench aes256 encrypt 256 blocks (4 KiB)" (it : @bench.T) {
-  let cipher = try! Cipher(Bytes::make(32, b'\x42'))
+  let cipher = try! Cipher(key=Bytes::make(32, b'\x42'))
   let block = FixedArray::make(16, b'\x11')
   it.bench(fn() {
     for _ in 0..<256 {
@@ -50,7 +50,7 @@ test "bench aes256 encrypt 256 blocks (4 KiB)" (it : @bench.T) {
 
 ///|
 test "bench aes256 decrypt 256 blocks (4 KiB)" (it : @bench.T) {
-  let cipher = try! Cipher(Bytes::make(32, b'\x42'))
+  let cipher = try! Cipher(key=Bytes::make(32, b'\x42'))
   let block = FixedArray::make(16, b'\x11')
   it.bench(fn() {
     for _ in 0..<256 {
@@ -62,7 +62,7 @@ test "bench aes256 decrypt 256 blocks (4 KiB)" (it : @bench.T) {
 
 ///|
 test "bench aes128-gcm seal 64 B" (it : @bench.T) {
-  let gcm = try! Gcm(Bytes::make(16, b'\x42'))
+  let gcm = try! Gcm(key=Bytes::make(16, b'\x42'))
   let nonce = Bytes::make(12, b'\x01')
   let aad = Bytes::make(16, b'\xAA')
   let pt = Bytes::makei(64, i => (i & 0xFF).to_byte())
@@ -71,7 +71,7 @@ test "bench aes128-gcm seal 64 B" (it : @bench.T) {
 
 ///|
 test "bench aes128-gcm seal 4 KiB" (it : @bench.T) {
-  let gcm = try! Gcm(Bytes::make(16, b'\x42'))
+  let gcm = try! Gcm(key=Bytes::make(16, b'\x42'))
   let nonce = Bytes::make(12, b'\x01')
   let aad = Bytes::make(16, b'\xAA')
   let pt = Bytes::makei(4096, i => (i & 0xFF).to_byte())
@@ -80,7 +80,7 @@ test "bench aes128-gcm seal 4 KiB" (it : @bench.T) {
 
 ///|
 test "bench aes128-gcm seal 64 KiB" (it : @bench.T) {
-  let gcm = try! Gcm(Bytes::make(16, b'\x42'))
+  let gcm = try! Gcm(key=Bytes::make(16, b'\x42'))
   let nonce = Bytes::make(12, b'\x01')
   let aad = Bytes::make(16, b'\xAA')
   let pt = Bytes::makei(65536, i => (i & 0xFF).to_byte())
@@ -89,7 +89,7 @@ test "bench aes128-gcm seal 64 KiB" (it : @bench.T) {
 
 ///|
 test "bench aes128-gcm open 4 KiB" (it : @bench.T) {
-  let gcm = try! Gcm(Bytes::make(16, b'\x42'))
+  let gcm = try! Gcm(key=Bytes::make(16, b'\x42'))
   let nonce = Bytes::make(12, b'\x01')
   let aad = Bytes::make(16, b'\xAA')
   let ct = try! gcm.seal(
@@ -102,7 +102,7 @@ test "bench aes128-gcm open 4 KiB" (it : @bench.T) {
 
 ///|
 test "bench aes128-ctr xor_key_stream 4 KiB" (it : @bench.T) {
-  let ctr = try! Ctr(Bytes::make(16, b'\x42'), iv=Bytes::make(16, b'\x01'))
+  let ctr = try! Ctr(key=Bytes::make(16, b'\x42'), iv=Bytes::make(16, b'\x01'))
   let buf = FixedArray::make(4096, b'\x11')
   it.bench(fn() {
     ctr.xor_key_stream(buf.mut_view())
@@ -112,7 +112,7 @@ test "bench aes128-ctr xor_key_stream 4 KiB" (it : @bench.T) {
 
 ///|
 test "bench aes128-ctr xor_key_stream 64 KiB" (it : @bench.T) {
-  let ctr = try! Ctr(Bytes::make(16, b'\x42'), iv=Bytes::make(16, b'\x01'))
+  let ctr = try! Ctr(key=Bytes::make(16, b'\x42'), iv=Bytes::make(16, b'\x01'))
   let buf = FixedArray::make(65536, b'\x11')
   it.bench(fn() {
     ctr.xor_key_stream(buf.mut_view())
