@@ -996,6 +996,32 @@ test "mathematical identities across quadrants" {
 }
 
 ///|
+test "large asymmetric inputs round trip through asin and acos" {
+  let z = c(0x1.0p35, 0x1.0p36)
+  for roundtrip in [z.asin().sin(), z.acos().cos()] {
+    assert_true((roundtrip.re / z.re - 1.0).abs() < 1.0e-12)
+    assert_true((roundtrip.im / z.im - 1.0).abs() < 1.0e-12)
+  }
+}
+
+///|
+test "pow distinguishes an imaginary exponent from zero" {
+  let z = c(0.0, 1.0)
+  let w = z.pow(z)
+  assert_true((w.re - @math.exp(-@math.PI / 2.0)).abs() < 1.0e-14)
+  assert_true(w.im.abs() < 1.0e-14)
+}
+
+///|
+test "pow uses the exponent's real sign for zero and the principal root for one half" {
+  let down = c(0.0, -1.0)
+  let zero_power = down.pow(c(0.0, neg_zero))
+  assert_true(zero_power.im == 0.0 && signbit(zero_power.im))
+  let z = c(-4.0, 0.0)
+  assert_true(c_alike(z.pow(c(0.5, 0.0)), z.sqrt()))
+}
+
+///|
 test "hard numerical edge cases: sqrt, ln, exp, pow, trig, invtrig" {
   // sqrt: branch cut with -q, subnormal pure imaginary, and C99 G.6.4.2 (NaN, +0)
   assert_true(c_alike(c(-9.0, -min_subnormal).sqrt(), c(0.0, -3.0)))
