@@ -341,3 +341,21 @@ async test "flock advisory" {
     input.put(()) // unlock
   }
 }
+
+///|
+async test "unlock after close and on unlocked file swallows error" {
+  let file_name = "_build/flock_unlock_after_close"
+  @fs.remove(file_name, allow_missing=true)
+  defer @fs.remove(file_name, allow_missing=true)
+  {
+    let file = @fs.open(file_name, create_mode=CreateOrTruncate, mode=ReadWrite)
+    // Intentionally test `defer file.unlock()` running after `defer file.close()`
+    defer file.unlock()
+    defer file.close()
+    file.lock(Exclusive)
+  }
+  let file2 = @fs.open(file_name, mode=ReadWrite)
+  defer file2.close()
+  file2.unlock()
+  file2.unlock()
+}
