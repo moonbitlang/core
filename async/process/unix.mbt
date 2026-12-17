@@ -55,7 +55,13 @@ extern "C" fn OsEnv::add_entry(
 ///|
 #cfg(all(target="native", not(platform="windows")))
 fn OsEnv::make(extra_env : Map[String, String], inherit_env~ : Bool) -> OsEnv {
-  let extra_count = extra_env.length()
+  let valid_extra : Array[(String, String)] = []
+  for k, v in extra_env {
+    if !k.contains_code_unit(0) {
+      valid_extra.push((k, v))
+    }
+  }
+  let extra_count = valid_extra.length()
   let (curr_env, curr_env_len) = if inherit_env {
     let curr_env = get_curr_env()
     (Some(curr_env), curr_env.length())
@@ -63,14 +69,15 @@ fn OsEnv::make(extra_env : Map[String, String], inherit_env~ : Bool) -> OsEnv {
     (None, 0)
   }
   let env = OsEnv::new(curr_env_len + extra_count)
-  for k, v in extra_env; i = 0 {
+  let mut i = 0
+  for entry in valid_extra {
+    let (k, v) = entry
     let key_len = k.length()
     let value_len = v.length()
-    continue env.add_entry(i, key=k, key_len~, value=v, value_len~)
-  } nobreak {
-    if curr_env is Some(curr_env) {
-      env.write_env_block(curr_env, start=i)
-    }
+    i = env.add_entry(i, key=k, key_len~, value=v, value_len~)
+  }
+  if curr_env is Some(curr_env) {
+    env.write_env_block(curr_env, start=i)
   }
   env
 }

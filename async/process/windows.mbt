@@ -54,10 +54,13 @@ extern "C" fn OsEnv::add_entry(
 ///|
 #cfg(platform="windows")
 fn OsEnv::make(extra_env : Map[String, String], inherit_env~ : Bool) -> OsEnv {
-  let extra_env_len = for k, v in extra_env; acc = 0 {
-    continue acc + k.length() + v.length() + 2
-  } nobreak {
-    acc
+  let valid_extra : Array[(String, String)] = []
+  let mut extra_env_len = 0
+  for k, v in extra_env {
+    if !k.contains_code_unit(0) {
+      valid_extra.push((k, v))
+      extra_env_len += k.length() + v.length() + 2
+    }
   }
   let (curr_env, curr_env_len) = if inherit_env {
     let curr_env = get_curr_env()
@@ -65,15 +68,20 @@ fn OsEnv::make(extra_env : Map[String, String], inherit_env~ : Bool) -> OsEnv {
   } else {
     (None, 0)
   }
-  let env = OsEnv::new(curr_env_len + extra_env_len)
-  for k, v in extra_env; offset = 0 {
+  let total_len = curr_env_len + extra_env_len
+  let env = OsEnv::new(total_len)
+  if total_len == 0 {
+    env.0.blit_from_bytes(src=b"\x00\x00\x00\x00", len=4)
+  }
+  let mut offset = 0
+  for entry in valid_extra {
+    let (k, v) = entry
     let key_len = k.length()
     let value_len = v.length()
-    continue env.add_entry(offset, key=k, key_len~, value=v, value_len~)
-  } nobreak {
-    if curr_env is Some(curr_env) {
-      env.write_env_block(curr_env, offset~)
-    }
+    offset = env.add_entry(offset, key=k, key_len~, value=v, value_len~)
+  }
+  if curr_env is Some(curr_env) {
+    env.write_env_block(curr_env, offset~)
   }
   env
 }
