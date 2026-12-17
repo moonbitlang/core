@@ -94,6 +94,21 @@ test "mapi" {
 }
 
 ///|
+test "map visits head to tail and rev_map reverses only the result" {
+  let input = @list.List([4, 8, 3])
+  let seen = []
+  let log = x => {
+    seen.push(x)
+    x + 1
+  }
+  assert_eq(input.map(log).to_array(), [5, 9, 4])
+  assert_eq(seen, [4, 8, 3])
+  seen.clear()
+  assert_eq(input.rev_map(log).to_array(), [4, 9, 5])
+  assert_eq(seen, [4, 8, 3])
+}
+
+///|
 test "rev_map" {
   let ls = @list.List([1, 2, 3, 4, 5])
   let rs : @list.List[Int32] = List([])
