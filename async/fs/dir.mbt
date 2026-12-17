@@ -289,6 +289,9 @@ pub async fn Directory::open(
   permission~ : Int32 = 0o644,
 ) -> File {
   let context = "@fs.Directory::open()"
+  guard @fd_util.fd_is_valid(dir.io.fd()) else {
+    raise @os_error.from_errno(@errno_util.invalid_handle, context~)
+  }
   dir.open_aux(
     validate_relative_open_filename(filename, context~),
     mode~,
@@ -311,6 +314,10 @@ async fn Directory::open_aux(
   permission~ : Int32 = 0o644,
   context~ : String,
 ) -> File {
+  let parent = dir.io.fd()
+  guard @fd_util.fd_is_valid(parent) else {
+    raise @os_error.from_errno(@errno_util.invalid_handle, context~)
+  }
   let access = match mode {
     ReadOnly => 0
     WriteOnly => 1
@@ -322,7 +329,7 @@ async fn Directory::open_aux(
     Full => 2
   }
   let (io, _) = @event_loop.open(
-    parent=dir.io.fd(),
+    parent~,
     filename,
     access,
     create=create_mode.to_int(),
@@ -365,9 +372,13 @@ pub async fn Directory::remove(
   allow_missing~ : Bool = false,
 ) -> Unit nocancel {
   let context = "@fs.Directory::remove()"
+  let parent = dir.io.fd()
+  guard @fd_util.fd_is_valid(parent) else {
+    raise @os_error.from_errno(@errno_util.invalid_handle, context~)
+  }
   remove_aux(
     validate_relative_open_filename(path, context~),
-    parent=dir.io.fd(),
+    parent~,
     recursive~,
     allow_missing~,
     context~,
