@@ -3,8 +3,7 @@
 Constant-time primitives for cryptographic code, modeled after Go's
 `crypto/subtle`. Each comparison predicate returns `1` for true and `0` for
 false so callers can combine results branchlessly with bitwise `&`, `|`, and
-`^`, and feed them directly into `constant_time_select` and
-`constant_time_copy`.
+`^`, and feed them directly into `constant_time_select`.
 
 Import the package in `moon.pkg`:
 
@@ -38,22 +37,6 @@ test "constant_time predicates and select" {
 }
 ```
 
-Conditional copy and XOR into mutable byte views:
-
-```mbt check
-///|
-test "constant_time_copy and xor_bytes" {
-  let dst : FixedArray[Byte] = [b'\x01', b'\x02', b'\x03', b'\x04']
-  let src : FixedArray[Byte] = [b'\x10', b'\x11', b'\x12', b'\x13']
-  @subtle.constant_time_copy(1, dst.mut_view(), src)
-  inspect(Bytes::from_array(dst), content="b\"\\x10\\x11\\x12\\x13\"")
-  let mask : FixedArray[Byte] = [b'\xff', b'\x0f', b'\xf0', b'\x00']
-  let n = @subtle.xor_bytes(dst.mut_view(), dst, mask)
-  inspect(n, content="4")
-  inspect(Bytes::from_array(dst), content="b\"\\xef\\x1e\\xe2\\x13\"")
-}
-```
-
 ## Differences from Go's `crypto/subtle`
 
 - `constant_time_select` operates on 32-bit `Int32` values, whereas Go's
@@ -61,15 +44,6 @@ test "constant_time_copy and xor_bytes" {
 - `constant_time_less_or_eq` is defined for the full signed 32-bit `Int32`
   range (`-2147483648` to `2147483647`), whereas Go leaves negative inputs
   undefined.
-- `constant_time_copy` guarantees snapshot semantics for overlapping `x` and
-  `y` (as if `y` were read before writing `x`), whereas Go's implementation
-  copies forward without promising snapshot semantics.
-- On the `js` target, when `dst` and an input to `xor_bytes` are backed by
-  distinct TypedArray buffer objects whose effective offsets intersect at
-  different positions (such as distinct `SharedArrayBuffer` wrappers),
-  `xor_bytes` snapshots the input before writing `dst` so independent buffers
-  succeed and aliased shared wrappers do not corrupt output (same-buffer
-  inexact overlaps still panic without modifying `dst`).
 - Go's runtime-specific `WithDataIndependentTiming` is omitted.
 
 ## Target Timing Notes
