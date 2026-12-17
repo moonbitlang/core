@@ -179,6 +179,41 @@ test "constant_time_compare across SIMD boundaries and non-zero offsets" {
 }
 
 ///|
+test "copy and xor accept a digest directly and in slices" {
+  let digest = @sha256.sum256(b"abc")
+  let dst = FixedArray::make(32, b'\x00')
+  @subtle.constant_time_copy(1, dst.mut_view(), digest)
+  inspect(Bytes::from_array(dst) == digest, content="true")
+  @subtle.constant_time_copy(0, dst.mut_view(start=1), digest[:31])
+  inspect(Bytes::from_array(dst) == digest, content="true")
+  @subtle.constant_time_copy(1, dst.mut_view(end=17), digest[3:20])
+  inspect(
+    Bytes::from_array(dst) == digest[3:20].to_owned() + digest[17:].to_owned(),
+    content="true",
+  )
+  inspect(@subtle.xor_bytes(dst.mut_view(), digest, digest), content="32")
+  inspect(Bytes::from_array(dst) == Bytes::make(32, b'\x00'), content="true")
+}
+
+///|
+test "xor mixes byte and array views with independent offsets and lengths" {
+  let dst = b".....".to_fixedarray()
+  let mask : ReadOnlyArray[Byte] = [b' ', b' ', b' ']
+  inspect(
+    @subtle.xor_bytes(dst.mut_view(start=1), b"-abc-"[1:], mask),
+    content="3",
+  )
+  inspect(Bytes::from_array(dst), content="b\".ABC.\"")
+  let extra : Array[Byte] = [b' ', b' ']
+  inspect(
+    @subtle.xor_bytes(dst.mut_view(start=1), extra, b"-ABC"[1:]),
+    content="2",
+  )
+  inspect(Bytes::from_array(dst), content="b\".abC.\"")
+  inspect(@subtle.xor_bytes(dst.mut_view(), dst, b""), content="0")
+}
+
+///|
 test "constant_time_copy disjoint and non-zero offsets" {
   let lengths : FixedArray[Int32] = [0, 1, 2, 15, 16, 17, 31, 32, 33, 48, 65]
   for len in lengths {

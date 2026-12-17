@@ -24,9 +24,8 @@ fn mut_view_buf(view : MutArrayView[Byte]) -> FixedArray[Byte] = "%arrayview.buf
 fn array_view_buf(view : ArrayView[Byte]) -> FixedArray[Byte] = "%arrayview.buf"
 
 ///|
-/// `Bytes` and `FixedArray[Byte]` share one backing layout on native and linear
-/// wasm backends; the borrowed array is used strictly for read-only vector loads.
-#cfg(any(target="native", target="wasm"))
+/// Same representation as in `FixedArray::blit_from_bytes`. Only borrow
+/// this buffer for read-only views or vector loads. Never write through it.
 fn bytes_as_fixedarray(data : Bytes) -> FixedArray[Byte] = "%identity"
 
 ///|
@@ -557,21 +556,23 @@ fn copy_bytes_backward(
 }
 
 ///|
-/// Copies the contents of `y` into `x` (which must have equal length) if
-/// `v == 1`, or leaves `x` unchanged if `v == 0`, without secret-dependent
-/// branches or secret-selected memory addresses.
+/// Copies `y` into `x` if `v == 1`, or leaves `x` unchanged if `v == 0`,
+/// without branching on `v` or the byte contents. Other values of `v` have
+/// unspecified behavior. Panics if the lengths differ.
 ///
-/// `x` and `y` may overlap in any way; the result is as if `y` were read
-/// before writing `x`.
-///
-/// Panics if `x.length() != y.length()`. The behavior is unspecified if `v` is
-/// neither `0` nor `1`.
-#cfg(any(target="native", target="wasm"))
-pub fn constant_time_copy(
+/// The source may be immutable bytes or a byte array, including slices.
+/// When the views overlap, the result is as if all of `y` were read first.
+pub fn[S : ByteSource] constant_time_copy(
   v : Int32,
   x : MutArrayView[Byte],
-  y : ArrayView[Byte],
+  y : S,
 ) -> Unit {
+  copy_views(v, x, ByteSource::as_byte_view(y))
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+fn copy_views(v : Int32, x : MutArrayView[Byte], y : ArrayView[Byte]) -> Unit {
   let len = x.length()
   if len != y.length() {
     abort("subtle.constant_time_copy: slices have different lengths")
@@ -592,21 +593,8 @@ pub fn constant_time_copy(
 }
 
 ///|
-/// Copies the contents of `y` into `x` (which must have equal length) if
-/// `v == 1`, or leaves `x` unchanged if `v == 0`, without branching on `v` or
-/// byte contents.
-///
-/// `x` and `y` may overlap in any way; the result is as if `y` were read
-/// before writing `x`.
-///
-/// Panics if `x.length() != y.length()`. The behavior is unspecified if `v` is
-/// neither `0` nor `1`.
 #cfg(target="wasm-gc")
-pub fn constant_time_copy(
-  v : Int32,
-  x : MutArrayView[Byte],
-  y : ArrayView[Byte],
-) -> Unit {
+fn copy_views(v : Int32, x : MutArrayView[Byte], y : ArrayView[Byte]) -> Unit {
   let len = x.length()
   if len != y.length() {
     abort("subtle.constant_time_copy: slices have different lengths")
@@ -640,21 +628,8 @@ pub fn constant_time_copy(
 }
 
 ///|
-/// Copies the contents of `y` into `x` (which must have equal length) if
-/// `v == 1`, or leaves `x` unchanged if `v == 0`, without branching on `v` or
-/// byte contents.
-///
-/// `x` and `y` may overlap in any way; the result is as if `y` were read
-/// before writing `x`.
-///
-/// Panics if `x.length() != y.length()`. The behavior is unspecified if `v` is
-/// neither `0` nor `1`.
 #cfg(target="js")
-pub fn constant_time_copy(
-  v : Int32,
-  x : MutArrayView[Byte],
-  y : ArrayView[Byte],
-) -> Unit {
+fn copy_views(v : Int32, x : MutArrayView[Byte], y : ArrayView[Byte]) -> Unit {
   let len = x.length()
   if len != y.length() {
     abort("subtle.constant_time_copy: slices have different lengths")
@@ -704,14 +679,25 @@ pub fn constant_time_copy(
 }
 
 ///|
-/// Sets `dst[i] = x[i] ^ y[i]` for all `0 <= i < n` where
-/// `n = min(x.length(), y.length())`, returning `n`.
+/// Sets `dst[i] = x[i] ^ y[i]` for all `0 <= i < n` and returns
+/// `n = min(x.length(), y.length())`. Each source may independently be
+/// immutable bytes or a byte array, including slices.
 ///
-/// If `dst.length() < n`, panics without modifying `dst`.
-/// `dst[:n]` and `x[:n]` (or `y[:n]`) may overlap exactly or not at all;
-/// otherwise `xor_bytes` panics without modifying `dst`.
+/// Panics before writing if `dst` is too short or its first `n` bytes
+/// overlap either input's first `n` bytes inexactly. Exact overlap is valid.
+/// On JS, distinct shared buffer wrappers can alias without detection.
+/// In that case potentially overlapping inputs are copied before writing.
+pub fn[X : ByteSource, Y : ByteSource] xor_bytes(
+  dst : MutArrayView[Byte],
+  x : X,
+  y : Y,
+) -> Int32 {
+  xor_views(dst, ByteSource::as_byte_view(x), ByteSource::as_byte_view(y))
+}
+
+///|
 #cfg(any(target="native", target="wasm"))
-pub fn xor_bytes(
+fn xor_views(
   dst : MutArrayView[Byte],
   x : ArrayView[Byte],
   y : ArrayView[Byte],
@@ -799,15 +785,8 @@ pub fn xor_bytes(
 }
 
 ///|
-/// Sets `dst[i] = x[i] ^ y[i]` for all `0 <= i < n` where
-/// `n = min(x.length(), y.length())`, returning `n`.
-///
-/// If `dst.length() < n`, panics without modifying `dst`.
-/// `dst[:n]` and `x[:n]` (or `y[:n]`) may overlap exactly or not at all; if
-/// they share the same backing buffer with inexact overlap, `xor_bytes` panics
-/// without modifying `dst`.
 #cfg(target="wasm-gc")
-pub fn xor_bytes(
+fn xor_views(
   dst : MutArrayView[Byte],
   x : ArrayView[Byte],
   y : ArrayView[Byte],
@@ -837,19 +816,8 @@ pub fn xor_bytes(
 }
 
 ///|
-/// Sets `dst[i] = x[i] ^ y[i]` for all `0 <= i < n` where
-/// `n = min(x.length(), y.length())`, returning `n`.
-///
-/// If `dst.length() < n`, panics without modifying `dst`.
-/// `dst[:n]` and `x[:n]` (or `y[:n]`) may overlap exactly or not at all; if
-/// they share the same backing buffer with inexact overlap, `xor_bytes` panics
-/// without modifying `dst`. On the `js` target, when `dst` and an input are
-/// backed by distinct `SharedArrayBuffer` objects whose aliasing cannot be
-/// determined without writing, `xor_bytes` snapshots the potentially aliasing
-/// input before writing `dst` so independent shared buffers succeed and
-/// aliased shared wrappers do not corrupt output.
 #cfg(target="js")
-pub fn xor_bytes(
+fn xor_views(
   dst : MutArrayView[Byte],
   x : ArrayView[Byte],
   y : ArrayView[Byte],

@@ -38,16 +38,21 @@ test "constant_time predicates and select" {
 }
 ```
 
-Conditional copy and XOR into mutable byte views:
+The destination of `constant_time_copy` and `xor_bytes` is a mutable byte view.
+Each source can be `Bytes`, `BytesView`, or a byte array or array view.
+You can pass a digest directly and mix source types in the same call.
+For literal sources, use `b"abc"`, `[b'a', b'b', b'c']`, or an explicit
+type such as `([0x61, 0x62, 0x63] : Bytes)`. An unannotated array of
+numbers is inferred as `Array[Int32]`.
 
 ```mbt check
 ///|
 test "constant_time_copy and xor_bytes" {
   let dst : FixedArray[Byte] = [b'\x01', b'\x02', b'\x03', b'\x04']
-  let src : FixedArray[Byte] = [b'\x10', b'\x11', b'\x12', b'\x13']
+  let src = b"\x10\x11\x12\x13"
   @subtle.constant_time_copy(1, dst.mut_view(), src)
   inspect(Bytes::from_array(dst), content="b\"\\x10\\x11\\x12\\x13\"")
-  let mask : FixedArray[Byte] = [b'\xff', b'\x0f', b'\xf0', b'\x00']
+  let mask = b"\xff\x0f\xf0\x00"
   let n = @subtle.xor_bytes(dst.mut_view(), dst, mask)
   inspect(n, content="4")
   inspect(Bytes::from_array(dst), content="b\"\\xef\\x1e\\xe2\\x13\"")
