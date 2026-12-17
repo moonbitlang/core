@@ -223,11 +223,88 @@ test "internal_search reuses its offsets" {
 ///|
 test "BytesRegex: repeated named groups across combinators" {
   let alt_re = @bytes.BytesRegex("(?<x>a)") | BytesRegex("(?<x>b)")
+  guard alt_re.execute(b"a") is Some(m1) else { fail("expected match on a") }
+  debug_inspect(
+    m1.named_group("x").map(g => g.to_owned()),
+    content=(
+      #|Some(<Bytes: [0x61]>)
+    ),
+  )
   guard alt_re.execute(b"b") is Some(m2) else { fail("expected match on b") }
   debug_inspect(
     m2.named_group("x").map(g => g.to_owned()),
     content=(
       #|Some(<Bytes: [0x62]>)
+    ),
+  )
+
+  // Empty capture in a later branch must be returned (start >= 0 && end >= 0).
+  let opt_alt_re = @bytes.BytesRegex("(?<x>a)") | BytesRegex("(?<x>b?)")
+  guard opt_alt_re.execute(b"c") is Some(m3) else {
+    fail("expected empty match on c")
+  }
+  debug_inspect(
+    m3.named_group("x").map(g => g.to_owned()),
+    content=(
+      #|Some(<Bytes: []>)
+    ),
+  )
+  let empty_alt_re = @bytes.BytesRegex("(?<x>a)") | BytesRegex("(?<x>)")
+  let data = b"zza"
+  let slice = data[1:]
+  guard empty_alt_re.execute(slice) is Some(m4) else {
+    fail("expected empty match on slice")
+  }
+  debug_inspect(
+    m4
+    .named_group("x")
+    .map(g => (g.to_owned(), g.start_offset() - slice.start_offset())),
+    content=(
+      #|Some((<Bytes: []>, 0))
+    ),
+  )
+  guard empty_alt_re.execute(slice, last_index=1) is Some(m5) else {
+    fail("expected match at last_index=1")
+  }
+  debug_inspect(
+    m5
+    .named_group("x")
+    .map(g => (g.to_owned(), g.start_offset() - slice.start_offset())),
+    content=(
+      #|Some((<Bytes: [0x61]>, 1))
+    ),
+  )
+
+  // Repeated named groups via `+`: skip non-participating first group, keep first participating.
+  let seq_opt_re = @bytes.BytesRegex("(?<x>a)?") + BytesRegex("(?<x>b)")
+  guard seq_opt_re.execute(b"b") is Some(m6) else {
+    fail("expected match on b")
+  }
+  debug_inspect(
+    m6.named_group("x").map(g => g.to_owned()),
+    content=(
+      #|Some(<Bytes: [0x62]>)
+    ),
+  )
+  guard seq_opt_re.execute(b"ab") is Some(m7) else {
+    fail("expected match on ab")
+  }
+  debug_inspect(
+    m7.named_group("x").map(g => g.to_owned()),
+    content=(
+      #|Some(<Bytes: [0x61]>)
+    ),
+  )
+
+  // Participating empty capture comes before later non-empty capture with same name.
+  let seq_empty_re = @bytes.BytesRegex("(?<x>a?)") + BytesRegex("(?<x>b)")
+  guard seq_empty_re.execute(b"b") is Some(m8) else {
+    fail("expected match on b")
+  }
+  debug_inspect(
+    m8.named_group("x").map(g => g.to_owned()),
+    content=(
+      #|Some(<Bytes: []>)
     ),
   )
 }
