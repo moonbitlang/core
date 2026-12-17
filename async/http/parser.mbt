@@ -357,8 +357,20 @@ fn Reader::setup_message_body(
   let auto_gzip = if self.auto_decompress {
     match headers.get("Content-Encoding") {
       None => false
-      Some(encoding) if CaseInsensitiveString(encoding) == "gzip" => true
-      Some(_) => raise NotImplemented
+      Some(encoding) => {
+        let mut has_gzip = false
+        for part in encoding.split(",") {
+          let coding = part.trim(chars=" \t")
+          if coding.equal_ignore_ascii_case("identity") {
+            continue
+          } else if coding.equal_ignore_ascii_case("gzip") && !has_gzip {
+            has_gzip = true
+          } else {
+            raise NotImplemented
+          }
+        }
+        has_gzip
+      }
     }
   } else {
     false
