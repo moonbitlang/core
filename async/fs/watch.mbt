@@ -162,30 +162,32 @@ pub fn Watcher::close(self : Watcher) -> Unit {
 
 ///|
 #cfg(all(target="native", platform="windows"))
-fn Watcher::new_backend(
+async fn Watcher::new_backend(
   self : Watcher,
-  root : @event_loop.IoHandle,
   root_id~ : @event_loop.FileIdentity,
   debounce_timeout~ : Int32,
   max_debounce_delay~ : Int32,
   context~ : String,
 ) -> &WatcherBackend {
-  ignore(context)
-  WindowsWatcher(self, root, root_id~, debounce_timeout~, max_debounce_delay~)
+  WindowsWatcher(
+    self,
+    root_id~,
+    debounce_timeout~,
+    max_debounce_delay~,
+    context~,
+  )
 }
 
 ///|
 #cfg(all(target="native", not(platform="windows")))
 fn Watcher::new_backend(
   self : Watcher,
-  root : @event_loop.IoHandle,
   root_id~ : @event_loop.FileIdentity,
   debounce_timeout~ : Int32,
   max_debounce_delay~ : Int32,
   context~ : String,
 ) -> &WatcherBackend raise {
   ignore(root_id)
-  root.close()
   match @event_loop.platform {
     Linux =>
       InotifyWatcher(self, debounce_timeout~, max_debounce_delay~, context~)
@@ -200,38 +202,29 @@ fn Watcher::new_backend(
 
 ///|
 #cfg(target="wasm")
-fn Watcher::new_backend(
+async fn Watcher::new_backend(
   self : Watcher,
-  root : @event_loop.IoHandle,
   root_id~ : @event_loop.FileIdentity,
   debounce_timeout~ : Int32,
   max_debounce_delay~ : Int32,
   context~ : String,
-) -> &WatcherBackend raise {
+) -> &WatcherBackend {
   match @event_loop.platform {
-    Linux => {
-      ignore(root_id)
-      root.close()
+    Linux =>
       InotifyWatcher(self, debounce_timeout~, max_debounce_delay~, context~)
       as &WatcherBackend
-    }
-    MacOS => {
-      ignore(root_id)
-      root.close()
+    MacOS =>
       KqueueWatcher(self, debounce_timeout~, max_debounce_delay~, context~)
       as &WatcherBackend
-    }
-    Windows => {
-      ignore(context)
+    Windows =>
       WindowsWatcher(
         self,
-        root,
         root_id~,
         debounce_timeout~,
         max_debounce_delay~,
+        context~,
       )
       as &WatcherBackend
-    }
     @env_util.Platform::.. => panic()
   }
 }
@@ -286,24 +279,35 @@ pub async fn Watcher::Watcher(
   let context = "@fs.Watcher()"
   let path = path.trim_end(chars="/")
   let path = if path is "" { "/" } else { path.to_owned() }
-  let (root_file, root_id) = @event_loop.open(
+  let info_buf = FixedArray::make(32, b'\x00')
+  let request_mask = @event_loop.STAT_FILE_KIND |
+    @event_loop.STAT_DEVICE_ID |
+    @event_loop.STAT_FILE_ID
+  @event_loop.statx(
     path,
-    if @event_loop.platform is Windows {
-      3
-    } else {
-      0
-    },
     parent=@fd_util.invalid_fd,
-    create=0,
-    append=false,
-    sync=0,
-    mode=0,
+    follow_symlink=true,
+    request_mask,
+    info_buf,
+    info_buf.length(),
     context~,
   )
-  guard root_file.kind() is Directory else {
-    root_file.close()
+  guard! info_buf
+    is [
+      u32le(_),
+      u32le(result_mask),
+      u64le(root_kind),
+      u64le(dev_id),
+      u64le(file_id),
+    ]
+  guard result_mask == request_mask else {
+    raise @os_error.from_errno(@errno_util.not_supported, context~)
+  }
+  let root_kind = @fd_util.FileKind::from_int(root_kind.to_int())
+  guard root_kind is Directory else {
     raise @os_error.from_errno(@errno_util.not_directory, context~)
   }
+  let root_id : @event_loop.FileIdentity = { dev_id, file_id, }
   let self = {
     backend: None,
     root_id,
@@ -316,7 +320,6 @@ pub async fn Watcher::Watcher(
   }
   errdefer self.close()
   let backend = self.new_backend(
-    root_file,
     root_id~,
     debounce_timeout~,
     max_debounce_delay~,
@@ -505,7 +508,9 @@ async fn Watcher::wait_aux(
       }
     }
     self.watched.remove(identity)
-    backend.remove_file(file.wd, context~)
+    if @fd_util.fd_is_valid(file.wd) {
+      backend.remove_file(file.wd, context~)
+    }
   }
 }
 
@@ -594,7 +599,20 @@ async fn Watcher::get_file_at(
   guard self.backend is Some(backend) else {
     raise Failure::Failure("watcher already closed")
   }
-  let wd = backend.add_file(full_path, is_dir~, identity~, context~)
+  let kind = @event_loop.file_kind_by_path(
+    full_path,
+    parent=@fd_util.invalid_fd,
+    follow_symlink=false,
+    context~,
+  )
+  let wd = if kind is (Regular | Directory) {
+    // On `kqueue` backend, watching a file requires `open`,
+    // but `open` may trigger arbitrary side effect or block forever for special files,
+    // so here we only support watching regular files and directories.
+    backend.add_file(full_path, is_dir~, identity~, context~)
+  } else {
+    @fd_util.invalid_fd
+  }
   let new_file = {
     wd,
     identity,

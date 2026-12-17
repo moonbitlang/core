@@ -28,13 +28,23 @@ priv struct WindowsWatcher {
 ///|
 #cfg(any(target="wasm", platform="windows"))
 #warnings("-fragile_catch_all")
-fn WindowsWatcher::WindowsWatcher(
+async fn WindowsWatcher::WindowsWatcher(
   watcher : Watcher,
-  root : @event_loop.IoHandle,
   root_id~ : @event_loop.FileIdentity,
   debounce_timeout~ : Int32,
   max_debounce_delay~ : Int32,
+  context~ : String,
 ) -> WindowsWatcher {
+  let (root, _) = @event_loop.open(
+    watcher.base_path,
+    3,
+    parent=@fd_util.invalid_fd,
+    create=0,
+    append=false,
+    sync=0,
+    mode=0,
+    context~,
+  )
   let self = {
     root,
     dev_id: root_id.dev_id,
