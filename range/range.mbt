@@ -273,6 +273,52 @@ pub impl Step for Double with fn enumerate(from, to, step, inclusive) {
 }
 
 ///|
+pub impl Step for @int8.Int8 with fn direction(self) {
+  if self > @int8.Int8(0) {
+    1
+  } else if self < @int8.Int8(0) {
+    -1
+  } else {
+    0
+  }
+}
+
+///|
+pub impl Step for @int8.Int8 with fn step_one() {
+  @int8.Int8(1)
+}
+
+///|
+pub impl Step for @int128.Int128 with fn direction(self) {
+  if self > @int128.Int128(0) {
+    1
+  } else if self < @int128.Int128(0) {
+    -1
+  } else {
+    0
+  }
+}
+
+///|
+pub impl Step for @int128.Int128 with fn step_one() {
+  @int128.Int128(1)
+}
+
+///|
+pub impl Step for @uint128.UInt128 with fn direction(self) {
+  if self > @uint128.UInt128(0) {
+    1
+  } else {
+    0
+  }
+}
+
+///|
+pub impl Step for @uint128.UInt128 with fn step_one() {
+  @uint128.UInt128(1)
+}
+
+///|
 pub impl Step for @int16.Int16 with fn direction(self) {
   if self > @int16.Int16(0) {
     1

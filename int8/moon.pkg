@@ -1,0 +1,9 @@
+import {
+  "moonbitlang/core/builtin",
+}
+
+warnings = "-test_unqualified_package"
+
+import {
+  "moonbitlang/core/debug",
+} for "test"
