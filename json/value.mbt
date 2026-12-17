@@ -62,15 +62,100 @@ pub enum Json {
 }
 
 ///|
-pub impl Eq for Json with fn equal(a, b) {
+#inline
+fn json_eq_or_enqueue(
+  a : Json,
+  b : Json,
+  worklist : Array[(Json, Json)],
+) -> Bool {
   match (a, b) {
     (Null, Null) | (True, True) | (False, False) => true
     (Number(a_num, ..), Number(b_num, ..)) => a_num == b_num
     (String(a_str), String(b_str)) => a_str == b_str
-    (Array(a_arr), Array(b_arr)) => a_arr == b_arr
-    (Object(a_obj), Object(b_obj)) => a_obj == b_obj
+    (Array(a_arr), Array(b_arr)) =>
+      if a_arr.length() != b_arr.length() {
+        false
+      } else if a_arr.is_empty() {
+        true
+      } else {
+        worklist.push((a, b))
+        true
+      }
+    (Object(a_obj), Object(b_obj)) =>
+      if a_obj.length() != b_obj.length() {
+        false
+      } else if a_obj.is_empty() {
+        true
+      } else {
+        worklist.push((a, b))
+        true
+      }
     _ => false
   }
+}
+
+///|
+pub impl Eq for Json with fn equal(a, b) {
+  // Do not short-circuit on physical_equal: Json::number(NaN) == Json::number(NaN)
+  // must stay false.
+  let worklist : Array[(Json, Json)] = match (a, b) {
+    (Null, Null) | (True, True) | (False, False) => return true
+    (Number(a_num, ..), Number(b_num, ..)) => return a_num == b_num
+    (String(a_str), String(b_str)) => return a_str == b_str
+    (Array(a_arr), Array(b_arr)) => {
+      let len = a_arr.length()
+      if len != b_arr.length() {
+        return false
+      }
+      if len == 0 {
+        return true
+      }
+      [(a, b)]
+    }
+    (Object(a_obj), Object(b_obj)) => {
+      let len = a_obj.length()
+      if len != b_obj.length() {
+        return false
+      }
+      if len == 0 {
+        return true
+      }
+      [(a, b)]
+    }
+    _ => return false
+  }
+  while worklist.pop() is Some((x, y)) {
+    match (x, y) {
+      (Array(a_arr), Array(b_arr)) => {
+        let len = a_arr.length()
+        if len != b_arr.length() {
+          return false
+        }
+        for i in 0..<len {
+          if !json_eq_or_enqueue(
+              a_arr.unsafe_get(i),
+              b_arr.unsafe_get(i),
+              worklist,
+            ) {
+            return false
+          }
+        }
+      }
+      (Object(a_obj), Object(b_obj)) => {
+        if a_obj.length() != b_obj.length() {
+          return false
+        }
+        for k, v in a_obj {
+          match b_obj.get(k) {
+            Some(v2) => if !json_eq_or_enqueue(v, v2, worklist) { return false }
+            None => return false
+          }
+        }
+      }
+      _ => return false
+    }
+  }
+  true
 }
 
 ///|
