@@ -112,8 +112,9 @@ fn Gcm::gctr(
 /// (selecting AES-128-GCM, AES-192-GCM, or AES-256-GCM respectively).
 ///
 /// Raises `AesError` if `key.length()` is not 16, 24, or 32.
-pub fn Gcm::Gcm(key : BytesView) -> Gcm raise AesError {
-  let cipher = Cipher(key)
+#label_migration(key, allow_positional=true)
+pub fn Gcm::Gcm(key~ : BytesView) -> Gcm raise AesError {
+  let cipher = Cipher(key~)
   let h = FixedArray::make(BLOCK_SIZE, b'\x00')
   encrypt_block_unchecked(cipher, h.mut_view())
   { cipher, ghash: GhashKey::new(h), }
