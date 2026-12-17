@@ -38,7 +38,7 @@ test "nullable repetition matches compile-time lexmatch" {
 
 ///|
 test "captures inside repetitions keep the last iteration" {
-  let re = @string.Regex::unsafe_from_string("(?:(a)|(b))+")
+  let re = re"(?:(a)|(b))+"
   guard re.execute("aab") is Some(m) else { fail("expected a match") }
   debug_inspect(
     (m.group(0), m.group(1), m.group(2)),
@@ -50,7 +50,7 @@ test "captures inside repetitions keep the last iteration" {
       #|)
     ),
   )
-  let re = @string.Regex::unsafe_from_string("([ab]*)*")
+  let re = re"([ab]*)*"
   guard re.execute("ab") is Some(m) else { fail("expected a match") }
   // The repetition stops instead of adding an empty iteration.
   debug_inspect(
@@ -70,15 +70,15 @@ test "unicode scalars are never split" {
   for c in ['😀', '𠮷', '\u{10000}', '\u{10FFFF}', '\u{D7FF}', '\u{E000}'] {
     let input = c.to_string()
     inspect(matched("^..$", input), content="no match")
-    let re = @string.Regex::unsafe_from_string("^(?<prefix>.*)(?<last>.$)")
+    let re = re"^(?<prefix>.*)(?<last>.$)"
     guard re.execute(input) is Some(m) else { fail("expected a match") }
     assert_true(m.named_group("prefix") is Some(""))
     assert_true(m.named_group("last") is Some(last) && last == input)
     let padded = "!\{input}?"
     let view = padded[1:1 + input.length()]
-    let re = @string.Regex::unsafe_from_string("^.$")
+    let re = re"^.$"
     assert_true(re.execute(view) is Some(m) && m.content() == input)
-    let re = @string.Regex::unsafe_from_string("^.")
+    let re = re"^."
     assert_true(re.execute(input) is Some(m) && m.after().length() == 0)
   }
   inspect(matched("^.", ""), content="no match")
@@ -92,16 +92,16 @@ test "unicode scalars are never split" {
 
 ///|
 test "last_index keeps anchors and word boundaries relative to the input" {
-  let re = @string.Regex::unsafe_from_string("^ab")
+  let re = re"^ab"
   assert_true(re.execute("abab", last_index=0) is Some(_))
   assert_true(re.execute("abab", last_index=2) is None)
-  let re = @string.Regex::unsafe_from_string("\\bab")
+  let re = re"\bab"
   assert_true(
     re.execute("xab ab", last_index=1) is Some(m) && m.before() == "xab ",
   )
-  let re = @string.Regex::unsafe_from_string("b$")
+  let re = re"b$"
   assert_true(re.execute("ab", last_index=2) is None)
-  let re = @string.Regex::unsafe_from_string("$")
+  let re = re"$"
   assert_true(re.execute("ab", last_index=2) is Some(m) && m.before() == "ab")
 }
 
@@ -134,7 +134,7 @@ test "periodic literals keep the correct match after a failed search" {
 
 ///|
 test "one regex can serve interleaved searches" {
-  let re = @string.Regex::unsafe_from_string("([a-z]+)=([0-9]+)")
+  let re = re"([a-z]+)=([0-9]+)"
   let outer = re.find("a=1 bb=22 ccc=333")
   let seen = []
   for m in outer {
