@@ -126,10 +126,14 @@ pub fn MatchResult::named_group(
   self : MatchResult,
   name : String,
 ) -> StringView? {
-  match self.group_names.search(Some(name)) {
-    None => None
-    Some(index) => self.group(index)
+  for i, group_name in self.group_names {
+    if group_name is Some(group_name) &&
+      group_name == name &&
+      self.group(i) is Some(view) {
+      return Some(view)
+    }
   }
+  None
 }
 
 ///|
