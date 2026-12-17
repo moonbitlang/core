@@ -290,3 +290,69 @@ test "assert_eq marks difference for closely-spaced doubles" {
     ),
   )
 }
+
+///|
+priv struct RawRepr(String)
+
+///|
+impl @debug.Debug for RawRepr with fn to_repr(self) {
+  @debug.Repr::literal(self.0)
+}
+
+///|
+test "debug_inspect emits valid JSON for control characters" {
+  let buf = StringBuilder()
+  for i in 0..<0x20 {
+    buf.write_char(i.unsafe_to_char())
+  }
+  buf.write_string("\"\\/🤣")
+  let ctrl = buf.to_string()
+
+  let msg_want = try @debug.debug_inspect(42, content=ctrl) catch {
+    InspectError(msg) => msg
+  } noraise {
+    _ => fail("expected InspectError")
+  }
+  guard msg_want.strip_prefix("@EXPECT_FAILED ") is Some(payload_want) else {
+    fail("missing @EXPECT_FAILED prefix: \{msg_want}")
+  }
+  guard @json.parse(payload_want)
+    is Object(
+      {
+        "loc": Object(_),
+        "args_loc": Array(_),
+        "expect": String(expect),
+        "actual": String(actual),
+        ..
+      },
+    ) else {
+    fail("unexpected JSON structure: \{payload_want}")
+  }
+  assert_eq(expect, ctrl)
+  assert_eq(actual, "42")
+
+  let msg_actual = try
+    @debug.debug_inspect(RawRepr(ctrl), content="expected")
+  catch {
+    InspectError(msg) => msg
+  } noraise {
+    _ => fail("expected InspectError")
+  }
+  guard msg_actual.strip_prefix("@EXPECT_FAILED ") is Some(payload_actual) else {
+    fail("missing @EXPECT_FAILED prefix: \{msg_actual}")
+  }
+  guard @json.parse(payload_actual)
+    is Object(
+      {
+        "loc": Object(_),
+        "args_loc": Array(_),
+        "expect": String(expect),
+        "actual": String(actual),
+        ..
+      },
+    ) else {
+    fail("unexpected JSON structure: \{payload_actual}")
+  }
+  assert_eq(expect, "expected")
+  assert_eq(actual, ctrl)
+}
