@@ -1010,3 +1010,10 @@ test "internal_search reuses its offsets" {
   debug_inspect(offsets, content="<FixedArray: [0, 1, -1, -1, 0, 1]>")
   assert_true(regex.internal_search("c") is None)
 }
+
+///|
+test "named_group/reused_across_combinators" {
+  let alt_re = @string.Regex("(?<x>a)") | Regex("(?<x>b)")
+  guard alt_re.execute("b") is Some(m2) else { fail("expected match") }
+  debug_inspect(m2.named_group("x"), content="Some(<StringView: \"b\">)")
+}
