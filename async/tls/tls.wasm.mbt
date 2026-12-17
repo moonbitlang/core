@@ -470,10 +470,13 @@ impl @io.BinaryWriterImpl for Tls with fn raw_write_impl(
           continue
         } else if self.conn.wants_read() {
           self.transport.read_more()
-        } else if self.conn.wants_write() {
-          return 0
+        } else if self.conn.wants_write() || write_buf.len > 0 {
+          guard write_buf.len > 0 else {
+            raise TlsError("TLS write blocked without buffered output")
+          }
+          self.transport.flush_write()
         } else {
-          return 0
+          raise TlsError("TLS write stalled")
         }
       TLS_CLOSED => raise @io.UnexpectedEof
       TLS_ERROR => raise TlsError(self.conn.take_error_message())
