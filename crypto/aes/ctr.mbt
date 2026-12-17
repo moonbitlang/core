@@ -52,8 +52,9 @@ fn increment_counter(ctr : FixedArray[Byte]) -> Unit {
 /// (using disjoint counter ranges, not merely distinct IVs) and stay within
 /// the 2^128-block counter period for any single stream. CTR does not provide
 /// authentication; use `Gcm` when integrity is required.
-pub fn Ctr::Ctr(key : BytesView, iv~ : BytesView) -> Ctr raise AesError {
-  let cipher = Cipher(key)
+#label_migration(key, allow_positional=true)
+pub fn Ctr::Ctr(key~ : BytesView, iv~ : BytesView) -> Ctr raise AesError {
+  let cipher = Cipher(key~)
   if iv.length() != BLOCK_SIZE {
     raise AesError("crypto/aes: CTR requires a 16-byte IV")
   }
