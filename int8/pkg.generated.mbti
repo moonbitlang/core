@@ -1,0 +1,73 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbitlang/core/int8"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub let max_value : Int8
+
+pub let min_value : Int8
+
+// Errors
+
+// Types and methods
+type Int8
+pub fn Int8::Int8(Int32) -> Self
+pub fn Int8::abs(Self) -> Self
+pub fn Int8::add(Self, Self) -> Self
+pub fn Int8::clamp(Self, min~ : Self, max~ : Self) -> Self
+pub fn Int8::clz(Self) -> Int32
+pub fn Int8::compare(Self, Self) -> Int32
+pub fn Int8::ctz(Self) -> Int32
+pub fn Int8::div(Self, Self) -> Self
+pub fn Int8::equal(Self, Self) -> Bool
+pub fn Int8::from_byte(Byte) -> Self
+pub fn Int8::from_double(Double) -> Self
+pub fn Int8::from_int(Int32) -> Self
+pub fn Int8::from_int64(Int64) -> Self
+pub fn Int8::from_uint(UInt32) -> Self
+pub fn Int8::from_uint64(UInt64) -> Self
+pub fn Int8::hash(Self) -> Int32
+pub fn Int8::land(Self, Self) -> Self
+pub fn Int8::lnot(Self) -> Self
+pub fn Int8::lor(Self, Self) -> Self
+pub fn Int8::lxor(Self, Self) -> Self
+pub fn Int8::max(Self, Self) -> Self
+pub fn Int8::min(Self, Self) -> Self
+pub fn Int8::mod(Self, Self) -> Self
+pub fn Int8::mul(Self, Self) -> Self
+pub fn Int8::neg(Self) -> Self
+pub fn Int8::popcnt(Self) -> Int32
+pub fn Int8::shl(Self, Int32) -> Self
+pub fn Int8::shr(Self, Int32) -> Self
+pub fn Int8::sub(Self, Self) -> Self
+pub fn Int8::to_byte(Self) -> Byte
+pub fn Int8::to_double(Self) -> Double
+pub fn Int8::to_int(Self) -> Int32
+pub fn Int8::to_int64(Self) -> Int64
+pub fn Int8::to_string(Self, radix? : Int32) -> String
+pub fn Int8::to_uint(Self) -> UInt32
+pub fn Int8::to_uint64(Self) -> UInt64
+pub impl Add for Int8
+pub impl BitAnd for Int8
+pub impl BitOr for Int8
+pub impl BitXOr for Int8
+pub impl Compare for Int8
+pub impl Default for Int8
+pub impl Div for Int8
+pub impl Eq for Int8
+pub impl Hash for Int8
+pub impl Mod for Int8
+pub impl Mul for Int8
+pub impl Neg for Int8
+pub impl Shl for Int8
+pub impl Show for Int8
+pub impl Shr for Int8
+pub impl Sub for Int8
+pub impl @debug.Debug for Int8
+
+// Type aliases
+
+// Traits

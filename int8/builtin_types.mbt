@@ -14,5 +14,6 @@
 
 ///|
 /// A signed 8-bit integer.
+#cfg(builtin_integers="true")
 #builtin
 pub type Int8

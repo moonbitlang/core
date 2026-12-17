@@ -1,0 +1,79 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbitlang/core/int128"
+
+import {
+  "moonbitlang/core/bigint",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/int8",
+}
+
+// Values
+pub let max_value : Int128
+
+pub let min_value : Int128
+
+// Errors
+
+// Types and methods
+type Int128
+pub fn Int128::Int128(@bigint.BigInt) -> Self
+pub fn Int128::abs(Self) -> Self
+pub fn Int128::add(Self, Self) -> Self
+pub fn Int128::clamp(Self, min~ : Self, max~ : Self) -> Self
+pub fn Int128::clz(Self) -> Int32
+pub fn Int128::compare(Self, Self) -> Int32
+pub fn Int128::ctz(Self) -> Int32
+pub fn Int128::div(Self, Self) -> Self
+pub fn Int128::equal(Self, Self) -> Bool
+pub fn Int128::from_bigint(@bigint.BigInt) -> Self
+pub fn Int128::from_byte(Byte) -> Self
+pub fn Int128::from_double(Double) -> Self
+pub fn Int128::from_int(Int32) -> Self
+pub fn Int128::from_int64(Int64) -> Self
+pub fn Int128::from_int8(@int8.Int8) -> Self
+pub fn Int128::from_uint(UInt32) -> Self
+pub fn Int128::from_uint64(UInt64) -> Self
+pub fn Int128::hash(Self) -> Int32
+pub fn Int128::land(Self, Self) -> Self
+pub fn Int128::lnot(Self) -> Self
+pub fn Int128::lor(Self, Self) -> Self
+pub fn Int128::lxor(Self, Self) -> Self
+pub fn Int128::max(Self, Self) -> Self
+pub fn Int128::min(Self, Self) -> Self
+pub fn Int128::mod(Self, Self) -> Self
+pub fn Int128::mul(Self, Self) -> Self
+pub fn Int128::neg(Self) -> Self
+pub fn Int128::popcnt(Self) -> Int32
+pub fn Int128::shl(Self, Int32) -> Self
+pub fn Int128::shr(Self, Int32) -> Self
+pub fn Int128::sub(Self, Self) -> Self
+pub fn Int128::to_bigint(Self) -> @bigint.BigInt
+pub fn Int128::to_byte(Self) -> Byte
+pub fn Int128::to_double(Self) -> Double
+pub fn Int128::to_int(Self) -> Int32
+pub fn Int128::to_int64(Self) -> Int64
+pub fn Int128::to_int8(Self) -> @int8.Int8
+pub fn Int128::to_string(Self, radix? : Int32) -> String
+pub fn Int128::to_uint(Self) -> UInt32
+pub fn Int128::to_uint64(Self) -> UInt64
+pub impl Add for Int128
+pub impl BitAnd for Int128
+pub impl BitOr for Int128
+pub impl BitXOr for Int128
+pub impl Compare for Int128
+pub impl Default for Int128
+pub impl Div for Int128
+pub impl Eq for Int128
+pub impl Hash for Int128
+pub impl Mod for Int128
+pub impl Mul for Int128
+pub impl Neg for Int128
+pub impl Shl for Int128
+pub impl Show for Int128
+pub impl Shr for Int128
+pub impl Sub for Int128
+pub impl @debug.Debug for Int128
+
+// Type aliases
+
+// Traits

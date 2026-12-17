@@ -14,5 +14,6 @@
 
 ///|
 /// An unsigned 128-bit integer.
+#cfg(builtin_integers="true")
 #builtin
 pub type UInt128

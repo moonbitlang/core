@@ -3,6 +3,9 @@ package "moonbitlang/core/range"
 
 import {
   "moonbitlang/core/bigint",
+  "moonbitlang/core/int128",
+  "moonbitlang/core/int8",
+  "moonbitlang/core/uint128",
 }
 
 // Values
@@ -28,3 +31,6 @@ pub impl Step for UInt64
 pub impl Step for Float
 pub impl Step for Double
 pub impl Step for @bigint.BigInt
+pub impl Step for @int128.Int128
+pub impl Step for @int8.Int8
+pub impl Step for @uint128.UInt128
