@@ -25,6 +25,7 @@
 struct BufferedWriter[W] {
   writer : W
   buf : FixedArray[Byte]
+  mut start : Int32
   mut len : Int32
   ctrl : BinaryWriterController
 }
@@ -36,9 +37,18 @@ pub fn[W] BufferedWriter::BufferedWriter(
   writer : W,
   size~ : Int32 = 1024,
 ) -> BufferedWriter[W] {
+  guard size > 0 else {
+    abort("`@io.BufferedWriter()`: buffer size must be positive")
+  }
+  guard size <= @int.MAX_VALUE - BUFFER_PREFIX_SIZE else {
+    abort("`@io.BufferedWriter()`: buffer size too large")
+  }
   {
     writer,
-    buf: FixedArray::make(size, 0),
+    // Keep prefix padding outside every exposed view so `BytesView::to_owned()`
+    // never reuses the mutable buffer when `len == capacity`.
+    buf: FixedArray::make(size + BUFFER_PREFIX_SIZE, 0),
+    start: BUFFER_PREFIX_SIZE,
     len: 0,
     ctrl: BinaryWriterController(),
   }
@@ -47,7 +57,7 @@ pub fn[W] BufferedWriter::BufferedWriter(
 ///|
 /// Return the internal buffer size of a buffered writer.
 pub fn[W] BufferedWriter::capacity(self : BufferedWriter[W]) -> Int32 {
-  self.buf.length()
+  self.buf.length() - BUFFER_PREFIX_SIZE
 }
 
 ///|
@@ -59,8 +69,27 @@ pub async fn[W : BinaryWriter] BufferedWriter::flush(
   self : BufferedWriter[W],
 ) -> Unit {
   if self.len > 0 {
-    self.writer.write(self.buf.unsafe_reinterpret_as_bytes()[:self.len])
-    self.len = 0
+    let bytes = self.buf.unsafe_reinterpret_as_bytes()
+    while self.len > 0 {
+      let progress = BinaryWriterImpl::raw_write_impl(
+        self.writer,
+        bytes,
+        offset=self.start,
+        len=self.len,
+      ) catch {
+        err =>
+          raise WriterError::TransportError(
+            err,
+            context=BinaryWriterImpl::name(self.writer),
+          )
+      }
+      guard progress > 0 && progress <= self.len else {
+        abort("`@io.BufferedWriter::flush()`: invalid write progress")
+      }
+      self.start += progress
+      self.len -= progress
+    }
+    self.start = BUFFER_PREFIX_SIZE
   }
 }
 
@@ -74,13 +103,23 @@ impl[W : BinaryWriter] BinaryWriterImpl for BufferedWriter[W] with fn raw_write_
   offset~,
   len~,
 ) {
-  if self.len >= self.buf.length() {
+  let capacity = self.capacity()
+  if self.len >= capacity {
     self.flush()
   }
-  let len = @cmp.minimum(len, self.buf.length() - self.len)
-  self.buf.blit_from_bytes(self.len, buf, offset, len)
-  self.len += len
-  len
+  let write_len = @cmp.minimum(len, capacity - self.len)
+  if write_len > self.buf.length() - self.start - self.len {
+    self.buf.blit_to(
+      self.buf,
+      src_offset=self.start,
+      dst_offset=BUFFER_PREFIX_SIZE,
+      len=self.len,
+    )
+    self.start = BUFFER_PREFIX_SIZE
+  }
+  self.buf.blit_from_bytes(self.start + self.len, buf, offset, write_len)
+  self.len += write_len
+  write_len
 }
 
 ///|
