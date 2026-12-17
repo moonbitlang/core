@@ -134,7 +134,7 @@ pub fn BytesRegex::internal_from_string(pat : String) -> BytesRegex {
 ///
 /// ```mbt check
 /// test {
-///   let regex = @bytes.BytesRegex("ab") + BytesRegex("\\xff")
+///   let regex = reb"ab" + reb"\xff"
 ///   guard regex.execute(b"xab\xff") is Some(m) else { fail("Expected match") }
 ///   inspect(m.content(), content="b\"ab\\xff\"")
 /// }
@@ -154,7 +154,7 @@ pub impl Add for BytesRegex with fn add(self, other) -> BytesRegex {
 ///
 /// ```mbt check
 /// test {
-///   let regex = @bytes.BytesRegex("^GET$") | BytesRegex("^POST$")
+///   let regex = reb"^GET$" | reb"^POST$"
 ///   inspect(regex.execute(b"POST") is Some(_), content="true")
 ///   inspect(regex.execute(b"PUT") is Some(_), content="false")
 /// }
@@ -198,7 +198,7 @@ fn BytesRegex::re(self : BytesRegex) -> @re.Regex {
 ///
 /// ```mbt check
 /// test {
-///   let regex = @bytes.BytesRegex("[[:digit:]]+")
+///   let regex = reb"[[:digit:]]+"
 ///   let input = b"a12b34"
 ///   guard regex.execute(input) is Some(first) else {
 ///     fail("Expected first match")
@@ -209,7 +209,7 @@ fn BytesRegex::re(self : BytesRegex) -> @re.Regex {
 ///     fail("Expected second match")
 ///   }
 ///   inspect(second.content(), content="b\"34\"")
-///   let anchored = @bytes.BytesRegex("^ab$")
+///   let anchored = reb"^ab$"
 ///   inspect(anchored.execute(b"xaby", last_index=1) is Some(_), content="false")
 /// }
 /// ```
