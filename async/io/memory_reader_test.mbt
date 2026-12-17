@@ -78,3 +78,62 @@ async test "MemoryReader failure" {
     _ => fail("expected failure, but program does not raise any error")
   }
 }
+
+///|
+async test "MemoryReader::close wakes blocked reader and post-close read raises PipeClosed" {
+  @async.with_task_group <| group => {
+    let r = @io.MemoryReader(w => {
+      ignore(w)
+      @async.sleep(1000)
+    })
+    let reader = group.spawn() <| () => {
+      try r.read() catch {
+        err =>
+          debug_inspect(
+            err,
+            content=(
+              #|TransportError(PipeClosed, context="@io.MemoryReader")
+            ),
+          )
+      } noraise {
+        _ => fail("expected PipeClosed when blocked MemoryReader is closed")
+      }
+    }
+    @async.pause()
+    r.close()
+    reader.wait()
+    try r.read() catch {
+      err =>
+        debug_inspect(
+          err,
+          content=(
+            #|TransportError(PipeClosed, context="@io.MemoryReader")
+          ),
+        )
+    } noraise {
+      _ => fail("expected PipeClosed on post-close MemoryReader::read")
+    }
+  }
+}
+
+///|
+async test "MemoryReader preserves transferred bytes before writer failure" {
+  let r = @io.MemoryReader(w => {
+    w.write(b"abc")
+    raise Failure::Failure("boom")
+  })
+  defer r.close()
+  guard r.read() is Some(chunk) else { fail("expected transferred bytes") }
+  inspect(@utf8.decode(chunk), content="abc")
+  try r.read() catch {
+    err =>
+      debug_inspect(
+        err,
+        content=(
+          #|TransportError(Failure("boom"), context="@io.MemoryReader")
+        ),
+      )
+  } noraise {
+    _ => fail("expected writer failure after draining transferred bytes")
+  }
+}
