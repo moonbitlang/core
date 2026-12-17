@@ -110,44 +110,107 @@ fn lower_assertion(asrt : Assertion) -> Ir {
 }
 
 ///|
+priv enum LowerIrTask {
+  Visit(Pattern)
+  BuildSeq(Int32)
+  BuildAlt(Int32)
+  BuildRepeat(min~ : Int32, max~ : Int32?, greedy~ : Bool, nullable~ : Bool)
+  BuildGroup(Int32)
+}
+
+///|
+fn flatten_seq_patterns(pat : Pattern, out : Array[Pattern]) -> Unit {
+  let stack : Array[Pattern] = [pat]
+  while stack.pop() is Some(cur) {
+    match cur.desc {
+      Sequence(ps) =>
+        for i in (ps.length() - 1)>=..0 {
+          stack.push(ps[i])
+        }
+      _ => out.push(cur)
+    }
+  }
+}
+
+///|
+fn flatten_alt_patterns(pat : Pattern, out : Array[Pattern]) -> Unit {
+  let stack : Array[Pattern] = [pat]
+  while stack.pop() is Some(cur) {
+    match cur.desc {
+      Alternation(ps) =>
+        for i in (ps.length() - 1)>=..0 {
+          stack.push(ps[i])
+        }
+      _ => out.push(cur)
+    }
+  }
+}
+
+///|
 /// Number capture groups in pre-order and map character sets to symbols.
 fn Builder::lower(self : Builder, pat : Pattern) -> Ir {
-  match pat.desc {
-    Char(set) => IChar(self.table.map_set(set))
-    Sequence(pats) => ISeq([ for p in pats => self.lower(p) ])
-    Alternation(_) => {
-      // Flatten left-nested alternations built by repeated `|` so that
-      // neither this pass nor code emission recurses once per operand.
-      let flat : Array[Pattern] = []
-      let stack : Array[Pattern] = [pat]
-      while stack.pop() is Some(p) {
-        match p.desc {
-          Alternation(ps) =>
-            for i in (ps.length() - 1)>=..0 {
-              stack.push(ps[i])
+  let work : Array[LowerIrTask] = [Visit(pat)]
+  let results : Array[Ir] = []
+  let flat : Array[Pattern] = []
+  while work.pop() is Some(task) {
+    match task {
+      Visit(cur) =>
+        match cur.desc {
+          Char(set) => results.push(IChar(self.table.map_set(set)))
+          Sequence(_) => {
+            flat.clear()
+            flatten_seq_patterns(cur, flat)
+            work.push(BuildSeq(flat.length()))
+            for i in (flat.length() - 1)>=..0 {
+              work.push(Visit(flat[i]))
             }
-          _ => flat.push(p)
+          }
+          Alternation(_) => {
+            flat.clear()
+            flatten_alt_patterns(cur, flat)
+            work.push(BuildAlt(flat.length()))
+            for i in (flat.length() - 1)>=..0 {
+              work.push(Visit(flat[i]))
+            }
+          }
+          Quantifier(q, inner) => {
+            work.push(
+              BuildRepeat(
+                min=q.min,
+                max=q.max,
+                greedy=q.mode is Greedy,
+                nullable=inner.nullable,
+              ),
+            )
+            work.push(Visit(inner))
+          }
+          Capture(name~, inner) => {
+            let index = self.groups.length()
+            self.groups.push(name)
+            work.push(BuildGroup(index))
+            work.push(Visit(inner))
+          }
+          Assertion(asrt) => results.push(lower_assertion(asrt))
         }
+      BuildSeq(count) => {
+        let start = results.length() - count
+        results.push(ISeq(results.drain(start, results.length())))
       }
-      IAlt(flat.map(p => self.lower(p)))
+      BuildAlt(count) => {
+        let start = results.length() - count
+        results.push(IAlt(results.drain(start, results.length())))
+      }
+      BuildRepeat(min~, max~, greedy~, nullable~) => {
+        let inner = results.pop().unwrap()
+        results.push(IRepeat(inner, min~, max~, greedy~, nullable~))
+      }
+      BuildGroup(index) => {
+        let inner = results.pop().unwrap()
+        results.push(IGroup(index, inner))
+      }
     }
-    Quantifier(q, inner) => {
-      let greedy = q.mode is Greedy
-      IRepeat(
-        self.lower(inner),
-        min=q.min,
-        max=q.max,
-        greedy~,
-        nullable=inner.nullable,
-      )
-    }
-    Capture(name~, inner) => {
-      let index = self.groups.length()
-      self.groups.push(name)
-      IGroup(index, self.lower(inner))
-    }
-    Assertion(asrt) => lower_assertion(asrt)
   }
+  results.pop().unwrap()
 }
 
 ///|
@@ -173,71 +236,209 @@ fn Builder::set_choice(
 }
 
 ///|
+priv enum EmitCont {
+  SeqStep(Array[Ir], Int32)
+  AltCollect(Array[Ir], Int32, FixedArray[Int32], Int32)
+  GroupOpen(Int32)
+  RepeatUnboundedPatch(Int32, Bool, Int32, Int32, Int32, Ir)
+  RepeatBoundedStep(Ir, Int32, Bool, Int32, Int32)
+  RepeatMandatory(Ir, Int32)
+}
+
+///|
 /// Emit nodes matching `ir` and then continuing at `next`; returns the entry
 /// node. The shapes follow the compiler's `Regex_compile2.build_tnfa`.
 fn Builder::emit(self : Builder, ir : Ir, next : Int32) -> Int32 {
-  match ir {
-    IChar(set) => self.insert(Char(set, next))
-    ISeq(irs) =>
-      for i = irs.length() - 1, next = next; i >= 0; {
-        continue i - 1, self.emit(irs[i], next)
-      } nobreak {
-        next
-      }
-    IAlt(irs) =>
-      match irs {
-        [] => self.insert(Char(RecharSet::empty(), next))
-        [ir] => self.emit(ir, next)
-        _ =>
-          self.insert(
-            Union(FixedArray::makei(irs.length(), i => self.emit(irs[i], next))),
-          )
-      }
-    IGroup(index, inner) => {
-      let close = self.insert(Tag(index * 2 + 1, next))
-      let body = self.emit(inner, close)
-      self.insert(Tag(index * 2, body))
-    }
-    IAfter(cat) => self.insert(After(self.after_bit(cat), next))
-    IBefore(cat) => self.insert(Before(cat, next))
-    IRepeat(inner, min~, max~, greedy~, nullable~) => {
-      let rest = match max {
-        None =>
-          if min == 0 {
-            if nullable {
-              // `x*` with nullable `x` is `(x+)?`, which keeps leftmost-first
-              // semantics when an iteration can match the empty string.
-              let plus = self.insert(Accept)
-              let body = self.emit(inner, plus)
-              self.set_choice(plus, greedy, body, next)
-              self.choice(greedy, body, next)
-            } else {
-              let star = self.insert(Accept)
-              let body = self.emit(inner, star)
-              self.set_choice(star, greedy, body, next)
-              star
-            }
+  let conts : Array[EmitCont] = []
+  let mut cur_ir = ir
+  let mut cur_next = next
+  let mut has_ir = true
+  let mut ret = 0
+  let mut done = false
+  while !done {
+    if has_ir {
+      match cur_ir {
+        IChar(set) => {
+          ret = self.insert(Char(set, cur_next))
+          has_ir = false
+        }
+        IAfter(cat) => {
+          ret = self.insert(After(self.after_bit(cat), cur_next))
+          has_ir = false
+        }
+        IBefore(cat) => {
+          ret = self.insert(Before(cat, cur_next))
+          has_ir = false
+        }
+        ISeq(irs) =>
+          if irs.is_empty() {
+            ret = cur_next
+            has_ir = false
           } else {
-            // The last mandatory copy loops: `x{n,}` is `x{n-1}x+`.
-            let plus = self.insert(Accept)
-            let body = self.emit(inner, plus)
-            self.set_choice(plus, greedy, body, next)
-            body
+            let last = irs.length() - 1
+            if last > 0 {
+              conts.push(SeqStep(irs, last - 1))
+            }
+            cur_ir = irs[last]
           }
-        Some(max) =>
-          for i = max - min, rest = next; i > 0; {
-            let body = self.emit(inner, rest)
-            continue i - 1, self.choice(greedy, body, next)
-          } nobreak {
-            rest
+        IAlt(irs) =>
+          match irs {
+            [] => {
+              ret = self.insert(Char(RecharSet::empty(), cur_next))
+              has_ir = false
+            }
+            [single] => cur_ir = single
+            _ => {
+              let entries = FixedArray::make(irs.length(), 0)
+              conts.push(AltCollect(irs, cur_next, entries, 0))
+              cur_ir = irs[0]
+            }
           }
+        IGroup(index, inner) => {
+          let close = self.insert(Tag(index * 2 + 1, cur_next))
+          conts.push(GroupOpen(index))
+          cur_ir = inner
+          cur_next = close
+        }
+        IRepeat(inner, min~, max~, greedy~, nullable~) => {
+          let mandatory = if max is None && min > 0 { min - 1 } else { min }
+          match max {
+            None =>
+              if min == 0 {
+                if nullable {
+                  // `x*` with nullable `x` is `(x+)?`, which keeps leftmost-first
+                  // semantics when an iteration can match the empty string.
+                  let plus = self.insert(Accept)
+                  conts.push(
+                    RepeatUnboundedPatch(
+                      plus, greedy, cur_next, 0, mandatory, inner,
+                    ),
+                  )
+                  cur_ir = inner
+                  cur_next = plus
+                } else {
+                  let star = self.insert(Accept)
+                  conts.push(
+                    RepeatUnboundedPatch(
+                      star, greedy, cur_next, 1, mandatory, inner,
+                    ),
+                  )
+                  cur_ir = inner
+                  cur_next = star
+                }
+              } else {
+                // The last mandatory copy loops: `x{n,}` is `x{n-1}x+`.
+                let plus = self.insert(Accept)
+                conts.push(
+                  RepeatUnboundedPatch(
+                    plus, greedy, cur_next, 2, mandatory, inner,
+                  ),
+                )
+                cur_ir = inner
+                cur_next = plus
+              }
+            Some(max_val) => {
+              let optional = max_val - min
+              if optional > 0 {
+                conts.push(
+                  RepeatBoundedStep(
+                    inner, optional, greedy, cur_next, mandatory,
+                  ),
+                )
+                cur_ir = inner
+              } else if mandatory > 0 {
+                if mandatory > 1 {
+                  conts.push(RepeatMandatory(inner, mandatory - 1))
+                }
+                cur_ir = inner
+              } else {
+                ret = cur_next
+                has_ir = false
+              }
+            }
+          }
+        }
       }
-      let mandatory = if max is None && min > 0 { min - 1 } else { min }
-      for i = mandatory, rest = rest; i > 0; {
-        continue i - 1, self.emit(inner, rest)
-      } nobreak {
-        rest
+    } else {
+      match conts.pop() {
+        None => done = true
+        Some(SeqStep(irs, idx)) => {
+          if idx > 0 {
+            conts.push(SeqStep(irs, idx - 1))
+          }
+          cur_ir = irs[idx]
+          cur_next = ret
+          has_ir = true
+        }
+        Some(AltCollect(irs, alt_next, entries, idx)) => {
+          entries[idx] = ret
+          let next_idx = idx + 1
+          if next_idx < irs.length() {
+            conts.push(AltCollect(irs, alt_next, entries, next_idx))
+            cur_ir = irs[next_idx]
+            cur_next = alt_next
+            has_ir = true
+          } else {
+            ret = self.insert(Union(entries))
+          }
+        }
+        Some(GroupOpen(index)) => ret = self.insert(Tag(index * 2, ret))
+        Some(
+          RepeatUnboundedPatch(node, greedy, exit_next, kind, mandatory, inner),
+        ) => {
+          self.set_choice(node, greedy, ret, exit_next)
+          let rest = match kind {
+            0 => self.choice(greedy, ret, exit_next)
+            1 => node
+            _ => ret
+          }
+          if mandatory > 0 {
+            if mandatory > 1 {
+              conts.push(RepeatMandatory(inner, mandatory - 1))
+            }
+            cur_ir = inner
+            cur_next = rest
+            has_ir = true
+          } else {
+            ret = rest
+          }
+        }
+        Some(RepeatBoundedStep(inner, remaining, greedy, exit_next, mandatory)) => {
+          let rest = self.choice(greedy, ret, exit_next)
+          if remaining > 1 {
+            conts.push(
+              RepeatBoundedStep(
+                inner,
+                remaining - 1,
+                greedy,
+                exit_next,
+                mandatory,
+              ),
+            )
+            cur_ir = inner
+            cur_next = rest
+            has_ir = true
+          } else if mandatory > 0 {
+            if mandatory > 1 {
+              conts.push(RepeatMandatory(inner, mandatory - 1))
+            }
+            cur_ir = inner
+            cur_next = rest
+            has_ir = true
+          } else {
+            ret = rest
+          }
+        }
+        Some(RepeatMandatory(inner, remaining)) => {
+          if remaining > 1 {
+            conts.push(RepeatMandatory(inner, remaining - 1))
+          }
+          cur_ir = inner
+          cur_next = ret
+          has_ir = true
+        }
       }
     }
   }
+  ret
 }
