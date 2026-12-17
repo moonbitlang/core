@@ -37,6 +37,107 @@ async test "responses with null Web API bodies are empty readable streams" {
 }
 
 ///|
+#cfg(target="js")
+#external
+priv type UnconsumedStreamServer
+
+///|
+#cfg(target="js")
+extern "js" fn UnconsumedStreamServer::create() -> @js_async.Promise[
+  UnconsumedStreamServer,
+] =
+  #| () => {
+  #|   const http = require('node:http')
+  #|   let closedCount = 0
+  #|   let streamClosed = false
+  #|   let resolveStreamClosed = null
+  #|   let streamClosedPromise = new Promise((resolve) => {
+  #|     resolveStreamClosed = resolve
+  #|   })
+  #|   const server = http.createServer((req, res) => {
+  #|     if (req.url === '/stream-open') {
+  #|       streamClosed = false
+  #|       streamClosedPromise = new Promise((resolve) => {
+  #|         resolveStreamClosed = resolve
+  #|       })
+  #|       res.statusCode = 200
+  #|       res.write('part1\n')
+  #|       res.on('close', () => {
+  #|         closedCount += 1
+  #|         streamClosed = true
+  #|         resolveStreamClosed()
+  #|       })
+  #|       return
+  #|     }
+  #|     if (req.url === '/check') {
+  #|       const done = () => {
+  #|         res.statusCode = 200
+  #|         res.end(`closedCount=${closedCount}`)
+  #|       }
+  #|       if (streamClosed) {
+  #|         done()
+  #|       } else {
+  #|         Promise.race([
+  #|           streamClosedPromise,
+  #|           new Promise((r) => setTimeout(r, 500)),
+  #|         ]).then(done)
+  #|       }
+  #|       return
+  #|     }
+  #|     res.statusCode = 404
+  #|     res.end('not found')
+  #|   })
+  #|   server.listen(0, '127.0.0.1')
+  #|   return new Promise((resolve) => {
+  #|     server.on('listening', () => resolve(server))
+  #|   })
+  #| }
+
+///|
+#cfg(target="js")
+extern "js" fn UnconsumedStreamServer::port(
+  server : UnconsumedStreamServer,
+) -> Int32 =
+  #| (server) => server.address().port
+
+///|
+#cfg(target="js")
+extern "js" fn UnconsumedStreamServer::close(
+  server : UnconsumedStreamServer,
+) -> Unit =
+  #| (server) => {
+  #|   server.close()
+  #|   server.closeAllConnections()
+  #| }
+
+///|
+#cfg(target="js")
+async test "end_request closes unconsumed prior response stream on JS" {
+  let server = UnconsumedStreamServer::create().wait()
+  defer server.close()
+  let port = server.port()
+  let client = @http.ClientConnection("http://127.0.0.1:\{port}")
+  defer client.close()
+  // Case 1: partially read response stream before next request
+  client.request(Get, "/stream-open")
+  let resp1 = client.end_request()
+  assert_eq(resp1.code, 200)
+  assert_true(client.read() is Some(_))
+  client.request(Get, "/check")
+  let resp2 = client.end_request()
+  assert_eq(resp2.code, 200)
+  assert_eq(client.text.read_all(), "closedCount=1")
+  // Case 2: completely unread response stream before next request
+  client.request(Get, "/stream-open")
+  let resp3 = client.end_request()
+  assert_eq(resp3.code, 200)
+  client.request(Get, "/check")
+  let resp4 = client.end_request()
+  assert_eq(resp4.code, 200)
+  assert_eq(client.text.read_all(), "closedCount=2")
+}
+
+///|
 #cfg(not(target="js"))
 let is_js : Bool = false
 
