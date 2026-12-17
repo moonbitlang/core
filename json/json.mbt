@@ -451,6 +451,13 @@ fn write_escape(buf : StringBuilder, code : UInt16) -> Unit {
 }
 
 ///|
+/// Internal stack frame used by iterative transform to avoid recursion
+priv enum TransformFrame {
+  Array(Array[Json], mut i~ : Int32, result~ : Array[Json])
+  Object(Iter[(String, Json)], mut key~ : String?, result~ : Map[String, Json])
+}
+
+///|
 /// Transform a JSON value by applying a replacer recursively to all object properties.
 /// 
 /// Unlike `stringify(replacer~)` which only affects the string output, `transform()` 
@@ -496,21 +503,105 @@ fn write_escape(buf : StringBuilder, code : UInt16) -> Unit {
 /// - The original JSON value is not modified; a new value is returned
 pub fn Json::transform(self : Self, replacer : Replacer) -> Json {
   match self {
-    Object(members) =>
-      members
-      .iter()
-      .filter_map(pair => {
-        let (k, v) = pair
-        if (replacer.f)(k, v) is Some(v2) {
-          Some((k, v2.transform(replacer)))
-        } else {
-          None
+    Object(_) | Array(_) => ()
+    value => return value
+  }
+  let stack : Array[TransformFrame] = []
+  let mut completed : Json = null
+  for cur = Some(self) {
+    match cur {
+      Some(value) =>
+        match value {
+          Object(members) =>
+            if members.is_empty() {
+              completed = Object(Map([]))
+              continue None
+            } else {
+              stack.push(
+                Object(
+                  members.iter(),
+                  key=None,
+                  result=Map([], capacity=members.length()),
+                ),
+              )
+              continue None
+            }
+          Array(members) =>
+            if members.is_empty() {
+              completed = Array([])
+              continue None
+            } else {
+              stack.push(
+                Array(members, i=0, result=Array(capacity=members.length())),
+              )
+              continue None
+            }
+          scalar => {
+            completed = scalar
+            continue None
+          }
         }
-      })
-      |> Map::from_iter()
-      |> Object
-    Array(members) => Array(members.map(m => m.transform(replacer)))
-    value => value
+      None =>
+        match stack {
+          [] => break completed
+          [.., Array(members, i~, result~) as frame] => {
+            if i > 0 {
+              result.push(completed)
+            }
+            let len = members.length()
+            let next_child = for j = i; j < len; {
+              let elem = members.unsafe_get(j)
+              match elem {
+                Object(_) | Array(_) => {
+                  frame.i = j + 1
+                  break Some(elem)
+                }
+                scalar => {
+                  result.push(scalar)
+                  continue j + 1
+                }
+              }
+            } nobreak {
+              None
+            }
+            match next_child {
+              Some(_) => continue next_child
+              None => {
+                ignore(stack.pop())
+                completed = Array(result)
+                continue None
+              }
+            }
+          }
+          [.., Object(iterator, key~, result~) as frame] => {
+            if key is Some(k) {
+              result[k] = completed
+              frame.key = None
+            }
+            let next_child = while iterator.next() is Some((k, v)) {
+              if (replacer.f)(k, v) is Some(v2) {
+                match v2 {
+                  Object(_) | Array(_) => {
+                    frame.key = Some(k)
+                    break Some(v2)
+                  }
+                  scalar => result[k] = scalar
+                }
+              }
+            } nobreak {
+              None
+            }
+            match next_child {
+              Some(_) => continue next_child
+              None => {
+                ignore(stack.pop())
+                completed = Object(result)
+                continue None
+              }
+            }
+          }
+        }
+    }
   }
 }
 
