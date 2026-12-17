@@ -28,29 +28,8 @@ fn next_positional(positionals : Array[Arg], collected : Array[String]) -> Arg? 
       break None
     }
     let remaining = total - cursor
-    let take = if arg.multiple {
-      let (min, max) = arg_min_max(arg)
-      let reserve = remaining_positional_min(positionals, idx + 1)
-      let mut take = remaining - reserve
-      if take < 0 {
-        take = 0
-      }
-      match max {
-        Some(max_count) if take > max_count => take = max_count
-        _ => ()
-      }
-      if take < min {
-        take = min
-      }
-      if take > remaining {
-        take = remaining
-      }
-      take
-    } else if remaining > 0 {
-      1
-    } else {
-      0
-    }
+    let reserve = remaining_positional_min(positionals, idx + 1)
+    let take = positional_take_count(arg, remaining, reserve)
     if take > 0 && target < cursor + take {
       break Some(arg)
     }
