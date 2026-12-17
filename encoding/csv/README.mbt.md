@@ -1,8 +1,8 @@
 # CSV
 
-RFC 4180 comma-separated values (CSV) decoder and encoder with lossless
-round-trip semantics (`decode(encode(records)) == records` for all non-empty
-records).
+The CSV encoder and decoder preserve records of different widths by default.
+`decode(encode(records)) == records` holds when each record contains at least
+one field. An empty list of records is valid.
 
 Import the package in `moon.pkg`:
 
@@ -47,8 +47,11 @@ test "decode and encode csv" {
 }
 ```
 
-Custom delimiters, comments, leading-space trimming, lazy quotes, and variable
-record widths are configured via optional parameters:
+By default, `decode` accepts varying record widths (`fields_per_record=Variable`).
+Pass `fields_per_record=Consistent` to require the first record's width throughout
+the file or `fields_per_record=Exact(n)` to require exactly `n` fields per record.
+
+This example uses a custom delimiter, comments and leading-space trimming.
 
 ```mbt check
 ///|
@@ -58,7 +61,6 @@ test "decode options and crlf encoding" {
     input,
     delimiter=';',
     comment='#',
-    fields_per_record=Variable,
     trim_leading_space=true,
   )
   debug_inspect(
@@ -81,7 +83,9 @@ test "decode options and crlf encoding" {
   terminators). `decode` accepts both `\r\n` and `\n` record terminators and
   skips blank lines. Inside quoted fields, `\r`, `\n`, and `\r\n` are preserved
   verbatim by both `encode` and `decode`.
-- **Single-empty-field records:** `encode` quotes a single-empty-field record
+- **Empty records** — `encode` aborts on a zero-field record such as the
+  inner array in `[[]]` because the decoder skips blank lines.
+  `encode` quotes a single-empty-field record
   `[""]` as `"\"\""` (followed by the record terminator) so it round-trips
   through `decode` as `[[""]]` instead of being skipped as a blank line.
 - **Whitespace delimiters and `trim_leading_space`:** When

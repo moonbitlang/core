@@ -67,7 +67,7 @@ test "quickcheck: decode(encode(records)) round-trips losslessly with LF" {
         }
       }
       let encoded = @csv.encode(records)
-      let decoded = @csv.decode(encoded, fields_per_record=Variable)
+      let decoded = @csv.decode(encoded)
       decoded == records
     },
     count=300,
@@ -82,7 +82,7 @@ test "quickcheck: decode(encode(records)) round-trips losslessly with CRLF" {
     (stream : Bytes) => {
       let records = bytes_to_records(stream)
       let encoded = @csv.encode(records, use_crlf=true)
-      let decoded = @csv.decode(encoded, fields_per_record=Variable)
+      let decoded = @csv.decode(encoded)
       decoded == records
     },
     count=300,
@@ -98,7 +98,7 @@ test "quickcheck: decode(encode(records)) round-trips losslessly with custom del
       let delimiter = delimiters[(idx & 0x7FFFFFFF) % delimiters.length()]
       let records = bytes_to_records(stream)
       let encoded = @csv.encode(records, delimiter~)
-      let decoded = @csv.decode(encoded, delimiter~, fields_per_record=Variable)
+      let decoded = @csv.decode(encoded, delimiter~)
       decoded == records
     },
     count=300,

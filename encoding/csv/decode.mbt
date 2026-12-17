@@ -83,7 +83,7 @@ fn trim_leading_field_space(s : StringView) -> StringView {
 ///   comment handling; passing an invalid delimiter character (such as
 ///   `'\u{0}'`) or a `comment` equal to `delimiter` aborts.
 /// - `fields_per_record` controls record width checking (default
-///   `Consistent`):
+///   `Variable`):
 ///   - `Consistent`: require every record to match the first record's field
 ///     count;
 ///   - `Exact(n)`: require every record to have exactly `n` fields;
@@ -105,7 +105,7 @@ pub fn decode(
   input : StringView,
   delimiter~ : Char = ',',
   comment? : Char,
-  fields_per_record~ : FieldsPerRecord = Consistent,
+  fields_per_record~ : FieldsPerRecord = Variable,
   lazy_quotes~ : Bool = false,
   trim_leading_space~ : Bool = false,
 ) -> Array[Array[String]] raise Malformed {

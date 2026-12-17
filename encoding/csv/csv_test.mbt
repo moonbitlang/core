@@ -328,16 +328,16 @@ test "decode custom ASCII, BMP, and non-BMP delimiters and comments" {
 
 ///|
 test "decode fields_per_record modes" {
-  // Default (Consistent): infer from first record.
+  // Consistent infers the width from the first record.
   debug_inspect(
-    @csv.decode("a,b\nc,d\n"),
+    @csv.decode("a,b\nc,d\n", fields_per_record=Consistent),
     content="[[\"a\", \"b\"], [\"c\", \"d\"]]",
   )
   inspect(
-    decode_err_msg("a,b,c\nd,e"),
+    decode_err_msg("a,b,c\nd,e", fields_per_record=Consistent),
     content="record on line 2: wrong number of fields",
   )
-  // Variable: variable widths allowed.
+  // Variable is the default.
   debug_inspect(
     @csv.decode("a,b,c\nd,e\nf", fields_per_record=Variable),
     content="[[\"a\", \"b\", \"c\"], [\"d\", \"e\"], [\"f\"]]",
@@ -517,10 +517,24 @@ test "decode non-zero StringView slices" {
 }
 
 ///|
+test "default round trip preserves mixed widths and single empty fields" {
+  let rows = [["a", "b"], [""], ["c", "d", "e"]]
+  inspect(@csv.decode(@csv.encode(rows)) == rows, content="true")
+}
+
+///|
+test "panic encode rejects zero-field records" {
+  ignore(@csv.encode([["a"], [], ["b"]]))
+}
+
+///|
+test "panic encode rejects zero-field records with CRLF" {
+  ignore(@csv.encode([[]], use_crlf=true))
+}
+
+///|
 test "encode RFC 4180 lossless behavior" {
   inspect(@csv.encode([]), content="")
-  inspect(@csv.encode([[]]), content="\n")
-  inspect(@csv.encode([[]], use_crlf=true), content="\r\n")
   inspect(@csv.encode([["abc"]]), content="abc\n")
   inspect(@csv.encode([["abc"]], use_crlf=true), content="abc\r\n")
   inspect(@csv.encode([["\"abc\""]]), content="\"\"\"abc\"\"\"\n")

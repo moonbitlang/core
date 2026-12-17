@@ -82,6 +82,11 @@ fn estimate_encode_capacity(
 ///|
 /// Encodes records into RFC 4180 CSV text.
 ///
+/// Records may have different widths. Each record must have at least one
+/// field. A zero-field record would produce a blank line that `decode`
+/// skips, so `encode` aborts on such a record. Use `[""]` for one empty field.
+/// An empty list of records produces an empty string.
+///
 /// - `delimiter` is the field separator (default `','`). It must be a valid
 ///   Unicode scalar value other than `'\u{0}'`, `'"'`, `'\r'`, `'\n'`, or
 ///   `'\u{FFFD}'`. Aborts if `delimiter` is invalid (even when `records` is
@@ -129,6 +134,9 @@ pub fn encode(
     capacity=estimate_encode_capacity(records, delim_len, use_crlf),
   )
   for record in records {
+    if record.is_empty() {
+      abort("encoding/csv: a record must have at least one field")
+    }
     if record.length() == 1 && record[0].length() == 0 {
       buf <+ "\"\""
     } else {
