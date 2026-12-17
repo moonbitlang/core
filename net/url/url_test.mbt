@@ -525,6 +525,12 @@ test "resolve_reference additional edge cases" {
     (
       "http://foo.com/bar", "http://foo.com///baz/quux", "http://foo.com///baz/quux",
     ),
+    (
+      "https://a.test/p?old#prev", "//b.test/x?key=1#part", "https://b.test/x?key=1#part",
+    ),
+    (
+      "https://a.test/p?old#prev", "/x?key=1#part", "https://a.test/x?key=1#part",
+    ),
     ("https://foo.com/bar?a=b", "//bar.com/quux", "https://bar.com/quux"),
     (
       "http://foo.com/1/2%2f/3%2f4/5", "./a%2f../b/../c", "http://foo.com/1/2%2f/3%2f4/a%2f../c",

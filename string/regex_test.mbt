@@ -72,6 +72,7 @@ test "execute/range_crossing_surrogate_gap_has_no_half_match" {
 
 ///|
 test "execute/colon_range" {
+  // Exercise the runtime parser's handling of colons inside character classes.
   let regex = @string.Regex("^[:-@]$")
   for ch in [":", ";", "<", "=", ">", "?", "@"] {
     guard regex.execute(ch) is Some(_) else {
@@ -778,17 +779,13 @@ test "capture/email_with_named_groups" {
 ///|
 test "execute/alternation with an overlapping branch" {
   // The two branches are the same expression, so both accept 'a'.
-  guard @string.Regex("(?:a|a)c").execute("ac") is Some(m) else {
-    fail("expected a match")
-  }
+  guard re"(?:a|a)c".execute("ac") is Some(m) else { fail("expected a match") }
   inspect(m.content(), content="ac")
   // The continuation must be consumed once, not twice.
-  guard @string.Regex("(?:a|a)c").execute("acc") is Some(m) else {
-    fail("expected a match")
-  }
+  guard re"(?:a|a)c".execute("acc") is Some(m) else { fail("expected a match") }
   inspect(m.content(), content="ac")
   // ...however long it is.
-  guard @string.Regex("(?:a|a)bc").execute("abcbc") is Some(m) else {
+  guard re"(?:a|a)bc".execute("abcbc") is Some(m) else {
     fail("expected a match")
   }
   inspect(m.content(), content="abc")
@@ -796,7 +793,7 @@ test "execute/alternation with an overlapping branch" {
 
 ///|
 test "execute/alternation of overlapping character classes" {
-  let regex = @string.Regex("(?:[ab]|[bc])x")
+  let regex = re"(?:[ab]|[bc])x"
   // 'a' comes only from the left branch, 'c' only from the right, and 'b'
   // from both — it is the shared one that used to fail.
   guard regex.execute("ax") is Some(m) else { fail("expected a match") }
@@ -814,17 +811,15 @@ test "execute/alternation of overlapping character classes" {
 ///|
 test "execute/alternation branches of different lengths" {
   // Both branches start with 'a', and they finish at different points.
-  guard @string.Regex("(?:a|ab)c").execute("ac") is Some(m) else {
-    fail("expected a match")
-  }
+  guard re"(?:a|ab)c".execute("ac") is Some(m) else { fail("expected a match") }
   inspect(m.content(), content="ac")
-  guard @string.Regex("(?:ab|a)c").execute("abc") is Some(m) else {
+  guard re"(?:ab|a)c".execute("abc") is Some(m) else {
     fail("expected a match")
   }
   inspect(m.content(), content="abc")
   // A span that is not in the language must not be reported: from 0 only
   // `a` applies, so the match can end at 1 or 2 but never at 3.
-  guard @string.Regex("(?:.a|a)(?:b|)").execute("abb") is Some(m) else {
+  guard re"(?:.a|a)(?:b|)".execute("abb") is Some(m) else {
     fail("expected a match")
   }
   inspect(m.content(), content="ab")
@@ -834,11 +829,11 @@ test "execute/alternation branches of different lengths" {
 test "execute/overlapping alternation under a counted repetition" {
   // Each iteration can only take one character here, so the bounds are what
   // decide the length.
-  guard @string.Regex("(?:.|ab){2}").execute("aaaaa") is Some(m) else {
+  guard re"(?:.|ab){2}".execute("aaaaa") is Some(m) else {
     fail("expected a match")
   }
   inspect(m.content(), content="aa")
-  guard @string.Regex("(?:.|ab){2,4}").execute("aaaaa") is Some(m) else {
+  guard re"(?:.|ab){2,4}".execute("aaaaa") is Some(m) else {
     fail("expected a match")
   }
   inspect(m.content(), content="aaaa")
@@ -847,14 +842,14 @@ test "execute/overlapping alternation under a counted repetition" {
 ///|
 test "execute/overlapping alternation keeps anchors and preference" {
   // Anchored: the whole subject has to be consumed exactly once.
-  guard @string.Regex("^(?:a|a)c$").execute("ac") is Some(m) else {
+  guard re"^(?:a|a)c$".execute("ac") is Some(m) else {
     fail("expected a match")
   }
   inspect(m.content(), content="ac")
-  inspect(@string.Regex("^(?:a|a)c$").execute("acc") is None, content="true")
+  inspect(re"^(?:a|a)c$".execute("acc") is None, content="true")
   // Preference survives the overlap: the greedy branch wins the character
   // and the lazy one yields it, and the capture reports which.
-  guard @string.Regex("(?:(a+)|a)(a*)").execute("aaa") is Some(m) else {
+  guard re"(?:(a+)|a)(a*)".execute("aaa") is Some(m) else {
     fail("expected a match")
   }
   inspect(m.content(), content="aaa")
@@ -864,7 +859,7 @@ test "execute/overlapping alternation keeps anchors and preference" {
       #|Some(<StringView: "aaa">)
     ),
   )
-  guard @string.Regex("(?:(a+?)|a)(a*)").execute("aaa") is Some(m) else {
+  guard re"(?:(a+?)|a)(a*)".execute("aaa") is Some(m) else {
     fail("expected a match")
   }
   inspect(m.content(), content="aaa")
@@ -875,7 +870,7 @@ test "execute/overlapping alternation keeps anchors and preference" {
     ),
   )
   // The left branch is preferred where both accept the character.
-  guard @string.Regex("(?:(a)|(a))b").execute("ab") is Some(m) else {
+  guard re"(?:(a)|(a))b".execute("ab") is Some(m) else {
     fail("expected a match")
   }
   debug_inspect(
@@ -897,12 +892,13 @@ test "execute/variable-length repetition keeps a bounded thread set" {
   let subject = "a".repeat(1000)
   for
     regex in [
+      // Exercise both the runtime parser and the literal for this pattern.
       @string.Regex("^(?:.a?)*$"),
       re"^(?:.a?)*$",
-      Regex("^(?:.a?b?)*$"),
-      Regex("^(?:.a?)+$"),
-      Regex("^(?:.a?){2,}$"),
-      Regex("^(?:.a?){2,}?$"),
+      re"^(?:.a?b?)*$",
+      re"^(?:.a?)+$",
+      re"^(?:.a?){2,}$",
+      re"^(?:.a?){2,}?$",
     ] {
     guard regex.execute(subject) is Some(m) else { fail("expected a match") }
     assert_eq(m.content().length(), subject.length())
@@ -961,7 +957,7 @@ test "matches that need more than 2047 live capture slots are found" {
   // Every start position of a long literal run needs its own slot for the
   // group-0 start mark, so this pattern needed slot 2048 and the match was
   // silently lost (release) or `debug_assert` fired (debug).
-  let re = @string.Regex::unsafe_from_string("(a)(?:a{256}){9}")
+  let re = re"(a)(?:a{256}){9}"
   guard re.execute("a".repeat(2400)) is Some(m) else { fail("Expected match") }
   inspect(m.before().length(), content="0")
   inspect(m.content().length(), content="2305")
@@ -1009,4 +1005,73 @@ test "internal_search reuses its offsets" {
   assert_true(physical_equal(offsets, next))
   debug_inspect(offsets, content="<FixedArray: [0, 1, -1, -1, 0, 1]>")
   assert_true(regex.internal_search("c") is None)
+}
+
+///|
+test "named_group/reused_across_combinators" {
+  // Alternation reusing the same group name across branches.
+  let alt_re = re"(?<x>a)" | re"(?<x>b)"
+  guard alt_re.execute("a") is Some(m1) else { fail("expected match") }
+  debug_inspect(m1.named_group("x"), content="Some(<StringView: \"a\">)")
+  guard alt_re.execute("b") is Some(m2) else { fail("expected match") }
+  debug_inspect(m2.named_group("x"), content="Some(<StringView: \"b\">)")
+  assert_true(alt_re.execute("c") is None)
+
+  // Capture combinator reusing the same group name across branches.
+  let cap_alt = re"a".capture("x") | re"b".capture("x")
+  guard cap_alt.execute("b") is Some(m3) else { fail("expected match") }
+  debug_inspect(m3.named_group("x"), content="Some(<StringView: \"b\">)")
+
+  // Empty capture in a later branch must return Some("") rather than None.
+  let anchored_opt = re"^(?<x>a)$" | re"^(?<x>b?)$"
+  guard anchored_opt.execute("") is Some(m4) else { fail("expected match") }
+  debug_inspect(m4.named_group("x"), content="Some(<StringView: \"\">)")
+  guard anchored_opt.execute("b") is Some(m5) else { fail("expected match") }
+  debug_inspect(m5.named_group("x"), content="Some(<StringView: \"b\">)")
+  let unanchored_opt = re"(?<x>a)" | re"(?<x>b?)"
+  guard unanchored_opt.execute("z") is Some(m6) else { fail("expected match") }
+  debug_inspect(m6.named_group("x"), content="Some(<StringView: \"\">)")
+
+  // Sequence `+` where the first same-named group did not participate.
+  let opt_seq = re"a".capture("x").repeat(min=0, max=1) + re"b".capture("x")
+  guard opt_seq.execute("b") is Some(m7) else { fail("expected match") }
+  debug_inspect(m7.named_group("x"), content="Some(<StringView: \"b\">)")
+  guard opt_seq.execute("ab") is Some(m8) else { fail("expected match") }
+  debug_inspect(m8.named_group("x"), content="Some(<StringView: \"a\">)")
+
+  // Sequence `+` where both same-named groups participate keeps the first.
+  let both_seq = re"(?<x>a)" + re"(?<x>b)"
+  guard both_seq.execute("ab") is Some(m9) else { fail("expected match") }
+  debug_inspect(m9.named_group("x"), content="Some(<StringView: \"a\">)")
+
+  // Nested capture with the same name keeps the outer participating group.
+  let nested_cap = (re"a".capture("x") + re"b").capture("x")
+  guard nested_cap.execute("ab") is Some(m10) else { fail("expected match") }
+  debug_inspect(m10.named_group("x"), content="Some(<StringView: \"ab\">)")
+
+  // Missing group name still returns None.
+  assert_true(alt_re.execute("b").unwrap().named_group("missing") is None)
+
+  // `last_index`, `find`, and `replace_by` with reused named groups.
+  guard alt_re.execute("ab", last_index=1) is Some(m11) else {
+    fail("expected match")
+  }
+  debug_inspect(m11.named_group("x"), content="Some(<StringView: \"b\">)")
+  let found = alt_re.find("ba").map(m => m.named_group("x").unwrap()).collect()
+  debug_inspect(found, content="[<StringView: \"b\">, <StringView: \"a\">]")
+  let replaced = alt_re.replace_by("ba", m => {
+    let g = m.named_group("x").unwrap()
+    "[\{g}]"
+  })
+  inspect(replaced, content="[b][a]")
+
+  // Supplementary Unicode characters in reused named groups.
+  let unicode_alt = re"(?<x>😀)" | re"(?<x>𠮷)"
+  guard unicode_alt.execute("𠮷") is Some(m12) else { fail("expected match") }
+  debug_inspect(m12.named_group("x"), content="Some(<StringView: \"𠮷\">)")
+
+  // Case-insensitive groups combined with `|` reusing a group name.
+  let ci_alt = re"(?i:(?<x>abc))" | re"(?i:(?<x>def))"
+  guard ci_alt.execute("DEF") is Some(m13) else { fail("expected match") }
+  debug_inspect(m13.named_group("x"), content="Some(<StringView: \"DEF\">)")
 }

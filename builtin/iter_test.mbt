@@ -145,6 +145,27 @@ test "take_while5" {
 }
 
 ///|
+test "map_while calls the callback once through the stopping element" {
+  let seen = []
+  let it = [4, 8, 3]
+    .iter()
+    .map_while(x => {
+      seen.push(x)
+      if x == 8 {
+        None
+      } else {
+        Some(x + 1)
+      }
+    })
+  assert_eq(it.next(), Some(5))
+  assert_eq(seen, [4])
+  assert_eq(it.next(), None)
+  assert_eq(seen, [4, 8])
+  assert_eq(it.next(), None)
+  assert_eq(seen, [4, 8])
+}
+
+///|
 test "map_while1" {
   let iter = test_from_array([1, 2, 3, 4, 5])
   let exb = StringBuilder(capacity=0)
@@ -778,6 +799,30 @@ test "intersperse stops on separator" {
 ///|
 fn[T] test_from_array(arr : Array[T]) -> Iter[T] {
   arr.iter()
+}
+
+///|
+test "iterator predicates leave the unvisited suffix available" {
+  let visits = []
+  let hit = x => {
+    visits.push(x)
+    x == 8
+  }
+  let xs = [4, 8, 3]
+  let a = xs.iter()
+  assert_true(a.any(hit))
+  assert_eq(visits, [4, 8])
+  assert_eq(a.next(), Some(3))
+  visits.clear()
+  let b = xs.iter()
+  assert_false(b.all(x => !hit(x)))
+  assert_eq(visits, [4, 8])
+  assert_eq(b.next(), Some(3))
+  visits.clear()
+  let c = xs.iter()
+  assert_eq(c.find_first(hit), Some(8))
+  assert_eq(visits, [4, 8])
+  assert_eq(c.next(), Some(3))
 }
 
 ///|

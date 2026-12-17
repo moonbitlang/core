@@ -263,6 +263,17 @@ test "remove rebalances: minimal repro" {
 }
 
 ///|
+test "bulk builders preserve size balance for descending and permuted keys" {
+  let descending = Array::makei(127, i => (126 - i, i))
+  let permuted = Array::makei(127, i => (i * 17 % 127, i))
+  for input in [descending, permuted] {
+    let tree = sorted_map_from_array(input)
+    assert_true(is_valid(tree))
+    assert_true(height(tree) == 7)
+  }
+}
+
+///|
 test "height of sequentially built maps" {
   let mut asc : SortedMap[Int32, Int32] = SortedMap::empty()
   let mut desc : SortedMap[Int32, Int32] = SortedMap::empty()

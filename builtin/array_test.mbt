@@ -265,11 +265,37 @@ test "array_clear" {
 }
 
 ///|
+test "Array::map visits elements in order" {
+  let input = [4, 8, 3]
+  let seen = []
+  assert_eq(
+    input.map(x => {
+      seen.push(x)
+      x + 1
+    }),
+    [5, 9, 4],
+  )
+  assert_eq(seen, [4, 8, 3])
+}
+
+///|
 test "array_map" {
   let arr = [1, 2, 3]
   let mapped = arr.map(x => x * 2)
   debug_inspect(mapped, content="[2, 4, 6]")
   debug_inspect(([] : Array[Int32]).map(x => x), content="[]")
+}
+
+///|
+test "Array::map_in_place visits elements in order" {
+  let input = [4, 8, 3]
+  let seen = []
+  input.map_in_place(x => {
+    seen.push(x)
+    x + 1
+  })
+  assert_eq(input, [5, 9, 4])
+  assert_eq(seen, [4, 8, 3])
 }
 
 ///|
@@ -280,11 +306,37 @@ test "array_map_inplace" {
 }
 
 ///|
+test "Array::mapi visits elements in order" {
+  let input = [4, 8, 3]
+  let seen = []
+  assert_eq(
+    input.mapi((i, x) => {
+      seen.push(x)
+      i + x + 1
+    }),
+    [5, 10, 6],
+  )
+  assert_eq(seen, [4, 8, 3])
+}
+
+///|
 test "array_mapi" {
   let arr = [1, 2, 3]
   let mapped = arr.mapi((i, x) => i + x)
   debug_inspect(mapped, content="[1, 3, 5]")
   debug_inspect(([] : Array[Int32]).mapi((_idx, x) => x), content="[]")
+}
+
+///|
+test "Array::mapi_in_place visits elements in order" {
+  let input = [5, 9, 4]
+  let seen = []
+  input.mapi_in_place((i, x) => {
+    seen.push(x)
+    i + x + 1
+  })
+  assert_eq(input, [6, 11, 7])
+  assert_eq(seen, [5, 9, 4])
 }
 
 ///|
@@ -712,6 +764,24 @@ test "array_unsafe_pop_back" {
   let arr = [1]
   arr.unsafe_pop_back()
   debug_inspect(arr, content="[]")
+}
+
+///|
+test "array predicates stop at the decisive value" {
+  let visits = []
+  let xs = [4, 8, 3]
+  let hit = x => {
+    visits.push(x)
+    x == 8
+  }
+  assert_true(xs.any(hit))
+  assert_eq(visits, [4, 8])
+  visits.clear()
+  assert_false(xs.all(x => !hit(x)))
+  assert_eq(visits, [4, 8])
+  visits.clear()
+  assert_eq(xs.search_by(hit), Some(1))
+  assert_eq(visits, [4, 8])
 }
 
 ///|

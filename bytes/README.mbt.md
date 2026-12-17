@@ -218,7 +218,7 @@ the `string` package's README describes, with byte offsets:
 ```mbt check
 ///|
 test "internal_search offsets" {
-  let regex = @bytes.BytesRegex::BytesRegex("(a)|(b)")
+  let regex = reb"(a)|(b)"
   guard regex.internal_search(b"xa") is Some(offsets) else { fail("no match") }
   debug_inspect(offsets, content="<FixedArray: [1, 2, 1, 2, -1, -1]>")
 }
