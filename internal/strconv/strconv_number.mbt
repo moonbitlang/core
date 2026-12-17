@@ -50,30 +50,32 @@ fn try_parse_19digits(
 }
 
 ///|
-fn parse_scientific(s : StringView) -> (StringView, Int64)? {
+fn parse_scientific(s : StringView) -> (StringView, Int64, Bool)? {
   let mut s = s
-  let exp_num = 0L
   let mut neg_exp = false
   if s is ['+' | '-' as ch, .. rest] {
     neg_exp = ch == '-'
     s = rest
   }
-  if s is ['0'..<='9', ..] {
-    let (s, exp_num, _) = s.fold_digits(exp_num, (digit, exp_num : Int64) => {
-      if exp_num < 0x10000L {
-        10L * exp_num + digit.to_int64() // no overflows here
-      } else {
-        exp_num
-      }
-    })
-    if neg_exp {
-      Some((s, -exp_num))
-    } else {
-      Some((s, exp_num))
+  guard s is ['0'..<='9', ..] else { return None }
+  // Saturate well above Int32::max_value + 1000 so no fractional digit count
+  // can cancel an overflowed/underflowed exponent back into fast-path range,
+  // while keeping `10L * exp_num + digit` well below Int64::max_value.
+  let (s, exp_num, saturated) = for s = s, exp_num = 0L, saturated = false {
+    match s {
+      ['0'..<='9' as ch, .. rest] =>
+        if exp_num < 0x1000_0000_0000L {
+          continue rest,
+            10L * exp_num + (ch.to_int() - '0').to_int64(),
+            saturated
+        } else {
+          continue rest, exp_num, true
+        }
+      ['_', .. rest] => continue rest, exp_num, saturated
+      _ => break (s, exp_num, saturated)
     }
-  } else {
-    None
   }
+  Some((s, if neg_exp { -exp_num } else { exp_num }, saturated))
 }
 
 ///|
@@ -117,23 +119,25 @@ fn parse_number(s : StringView) -> Number? raise {
 
   // handle scientific format
   let mut exp_number = 0L
+  let mut exp_saturated = false
   if s is ['e' | 'E', .. rest] {
-    let (new_s, exp_number_val) = match parse_scientific(rest) {
+    let (new_s, exp_number_val, saturated) = match parse_scientific(rest) {
       Some(res) => res
       None => return None
     }
     s = new_s
     exp_number = exp_number_val
+    exp_saturated = saturated
     exponent += exp_number
   }
   guard s is "" else { syntax_err() }
 
   // handle uncommon case with many digits
   if n_digits <= 19 {
-    return Some({ exponent, mantissa, negative, many_digits: false, })
+    return Some({ exponent, mantissa, negative, many_digits: exp_saturated, })
   }
   n_digits -= 19
-  let mut many_digits = false
+  let mut many_digits = exp_saturated
   for s = start {
     match s {
       ['0' | '.' as ch, .. rest] => {

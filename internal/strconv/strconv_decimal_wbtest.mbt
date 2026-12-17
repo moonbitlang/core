@@ -76,3 +76,43 @@ test "corner cases" {
     is Failure("invalid syntax"),
   )
 }
+
+///|
+test "parse_decimal huge exponent cancellation and overflowed" {
+  let zeros_65535 = String::make(65535, '0')
+  let d_pos = parse_decimal_priv("0." + zeros_65535 + "1e655360")
+  inspect(d_pos.decimal_point, content="311")
+  try d_pos.to_double_priv() catch {
+    e =>
+      inspect(
+        e,
+        content=(
+          #|Failure: value out of range
+        ),
+      )
+  } noraise {
+    _ => fail("expected overflow")
+  }
+  let d_neg = parse_decimal_priv("-0." + zeros_65535 + "1e-655360")
+  inspect(d_neg.decimal_point, content="-65535")
+  inspect(
+    d_neg.to_double_priv().reinterpret_as_uint64(),
+    content="9223372036854775808",
+  )
+  let d_ovf = parse_decimal_priv("1" + String::make(999, '0') + "e-600")
+  try d_ovf.to_double_priv() catch {
+    e =>
+      inspect(
+        e,
+        content=(
+          #|Failure: value out of range
+        ),
+      )
+  } noraise {
+    _ => fail("expected overflow")
+  }
+  inspect(
+    parse_decimal_priv("1" + String::make(999, '0') + "e-700").to_double_priv(),
+    content="1e+299",
+  )
+}
