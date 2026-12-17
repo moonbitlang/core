@@ -23,9 +23,9 @@
 /// - if `protocol` is `OnlyV4`,
 ///   `connect_to_host` will fail if no IPv4 address is available
 /// - if `protocol` is `FavorV6`,
-///   an IPv6 connection will only be returned if no IPv4 address is available
+///   an IPv4 connection will only be returned if no IPv6 address is available
 /// - if `protocol` is `OnlyV6`,
-///   `connect_to_host` will fail if no IPv4 address is available
+///   `connect_to_host` will fail if no IPv6 address is available
 ///
 /// Literal IP address would be used for connection directly without DNS resolution attempt.
 /// Literal IPv6 address may contain optional bracket.

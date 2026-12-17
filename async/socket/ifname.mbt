@@ -14,37 +14,32 @@
 
 ///|
 let global_ifname_socket : @ref.Ref[@fd_util.Fd] = {
-  let context = "creating global socket object for interface name lookup"
-  let sock = @ref.Ref(
-    if @event_loop.platform is Linux {
-      make_udp_socket(IPv4, multicast=false, context~) catch {
-        err => abort(err.to_string())
-      }
-    } else {
-      @fd_util.invalid_fd
-    },
-  )
-  @event_loop.register_hook(
-    init=() => {
-      // In some tests there may be multiple event loops spawned in a single program run,
-      // ensure the global socket object is valid after the last event loop disposed it
-      if @event_loop.platform is Linux && !@fd_util.fd_is_valid(sock.val) {
-        sock.val = make_udp_socket(IPv4, multicast=false, context~)
-      }
-    },
-    exit=() => {
-      guard @fd_util.fd_is_valid(sock.val) else {  }
-      defer {
-        sock.val = @fd_util.invalid_fd
-      }
-      @fd_util.close(
-        sock.val,
-        kind=Socket,
-        context="closing global socket object for interface name lookup",
-      )
-    },
-  )
+  let sock = @ref.Ref(@fd_util.invalid_fd)
+  @event_loop.register_hook(exit=() => {
+    guard @fd_util.fd_is_valid(sock.val) else {  }
+    defer {
+      sock.val = @fd_util.invalid_fd
+    }
+    @fd_util.close(
+      sock.val,
+      kind=Socket,
+      context="closing global socket object for interface name lookup",
+    )
+  })
   sock
+}
+
+///|
+fn get_ifname_socket() -> @fd_util.Fd raise {
+  if @event_loop.platform is Linux &&
+    !@fd_util.fd_is_valid(global_ifname_socket.val) {
+    global_ifname_socket.val = make_udp_socket(
+      IPv4,
+      multicast=false,
+      context="creating global socket object for interface name lookup",
+    )
+  }
+  global_ifname_socket.val
 }
 
 ///|
@@ -65,8 +60,9 @@ extern "C" fn if_indextoname_ffi(
 #doc(hidden)
 #internal(internal, "for internal use only")
 pub fn if_nametoindex(name : StringView, context~ : String) -> UInt32 raise {
+  let sock = get_ifname_socket()
   let os_name = @os_string.from_string(name)
-  let index = if_nametoindex_ffi(global_ifname_socket.val, os_name)
+  let index = if_nametoindex_ffi(sock, os_name)
   if index is 0 {
     @os_error.check_errno("\{context}: if_nametoindex(\{name.escape()})")
   }
@@ -77,7 +73,8 @@ pub fn if_nametoindex(name : StringView, context~ : String) -> UInt32 raise {
 #doc(hidden)
 #internal(internal, "for internal use only")
 pub fn if_indextoname(index : UInt32, context~ : String) -> String raise {
-  let name = if_indextoname_ffi(global_ifname_socket.val, index)
+  let sock = get_ifname_socket()
+  let name = if_indextoname_ffi(sock, index)
   if name.is_null() {
     @os_error.check_errno("\{context}: if_indextoname(\{index})")
   }
