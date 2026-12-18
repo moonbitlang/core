@@ -998,8 +998,21 @@ pub fn BigInt::from_octets(input : BytesView, signum~ : Int32 = 1) -> BigInt {
     )
   }
   // Each remaining limb is one full-width big-endian word.
+  // Assemble byte-by-byte rather than using `[u64be(word), ..]` because C
+  // static `Bytes` literals have only 4-byte alignment and `BytesView` can
+  // start at any byte offset, so 64-bit loads can trigger alignment UB.
+  let data = input.data()
+  let start = input.start_offset()
   for i in 0..<full_limbs {
-    guard! input[byte_len - 8 - i * 8:] is [u64be(word), ..]
+    let base = start + byte_len - 8 - i * 8
+    let word = (data.unsafe_get(base).to_uint64() << 56) |
+      (data.unsafe_get(base + 1).to_uint64() << 48) |
+      (data.unsafe_get(base + 2).to_uint64() << 40) |
+      (data.unsafe_get(base + 3).to_uint64() << 32) |
+      (data.unsafe_get(base + 4).to_uint64() << 24) |
+      (data.unsafe_get(base + 5).to_uint64() << 16) |
+      (data.unsafe_get(base + 6).to_uint64() << 8) |
+      data.unsafe_get(base + 7).to_uint64()
     limbs.unsafe_set(i, word)
   }
   { limbs, sign: Positive, len: normalize_len(limbs, limbs_len), }
