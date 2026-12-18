@@ -36,9 +36,7 @@ fn[T] unsafe_reinterpret_from_fixed_array(
 /// }
 /// ```
 #alias("_[_]")
-pub fn[T] ReadOnlyArray::at(self : ReadOnlyArray[T], index : Int32) -> T {
-  self.unsafe_reinterpret_to_fixed_array()[index]
-}
+pub fn[T] ReadOnlyArray::at(self : ReadOnlyArray[T], index : Int32) -> T = "%fixedarray.get"
 
 ///|
 /// Creates an ReadOnlyArray from a dynamic Array.
@@ -82,11 +80,20 @@ pub fn[T] ReadOnlyArray::from_iter(iter : Iter[T]) -> ReadOnlyArray[T] {
 ///   inspect(immut_array[1], content="2")
 /// }
 /// ```
+#locals(value)
 pub fn[T] ReadOnlyArray::makei(
   length : Int32,
   value : (Int32) -> T raise?,
 ) -> ReadOnlyArray[T] raise? {
-  unsafe_reinterpret_from_fixed_array(FixedArray::makei(length, value))
+  if length <= 0 {
+    []
+  } else {
+    let array = FixedArray::make(length, value(0))
+    for i in 1..<length {
+      array.unsafe_set(i, value(i))
+    }
+    unsafe_reinterpret_from_fixed_array(array)
+  }
 }
 
 ///|
@@ -103,7 +110,9 @@ pub fn[T] ReadOnlyArray::makei(
 /// ```
 #intrinsic("%readonlyarray.get_opt")
 pub fn[T] ReadOnlyArray::get(self : ReadOnlyArray[T], index : Int32) -> T? {
-  self.unsafe_reinterpret_to_fixed_array().get(index)
+  let len = self.length()
+  guard index >= 0 && index < len else { None }
+  Some(self.unsafe_get(index))
 }
 
 ///|
@@ -134,9 +143,7 @@ pub fn[T] ReadOnlyArray::get(self : ReadOnlyArray[T], index : Int32) -> T? {
 pub fn[T] ReadOnlyArray::unsafe_get(
   self : ReadOnlyArray[T],
   index : Int32,
-) -> T {
-  self.unsafe_reinterpret_to_fixed_array().unsafe_get(index)
-}
+) -> T = "%fixedarray.unsafe_get"
 
 ///|
 /// Returns the length of the ReadOnlyArray.
@@ -148,9 +155,7 @@ pub fn[T] ReadOnlyArray::unsafe_get(
 ///   inspect(arr.length(), content="3")
 /// }
 /// ```
-pub fn[T] ReadOnlyArray::length(self : ReadOnlyArray[T]) -> Int32 {
-  self.unsafe_reinterpret_to_fixed_array().length()
-}
+pub fn[T] ReadOnlyArray::length(self : ReadOnlyArray[T]) -> Int32 = "%fixedarray.length"
 
 ///|
 /// Checks if the ReadOnlyArray is empty.
@@ -165,7 +170,7 @@ pub fn[T] ReadOnlyArray::length(self : ReadOnlyArray[T]) -> Int32 {
 /// }
 /// ```
 pub fn[T] ReadOnlyArray::is_empty(self : ReadOnlyArray[T]) -> Bool {
-  self.unsafe_reinterpret_to_fixed_array().is_empty()
+  self.length() == 0
 }
 
 ///|
@@ -181,7 +186,10 @@ pub fn[T] ReadOnlyArray::is_empty(self : ReadOnlyArray[T]) -> Bool {
 /// }
 /// ```
 pub fn[T] ReadOnlyArray::last(self : ReadOnlyArray[T]) -> T? {
-  self.unsafe_reinterpret_to_fixed_array().last()
+  match self {
+    [] => None
+    [.., last] => Some(last)
+  }
 }
 
 ///|
@@ -198,7 +206,7 @@ pub fn[T] ReadOnlyArray::last(self : ReadOnlyArray[T]) -> T? {
 /// ```
 #alias(iterator, deprecated)
 pub fn[T] ReadOnlyArray::iter(self : ReadOnlyArray[T]) -> Iter[T] {
-  self.unsafe_reinterpret_to_fixed_array().iter()
+  self[:].iter()
 }
 
 ///|
@@ -214,7 +222,7 @@ pub fn[T] ReadOnlyArray::iter(self : ReadOnlyArray[T]) -> Iter[T] {
 /// }
 /// ```
 pub fn[T] ReadOnlyArray::iter2(self : ReadOnlyArray[T]) -> Iter2[Int32, T] {
-  self.unsafe_reinterpret_to_fixed_array().iter2()
+  self[:].iter2()
 }
 
 ///|
@@ -245,11 +253,14 @@ pub fn[T] ReadOnlyArray::rev_iter(self : ReadOnlyArray[T]) -> Iter[T] {
 ///   debug_inspect(result, content="[2, 4, 6]")
 /// }
 /// ```
+#locals(f)
 pub fn[T] ReadOnlyArray::each(
   self : ReadOnlyArray[T],
   f : (T) -> Unit raise?,
 ) -> Unit raise? {
-  self.unsafe_reinterpret_to_fixed_array().each(f)
+  for v in self {
+    f(v)
+  }
 }
 
 ///|
@@ -264,11 +275,14 @@ pub fn[T] ReadOnlyArray::each(
 ///   debug_inspect(result, content="[(0, 10), (1, 20), (2, 30)]")
 /// }
 /// ```
+#locals(f)
 pub fn[T] ReadOnlyArray::eachi(
   self : ReadOnlyArray[T],
   f : (Int32, T) -> Unit raise?,
 ) -> Unit raise? {
-  self.unsafe_reinterpret_to_fixed_array().eachi(f)
+  for i, v in self {
+    f(i, v)
+  }
 }
 
 ///|
@@ -283,11 +297,14 @@ pub fn[T] ReadOnlyArray::eachi(
 ///   debug_inspect(result, content="[3, 2, 1]")
 /// }
 /// ```
+#locals(f)
 pub fn[T] ReadOnlyArray::rev_each(
   self : ReadOnlyArray[T],
   f : (T) -> Unit raise?,
 ) -> Unit raise? {
-  self.unsafe_reinterpret_to_fixed_array().rev_each(f)
+  for i in self.length()>..0 {
+    f(self.unsafe_get(i))
+  }
 }
 
 ///|
@@ -302,11 +319,15 @@ pub fn[T] ReadOnlyArray::rev_each(
 ///   debug_inspect(result, content="[(0, 30), (1, 20), (2, 10)]")
 /// }
 /// ```
+#locals(f)
 pub fn[T] ReadOnlyArray::rev_eachi(
   self : ReadOnlyArray[T],
   f : (Int32, T) -> Unit raise?,
 ) -> Unit raise? {
-  self.unsafe_reinterpret_to_fixed_array().rev_eachi(f)
+  let len = self.length()
+  for i in 0..<len {
+    f(i, self.unsafe_get(len - i - 1))
+  }
 }
 
 ///|
@@ -321,13 +342,20 @@ pub fn[T] ReadOnlyArray::rev_eachi(
 ///   inspect(doubled[2], content="6")
 /// }
 /// ```
+#locals(f)
 pub fn[T, U] ReadOnlyArray::map(
   self : ReadOnlyArray[T],
   f : (T) -> U raise?,
 ) -> ReadOnlyArray[U] raise? {
-  unsafe_reinterpret_from_fixed_array(
-    self.unsafe_reinterpret_to_fixed_array().map(f),
-  )
+  if self.is_empty() {
+    return []
+  }
+  let len = self.length()
+  let res = FixedArray::make(len, f(self.unsafe_get(0)))
+  for i in 1..<len {
+    res.unsafe_set(i, f(self.unsafe_get(i)))
+  }
+  unsafe_reinterpret_from_fixed_array(res)
 }
 
 ///|
@@ -341,13 +369,20 @@ pub fn[T, U] ReadOnlyArray::map(
 ///   inspect(result[1], content="21") // index 1 + value 20 = 21
 /// }
 /// ```
+#locals(f)
 pub fn[T, U] ReadOnlyArray::mapi(
   self : ReadOnlyArray[T],
   f : (Int32, T) -> U raise?,
 ) -> ReadOnlyArray[U] raise? {
-  unsafe_reinterpret_from_fixed_array(
-    self.unsafe_reinterpret_to_fixed_array().mapi(f),
-  )
+  if self.is_empty() {
+    return []
+  }
+  let len = self.length()
+  let res = FixedArray::make(len, f(0, self.unsafe_get(0)))
+  for i in 1..<len {
+    res.unsafe_set(i, f(i, self.unsafe_get(i)))
+  }
+  unsafe_reinterpret_from_fixed_array(res)
 }
 
 ///|
@@ -366,11 +401,13 @@ pub fn[T, U] ReadOnlyArray::mapi(
 ///   )
 /// }
 /// ```
+#locals(f)
 pub fn[T] ReadOnlyArray::filter(
   self : ReadOnlyArray[T],
   f : (T) -> Bool raise?,
 ) -> ReadOnlyArray[T] raise? {
-  ReadOnlyArray::from_array(self[:].filter(f))
+  let arr = [ for v in self if f(v) => v ]
+  ReadOnlyArray::from_array(arr)
 }
 
 ///|
@@ -390,11 +427,13 @@ pub fn[T] ReadOnlyArray::filter(
 ///   )
 /// }
 /// ```
+#locals(f)
 pub fn[A, B] ReadOnlyArray::filter_map(
   self : ReadOnlyArray[A],
   f : (A) -> B? raise?,
 ) -> ReadOnlyArray[B] raise? {
-  ReadOnlyArray::from_array(self[:].filter_map(f))
+  let arr = [ for x in self if f(x) is Some(y) => y ]
+  ReadOnlyArray::from_array(arr)
 }
 
 ///|
@@ -408,12 +447,17 @@ pub fn[A, B] ReadOnlyArray::filter_map(
 ///   inspect(sum, content="15")
 /// }
 /// ```
+#locals(f)
 pub fn[A, B] ReadOnlyArray::fold(
   self : ReadOnlyArray[A],
   init~ : B,
   f : (B, A) -> B raise?,
 ) -> B raise? {
-  self.unsafe_reinterpret_to_fixed_array().fold(init~, f)
+  for x in self; acc = init {
+    continue f(acc, x)
+  } nobreak {
+    acc
+  }
 }
 
 ///|
@@ -427,12 +471,17 @@ pub fn[A, B] ReadOnlyArray::fold(
 ///   inspect(result, content="321") // Processed in reverse order
 /// }
 /// ```
+#locals(f)
 pub fn[A, B] ReadOnlyArray::rev_fold(
   self : ReadOnlyArray[A],
   init~ : B,
   f : (B, A) -> B raise?,
 ) -> B raise? {
-  self.unsafe_reinterpret_to_fixed_array().rev_fold(init~, f)
+  for i = self.length() - 1, acc = init; i >= 0; {
+    continue i - 1, f(acc, self.unsafe_get(i))
+  } nobreak {
+    acc
+  }
 }
 
 ///|
@@ -446,12 +495,17 @@ pub fn[A, B] ReadOnlyArray::rev_fold(
 ///   inspect(sum, content="3") // 0 + (0*2) + (1*3) = 3
 /// }
 /// ```
+#locals(f)
 pub fn[A, B] ReadOnlyArray::foldi(
   self : ReadOnlyArray[A],
   init~ : B,
   f : (Int32, B, A) -> B raise?,
 ) -> B raise? {
-  self.unsafe_reinterpret_to_fixed_array().foldi(init~, f)
+  for i, x in self; acc = init {
+    continue f(i, acc, x)
+  } nobreak {
+    acc
+  }
 }
 
 ///|
@@ -465,12 +519,17 @@ pub fn[A, B] ReadOnlyArray::foldi(
 ///   inspect(sum, content="2") // 0 + (0*3) + (1*2) = 2
 /// }
 /// ```
+#locals(f)
 pub fn[A, B] ReadOnlyArray::rev_foldi(
   self : ReadOnlyArray[A],
   init~ : B,
   f : (Int32, B, A) -> B raise?,
 ) -> B raise? {
-  self.unsafe_reinterpret_to_fixed_array().rev_foldi(init~, f)
+  for i in self.length()>..0; index = 0, acc = init {
+    continue index + 1, f(index, acc, self.unsafe_get(i))
+  } nobreak {
+    acc
+  }
 }
 
 ///|
@@ -486,9 +545,17 @@ pub fn[A, B] ReadOnlyArray::rev_foldi(
 /// }
 /// ```
 pub fn[T] ReadOnlyArray::rev(self : ReadOnlyArray[T]) -> ReadOnlyArray[T] {
-  unsafe_reinterpret_from_fixed_array(
-    self.unsafe_reinterpret_to_fixed_array().rev(),
-  )
+  match self {
+    [] => []
+    [.., first] => {
+      let len = self.length()
+      let res = FixedArray::make(len, first)
+      for i in 1..<len {
+        res.unsafe_set(i, self.unsafe_get(len - 1 - i))
+      }
+      unsafe_reinterpret_from_fixed_array(res)
+    }
+  }
 }
 
 ///|
@@ -506,7 +573,13 @@ pub fn[T : Eq] ReadOnlyArray::search(
   self : ReadOnlyArray[T],
   value : T,
 ) -> Int32? {
-  self.unsafe_reinterpret_to_fixed_array().search(value)
+  for i, x in self {
+    if x == value {
+      break Some(i)
+    }
+  } nobreak {
+    None
+  }
 }
 
 ///|
@@ -520,11 +593,18 @@ pub fn[T : Eq] ReadOnlyArray::search(
 ///   debug_inspect(arr.search_by(x => x > 99), content="None")
 /// }
 /// ```
+#locals(f)
 pub fn[T] ReadOnlyArray::search_by(
   self : ReadOnlyArray[T],
   f : (T) -> Bool raise?,
 ) -> Int32? raise? {
-  self[:].search_by(f)
+  for i, v in self {
+    if f(v) {
+      break Some(i)
+    }
+  } nobreak {
+    None
+  }
 }
 
 ///|
@@ -542,7 +622,12 @@ pub fn[T : Eq] ReadOnlyArray::contains(
   self : ReadOnlyArray[T],
   value : T,
 ) -> Bool {
-  self.unsafe_reinterpret_to_fixed_array().contains(value)
+  for x in self {
+    if x == value {
+      return true
+    }
+  }
+  false
 }
 
 ///|
@@ -558,7 +643,13 @@ pub fn[T : Eq] ReadOnlyArray::contains(
 /// }
 /// ```
 pub fn[T : Compare] ReadOnlyArray::is_sorted(self : ReadOnlyArray[T]) -> Bool {
-  self.unsafe_reinterpret_to_fixed_array().is_sorted()
+  for i in 1..<self.length() {
+    if self.unsafe_get(i - 1) > self.unsafe_get(i) {
+      break false
+    }
+  } nobreak {
+    true
+  }
 }
 
 ///|
@@ -576,7 +667,16 @@ pub fn[T : Eq] ReadOnlyArray::has_prefix(
   self : ReadOnlyArray[T],
   prefix : ArrayView[T],
 ) -> Bool {
-  self[:].has_prefix(prefix)
+  if prefix.length() > self.length() {
+    return false
+  }
+  for i in 0..<prefix.length() {
+    if self.unsafe_get(i) != prefix.unsafe_get(i) {
+      break false
+    }
+  } nobreak {
+    true
+  }
 }
 
 ///|
@@ -594,7 +694,18 @@ pub fn[T : Eq] ReadOnlyArray::has_suffix(
   self : ReadOnlyArray[T],
   suffix : ArrayView[T],
 ) -> Bool {
-  self[:].has_suffix(suffix)
+  let suffix_len = suffix.length()
+  let self_len = self.length()
+  if suffix_len > self_len {
+    return false
+  }
+  for i in 0..<suffix_len {
+    if self.unsafe_get(self_len - suffix_len + i) != suffix.unsafe_get(i) {
+      break false
+    }
+  } nobreak {
+    true
+  }
 }
 
 ///|
@@ -659,12 +770,18 @@ pub fn[T : Eq] ReadOnlyArray::strip_suffix(
 ///   inspect(arr2.all(fn(x) { x % 2 == 0 }), content="false")
 /// }
 /// ```
+#locals(f)
 #alias(every)
 pub fn[T] ReadOnlyArray::all(
   self : ReadOnlyArray[T],
   f : (T) -> Bool raise?,
 ) -> Bool raise? {
-  self.unsafe_reinterpret_to_fixed_array().all(f)
+  for v in self {
+    if !f(v) {
+      return false
+    }
+  }
+  true
 }
 
 ///|
@@ -679,12 +796,18 @@ pub fn[T] ReadOnlyArray::all(
 ///   inspect(arr2.any(fn(x) { x % 2 == 0 }), content="true")
 /// }
 /// ```
+#locals(f)
 #alias(exists)
 pub fn[T] ReadOnlyArray::any(
   self : ReadOnlyArray[T],
   f : (T) -> Bool raise?,
 ) -> Bool raise? {
-  self.unsafe_reinterpret_to_fixed_array().any(f)
+  for v in self {
+    if f(v) {
+      return true
+    }
+  }
+  false
 }
 
 ///|
@@ -702,7 +825,21 @@ pub fn[T : Compare] ReadOnlyArray::binary_search(
   self : ReadOnlyArray[T],
   value : T,
 ) -> Result[Int32, Int32] {
-  self.unsafe_reinterpret_to_fixed_array().binary_search(value)
+  let len = self.length()
+  for i = 0, j = len; i < j; {
+    let h = i + (j - i) / 2
+    if self.unsafe_get(h) < value {
+      continue h + 1, j
+    } else {
+      continue i, h
+    }
+  } nobreak {
+    if i < len && self.unsafe_get(i) == value {
+      Ok(i)
+    } else {
+      Err(i)
+    }
+  }
 }
 
 ///|
@@ -716,11 +853,26 @@ pub fn[T : Compare] ReadOnlyArray::binary_search(
 ///   debug_inspect(result, content="Ok(2)")
 /// }
 /// ```
+#locals(cmp)
 pub fn[T] ReadOnlyArray::binary_search_by(
   self : ReadOnlyArray[T],
   cmp : (T) -> Int32 raise?,
 ) -> Result[Int32, Int32] raise? {
-  self.unsafe_reinterpret_to_fixed_array().binary_search_by(cmp)
+  let len = self.length()
+  for i = 0, j = len; i < j; {
+    let h = i + (j - i) / 2
+    if cmp(self.unsafe_get(h)) < 0 {
+      continue h + 1, j
+    } else {
+      continue i, h
+    }
+  } nobreak {
+    if i < len && cmp(self.unsafe_get(i)) == 0 {
+      Ok(i)
+    } else {
+      Err(i)
+    }
+  }
 }
 
 ///|
@@ -858,7 +1010,16 @@ pub fn[T : Compare] ReadOnlyArray::lexical_compare(
   self : ReadOnlyArray[T],
   other : ReadOnlyArray[T],
 ) -> Int32 {
-  self[:].lexical_compare(other)
+  let self_len = self.length()
+  let other_len = other.length()
+  let min_len = if self_len < other_len { self_len } else { other_len }
+  for i in 0..<min_len {
+    let cmp = self.unsafe_get(i).compare(other.unsafe_get(i))
+    if cmp != 0 {
+      return cmp
+    }
+  }
+  self_len.compare(other_len)
 }
 
 ///|
@@ -882,11 +1043,14 @@ pub fn[T] ReadOnlyArray::exact_view(
   start~ : Int32 = 0,
   end? : Int32,
 ) -> ArrayView[T] {
-  let fixed = self.unsafe_reinterpret_to_fixed_array()
-  match end {
-    None => fixed.exact_view(start~)
-    Some(end) => fixed.exact_view(start~, end~)
+  let len = self.length()
+  let end = match end {
+    Some(end) | (None with end = len) => end
   }
+  guard start >= 0 && start <= end && end <= len else {
+    abort("View index out of bounds")
+  }
+  self.unsafe_view(start~, end~)
 }
 
 ///|
@@ -915,11 +1079,12 @@ pub fn[T] ReadOnlyArray::get_view(
   start~ : Int32 = 0,
   end? : Int32,
 ) -> ArrayView[T]? {
-  let fixed = self.unsafe_reinterpret_to_fixed_array()
-  match end {
-    None => fixed.get_view(start~)
-    Some(end) => fixed.get_view(start~, end~)
+  let len = self.length()
+  let end = match end {
+    Some(end) | (None with end = len) => end
   }
+  guard start >= 0 && start <= end && end <= len else { None }
+  Some(self.unsafe_view(start~, end~))
 }
 
 ///|
@@ -952,11 +1117,14 @@ pub fn[T] ReadOnlyArray::clamped_view(
   start~ : Int32 = 0,
   end? : Int32,
 ) -> ArrayView[T] {
-  let fixed = self.unsafe_reinterpret_to_fixed_array()
-  match end {
-    None => fixed.clamped_view(start~)
-    Some(end) => fixed.clamped_view(start~, end~)
+  let len = self.length()
+  let lo = clamp_offset(start, len)
+  let hi = match end {
+    None => len
+    Some(end) => clamp_offset(end, len)
   }
+  let hi = if hi > lo { hi } else { lo }
+  self.unsafe_view(start=lo, end=hi)
 }
 
 ///|
@@ -980,7 +1148,7 @@ pub fn[A : ToStringView] ReadOnlyArray::join(
 ///|
 /// Default implementation for ReadOnlyArray - returns empty array.
 pub impl[T] Default for ReadOnlyArray[T] with fn default() {
-  unsafe_reinterpret_from_fixed_array(([] : FixedArray[_]))
+  []
 }
 
 ///|
@@ -991,24 +1159,39 @@ pub impl[T : Show] Show for ReadOnlyArray[T]
 /// Show implementation for ReadOnlyArray.
 #warnings("-deprecated")
 pub impl[T : Show] Show for ReadOnlyArray[T] with fn output(self, logger) {
-  Show::output(self.unsafe_reinterpret_to_fixed_array(), logger)
+  logger.write_iter(self.iter())
 }
 
 ///|
 pub impl[T : Eq] Eq for ReadOnlyArray[T] with fn equal(self, other) {
-  self
-  .unsafe_reinterpret_to_fixed_array()
-  .equal(other.unsafe_reinterpret_to_fixed_array())
+  if self.length() != other.length() {
+    return false
+  }
+  for i, x in self {
+    if x != other.unsafe_get(i) {
+      return false
+    }
+  }
+  true
 }
 
 ///|
 pub impl[T : Hash] Hash for ReadOnlyArray[T] with fn hash_combine(self, hasher) {
-  self.unsafe_reinterpret_to_fixed_array().hash_combine(hasher)
+  for v in self {
+    v.hash_combine(hasher)
+  }
 }
 
 ///|
 pub impl[T : Compare] Compare for ReadOnlyArray[T] with fn compare(self, other) {
-  self
-  .unsafe_reinterpret_to_fixed_array()
-  .compare(other.unsafe_reinterpret_to_fixed_array())
+  let len_self = self.length()
+  let len_other = other.length()
+  let cmp = len_self.compare(len_other)
+  guard cmp == 0 else { return cmp }
+  for i in 0..<len_self {
+    let cmp = self.unsafe_get(i).compare(other.unsafe_get(i))
+    guard cmp == 0 else { break cmp }
+  } nobreak {
+    0
+  }
 }
