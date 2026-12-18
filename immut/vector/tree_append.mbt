@@ -42,19 +42,13 @@ fn push_sizes_last(
 }
 
 ///|
-/// Sizes for a previously radix (`None`) node whose right spine just absorbed a
-/// leaf of `delta` elements. It stays radix only when a full leaf was appended;
-/// any partial leaf leaves the node non-full, so it needs explicit sizes.
-fn[T] radix_append_sizes(
-  children : FixedArray[Tree[T]],
-  child_shift : Int32,
-  delta : Int32,
-) -> FixedArray[Int32]? {
-  if delta == BRANCHING_FACTOR {
-    None
-  } else {
-    compute_sizes(children, child_shift)
-  }
+/// Called only when the right spine could not absorb the leaf, so every node
+/// on that spine already has the maximum number of children. In a radix tree
+/// the last leaf is then the only part that might still be short.
+fn[T] Tree::can_append_radix(self : Tree[T], delta : Int32) -> Bool {
+  delta == BRANCHING_FACTOR &&
+  self.is_radix() &&
+  self.last_leaf_elements().length() == BRANCHING_FACTOR
 }
 
 ///|
@@ -86,27 +80,32 @@ fn[T] Tree::append_right_leaf(
       }
       Node(nodes, sizes) => {
         let len = nodes.length()
-        match worker(nodes[len - 1], shift - NUM_BITS, leaf, delta) {
+        let last = nodes[len - 1]
+        let child_shift = shift - NUM_BITS
+        match worker(last, child_shift, leaf, delta) {
           Some(new_node) => {
-            // The right spine absorbed the leaf below us. If `sizes` was `None`
-            // (radix) and we just folded in a partial leaf, the node is no
-            // longer full and must carry an explicit sizes array.
+            // Only the last child changed. It may be partial, but a relaxed
+            // child needs explicit sizes all the way up the spine.
             let new_nodes = immutable_set(nodes, len - 1, new_node)
             let new_sizes = match sizes {
               Some(_) => append_sizes_last(sizes, delta)
-              None => radix_append_sizes(new_nodes, shift - NUM_BITS, delta)
+              None if new_node.is_radix() => None
+              None => compute_sizes(new_nodes, child_shift)
             }
             Some(Node(new_nodes, new_sizes))
           }
           None =>
             if len < BRANCHING_FACTOR {
+              // The old last child is now interior. Failing to fit the
+              // incoming leaf does not imply the old child was full.
               let new_nodes = immutable_push(
                 nodes,
-                new_branch_left(leaf, shift - NUM_BITS),
+                new_branch_left(leaf, child_shift),
               )
               let new_sizes = match sizes {
                 Some(_) => push_sizes_last(sizes, delta)
-                None => radix_append_sizes(new_nodes, shift - NUM_BITS, delta)
+                None if last.can_append_radix(delta) => None
+                None => compute_sizes(new_nodes, child_shift)
               }
               Some(Node(new_nodes, new_sizes))
             } else {
@@ -121,18 +120,9 @@ fn[T] Tree::append_right_leaf(
   match worker(self, shift, leaf, delta) {
     Some(new_tree) => (new_tree, shift)
     None => {
-      // A fresh root over `[self, new_branch]` stays radix only when every leaf
-      // is full: `self` is already radix and the appended leaf is full too.
+      // The old root also becomes an interior child when the tree grows.
       let new_branch = new_branch_left(leaf, shift)
-      let self_radix = match self {
-        Node(_, None) => true
-        Leaf(elems) => elems.length() == BRANCHING_FACTOR
-        Node(_, Some(_)) => false
-        Empty =>
-          abort("Unreachable: Empty tree should have been handled in worker")
-      }
-      let new_sizes : FixedArray[Int32]? = if self_radix &&
-        delta == BRANCHING_FACTOR {
+      let new_sizes : FixedArray[Int32]? = if self.can_append_radix(delta) {
         None
       } else {
         let len = self.size(shift)
