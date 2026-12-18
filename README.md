@@ -22,12 +22,31 @@ graph BT
   builtin["<b>builtin</b> (implicitly available, no import)<br/>Array · FixedArray · Map · String · Bytes · views<br/>Iter · StringBuilder<br/>traits: Eq · Compare · Hash · Show · Default"]
   prelude["<b>prelude</b> — auto-opened re-exports<br/>from builtin, json, debug, test, bigint, …"] --> builtin
   values["<b>value types</b><br/>bool · byte · char · unit · option · result<br/>error · ref · tuple · cmp · range · lazy"] --> builtin
-  numbers["<b>numerics</b><br/>int · uint · int16 · uint16 · int64 · uint64<br/>double · float · bigint · v128 · math"] --> builtin
+  numbers["<b>numerics</b><br/>int · uint · int8 · int16 · uint16<br/>int64 · uint64 · int128 · uint128<br/>double · float · bigint · v128 · math"] --> builtin
   text["<b>text & binary</b><br/>string · bytes · buffer · encoding/*<br/>lexbuf"] --> builtin
   mut["<b>mutable collections</b><br/>array · hashmap · hashset · deque · queue<br/>priority_queue · set · sorted_map · sorted_set"] --> builtin
   imm["<b>immutable collections</b><br/>list · lazy_list · immut/vector<br/>immut/hashmap · immut/sorted_map · …"] --> builtin
   tools["<b>algorithms & tooling</b><br/>json · diff · random · quickcheck · argparse<br/>bench · test · debug · env"] --> builtin
 ```
+
+## Fixed-width integers
+
+The prelude exports `Int8`, `Int128` and `UInt128`. Use explicit constructors
+such as `Int8(-1)` and `UInt128(1) << 127`. Constructors require in-range
+values. Integer conversions keep the low bits when narrowing, so
+`Int8::from_int(255)` returns `Int8(-1)`. Floating-point conversions truncate
+toward zero, saturate at the bounds and map NaN to zero.
+
+Addition, subtraction and multiplication wrap at the type width. Shifts use the
+count modulo that width. Division and remainder reject a zero divisor and
+the signed minimum divided by `-1`.
+
+The default implementation uses `Int32` for `Int8` and `BigInt` for the 128-bit
+types. Use package values such as `@int128.min_value` and `@uint128.max_value`.
+A compiler supporting all three builtins and their primitives can select
+the intrinsic implementation with `moonc -cfg builtin_integers=true` when
+compiling core. That configuration also supports typed integer literals and
+package constants such as `@int128.MIN_VALUE`.
 
 ## Current status
 

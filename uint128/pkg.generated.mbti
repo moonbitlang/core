@@ -1,0 +1,79 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbitlang/core/uint128"
+
+import {
+  "moonbitlang/core/bigint",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/int128",
+  "moonbitlang/core/int8",
+}
+
+// Values
+pub let max_value : UInt128
+
+pub let min_value : UInt128
+
+// Errors
+
+// Types and methods
+type UInt128
+pub fn UInt128::UInt128(@bigint.BigInt) -> Self
+pub fn UInt128::add(Self, Self) -> Self
+pub fn UInt128::clamp(Self, min~ : Self, max~ : Self) -> Self
+pub fn UInt128::clz(Self) -> Int32
+pub fn UInt128::compare(Self, Self) -> Int32
+pub fn UInt128::ctz(Self) -> Int32
+pub fn UInt128::div(Self, Self) -> Self
+pub fn UInt128::equal(Self, Self) -> Bool
+pub fn UInt128::from_bigint(@bigint.BigInt) -> Self
+pub fn UInt128::from_byte(Byte) -> Self
+pub fn UInt128::from_double(Double) -> Self
+pub fn UInt128::from_int(Int32) -> Self
+pub fn UInt128::from_int64(Int64) -> Self
+pub fn UInt128::from_int8(@int8.Int8) -> Self
+pub fn UInt128::from_uint(UInt32) -> Self
+pub fn UInt128::from_uint64(UInt64) -> Self
+pub fn UInt128::hash(Self) -> Int32
+pub fn UInt128::land(Self, Self) -> Self
+pub fn UInt128::lnot(Self) -> Self
+pub fn UInt128::lor(Self, Self) -> Self
+pub fn UInt128::lxor(Self, Self) -> Self
+pub fn UInt128::max(Self, Self) -> Self
+pub fn UInt128::min(Self, Self) -> Self
+pub fn UInt128::mod(Self, Self) -> Self
+pub fn UInt128::mul(Self, Self) -> Self
+pub fn UInt128::popcnt(Self) -> Int32
+pub fn UInt128::reinterpret_as_int128(Self) -> @int128.Int128
+pub fn UInt128::reinterpret_from_int128(@int128.Int128) -> Self
+pub fn UInt128::shl(Self, Int32) -> Self
+pub fn UInt128::shr(Self, Int32) -> Self
+pub fn UInt128::sub(Self, Self) -> Self
+pub fn UInt128::to_bigint(Self) -> @bigint.BigInt
+pub fn UInt128::to_byte(Self) -> Byte
+pub fn UInt128::to_double(Self) -> Double
+pub fn UInt128::to_int(Self) -> Int32
+pub fn UInt128::to_int64(Self) -> Int64
+pub fn UInt128::to_int8(Self) -> @int8.Int8
+pub fn UInt128::to_string(Self, radix? : Int32) -> String
+pub fn UInt128::to_uint(Self) -> UInt32
+pub fn UInt128::to_uint64(Self) -> UInt64
+pub impl Add for UInt128
+pub impl BitAnd for UInt128
+pub impl BitOr for UInt128
+pub impl BitXOr for UInt128
+pub impl Compare for UInt128
+pub impl Default for UInt128
+pub impl Div for UInt128
+pub impl Eq for UInt128
+pub impl Hash for UInt128
+pub impl Mod for UInt128
+pub impl Mul for UInt128
+pub impl Shl for UInt128
+pub impl Show for UInt128
+pub impl Shr for UInt128
+pub impl Sub for UInt128
+pub impl @debug.Debug for UInt128
+
+// Type aliases
+
+// Traits

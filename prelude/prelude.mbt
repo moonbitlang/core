@@ -100,7 +100,16 @@ pub using @builtin {
 }
 
 ///|
+pub using @int8 {type Int8}
+
+///|
 pub using @int16 {type Int16}
+
+///|
+pub using @int128 {type Int128}
+
+///|
+pub using @uint128 {type UInt128}
 
 ///|
 pub using @float {type Float}

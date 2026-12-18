@@ -616,3 +616,33 @@ test "iter retains legacy from and to labels" {
     content="[5, 3, 1]",
   )
 }
+
+///|
+test "iter stops at signed and unsigned boundaries across wraparound" {
+  debug_inspect(
+    @range.iter(start=Int8(126), end=Int8(127), inclusive=true).to_array(),
+    content="[126, 127]",
+  )
+  debug_inspect(
+    @range.iter(start=Int8(-126), end=Int8(-128), step=Int8(-2), inclusive=true).to_array(),
+    content="[-126, -128]",
+  )
+  inspect(
+    @range.iter(start=Int8(0), end=Int8(1), step=Int8(0)).count(),
+    content="0",
+  )
+  let min = Int128(1) << 127
+  inspect(
+    @range.iter(start=min + Int128(2), end=min, step=Int128(-1), inclusive=true).count(),
+    content="3",
+  )
+  let max = UInt128(0).lnot()
+  inspect(
+    @range.iter(start=max - UInt128(1), end=max, inclusive=true).count(),
+    content="2",
+  )
+  inspect(
+    @range.iter(start=max, end=max, step=UInt128(0), inclusive=true).count(),
+    content="1",
+  )
+}

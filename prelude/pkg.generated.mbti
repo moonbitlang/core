@@ -8,6 +8,8 @@ import {
   "moonbitlang/core/builtin",
   "moonbitlang/core/bytes",
   "moonbitlang/core/debug",
+  "moonbitlang/core/int128",
+  "moonbitlang/core/int8",
   "moonbitlang/core/json",
   "moonbitlang/core/lazy",
   "moonbitlang/core/lexbuf",
@@ -15,6 +17,7 @@ import {
   "moonbitlang/core/ref",
   "moonbitlang/core/set",
   "moonbitlang/core/string",
+  "moonbitlang/core/uint128",
 }
 
 // Values
@@ -137,11 +140,15 @@ pub using @builtin {type InspectError}
 
 pub using @builtin {type Int}
 
+pub using @int128 {type Int128}
+
 pub using @builtin {type Int16}
 
 pub using @builtin {type Int as Int32}
 
 pub using @builtin {type Int64}
+
+pub using @int8 {type Int8}
 
 pub using @builtin {type Iter}
 
@@ -190,6 +197,8 @@ pub using @lexbuf {type StringScanner}
 pub using @builtin {type StringView}
 
 pub using @builtin {type UInt}
+
+pub using @uint128 {type UInt128}
 
 pub using @builtin {type UInt16}
 
