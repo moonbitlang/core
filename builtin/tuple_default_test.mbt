@@ -188,3 +188,11 @@ test "tuple16 default" {
   ) = Default::default()
   debug_inspect(t, content="(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)")
 }
+
+///|
+test "tuple nested default" {
+  let pair : (Int32, Int32) = Default::default()
+  debug_inspect(pair, content="(0, 0)")
+  let nested : ((Int32, String), (Bool, Array[Int32], Int32?)) = Default::default()
+  debug_inspect(nested, content="((0, \"\"), (false, [], None))")
+}
