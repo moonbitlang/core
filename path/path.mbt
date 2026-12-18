@@ -15,8 +15,12 @@
 ///|
 /// Path utilities with the existing MoonBit API surface.
 ///
-/// Behavior follows Node `node:path` for the active platform flavor. The
-/// package selects the POSIX or Windows implementation at runtime.
+/// Behavior generally follows Node `node:path` for the active platform flavor
+/// (with Win32 namespace roots such as `\\?\C:\`, `\\?\UNC\server\share\`,
+/// `\\?\Volume{...}\`, and `\\.\device\` preserved as root boundaries rather
+/// than allowing `..`, trailing-separator trimming, or `relative` to escape or
+/// strip them). The package selects the POSIX or Windows implementation at
+/// runtime.
 
 ///|
 let is_windows : Bool = @ffi.is_windows()
@@ -63,7 +67,9 @@ pub fn Path::basename(path : Path) -> StringView {
 }
 
 ///|
-/// Returns the directory portion of the path, following Node `path.dirname`.
+/// Returns the directory portion of the path, generally following Node
+/// `path.dirname` (on Windows, namespace roots such as `\\?\UNC\server\share\`
+/// and bare `\\?\` / `\\.\` preserve their full root boundary).
 ///
 /// ```mbt check
 /// test {
@@ -151,13 +157,16 @@ pub impl Div for Path with fn div(lhs, rhs) {
 
 ///|
 /// 1. resolve `.` by directly removing it
-/// 2. resolve `..` by removing the preceding path component if exists, otherwise keep it.
+/// 2. resolve `..` by removing the preceding path component if exists, otherwise keep it
+///    (clamping at roots, including Win32 namespace roots).
 /// 3. remove redundant slashes or backslashes
 /// 4. preserve trailing slash or backslash
 ///
 /// edge cases:
 ///   1. when path is empty, return `.`
 ///   2. POSIX leading `//` is normalized to `/`, following Node behavior.
+///   3. on Windows, Win32 namespace roots (`\\?\C:\`, `\\?\UNC\server\share\`,
+///      `\\?\Volume{...}\`, `\\.\device\`) clamp `..` at the namespace root.
 pub fn Path::normalize(path : Path) -> Path {
   if is_windows {
     Path(@win32.normalize(path.0))
@@ -174,7 +183,8 @@ pub fn Path::normalize(path : Path) -> Path {
 ///
 /// edge cases:
 ///  1. when `@path.resolve(base) == @path.resolve(path)`, return empty string
-///  2. on Windows, different roots return the resolved target path
+///  2. on Windows, different roots (including differing Win32 namespace
+///     roots/prefixes) return the resolved target path
 ///
 /// Warning: cwd is already resolve symbolic link and normalized, but path doesn't.
 ///
@@ -189,7 +199,8 @@ pub fn Path::relative(path : Path, base~ : Path) -> Path raise ResolveError {
 }
 
 ///|
-/// 1. if path is already absolute, normalize it and remove non-root trailing separators.
+/// 1. if path is already absolute, normalize it and remove non-root trailing separators
+///    (preserving root trailing separators, including Win32 namespace roots).
 /// 2. if path is relative, join current working directory and path, normalize it,
 ///    and remove non-root trailing separators.
 ///
