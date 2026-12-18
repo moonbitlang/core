@@ -29,6 +29,7 @@
 
 #### Removed
 
+- **BREAKING** Removed the deprecated `Logger::write_substring` method. Replace `logger.write_substring(s, start, len)` with `logger.write_view(s[start:start + len])`. Custom loggers must implement `write_view`. `StringBuilder::write_substring` remains available.
 - **BREAKING**: Removed the deprecated `Logger` implementation for `Buffer` and its promoted text-writing methods (#2692). Use `StringBuilder` for logger APIs or explicit Buffer encoders; `write_string_utf16le` and `write_char_utf16le` preserve the former UTF-16LE encoding.
 
 #### Fixed
