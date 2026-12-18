@@ -457,12 +457,7 @@ pub extend String with Show::{to_string}
 pub extend String with ToStringView::{to_string_view}
 
 ///|
-pub extend StringBuilder with Logger::{
-  write_char,
-  write_string,
-  write_substring,
-  write_view,
-}
+pub extend StringBuilder with Logger::{write_char, write_string, write_view}
 
 ///|
 pub extend StringView with Add::{add}

@@ -144,19 +144,13 @@ pub(open) trait Default {
 /// A logger receives formatted output without requiring callers to allocate a
 /// complete `String` first.
 ///
-/// `write_view` and `write_substring` are mutually defaulted: implement at
-/// least one of them (`write_view` preferred). Without this requirement a type
-/// implementing only `write_string`/`write_char` would hit infinite mutual
-/// recursion between the two defaults at runtime.
-#must_implement_one(write_view, write_substring)
+/// Implement `write_view` to receive text. The default implementations of
+/// `write_string` and `write_char` delegate to it.
 pub(open) trait Logger {
   /// Writes a string to the logger.
   fn write_string(Self, String) -> Unit = _
-  /// Writes a substring of the given string to the logger.
-  #deprecated("use `write_view` instead", skip_current_package=true)
-  fn write_substring(Self, String, Int32, Int32) -> Unit = _
   /// Writes a string view to the logger.
-  fn write_view(Self, StringView) -> Unit = _
+  fn write_view(Self, StringView) -> Unit
   /// Writes a character to the logger.
   fn write_char(Self, Char) -> Unit = _
   fn write_string_interpolation(Self, &Show) -> Unit = _
@@ -174,22 +168,9 @@ impl Logger with fn write(self, show) {
 }
 
 ///|
-/// Writes a substring of the given string to the logger.
-impl Logger with fn write_substring(self, value, start, len) {
-  self.write_view(value[start:start + len])
-}
-
-///|
 /// Writes a string to the logger.
 impl Logger with fn write_string(self, value) {
   self.write_view(value)
-}
-
-///|
-/// Writes a string view to the logger.
-#deprecated("replace `impl write_substring` with `impl write_view`")
-impl Logger with fn write_view(self, value) {
-  self.write_substring(value.data(), value.start_offset(), value.length())
 }
 
 ///|
