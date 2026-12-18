@@ -296,9 +296,9 @@ fn[K, V] join(
         l.add_max_entry(k, v)
       }
     (Tree(lk, value=lv, ll, lr, size=ls), Tree(rk, value=rv, rl, rr, size=rs)) =>
-      if ls * DELTA < rs {
+      if too_heavy(rs, ls) {
         balance(rk, rv, join(l, k, v, rl), rr)
-      } else if rs * DELTA < ls {
+      } else if too_heavy(ls, rs) {
         balance(lk, lv, ll, join(lr, k, v, r))
       } else {
         make_tree(k, v, l, r)
@@ -345,11 +345,26 @@ fn[K, V] SortedMap::add_max_entry(
 const DELTA = 3
 
 ///|
+/// If the threshold exceeds Int32, no subtree can exceed it.
+#inline
+fn too_heavy(size : Int32, other : Int32) -> Bool {
+  other <= 0x7fff_ffff / DELTA && size > DELTA * other
+}
+
+///|
 /// Weight-balance parameter γ: when a node is out of balance, a single
 /// rotation is used iff the heavier child's inner subtree holds fewer than
 /// `GAMMA` times as many entries as its outer subtree; otherwise a double
 /// rotation is used.
 const GAMMA = 2
+
+///|
+/// For nonnegative sizes this is exactly `inner < GAMMA * outer`, without
+/// overflowing when the outer subtree is large.
+#inline
+fn single_rotation(inner : Int32, outer : Int32) -> Bool {
+  inner / GAMMA < outer
+}
 
 ///|
 fn[K, V] balance(
@@ -401,18 +416,18 @@ fn[K, V] balance(
   let rn = r.length()
   if ln + rn < 2 {
     make_tree(key, value, l, r)
-  } else if rn > DELTA * ln {
+  } else if too_heavy(rn, ln) {
     // right is too big
     guard! r is Tree(_, rl, rr, ..)
-    if rl.length() < GAMMA * rr.length() {
+    if single_rotation(rl.length(), rr.length()) {
       single_l(key, value, l, r)
     } else {
       double_l(key, value, l, r)
     }
-  } else if ln > DELTA * rn {
+  } else if too_heavy(ln, rn) {
     // left is too big
     guard! l is Tree(_, ll, lr, ..)
-    if lr.length() < GAMMA * ll.length() {
+    if single_rotation(lr.length(), ll.length()) {
       single_r(key, value, l, r)
     } else {
       double_r(key, value, l, r)

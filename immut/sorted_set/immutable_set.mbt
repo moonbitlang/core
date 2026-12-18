@@ -1047,11 +1047,26 @@ pub impl[A : @json.FromJson + Compare] @json.FromJson for SortedSet[A] with fn f
 const DELTA = 3
 
 ///|
+/// If the threshold exceeds Int32, no subtree can exceed it.
+#inline
+fn too_heavy(size : Int32, other : Int32) -> Bool {
+  other <= 0x7fff_ffff / DELTA && size > DELTA * other
+}
+
+///|
 /// Weight-balance parameter γ: when a node is out of balance, a single
 /// rotation is used iff the heavier child's inner subtree holds fewer than
 /// `GAMMA` times as many elements as its outer subtree; otherwise a double
 /// rotation is used.
 const GAMMA = 2
+
+///|
+/// For nonnegative sizes this is exactly `inner < GAMMA * outer`, without
+/// overflowing when the outer subtree is large.
+#inline
+fn single_rotation(inner : Int32, outer : Int32) -> Bool {
+  inner / GAMMA < outer
+}
 
 ///|
 priv enum SplitBis[A] {
@@ -1130,11 +1145,11 @@ fn[A] balance(
   let right_size = right.length()
   if left_size + right_size < 2 {
     create(left, value, right)
-  } else if left_size > right_size * DELTA {
+  } else if too_heavy(left_size, right_size) {
     match left {
       Empty => abort("balance: left is empty.")
       Node(left=ll, value=lv, right=lr, ..) =>
-        if lr.length() < GAMMA * ll.length() {
+        if single_rotation(lr.length(), ll.length()) {
           create(ll, lv, create(lr, value, right))
         } else {
           match lr {
@@ -1144,11 +1159,11 @@ fn[A] balance(
           }
         }
     }
-  } else if right_size > left_size * DELTA {
+  } else if too_heavy(right_size, left_size) {
     match right {
       Empty => abort("balance: right is empty")
       Node(left=rl, value=rv, right=rr, ..) =>
-        if rl.length() < GAMMA * rr.length() {
+        if single_rotation(rl.length(), rr.length()) {
           create(create(left, value, rl), rv, rr)
         } else {
           match rl {
@@ -1197,9 +1212,9 @@ fn[A] join(
       Node(left=ll, value=lv, right=lr, size=ls),
       Node(left=rl, value=rv, right=rr, size=rs),
     ) =>
-      if ls > rs * DELTA {
+      if too_heavy(ls, rs) {
         balance(ll, lv, join(lr, value, right))
-      } else if rs > ls * DELTA {
+      } else if too_heavy(rs, ls) {
         balance(join(left, value, rl), rv, rr)
       } else {
         create(left, value, right)
