@@ -159,9 +159,29 @@ jobs:
         timeout-minutes: 10
         run: moon check --deny-warn
 
-      - name: run tests
+      - name: run wasm tests
         timeout-minutes: 20
         uses: ./.github/actions/test
+        with:
+          target: wasm
+
+      - name: run wasm-gc tests
+        timeout-minutes: 20
+        uses: ./.github/actions/test
+        with:
+          target: wasm-gc
+
+      - name: run js tests
+        timeout-minutes: 20
+        uses: ./.github/actions/test
+        with:
+          target: js
+
+      - name: run native tests
+        timeout-minutes: 20
+        uses: ./.github/actions/test
+        with:
+          target: native
 
       - name: moon bundle
         run: moon bundle --all
