@@ -2608,6 +2608,10 @@ pub fn[T] Array::iter(self : Array[T]) -> Iter[T] {
 ///   debug_inspect(result, content="[3, 2, 1]")
 /// }
 /// ```
+// Released `moonc` does not know `%array.rev_iter` yet and runs the body;
+// drop `#warnings` once a released compiler knows it.
+#intrinsic("%array.rev_iter")
+#warnings("-unknown_intrinsic")
 #alias(rev_iterator, deprecated)
 pub fn[T] Array::rev_iter(self : Array[T]) -> Iter[T] {
   self[:].rev_iter()

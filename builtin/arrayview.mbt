@@ -978,6 +978,10 @@ pub fn[X] ArrayView::iter(self : ArrayView[X]) -> Iter[X] {
 ///   debug_inspect(values, content="[3, 2, 1]")
 /// }
 /// ```
+// Released `moonc` does not know `%arrayview.rev_iter` yet and runs the body;
+// drop `#warnings` once a released compiler knows it.
+#intrinsic("%arrayview.rev_iter")
+#warnings("-unknown_intrinsic")
 #alias(rev_iterator, deprecated)
 pub fn[X] ArrayView::rev_iter(self : ArrayView[X]) -> Iter[X] {
   let len = self.length()
