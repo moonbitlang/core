@@ -90,3 +90,33 @@ test "BytesView::equal_to_bytes" {
   // Full view of the same buffer.
   inspect(buf[:].equal_to_bytes(buf), content="true")
 }
+
+///|
+test "BytesView::rev_iter" {
+  // Full view
+  debug_inspect(
+    b"\x01\x02\x03"[:].rev_iter().collect(),
+    content="[0x03, 0x02, 0x01]",
+  )
+  // Sliced sub-view with non-zero start offset
+  debug_inspect(
+    b"\x00\x01\x02\x03\x04\x05"[1:4].rev_iter().collect(),
+    content="[0x03, 0x02, 0x01]",
+  )
+  // Empty views
+  debug_inspect(b""[:].rev_iter().collect(), content="[]")
+  debug_inspect(b"abc"[2:2].rev_iter().collect(), content="[]")
+  // for..in loop with continue and break
+  let view = b"\x00\x01\x02\x03\x04\x05"[1:6]
+  let collected = []
+  for b in view.rev_iter() {
+    if b == b'\x04' {
+      continue
+    }
+    collected.push(b)
+    if b == b'\x02' {
+      break
+    }
+  }
+  debug_inspect(collected, content="[0x05, 0x03, 0x02]")
+}
