@@ -491,8 +491,6 @@ async test "Promise::from_async aborts every promise sharing a signal" {
   }
   let settled_a = settle_within(a, 300)
   let settled_b = settle_within(b, 300)
-  inspect(
-    [settled_a.wait(), settled_b.wait()],
-    content="[rejected: AbortError, rejected: AbortError]",
-  )
+  inspect(settled_a.wait(), content="rejected: AbortError")
+  inspect(settled_b.wait(), content="rejected: AbortError")
 }
