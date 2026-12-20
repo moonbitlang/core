@@ -38,7 +38,7 @@ async test "read_all_binary keeps every byte as its buffer grows" {
     max_chunk_size=8,
   )
   inspect(result.length(), content="35")
-  inspect(result[0] == b'p' && result[1:] == data[:], content="true")
+  inspect(result[0] == b'p' && result[1:] == data, content="true")
 }
 
 ///|
