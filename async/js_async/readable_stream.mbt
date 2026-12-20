@@ -203,7 +203,9 @@ pub fn JsReadableStream::new_pipe() -> (JsReadableStream, @io.MemoryPipeWrite) {
   fn cancel(_reason) {
     pipe_r.close()
     abort_controller.abort()
-    @coroutine.reschedule()
+    // The event loop's round also schedules the next one if coroutines are
+    // still ready, which the bare coroutine round did not.
+    @event_loop.reschedule()
   }
   let stream = JsReadableStream::new(pull, cancel)
   (stream, pipe_w)

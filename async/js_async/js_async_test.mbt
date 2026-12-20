@@ -422,3 +422,77 @@ async test "JsError prints any rejection value without throwing" {
     ),
   )
 }
+
+///|
+extern "js" fn abort_after(
+  controller : @js_async.AbortController,
+  ms : Int32,
+) -> Unit =
+  #|(controller, ms) => { setTimeout(() => controller.abort(), ms) }
+
+///|
+extern "js" fn reject_on_abort(
+  signal : @js_async.AbortSignal,
+) -> @js_async.Promise[Int32] =
+  #|(signal) => new Promise((_, reject) => {
+  #|  signal.addEventListener('abort', () => reject(new Error('aborted')))
+  #|})
+
+///|
+/// How `promise` settles, or "pending" if it has not within `ms`. The wait is
+/// a plain JS timer, so it does not run scheduler rounds itself.
+extern "js" fn settle_within(
+  promise : @js_async.Promise[Int32],
+  ms : Int32,
+) -> @js_async.Promise[String] =
+  #|(promise, ms) => Promise.race([
+  #|  promise.then(() => "resolved", (e) => "rejected: " + e.name),
+  #|  new Promise((resolve) => setTimeout(() => resolve("pending"), ms)),
+  #|])
+
+///|
+async test "Promise::from_async settles when a host timer aborts it" {
+  // By the time the abort timer fires, the body is suspended in
+  // `run_promise` and no scheduler round is pending, so only the abort
+  // handler can get the cancelled coroutine running again.
+  // Run on its own, this fails without the fix; alongside other tests, their
+  // rounds also run the cancelled coroutine.
+  let controller = @js_async.AbortController()
+  abort_after(controller, 20)
+  let promise = @js_async.Promise::from_async(abort_signal=controller.signal()) <| () => {
+    @js_async.run_promise(signal => reject_on_abort(signal))
+  }
+  inspect(settle_within(promise, 300).wait(), content="rejected: AbortError")
+}
+
+///|
+extern "js" fn signal_aborted(signal : @js_async.AbortSignal) -> Bool =
+  #|(signal) => signal.aborted
+
+///|
+async test "Promise::from_async aborts every promise sharing a signal" {
+  // When the abort arrives, `b` is ready to run. The round that the abort
+  // starts must not run `b` before `b`'s own listener has cancelled it; this
+  // fails if the round runs synchronously inside `a`'s listener. (In
+  // browsers, a signal the browser aborts itself also runs microtasks between
+  // listeners, which is why the round runs from a timer; Node cannot show
+  // that case.)
+  let controller = @js_async.AbortController()
+  let signal = controller.signal()
+  abort_after(controller, 20)
+  let a = @js_async.Promise::from_async(abort_signal=signal) <| () => {
+    @js_async.run_promise(signal => reject_on_abort(signal))
+  }
+  let b = @js_async.Promise::from_async(abort_signal=signal) <| () => {
+    while !signal_aborted(signal) {
+      @async.pause()
+    }
+    1
+  }
+  let settled_a = settle_within(a, 300)
+  let settled_b = settle_within(b, 300)
+  inspect(
+    [settled_a.wait(), settled_b.wait()],
+    content="[rejected: AbortError, rejected: AbortError]",
+  )
+}

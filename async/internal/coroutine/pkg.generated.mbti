@@ -16,6 +16,8 @@ pub async fn[X] handle_cancellation(async () -> X) -> X?
 
 pub fn has_immediately_ready_task() -> Bool
 
+pub fn in_coroutine() -> Bool
+
 pub fn is_being_cancelled() -> Bool
 
 pub async fn pause() -> Unit noraise

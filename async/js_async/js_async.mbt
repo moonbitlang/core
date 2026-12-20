@@ -234,6 +234,7 @@ pub fn[X] Promise::from_async(
       let coro = @coroutine.current_coroutine()
       fn abort_handler() {
         coro.cancel()
+        wake_after_abort()
       }
       if abort_signal is Some(signal) {
         signal.on_abort(abort_handler)
@@ -259,3 +260,32 @@ pub fn[X] Promise::from_async(
   @event_loop.reschedule()
   promise.cast()
 }
+
+///|
+/// Make sure a scheduling round runs after an abort cancels a coroutine.
+///
+/// A coroutine runs only in a round. When `abort()` is called from MoonBit
+/// code, the current round schedules the next one. When it comes from a host
+/// task instead (a timer, an event, `AbortSignal.timeout`), no round may be
+/// pending, so the cancelled coroutine would wait forever.
+///
+/// The round runs from a zero-delay timer: a new task, so it comes after the
+/// signal has dispatched the abort to every listener. A microtask would not
+/// do: when the browser itself dispatches the abort, microtasks run between
+/// listeners, so the round could resume a coroutine sharing the signal before
+/// it learns it was cancelled. Aborts in one JS turn share the timer; the flag
+/// clears at the end of the turn, so a timer the host drops cannot block
+/// later wakeups.
+fn wake_after_abort() -> Unit {
+  guard !@coroutine.in_coroutine() && !abort_wake_pending.val else {  }
+  abort_wake_pending.val = true
+  ignore(@event_loop.Timer::new(0, () => ()))
+  queue_microtask(() => abort_wake_pending.val = false)
+}
+
+///|
+let abort_wake_pending : @ref.Ref[Bool] = @ref.Ref(false)
+
+///|
+extern "js" fn queue_microtask(f : () -> Unit) -> Unit =
+  #| (f) => queueMicrotask(f)

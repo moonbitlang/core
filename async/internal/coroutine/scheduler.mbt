@@ -36,6 +36,13 @@ pub fn current_coroutine() -> Coroutine {
 }
 
 ///|
+/// Whether a coroutine is running right now, that is, whether the caller is
+/// inside a scheduling round.
+pub fn in_coroutine() -> Bool {
+  scheduler.curr_coro is Some(_)
+}
+
+///|
 /// Check if there is any coroutine that can resume execution immediately
 pub fn has_immediately_ready_task() -> Bool {
   !scheduler.run_later.is_empty()
