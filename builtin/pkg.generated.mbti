@@ -1431,6 +1431,7 @@ pub fn BytesView::length(Self) -> Int32
 pub fn BytesView::lexical_compare(Self, Self) -> Int32
 pub fn BytesView::range_equal(Self, start~ : Int32, Self, other_start~ : Int32, len~ : Int32) -> Bool
 pub fn BytesView::rev_find(Self, Self) -> Int32?
+pub fn BytesView::rev_iter(Self) -> Iter[Byte]
 pub fn BytesView::start_offset(Self) -> Int32
 #alias(chop_prefix, deprecated)
 pub fn BytesView::strip_prefix(Self, Self) -> Self?
