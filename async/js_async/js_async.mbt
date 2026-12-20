@@ -284,7 +284,7 @@ fn wake_after_abort() -> Unit {
 }
 
 ///|
-let abort_wake_pending : @ref.Ref[Bool] = @ref.Ref(false)
+let abort_wake_pending : @ref.Ref[Bool] = Ref(false)
 
 ///|
 extern "js" fn queue_microtask(f : () -> Unit) -> Unit =
