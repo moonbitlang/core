@@ -422,3 +422,57 @@ async test "JsError prints any rejection value without throwing" {
     ),
   )
 }
+
+///|
+extern "js" fn abort_on_next_timer(
+  controller : @js_async.AbortController,
+) -> Unit =
+  #|(controller) => { setTimeout(() => controller.abort(), 0) }
+
+///|
+extern "js" fn reject_on_abort(
+  signal : @js_async.AbortSignal,
+) -> @js_async.Promise[Int32] =
+  #|(signal) => new Promise((_, reject) => {
+  #|  signal.addEventListener('abort', () => reject(new Error('aborted')))
+  #|})
+
+///|
+extern "js" fn in_node_io_callback(f : () -> Unit) -> Unit =
+  #|(f) => { require('fs').stat('.', () => f()) }
+
+///|
+/// How `promise` settles, or "pending" if it has not within `ms`. The wait is
+/// a plain JS timer, so it does not run scheduler rounds itself.
+extern "js" fn settle_within(
+  promise : @js_async.Promise[Int32],
+  ms : Int32,
+) -> @js_async.Promise[String] =
+  #|(promise, ms) => Promise.race([
+  #|  promise.then(() => "resolved", (e) => "rejected: " + e.name),
+  #|  new Promise((resolve) => setTimeout(() => resolve("pending"), ms)),
+  #|])
+
+///|
+async test "Promise::from_async settles when a host timer aborts it" {
+  // In a Node IO callback, `setImmediate` runs the body's second round before
+  // the abort timer, so no round is pending when the abort arrives.
+  // Run on its own, this fails without the fix; alongside other tests, their
+  // rounds also run the cancelled coroutine.
+  let result : Array[@js_async.Promise[String]] = []
+  in_node_io_callback(() => {
+    let controller = @js_async.AbortController()
+    abort_on_next_timer(controller)
+    let promise = @js_async.Promise::from_async(
+      abort_signal=controller.signal(),
+    ) <| () => {
+      @async.pause()
+      @js_async.run_promise(signal => reject_on_abort(signal))
+    }
+    result.push(settle_within(promise, 300))
+  })
+  while result is [] {
+    @async.sleep(1)
+  }
+  inspect(result[0].wait(), content="rejected: AbortError")
+}

@@ -234,6 +234,7 @@ pub fn[X] Promise::from_async(
       let coro = @coroutine.current_coroutine()
       fn abort_handler() {
         coro.cancel()
+        wake_after_abort()
       }
       if abort_signal is Some(signal) {
         signal.on_abort(abort_handler)
@@ -259,3 +260,27 @@ pub fn[X] Promise::from_async(
   @event_loop.reschedule()
   promise.cast()
 }
+
+///|
+/// Run a scheduler round soon after an abort cancels a coroutine.
+///
+/// The abort may come from a host task, such as a timer, with no round
+/// pending, so the cancelled coroutine would wait forever. A zero-delay timer
+/// runs a round from a fresh JS task, which is also safe when `abort()` is
+/// called from MoonBit code. Aborts in the same JS turn (one signal with many
+/// listeners) share one timer, so the extra rounds cannot crowd out other
+/// timers; the flag clears at the end of the turn, so a timer the host drops
+/// cannot block later wakeups.
+fn wake_after_abort() -> Unit {
+  guard !abort_wake_pending.val else {  }
+  abort_wake_pending.val = true
+  ignore(@event_loop.Timer::new(0, () => ()))
+  queue_microtask(() => abort_wake_pending.val = false)
+}
+
+///|
+let abort_wake_pending : @ref.Ref[Bool] = @ref.Ref(false)
+
+///|
+extern "js" fn queue_microtask(f : () -> Unit) -> Unit =
+  #| (f) => queueMicrotask(f)
