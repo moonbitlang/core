@@ -8,7 +8,6 @@ import {
 
 import {
   "moonbitlang/core/encoding/utf8",
-  "moonbitlang/core/test",
   "moonbitlang/core/async",
   "moonbitlang/core/async/fs",
   "moonbitlang/core/async/socket",

@@ -61,7 +61,8 @@ async test "fd will be closed on RawFd cancellation" {
     write_end_is_async=false,
     context="pipe as raw fd",
   )
-  @fd_util.close(r, kind=Pipe, context="pipe as raw fd")
+  let r = @raw_fd.RawFdStream(r)
+  defer r.close()
   @async.with_task_group <| group => {
     group.spawn_bg() <| () => {
       let ws = @raw_fd.RawFd(w)
@@ -69,9 +70,7 @@ async test "fd will be closed on RawFd cancellation" {
     }
     group.return_immediately()
   }
-  assert_true(
-    @test.expect_error_async(() => @raw_fd.RawFd(w)) is @os_error.OsError(_),
-  )
+  assert_true(r.read() is None)
 }
 
 ///|
@@ -116,7 +115,8 @@ async test "fd will be closed on RawFdStream cancellation" {
     write_end_is_async=false,
     context="pipe as raw fd",
   )
-  @fd_util.close(r, kind=Pipe, context="pipe as raw fd")
+  let r = @raw_fd.RawFdStream(r)
+  defer r.close()
   @async.with_task_group <| group => {
     group.spawn_bg() <| () => {
       let ws = @raw_fd.RawFdStream(w)
@@ -124,10 +124,7 @@ async test "fd will be closed on RawFdStream cancellation" {
     }
     group.return_immediately()
   }
-  assert_true(
-    @test.expect_error_async(() => @raw_fd.RawFdStream(w))
-    is @os_error.OsError(_),
-  )
+  assert_true(r.read() is None)
 }
 
 ///|

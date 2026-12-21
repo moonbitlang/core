@@ -31,12 +31,14 @@ struct RawFd {
 #alias(new, deprecated)
 pub async fn RawFd::RawFd(fd : @fd_util.Fd) -> RawFd {
   let context = "@raw_fd.RawFd::new()"
-  let kind = @coroutine.protect_from_cancel() <| () => {
-    @event_loop.kind_of_fd(fd, context~)
+  @coroutine.protect_from_cancel() <| () => {
+    let kind = @event_loop.kind_of_fd(fd, context~)
+    let is_async = {
+      errdefer (@fd_util.close(fd, kind~, context~) catch { _ => () })
+      @fd_util.fd_is_nonblocking(fd, context~)
+    }
+    { io: @event_loop.IoHandle::from_fd(fd, kind~, is_async~), }
   }
-  errdefer @fd_util.close(fd, kind~, context~)
-  let is_async = @fd_util.fd_is_nonblocking(fd, context~)
-  { io: @event_loop.IoHandle::from_fd(fd, kind~, is_async~), }
 }
 
 ///|
@@ -50,11 +52,10 @@ pub async fn RawFd::RawFd(fd : @fd_util.Fd) -> RawFd {
 #alias(new, deprecated)
 pub async fn RawFd::RawFd(fd : @fd_util.Fd) -> RawFd {
   let context = "@raw_fd.RawFd::new()"
-  let kind = @coroutine.protect_from_cancel() <| () => {
-    @event_loop.kind_of_fd(fd, context~)
+  @coroutine.protect_from_cancel() <| () => {
+    let kind = @event_loop.kind_of_fd(fd, context~)
+    { io: @event_loop.IoHandle::from_fd(fd, kind~, is_async=false), }
   }
-  errdefer @fd_util.close(fd, kind~, context~)
-  { io: @event_loop.IoHandle::from_fd(fd, kind~, is_async=false), }
 }
 
 ///|
@@ -132,15 +133,17 @@ struct RawFdStream {
 #cfg(not(platform="windows"))
 pub async fn RawFdStream::RawFdStream(fd : @fd_util.Fd) -> RawFdStream {
   let context = "@raw_fd.RawFdStream()"
-  let kind = @coroutine.protect_from_cancel() <| () => {
-    @event_loop.kind_of_fd(fd, context~)
-  }
-  errdefer @fd_util.close(fd, kind=Unknown, context~)
-  let is_async = @fd_util.fd_is_nonblocking(fd, context~)
-  {
-    io: @event_loop.IoHandle::from_fd(fd, kind~, is_async~),
-    reader_ctrl: BinaryReaderController(),
-    writer_ctrl: BinaryWriterController(),
+  @coroutine.protect_from_cancel() <| () => {
+    let kind = @event_loop.kind_of_fd(fd, context~)
+    let is_async = {
+      errdefer (@fd_util.close(fd, kind~, context~) catch { _ => () })
+      @fd_util.fd_is_nonblocking(fd, context~)
+    }
+    {
+      io: @event_loop.IoHandle::from_fd(fd, kind~, is_async~),
+      reader_ctrl: BinaryReaderController(),
+      writer_ctrl: BinaryWriterController(),
+    }
   }
 }
 
@@ -154,14 +157,13 @@ pub async fn RawFdStream::RawFdStream(fd : @fd_util.Fd) -> RawFdStream {
 #cfg(platform="windows")
 pub async fn RawFdStream::RawFdStream(fd : @fd_util.Fd) -> RawFdStream {
   let context = "@raw_fd.RawFdStream()"
-  let kind = @coroutine.protect_from_cancel() <| () => {
-    @event_loop.kind_of_fd(fd, context~)
-  }
-  errdefer @fd_util.close(fd, kind~, context~)
-  {
-    io: @event_loop.IoHandle::from_fd(fd, kind~, is_async=false),
-    reader_ctrl: BinaryReaderController(),
-    writer_ctrl: BinaryWriterController(),
+  @coroutine.protect_from_cancel() <| () => {
+    let kind = @event_loop.kind_of_fd(fd, context~)
+    {
+      io: @event_loop.IoHandle::from_fd(fd, kind~, is_async=false),
+      reader_ctrl: BinaryReaderController(),
+      writer_ctrl: BinaryWriterController(),
+    }
   }
 }
 
