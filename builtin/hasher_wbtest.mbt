@@ -13,36 +13,41 @@
 // limitations under the License.
 
 ///|
-/// Calls `f` while `crypto.getRandomValues` throws, as Cloudflare Workers
-/// does while a module loads, and returns how many times it was called.
-///
-/// Without a global `crypto`, a fake one whose `getRandomValues` throws is
-/// installed instead, so the refused path is tested on every host.
+/// Give Web Crypto and the Math.random fallback distinct, predictable seeds.
 #cfg(target="js")
-extern "js" fn with_refused_get_random_values(f : () -> Int32) -> Int32 =
-  #|(f) => {
+extern "js" fn with_stubbed_get_random_values(
+  f : () -> Int32,
+  refuse : Bool,
+) -> Int32 =
+  #|(f, refuse) => {
   #|  let calls = 0;
-  #|  const refuse = () => {
+  #|  const getRandomValues = bytes => {
   #|    calls += 1;
-  #|    throw new Error("refused");
+  #|    if (refuse) throw new Error("refused");
+  #|    bytes.set([0xfe, 0xff, 0xff, 0xff]);
+  #|    return bytes;
   #|  };
   #|  const crypto = globalThis.crypto;
   #|  const [obj, key, value] = crypto == null
-  #|    ? [globalThis, "crypto", { getRandomValues: refuse }]
-  #|    : [crypto, "getRandomValues", refuse];
+  #|    ? [globalThis, "crypto", { getRandomValues }]
+  #|    : [crypto, "getRandomValues", getRandomValues];
+  #|  const random = Math.random;
   #|  // Throws, failing the test, if the property cannot be replaced
   #|  const saved = Object.getOwnPropertyDescriptor(obj, key);
   #|  Object.defineProperty(obj, key, { value, configurable: true, writable: true });
   #|  try {
-  #|    f();
+  #|    Math.random = () => 0.5;
+  #|    const seed = f();
+  #|    if (calls !== 1) throw new Error("expected one getRandomValues call");
+  #|    return seed;
   #|  } finally {
+  #|    Math.random = random;
   #|    if (saved === undefined) {
   #|      delete obj[key];
   #|    } else {
   #|      Object.defineProperty(obj, key, saved);
   #|    }
   #|  }
-  #|  return calls;
   #|}
 
 ///|
@@ -78,9 +83,18 @@ extern "js" fn crypto_has_own_get_random_values() -> Bool =
 
 ///|
 #cfg(target="js")
+test "random_seed reads four random bytes as a signed little-endian word" {
+  inspect(with_stubbed_get_random_values(random_seed, false), content="-2")
+}
+
+///|
+#cfg(target="js")
 test "random_seed falls back when getRandomValues is refused" {
   let had_own = crypto_has_own_get_random_values()
-  inspect(with_refused_get_random_values(random_seed), content="1")
+  inspect(
+    with_stubbed_get_random_values(random_seed, true),
+    content="-2147483648",
+  )
   inspect(crypto_has_own_get_random_values() == had_own, content="true")
 }
 
