@@ -1372,14 +1372,6 @@ pub impl[T : Compare] Compare for FixedArray[T] with fn compare(self, other) {
 }
 
 ///|
-fn fixedarray_add_length(slen : Int32, nlen : Int32) -> Int32 {
-  guard slen >= 0 && nlen >= 0 && slen <= 0x7FFFFFFF - nlen else {
-    abort("FixedArray::add length overflow")
-  }
-  slen + nlen
-}
-
-///|
 /// Concatenates two arrays and returns a new array containing all elements from
 /// both arrays in order.
 ///
@@ -1409,7 +1401,8 @@ fn fixedarray_add_length(slen : Int32, nlen : Int32) -> Int32 {
 pub impl[T] Add for FixedArray[T] with fn add(self, other) {
   let slen = self.length()
   let nlen = other.length()
-  FixedArray::makei(fixedarray_add_length(slen, nlen), i => {
+  guard! slen <= 0x7FFFFFFF - nlen
+  FixedArray::makei(slen + nlen, i => {
     if i < slen {
       self[i]
     } else {
