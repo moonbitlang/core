@@ -234,6 +234,7 @@ pub fn[X] Promise::from_async(
       let coro = @coroutine.current_coroutine()
       fn abort_handler() {
         coro.cancel()
+        @event_loop.reschedule()
       }
       if abort_signal is Some(signal) {
         signal.on_abort(abort_handler)
