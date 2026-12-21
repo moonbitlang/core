@@ -90,50 +90,44 @@ pub fn Hasher::Hasher(seed~ : Int32 = seed) -> Hasher {
 }
 
 ///|
-// `builtin` cannot depend on `env`, so bind the runtime entropy source here.
-#cfg(target="native")
-let seed : Int32 = {
-  let bytes : FixedArray[Byte] = FixedArray::make(4, b'\x00')
-  if moonbit_rt_get_random_for_hash_seed(bytes) == 0 {
-    fixedarray_read_uint32_le(bytes, 0).reinterpret_as_int()
-  } else {
-    0
-  }
-}
+#cfg(any(target="native", target="js"))
+let seed : Int32 = random_seed()
 
 ///|
+// Keep hashing independent of WASI imports on linear Wasm.
 #cfg(any(target="wasm", target="wasm-gc"))
 let seed : Int32 = 0
 
 ///|
-#cfg(target="js")
-let seed : Int32 = random_seed()
+#cfg(any(target="native", target="js"))
+fn random_seed() -> Int32 {
+  let bytes : FixedArray[Byte] = FixedArray::make(4, b'\x00')
+  // Only 1 indicates success. The source may be unavailable (0) or fail (-1).
+  if random_fill(bytes, 0, 4) == 1 {
+    fixedarray_read_uint32_le(bytes, 0).reinterpret_as_int()
+  } else {
+    fallback_hash_seed()
+  }
+}
 
 ///|
-// Cloudflare Workers refuses `crypto.getRandomValues` while a module loads,
-// which is when this seed is drawn, so fall back to `Math.random` there too.
-#cfg(target="js")
-extern "js" fn random_seed() -> Int32 =
-  #|() => {
-  #|  const cryptoObj = globalThis.crypto;
-  #|  if (cryptoObj != null && typeof cryptoObj.getRandomValues === "function") {
-  #|    try {
-  #|      const array = new Uint32Array(1);
-  #|      cryptoObj.getRandomValues(array);
-  #|      return array[0] | 0; // Convert to signed 32
-  #|    } catch (_) {
-  #|      // The host refuses Web Crypto here, e.g. Workers at module load
-  #|    }
-  #|  }
-  #|  return Math.floor(Math.random() * 0x100000000) | 0; // Fallback to Math.random
-  #|}
+#cfg(any(target="native", target="js"))
+fn random_fill(
+  bytes : FixedArray[Byte],
+  offset : Int32,
+  length : Int32,
+) -> Int32 = "%random_fill"
 
 ///|
 #cfg(target="native")
-#borrow(bytes)
-extern "c" fn moonbit_rt_get_random_for_hash_seed(
-  bytes : FixedArray[Byte],
-) -> Int32 = "moonbit_rt_get_random"
+fn fallback_hash_seed() -> Int32 {
+  0
+}
+
+///|
+#cfg(target="js")
+extern "js" fn fallback_hash_seed() -> Int32 =
+  #|() => Math.floor(Math.random() * 0x100000000) | 0
 
 ///|
 /// Combines a hashable value with the current state of the hasher. This is
