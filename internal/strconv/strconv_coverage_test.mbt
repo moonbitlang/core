@@ -238,11 +238,15 @@ test "double leading zeros with underscore" {
   // Leading zeros with underscore and > 19 digits total
   inspect(
     parse("0_00000000000000000001"),
-    content="Err(Failure: invalid syntax)",
+    content=(
+      #|Ok(1)
+    ),
   )
   inspect(
     parse("0_00000000000000000000"),
-    content="Err(Failure: invalid syntax)",
+    content=(
+      #|Ok(0)
+    ),
   )
   inspect(parse("-0_00000000000000000001"), content="Ok(-1)")
   inspect(parse("+0_00000000000000000001"), content="Ok(1)")

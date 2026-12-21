@@ -157,37 +157,37 @@ test "parse_number leading zeros with underscore" {
   inspect(
     inspect_num("0_00000000000000000001"),
     content=(
-      #|None
+      #|Some((0, 1, false, false))
     ),
   )
   inspect(
     inspect_num("0_00000000000000000000"),
     content=(
-      #|None
+      #|Some((0, 0, false, false))
     ),
   )
   inspect(
     inspect_num("-0_00000000000000000001"),
     content=(
-      #|Some((21, 1, true, true))
+      #|Some((0, 1, true, false))
     ),
   )
   inspect(
     inspect_num("+0_00000000000000000001"),
     content=(
-      #|Some((21, 1, false, true))
+      #|Some((0, 1, false, false))
     ),
   )
   inspect(
     inspect_num("0.0_00000000000000000001"),
     content=(
-      #|Some((21, 1, false, true))
+      #|Some((-21, 1, false, false))
     ),
   )
   inspect(
     inspect_num("0_00000000000000000001e00000000000000000002"),
     content=(
-      #|Some((20, 1000000000000000000, false, true))
+      #|Some((2, 1, false, false))
     ),
   )
   // Genuinely >= 20 significant digits still sets many_digits = true
