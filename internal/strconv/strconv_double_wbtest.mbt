@@ -141,3 +141,86 @@ test "parse_double_inf" {
   @test.assert_eq(parse_double("+INFINITY"), @double.infinity)
   @test.assert_eq(parse_double("-INFINITY"), @double.neg_infinity)
 }
+
+///|
+test "parse_number leading zeros with underscore" {
+  let inspect_num = (s : String) => {
+    try parse_number(s) catch {
+      e => "Err(\{e})"
+    } noraise {
+      Some(n) =>
+        "Some((\{n.exponent}, \{n.mantissa}, \{n.negative}, \{n.many_digits}))"
+      None => "None"
+    }
+  }
+  // Leading zero + underscore with > 19 total digits
+  inspect(
+    inspect_num("0_00000000000000000001"),
+    content=(
+      #|None
+    ),
+  )
+  inspect(
+    inspect_num("0_00000000000000000000"),
+    content=(
+      #|None
+    ),
+  )
+  inspect(
+    inspect_num("-0_00000000000000000001"),
+    content=(
+      #|Some((21, 1, true, true))
+    ),
+  )
+  inspect(
+    inspect_num("+0_00000000000000000001"),
+    content=(
+      #|Some((21, 1, false, true))
+    ),
+  )
+  inspect(
+    inspect_num("0.0_00000000000000000001"),
+    content=(
+      #|Some((21, 1, false, true))
+    ),
+  )
+  inspect(
+    inspect_num("0_00000000000000000001e00000000000000000002"),
+    content=(
+      #|Some((20, 1000000000000000000, false, true))
+    ),
+  )
+  // Genuinely >= 20 significant digits still sets many_digits = true
+  let inspect_many = (s : String) => {
+    try parse_number(s) catch {
+      e => "Err(\{e})"
+    } noraise {
+      Some(n) => "Some((\{n.negative}, \{n.many_digits}))"
+      None => "None"
+    }
+  }
+  inspect(
+    inspect_many("1234567890123456789.0"),
+    content=(
+      #|Some((false, true))
+    ),
+  )
+  inspect(
+    inspect_many("-0_00012345678901234567890"),
+    content=(
+      #|Some((true, true))
+    ),
+  )
+  inspect(
+    inspect_many("0.00000000000000000001234567890123456789"),
+    content=(
+      #|Some((false, false))
+    ),
+  )
+  inspect(
+    inspect_many("0.000000000000000000012345678901234567890"),
+    content=(
+      #|Some((false, true))
+    ),
+  )
+}

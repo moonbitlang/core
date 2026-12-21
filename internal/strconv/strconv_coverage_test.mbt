@@ -225,3 +225,30 @@ test "doubles with many significant digits use the slow path" {
     content="true",
   )
 }
+
+///|
+test "double leading zeros with underscore" {
+  let parse = (s : String) => {
+    try @strconv.parse_double(s) catch {
+      e => "Err(\{e})"
+    } noraise {
+      v => "Ok(\{v})"
+    }
+  }
+  // Leading zeros with underscore and > 19 digits total
+  inspect(
+    parse("0_00000000000000000001"),
+    content="Err(Failure: invalid syntax)",
+  )
+  inspect(
+    parse("0_00000000000000000000"),
+    content="Err(Failure: invalid syntax)",
+  )
+  inspect(parse("-0_00000000000000000001"), content="Ok(-1)")
+  inspect(parse("+0_00000000000000000001"), content="Ok(1)")
+  inspect(parse("0.0_00000000000000000001"), content="Ok(1e-21)")
+  inspect(
+    parse("0_00000000000000000001e00000000000000000002"),
+    content="Ok(100)",
+  )
+}
