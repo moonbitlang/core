@@ -20,6 +20,9 @@ pub fn now() -> Int64 {
 }
 
 ///|
+let has_pending_reschedule : @ref.Ref[Bool] = Ref(false)
+
+///|
 /// Perform a new round of scheduling by running all ready coroutines immediately.
 /// While running these coroutines, new coroutines may get waken or spawned,
 /// these new coroutines will *not* get executed immediately.
@@ -33,7 +36,11 @@ pub fn reschedule() -> Unit {
   // (i.e., only those tasks already ready when `reschedule` is called are run).
   // Remaining tasks are delayed untin the next js event loop,
   // so that those blocking jobs got a chance to execute instead of starving.
-  if @coroutine.has_immediately_ready_task() {
-    ignore(set_timeout(0, reschedule))
+  if @coroutine.has_immediately_ready_task() && !has_pending_reschedule.val {
+    has_pending_reschedule.val = true
+    let _ = set_timeout(0) <| () => {
+      has_pending_reschedule.val = false
+      reschedule()
+    }
   }
 }

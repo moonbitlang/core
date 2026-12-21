@@ -6,12 +6,12 @@ import {
 #cfg(any(target="native", target="wasm", target="js"))
 import {
   "moonbitlang/core/async/internal/coroutine",
+  "moonbitlang/core/ref",
 }
 
 #cfg(any(target="native", target="wasm"))
 import {
   "moonbitlang/core/set",
-  "moonbitlang/core/ref",
   "moonbitlang/core/deque",
   "moonbitlang/core/sorted_set",
   "moonbitlang/core/cmp",
