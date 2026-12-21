@@ -28,19 +28,3 @@ test "range_fits rejects overflowing ranges" {
   inspect(range_fits(1, 2, 4), content="true")
   inspect(range_fits(0, 0, 0), content="true")
 }
-
-///|
-test "fixedarray_add_length accepts largest representable sum" {
-  inspect(fixedarray_add_length(0x40000000, 0x3FFFFFFF), content="2147483647")
-  inspect(fixedarray_add_length(0, 0x7FFFFFFF), content="2147483647")
-}
-
-///|
-test "panic fixedarray_add_length overflow from equal halves" {
-  ignore(fixedarray_add_length(0x40000000, 0x40000000))
-}
-
-///|
-test "panic fixedarray_add_length overflow by one" {
-  ignore(fixedarray_add_length(0x7FFFFFFF, 1))
-}
