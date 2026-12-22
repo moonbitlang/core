@@ -26,6 +26,11 @@ your changes indeed change the behavior of the code, you should run `moon test -
 
 - You can run `moon check` to check the code is linted correctly.
 
+- For Wasm benchmarks, build in release mode and run `wasm-opt` on both the
+  baseline and candidate with the same flags before timing the optimized modules.
+  For example, use `wasm-opt -all -Oz input.wasm -o input.opt.wasm`. Report
+  the `wasm-opt` version, flags, and Wasm runtime alongside the timings.
+
 - MoonBit packages are organized per directory, for each directory, there is a `moon.pkg` file listing its dependencies.
 Each package has its files and blackbox test files (common, ending in `_test.mbt`) and whitebox test files (ending in `_wbtest.mbt`).
 
