@@ -154,7 +154,7 @@ async fn Tls::connect(self : Tls) -> Unit {
       in_buffer_offset=read_buf.start_offset(),
       in_buffer_len=read_buf.length(),
       out_buffer=write_buf.buf,
-      out_buffer_offset=write_buf.start,
+      out_buffer_offset=write_buf.start + write_buf.len,
       out_buffer_len=write_buf.buf.length() - write_buf.start - write_buf.len,
     )
     controller.drop(self.context.bytes_read())
@@ -318,11 +318,22 @@ impl @io.BinaryReaderImpl for Tls with fn raw_read_impl(
     match ret {
       Completed => {
         let msg_size = self.context.bytes_read()
-        controller.drop(self.context.header_size())
-        self.curr_msg_trailer = self.context.msg_trailer()
-        self.curr_msg_remaining = msg_size -
-          self.context.header_size() -
-          self.curr_msg_trailer
+        let header_size = self.context.header_size()
+        let trailer = self.context.msg_trailer()
+        guard header_size >= 0 &&
+          trailer >= 0 &&
+          msg_size >= header_size &&
+          msg_size <= read_buf.length() &&
+          msg_size - header_size >= trailer else {
+          raise TlsError("invalid decrypted TLS record sizes")
+        }
+        controller.drop(header_size)
+        self.curr_msg_trailer = trailer
+        self.curr_msg_remaining = msg_size - header_size - trailer
+        if self.curr_msg_remaining == 0 {
+          controller.drop(self.curr_msg_trailer)
+          self.curr_msg_trailer = 0
+        }
       }
       WantRead if read_buf.length() == 0 && self.transport.state is Closed =>
         // The peer closed the connection without performing TLS shutdown
@@ -360,6 +371,7 @@ impl @io.BinaryReaderImpl for Tls with fn raw_read_impl(
   self.curr_msg_remaining -= len
   if self.curr_msg_remaining == 0 {
     controller.drop(self.curr_msg_trailer)
+    self.curr_msg_trailer = 0
   }
   len
 }
