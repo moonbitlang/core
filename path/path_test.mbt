@@ -116,3 +116,73 @@ test "node-compatible top-level dispatch smoke" {
     inspect(@path.Path::extname(".hidden"), content="")
   }
 }
+
+///|
+test "Win32 namespace roots via Path and win32 flavor" {
+  // Always verify Win32 namespace root semantics regardless of host OS.
+  inspect(@win32.resolve("\\\\?\\C:\\"), content="\\\\?\\C:\\")
+  inspect(
+    @win32.resolve("\\\\?\\UNC\\server\\share\\"),
+    content="\\\\?\\UNC\\server\\share\\",
+  )
+  inspect(@win32.normalize("\\\\?\\C:\\..\\x"), content="\\\\?\\C:\\x")
+  inspect(@win32.normalize("\\\\.\\pipe\\..\\x"), content="\\\\.\\pipe\\x")
+  inspect(
+    @win32.normalize("\\\\?\\UNC\\server\\share\\..\\..\\x"),
+    content="\\\\?\\UNC\\server\\share\\x",
+  )
+  inspect(
+    @win32.relative("\\\\?\\D:\\b", base="\\\\?\\C:\\a"),
+    content="\\\\?\\D:\\b",
+  )
+  inspect(
+    @win32.relative("\\\\?\\UNC\\a\\c\\", base="\\\\?\\UNC\\a\\b\\"),
+    content="\\\\?\\UNC\\a\\c\\",
+  )
+  inspect(
+    @win32.relative("\\\\.\\COM1", base="\\\\.\\pipe\\"),
+    content="\\\\.\\COM1",
+  )
+
+  // Public Path dispatch on Windows.
+  if @path.sep == '\\' {
+    let drive_ns : @path.Path = "\\\\?\\C:\\"
+    let unc_ns : @path.Path = "\\\\?\\UNC\\server\\share\\"
+    let pipe_ns : @path.Path = "\\\\.\\pipe\\"
+    inspect(drive_ns.resolve(), content="\\\\?\\C:\\")
+    inspect((drive_ns / "..\\x").to_string(), content="\\\\?\\C:\\x")
+    inspect(drive_ns.join("..\\x").to_string(), content="\\\\?\\C:\\x")
+    inspect(
+      @path.Path::normalize("\\\\?\\C:\\..\\x").to_string(),
+      content="\\\\?\\C:\\x",
+    )
+    inspect(unc_ns.resolve(), content="\\\\?\\UNC\\server\\share\\")
+    inspect(
+      (unc_ns / "..\\..\\x").to_string(),
+      content="\\\\?\\UNC\\server\\share\\x",
+    )
+    inspect(
+      unc_ns.join("file").dirname().to_string(),
+      content="\\\\?\\UNC\\server\\share\\",
+    )
+    inspect(pipe_ns.resolve(), content="\\\\.\\pipe\\")
+    inspect((pipe_ns / "..\\x").to_string(), content="\\\\.\\pipe\\x")
+    inspect(
+      @path.Path("\\\\?\\D:\\b").relative(base="\\\\?\\C:\\a").to_string(),
+      content="\\\\?\\D:\\b",
+    )
+    inspect(
+      @path.Path("\\\\?\\UNC\\a\\c\\")
+      .relative(base="\\\\?\\UNC\\a\\b\\")
+      .to_string(),
+      content="\\\\?\\UNC\\a\\c\\",
+    )
+    inspect(
+      @path.Path("\\\\.\\COM1").relative(base="\\\\.\\pipe\\").to_string(),
+      content="\\\\.\\COM1",
+    )
+    inspect(drive_ns.is_absolute(), content="true")
+    inspect(unc_ns.is_absolute(), content="true")
+    inspect(pipe_ns.is_absolute(), content="true")
+  }
+}
