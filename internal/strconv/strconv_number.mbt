@@ -13,9 +13,6 @@
 // limitations under the License.
 
 ///|
-let min_19digit_int : UInt64 = 100_0000_0000_0000_0000UL
-
-///|
 priv struct Number {
   exponent : Int64
   mantissa : UInt64
@@ -29,24 +26,6 @@ fn parse_digits(s : StringView, x : UInt64) -> (StringView, UInt64, Int32) {
   s.fold_digits(x, (digit, acc : UInt64) => {
     acc * 10UL + digit.reinterpret_as_uint().to_uint64()
   })
-}
-
-///|
-fn try_parse_19digits(
-  s : StringView,
-  x : UInt64,
-) -> (StringView, UInt64, Int32) {
-  for s = s, x = x, len = 0 {
-    match s {
-      // no overflows here
-      ['0'..<='9' as ch, .. rest] if x < min_19digit_int =>
-        continue rest,
-          x * 10UL + (ch.to_int() - '0').reinterpret_as_uint().to_uint64(),
-          len + 1
-      ['_', .. rest] => continue rest, x, len
-      s => break (s, x, len)
-    }
-  }
 }
 
 ///|
@@ -79,8 +58,6 @@ fn parse_scientific(s : StringView) -> (StringView, Int64)? {
 ///|
 /// Parse the number from the string, raising `Failure` if invalid.
 fn parse_number(s : StringView) -> Number? raise {
-  let start = s
-
   // handle optional +/- sign
   let (s, negative) = match s {
     ['-', .. rest] => (rest, true)
@@ -89,6 +66,7 @@ fn parse_number(s : StringView) -> Number? raise {
   if s.is_empty() {
     return None
   }
+  let start = s
 
   // parse initial digits before dot
   let (s, mantissa, consumed) = parse_digits(s, 0UL)
@@ -116,51 +94,19 @@ fn parse_number(s : StringView) -> Number? raise {
   }
 
   // handle scientific format
-  let mut exp_number = 0L
   if s is ['e' | 'E', .. rest] {
-    let (new_s, exp_number_val) = match parse_scientific(rest) {
+    let (new_s, exp_number) = match parse_scientific(rest) {
       Some(res) => res
       None => return None
     }
     s = new_s
-    exp_number = exp_number_val
     exponent += exp_number
   }
   guard s is "" else { syntax_err() }
 
-  // handle uncommon case with many digits
-  if n_digits <= 19 {
-    return Some({ exponent, mantissa, negative, many_digits: false, })
-  }
-  n_digits -= 19
-  let mut many_digits = false
-  for s = start {
-    match s {
-      ['0' | '.' as ch, .. rest] => {
-        n_digits -= (ch.to_int() - 46) / 2 // '0' = b'.' + 2
-        continue rest
-      }
-      _ => break
-    }
-  }
-  if n_digits > 0 {
-    // at this point we have more than 19 significant digits, let's try again
-    many_digits = true
-    mantissa = 0UL
-    let s = start
-    let (s, new_mantissa, consumed_digit) = try_parse_19digits(s, mantissa)
-    mantissa = new_mantissa
-    exponent = (if mantissa >= min_19digit_int {
-      consumed_digit // big int
-    } else {
-      // fractional component, skip the '.'
-      guard s is [_, .. s] else { return None }
-      let (_, new_mantissa, consumed_digit) = try_parse_19digits(s, mantissa)
-      mantissa = new_mantissa
-      consumed_digit
-    }).to_int64()
-    exponent += exp_number
-  } // add back the explicit part
+  // handle uncommon case with many digits: more than 19 significant digits
+  // (ignoring leading zeros, decimal point, and underscores).
+  let many_digits = n_digits > 19 && start =~ re"^[0._]*[1-9]([._]*[0-9]){19}"
   Some({ exponent, mantissa, negative, many_digits, })
 }
 
