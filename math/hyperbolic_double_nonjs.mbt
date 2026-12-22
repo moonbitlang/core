@@ -19,7 +19,7 @@
 // origin: FreeBSD /usr/src/lib/msun/src/s_asinh.c
 // origin: FreeBSD /usr/src/lib/msun/src/e_acosh.c
 // origin: FreeBSD /usr/src/lib/msun/src/e_atanh.c
-// origin: musl src/math/__expo2.c
+// origin: musl src/math/__expo2.c (MIT, see NOTICE)
 // ====================================================
 // Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
 //
