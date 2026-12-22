@@ -19,6 +19,7 @@ import {
 
 #cfg(target="native")
 import {
+  "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/ref",
 }
 
@@ -64,6 +65,8 @@ options(
     "reuse_addr_test.mbt": [ "native", "wasm" ],
     "reuse_port_test.mbt": [ "native", "wasm" ],
     "tcp.mbt": [ "native", "wasm" ],
+    "unix.mbt": [ "native" ],
+    "unix_test.mbt": [ "native" ],
     "udp.mbt": [ "native", "wasm" ],
     "udp_test.mbt": [ "native", "wasm" ],
   },

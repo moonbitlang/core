@@ -17,7 +17,7 @@ In order to use asynchronous programming API, users do need to import specific p
 
 - `moonbitlang/core/async`: basic asynchronous operations, asynchronous control flow primitives.
   This package must be imported in order to use `async fn main` or `async test`
-- `moonbitlang/core/async/socket`: TCP and UDP socket
+- `moonbitlang/core/async/socket`: TCP and UDP sockets, plus native AF_UNIX local stream sockets on Linux, macOS, and supported Windows versions
 - `moonbitlang/core/async/stdio`: operations on standard output channels
 - `moonbitlang/core/async/fs`: file system operations, such as file IO and directory reading
 - `moonbitlang/core/async/process`: spawning system process
