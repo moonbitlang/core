@@ -173,3 +173,37 @@ test "cancel queued job" {
     "main job completed at tick #2",
   ])
 }
+
+///|
+test "drain >= 1024 completed worker jobs without EAGAIN abort" {
+  let mut completed = 0
+  with_event_loop(max_worker_count=1050, () => {
+    @async.with_task_group <| group => {
+      for _ in 0..<1024 {
+        group.spawn_bg() <| () => {
+          perform_sleep_job(0)
+          completed += 1
+        }
+      }
+      @async.pause()
+      let start = @async.now()
+      while @async.now() - start < 80 {
+
+      }
+    }
+    @async.with_task_group <| group => {
+      for _ in 0..<1025 {
+        group.spawn_bg() <| () => {
+          perform_sleep_job(0)
+          completed += 1
+        }
+      }
+      @async.pause()
+      let start = @async.now()
+      while @async.now() - start < 50 {
+
+      }
+    }
+  })
+  inspect(completed, content="2049")
+}
