@@ -183,3 +183,13 @@ test "to_string" {
   debug_inspect((1, 2, 3, 4, 5, 6), content="(1, 2, 3, 4, 5, 6)")
   debug_inspect((1, 2, 3, 4, 5, 6, 7), content="(1, 2, 3, 4, 5, 6, 7)")
 }
+
+///|
+test "default" {
+  let pair : (Int32, Int32) = Default::default()
+  debug_inspect(pair, content="(0, 0)")
+  let mixed : (Int32, String, Bool, Double, Array[Int32], Int32?) = Default::default()
+  debug_inspect(mixed, content="(0, \"\", false, 0, [], None)")
+  let nested : ((Int32, String), (Bool, Unit)) = Default::default()
+  debug_inspect(nested, content="((0, \"\"), (false, ()))")
+}
