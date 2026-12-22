@@ -274,6 +274,9 @@ test "sinh and cosh are accurate just below the overflow threshold" {
   inspect(@math.cosh(709.89), content="1.0006443848007094e+308")
   inspect(@math.cosh(-710.01), content="1.1282233934133862e+308")
   inspect(@math.cosh(710.3), content="1.507788755590971e+308")
+  // The first argument that takes the path for large values.
+  inspect(@math.sinh(0x1.62e42p9), content="8.984095368647862e+307")
+  inspect(@math.cosh(0x1.62e42p9), content="8.984095368647862e+307")
   // The largest argument with a finite result, and the next Double.
   let threshold = 0x1.633ce8fb9f87dp9
   inspect(@math.sinh(threshold), content="1.7976931348621744e+308")
@@ -282,4 +285,6 @@ test "sinh and cosh are accurate just below the overflow threshold" {
   assert_true(@math.sinh(above).is_pos_inf())
   assert_true(@math.sinh(-above).is_neg_inf())
   assert_true(@math.cosh(above).is_pos_inf())
+  assert_true(@math.sinh(@double.max_value).is_pos_inf())
+  assert_true(@math.cosh(-@double.max_value).is_pos_inf())
 }
