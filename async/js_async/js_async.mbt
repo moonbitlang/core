@@ -234,7 +234,9 @@ pub fn[X] Promise::from_async(
       let coro = @coroutine.current_coroutine()
       fn abort_handler() {
         coro.cancel()
-        @event_loop.reschedule()
+        // Other listeners of the same signal may not have run yet. Running a
+        // round here could let their coroutines finish before they are cancelled.
+        @event_loop.schedule_round()
       }
       if abort_signal is Some(signal) {
         signal.on_abort(abort_handler)

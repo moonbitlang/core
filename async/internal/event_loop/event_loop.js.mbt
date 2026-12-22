@@ -82,16 +82,25 @@ pub fn reschedule() -> Unit {
   // (i.e., only those tasks already ready when `reschedule` is called are run).
   // Remaining tasks are delayed untin the next js event loop,
   // so that those blocking jobs got a chance to execute instead of starving.
-  if @coroutine.has_immediately_ready_task() && !has_pending_reschedule.val {
-    has_pending_reschedule.val = true
-    if yield_to_host.val is None {
-      yield_to_host.val = Some(
-        get_yield_to_host(() => {
-          has_pending_reschedule.val = false
-          reschedule()
-        }),
-      )
-    }
-    yield_to_host.val.unwrap()()
+  if @coroutine.has_immediately_ready_task() {
+    schedule_round()
   }
+}
+
+///|
+/// Run a round of scheduling in a later macrotask, unless one is already waiting.
+/// Use this instead of `reschedule` in callbacks that must not run coroutines
+/// before the current JavaScript task finishes.
+pub fn schedule_round() -> Unit {
+  guard !has_pending_reschedule.val else {  }
+  has_pending_reschedule.val = true
+  if yield_to_host.val is None {
+    yield_to_host.val = Some(
+      get_yield_to_host(() => {
+        has_pending_reschedule.val = false
+        reschedule()
+      }),
+    )
+  }
+  yield_to_host.val.unwrap()()
 }
