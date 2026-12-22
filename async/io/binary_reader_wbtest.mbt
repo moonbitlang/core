@@ -89,7 +89,7 @@ impl BinaryReaderImpl for ReaderErrorTestReader with fn raw_read_impl(
 }
 
 ///|
-extend ReaderErrorTestReader with BinaryReader::{peek_at_least}
+extend ReaderErrorTestReader with BinaryReader::{peek_at_least, drop_exactly}
 
 ///|
 async test "reader API distinguishes EOF from an inner UnexpectedEof" {
@@ -107,4 +107,22 @@ async test "reader API distinguishes EOF from an inner UnexpectedEof" {
       #|TransportError(UnexpectedEof, context="wrapper")
     ),
   )
+}
+
+///|
+test "panic BinaryReaderController::drop rejects negative length" {
+  let controller = BinaryReaderController()
+  controller.drop(-1)
+}
+
+///|
+test "panic BinaryReader::drop_exactly rejects negative length" {
+  let reader = { ctrl: BinaryReaderController(), fail: false, }
+  let _ = @coroutine.spawn(() => {
+    @coroutine.all_coroutines().remove(@coroutine.current_coroutine())
+    reader.drop_exactly(-1)
+  })
+  while @coroutine.has_immediately_ready_task() {
+    @coroutine.reschedule()
+  }
 }

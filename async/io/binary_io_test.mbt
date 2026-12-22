@@ -107,3 +107,27 @@ async test "BinaryReader peek_until does not consume data" {
     inspect(@utf8.decode(read), content="header")
   }
 }
+
+///|
+async test "BinaryReader drop_exactly handles zero and multi-chunk drops" {
+  @async.with_task_group() <| root => {
+    let (reader, writer) = @io.memory_pipe()
+    defer reader.close()
+    root.spawn_bg() <| () => {
+      defer writer.close()
+      writer.write(b"ab")
+      writer.write(b"cd")
+      writer.write(b"efgh")
+    }
+    reader.drop_exactly(0)
+    inspect(@utf8.decode(reader.peek_exactly(1)), content="a")
+    reader.drop_exactly(5)
+    inspect(@utf8.decode(reader.read_all()), content="fgh")
+    reader.drop_exactly(0)
+    try reader.drop_exactly(1) catch {
+      err => debug_inspect(err, content="UnexpectedEof")
+    } noraise {
+      _ => fail("expected UnexpectedEof")
+    }
+  }
+}
