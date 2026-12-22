@@ -19,6 +19,7 @@
 // origin: FreeBSD /usr/src/lib/msun/src/s_asinh.c
 // origin: FreeBSD /usr/src/lib/msun/src/e_acosh.c
 // origin: FreeBSD /usr/src/lib/msun/src/e_atanh.c
+// origin: musl src/math/__expo2.c
 // ====================================================
 // Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
 //
@@ -28,6 +29,22 @@
 // is preserved.
 // ====================================================
 //
+
+///|
+/// Computes `exp(x) / 2` for `x >= log(maxdouble)`, and overflows to infinity
+/// only when the result does. Adapted from musl src/math/__expo2.c; see NOTICE
+/// for its MIT license.
+///
+/// Unlike `0.5 * exp(x / 2) * exp(x / 2)`, which doubles the relative error of
+/// `exp`, this adds almost none: subtracting `k_ln2` and scaling are exact.
+fn expo2(x : Double) -> Double {
+  // k = 2043, chosen so that k * ln2 has minimal relative error and
+  // exp(x - k * ln2) is a normal number.
+  let k_ln2 = 0x1.62066151add8bp10
+  let scale = 0x1.0p1021
+  // exp(x - k * ln2) * 2^(k - 1); scale * scale alone would overflow
+  exp(x - k_ln2) * scale * scale
+}
 
 ///|
 /// Calculates the hyperbolic sine of a number.
@@ -81,16 +98,8 @@ pub fn sinh(x : Double) -> Double {
   if ix < 0x40862E42 {
     return h * exp(abs_x)
   }
-  // |x| in [log(maxdouble), overflow threshold]: the boundary is inclusive, so
-  // the exact threshold value 0x408633ce8fb9f87d (~710.4758600739439) still has a
-  // finite sinh and must take the scaled branch. Matches the fdlibm `e_sinh.c`
-  // reference and the analogous `cosh` branch.
-  if abs_x.reinterpret_as_uint64() <= 0x408633ce8fb9f87d {
-    let w = exp(0.5 * abs_x)
-    let t = h * w
-    return t * w
-  }
-  x * shuge
+  // |x| >= log(maxdouble): exp(|x|) may overflow although exp(|x|) / 2 is finite.
+  2.0 * h * expo2(abs_x)
 }
 
 ///|
@@ -146,18 +155,8 @@ pub fn cosh(x : Double) -> Double {
   if ix < 0x40862E42 {
     return 0.5 * exp(abs_x)
   }
-  // |x| in [log(maxdouble), overflow threshold]: compute via the scaled form
-  // 0.5 * exp(0.5*|x|) * exp(0.5*|x|) to avoid overflow in the intermediate exp.
-  // The threshold bit pattern 0x408633ce8fb9f87d must be compared as an unsigned
-  // 64-bit integer (mirroring `sinh`); a split high/low-word comparison with a
-  // signed low word misclassifies low words in [0, 0x7fffffff] and wrongly
-  // overflows to infinity for finite values just below the threshold.
-  if abs_x.reinterpret_as_uint64() <= 0x408633ce8fb9f87d {
-    let w = exp(0.5 * abs_x)
-    let t = 0.5 * w
-    return t * w
-  }
-  @double.infinity
+  // |x| >= log(maxdouble): exp(|x|) may overflow although exp(|x|) / 2 is finite.
+  expo2(abs_x)
 }
 
 ///|

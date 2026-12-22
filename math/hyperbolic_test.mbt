@@ -260,3 +260,26 @@ test "tanh returns x for |x| < 2^-28" {
     assert_eq(@math.tanh(x).reinterpret_as_uint64(), x.reinterpret_as_uint64())
   }
 }
+
+///|
+/// The js backend calls `Math.sinh` and `Math.cosh` instead of this port, so
+/// its results depend on the JavaScript engine.
+#cfg(not(target="js"))
+test "sinh and cosh are accurate just below the overflow threshold" {
+  // 0.5 * exp(x / 2) * exp(x / 2) doubled the error of exp: these results were
+  // 1.3 to 1.6 ulps off and are now correctly rounded.
+  inspect(@math.sinh(709.89), content="1.0006443848007094e+308")
+  inspect(@math.sinh(-710.01), content="-1.1282233934133862e+308")
+  inspect(@math.sinh(710.3), content="1.507788755590971e+308")
+  inspect(@math.cosh(709.89), content="1.0006443848007094e+308")
+  inspect(@math.cosh(-710.01), content="1.1282233934133862e+308")
+  inspect(@math.cosh(710.3), content="1.507788755590971e+308")
+  // The largest argument with a finite result, and the next Double.
+  let threshold = 0x1.633ce8fb9f87dp9
+  inspect(@math.sinh(threshold), content="1.7976931348621744e+308")
+  inspect(@math.cosh(threshold), content="1.7976931348621744e+308")
+  let above = 0x1.633ce8fb9f87ep9
+  assert_true(@math.sinh(above).is_pos_inf())
+  assert_true(@math.sinh(-above).is_neg_inf())
+  assert_true(@math.cosh(above).is_pos_inf())
+}
