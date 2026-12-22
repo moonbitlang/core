@@ -151,3 +151,19 @@ async test "concurrent stdio write" {
     content="100",
   )
 }
+
+///|
+#cfg(any(target="native", target="wasm"))
+async test "concurrent stdio write with DuplicateStdout" {
+  let prog = concurrent_stdio_write.wait()
+  let result = @process.run(prog, [], stdout=Collect, stderr=DuplicateStdout)
+  inspect(result.exit_code, content="0")
+  inspect(
+    result.stdout_text().iter().filter(c => c is 'a').count(),
+    content="200",
+  )
+  inspect(
+    result.stdout_text().iter().filter(c => c is 'b').count(),
+    content="200",
+  )
+}

@@ -166,6 +166,35 @@ pub let stdin : Input = {
 }
 
 ///|
+fn Output::new(
+  io : Result[@event_loop.IoHandle, Error],
+  lock : @async.Mutex,
+) -> Output {
+  {
+    text: @io.Utf8Writer::new_uninitialized(),
+    io,
+    ctrl: BinaryWriterController(),
+    lock,
+  }
+}
+
+///|
+fn resolve_stderr_lock(
+  stdout_io : Result[@event_loop.IoHandle, Error],
+  stderr_io : Result[@event_loop.IoHandle, Error],
+  stdout_lock~ : @async.Mutex,
+  stderr_lock~ : @async.Mutex,
+) -> @async.Mutex {
+  if stdout_io is Ok(out_io) &&
+    stderr_io is Ok(err_io) &&
+    physical_equal(out_io, err_io) {
+    stdout_lock
+  } else {
+    stderr_lock
+  }
+}
+
+///|
 /// The standard output channel.
 ///
 /// If `stdout` does not exist or is invalid,
@@ -178,12 +207,7 @@ pub let stdin : Input = {
 /// If the input is not valid UTF-8, the correct parts will be preserved,
 /// but the final output for incorrect parts is undefined
 pub let stdout : Output = {
-  let stdout : Output = {
-    text: @io.Utf8Writer::new_uninitialized(),
-    io: @event_loop.stdout,
-    ctrl: BinaryWriterController(),
-    lock: @runtime_internal.stdout_lock,
-  }
+  let stdout = Output::new(@event_loop.stdout, @runtime_internal.stdout_lock)
   @event_loop.register_hook(init=() => stdout.text.set_inner(stdout), exit=() => {
     stdout.text.close()
   })
@@ -203,12 +227,15 @@ pub let stdout : Output = {
 /// If the input is not valid UTF-8, the correct parts will be preserved,
 /// but the final output for incorrect parts is undefined
 pub let stderr : Output = {
-  let stderr : Output = {
-    text: @io.Utf8Writer::new_uninitialized(),
-    io: @event_loop.stderr,
-    ctrl: BinaryWriterController(),
-    lock: @runtime_internal.stderr_lock,
-  }
+  let stderr = Output::new(
+    @event_loop.stderr,
+    resolve_stderr_lock(
+      @event_loop.stdout,
+      @event_loop.stderr,
+      stdout_lock=@runtime_internal.stdout_lock,
+      stderr_lock=@runtime_internal.stderr_lock,
+    ),
+  )
   @event_loop.register_hook(init=() => stderr.text.set_inner(stderr), exit=() => {
     stderr.text.close()
   })

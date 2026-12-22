@@ -28,11 +28,18 @@ import {
   "moonbitlang/core/encoding/utf8",
 } for "test"
 
+#cfg(any(target="native", target="wasm"))
+import {
+  "moonbitlang/core/test",
+  "moonbitlang/core/async/internal/fd_util",
+} for "wbtest"
+
 options(
   targets: {
     "stdio.mbt": [ "native", "wasm" ],
     "polyfill.mbt": [ "wasm-gc", "js" ],
     "stdio_test.mbt": [ "native", "wasm" ],
+    "stdio_wbtest.mbt": [ "native", "wasm" ],
     "console_test.mbt": [ "native", "wasm" ],
   },
 )
