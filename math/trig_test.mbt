@@ -731,10 +731,15 @@ test "sinf, cosf and tanf reduce their argument in Double" {
   inspect(@math.cosf(1.1e25), content="-0.7131255")
   inspect(@math.tanf(5.7e9), content="-0.93743235")
   inspect(@math.tanf(-7.3e9), content="1.8981632")
-  // Close to an odd multiple of pi/2, where the lowest bits of 2/pi matter.
+  // Close to an odd multiple of pi/2, where the lowest bits of 2/pi matter. The
+  // second input also depends on the last word of the table that is not zero.
   let near_pole = @float.Float::reinterpret_from_int(0x6f79be45)
   assert_eq(@math.cosf(near_pole).reinterpret_as_uint(), 0xb0ddeea9)
   assert_eq(@math.tanf(near_pole).reinterpret_as_uint(), 0xce13a60e)
+  let near_pole = @float.Float::reinterpret_from_int(0x7ebdcda0)
+  assert_eq(@math.cosf(near_pole).reinterpret_as_uint(), 0xb2c6a3dd)
+  assert_eq(@math.tanf(near_pole).reinterpret_as_uint(), 0x4c24f630)
+  // The same below the threshold, where the lowest bits of pi/2 matter.
   let near_pole = @float.Float::reinterpret_from_int(0x437ce5f1) // 252.89821
   assert_eq(@math.cosf(near_pole).reinterpret_as_uint(), 0xb18fd1de)
   assert_eq(@math.tanf(near_pole).reinterpret_as_uint(), 0xcd63d737)
