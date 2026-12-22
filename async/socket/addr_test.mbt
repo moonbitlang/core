@@ -211,3 +211,39 @@ test "Parse address with non-decimal numbers" {
     }
   }
 }
+
+///|
+test "ifname works outside and across event loops" {
+  let mut iface = ""
+  @event_loop.with_event_loop(() => iface = test_interface.wait())
+  let index = @socket.if_nametoindex(iface, context="test")
+  assert_true(index > 0)
+  assert_eq(@socket.if_indextoname(index, context="test"), iface)
+  assert_eq(
+    @socket.IpAddr::parse("fe80::1%\{iface}").to_string(),
+    "[fe80::1%\{iface}]",
+  )
+  assert_eq(
+    @socket.Addr::parse("[fe80::1%\{iface}]:8080").to_string(),
+    "[fe80::1%\{iface}]:8080",
+  )
+  if @event_loop.platform is Linux {
+    assert_eq(@socket.IpAddr::parse("fe80::1%lo").to_string(), "[fe80::1%lo]")
+  }
+  @event_loop.with_event_loop(() => {
+    assert_eq(
+      @socket.IpAddr::parse("fe80::1%\{iface}").to_string(),
+      "[fe80::1%\{iface}]",
+    )
+    if @event_loop.platform is Linux {
+      assert_eq(@socket.IpAddr::parse("fe80::1%lo").to_string(), "[fe80::1%lo]")
+    }
+  })
+  assert_eq(
+    @socket.IpAddr::parse("fe80::1%\{iface}").to_string(),
+    "[fe80::1%\{iface}]",
+  )
+  if @event_loop.platform is Linux {
+    assert_eq(@socket.IpAddr::parse("fe80::1%lo").to_string(), "[fe80::1%lo]")
+  }
+}
