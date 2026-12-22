@@ -225,3 +225,86 @@ test "from_int and from_int64 cache -1" {
   assert_true(physical_equal(a.limbs, one.limbs))
   assert_true(physical_equal(b.limbs, one.limbs))
 }
+
+///|
+test "octets_byte_length avoids Int32 overflow" {
+  @test.assert_eq(octets_byte_length(1, UInt(1)), Int64(1))
+  @test.assert_eq(octets_byte_length(1, UInt(0xff)), Int64(1))
+  @test.assert_eq(octets_byte_length(1, UInt(0x100)), Int64(2))
+  @test.assert_eq(octets_byte_length(1, UInt(0x8000_0000)), Int64(4))
+  // 2^31 - 8 bits = 268,435,455 bytes
+  @test.assert_eq(
+    octets_byte_length(67_108_864, UInt(0x0080_0000)),
+    Int64(268_435_455),
+  )
+  // 2^31 - 7 bits = 268,435,456 bytes
+  @test.assert_eq(
+    octets_byte_length(67_108_864, UInt(0x0100_0000)),
+    Int64(268_435_456),
+  )
+  // 2^31 bits = 268,435,456 bytes
+  @test.assert_eq(
+    octets_byte_length(67_108_864, UInt(0x8000_0000)),
+    Int64(268_435_456),
+  )
+  // 2^31 + 1 bits = 268,435,457 bytes
+  @test.assert_eq(octets_byte_length(67_108_865, UInt(1)), Int64(268_435_457))
+  // Int32::max_value bytes boundary
+  @test.assert_eq(
+    octets_byte_length(536_870_912, UInt(0x0080_0000)),
+    Int64(2_147_483_647),
+  )
+  @test.assert_eq(
+    octets_byte_length(536_870_912, UInt(0x0100_0000)),
+    Int64(2_147_483_648),
+  )
+}
+
+///|
+test "from_octets_limbs_len avoids Int32 overflow" {
+  @test.assert_eq(from_octets_limbs_len(1), 1)
+  @test.assert_eq(from_octets_limbs_len(4), 1)
+  @test.assert_eq(from_octets_limbs_len(5), 2)
+  // 2^28 - 1 bytes: last length where len * 8 fits in Int32
+  @test.assert_eq(from_octets_limbs_len(268_435_455), 67_108_864)
+  // 2^28 bytes: len * 8 would overflow Int32 to Int32::min_value
+  @test.assert_eq(from_octets_limbs_len(268_435_456), 67_108_864)
+  @test.assert_eq(from_octets_limbs_len(268_435_457), 67_108_865)
+  @test.assert_eq(from_octets_limbs_len(2_147_483_647), 536_870_912)
+}
+
+///|
+test "radix_pow2_digit_len avoids Int32 overflow" {
+  @test.assert_eq(
+    radix_pow2_digit_len(Int64(2_147_483_647), 1),
+    Int64(2_147_483_647),
+  )
+  @test.assert_eq(
+    radix_pow2_digit_len(Int64(2_147_483_647), 2),
+    Int64(1_073_741_824),
+  )
+  @test.assert_eq(
+    radix_pow2_digit_len(Int64(2_147_483_647), 4),
+    Int64(536_870_912),
+  )
+  @test.assert_eq(
+    radix_pow2_digit_len(Int64(2_147_483_648), 1),
+    Int64(2_147_483_648),
+  )
+  @test.assert_eq(
+    radix_pow2_digit_len(Int64(2_147_483_648), 2),
+    Int64(1_073_741_824),
+  )
+  @test.assert_eq(
+    radix_pow2_digit_len(Int64(2_147_483_648), 4),
+    Int64(536_870_912),
+  )
+  @test.assert_eq(
+    radix_pow2_digit_len(Int64(2_147_483_648), 5),
+    Int64(429_496_730),
+  )
+  @test.assert_eq(
+    radix_pow2_digit_len(Int64(2_147_483_652), 4),
+    Int64(536_870_913),
+  )
+}

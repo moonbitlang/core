@@ -1511,6 +1511,26 @@ test "equal_uint/compare_uint with huge BigInt overflowing bit_length" {
 }
 
 ///|
+#cfg(not(target="js"))
+test "shl with shift count >= Int32::max_value - 30 does not overflow" {
+  // Previously `n + RADIX_BIT_LEN - 1` overflowed Int32 for n >= 2^31 - 31
+  // on the 32-bit-limb implementation.
+  for n in ([2_147_483_616, 2_147_483_617, 2_147_483_647] : Array[_]) {
+    let shifted = @bigint.BigInt(1) << n
+    assert_eq(shifted >> n, BigInt(1))
+    assert_eq(-shifted >> n, BigInt(-1))
+  }
+  assert_eq(@bigint.BigInt(0) << 2_147_483_647, BigInt(0))
+}
+
+///|
+#cfg(not(target="js"))
+test "panic to_string radix 2 rejects length exceeding Int32::max_value" {
+  let x = @bigint.BigInt(0x8000_0000) << 2_147_483_616
+  let _ = x.to_string(radix=2)
+}
+
+///|
 test "equal/compare int/uint boundaries match BigInt oracle" {
   let bigs : Array[@bigint.BigInt] = [
     BigInt(0),
