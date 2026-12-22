@@ -336,9 +336,15 @@ pub async fn Server::run_forever(
     let conn = ServerConnection(conn, headers=self.headers)
     defer conn.close()
     for ;; {
+      conn.reader.skip_body()
+      if conn.reader.transport.peek() is None {
+        break
+      }
       let request = conn.read_request()
       f(request, conn)
-      if conn.closed {
+      if conn.closed ||
+        conn.sender.mode is PassThrough ||
+        conn.reader.body is PassThrough {
         break
       } else if conn.sender.mode
         is (WaitingResponseBody | SendingFixed(_) | SendingBody) {
