@@ -31,12 +31,13 @@
 //
 
 ///|
-/// Computes `exp(x) / 2` for `x >= log(maxdouble)`, and overflows to infinity
-/// only when the result does. Adapted from musl src/math/__expo2.c; see NOTICE
-/// for its MIT license.
+/// Computes `exp(x) / 2` for `x` from about `log(maxdouble)`, and overflows to
+/// infinity only when the result does. Adapted from musl src/math/__expo2.c;
+/// see NOTICE for its MIT license.
 ///
 /// Unlike `0.5 * exp(x / 2) * exp(x / 2)`, which doubles the relative error of
-/// `exp`, this adds almost none: subtracting `k_ln2` and scaling are exact.
+/// `exp`, this adds little: while the result is finite, subtracting `k_ln2` and
+/// scaling are exact, and `k_ln2` itself is off by less than 2^-54.
 fn expo2(x : Double) -> Double {
   // k = 2043, chosen so that k * ln2 has minimal relative error and
   // exp(x - k * ln2) is a normal number.
@@ -98,7 +99,8 @@ pub fn sinh(x : Double) -> Double {
   if ix < 0x40862E42 {
     return h * exp(abs_x)
   }
-  // |x| >= log(maxdouble): exp(|x|) may overflow although exp(|x|) / 2 is finite.
+  // From about log(maxdouble), exp(|x|) may overflow although exp(|x|) / 2 is
+  // finite.
   2.0 * h * expo2(abs_x)
 }
 
@@ -155,7 +157,8 @@ pub fn cosh(x : Double) -> Double {
   if ix < 0x40862E42 {
     return 0.5 * exp(abs_x)
   }
-  // |x| >= log(maxdouble): exp(|x|) may overflow although exp(|x|) / 2 is finite.
+  // From about log(maxdouble), exp(|x|) may overflow although exp(|x|) / 2 is
+  // finite.
   expo2(abs_x)
 }
 
