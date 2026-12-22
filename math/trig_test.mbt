@@ -148,13 +148,13 @@ test "acosf function comprehensive" {
   inspect(
     @math.acosf(0.0),
     content=(
-      #|1.5707963
+      #|1.5707964
     ),
   )
   inspect(
     @math.acosf(-1.0),
     content=(
-      #|3.1415925
+      #|3.1415927
     ),
   )
 
@@ -187,8 +187,18 @@ test "atanf function comprehensive" {
 
   // Testing special values
   assert_true(@math.atanf(@float.not_a_number).is_nan())
-  assert_true(@math.atanf(@float.infinity).is_close(1.570796251296997))
-  assert_true(@math.atanf(@float.neg_infinity).is_close(-1.570796251296997))
+  inspect(
+    @math.atanf(@float.infinity),
+    content=(
+      #|1.5707964
+    ),
+  )
+  inspect(
+    @math.atanf(@float.neg_infinity),
+    content=(
+      #|-1.5707964
+    ),
+  )
 }
 
 ///|
@@ -339,6 +349,47 @@ test "atanf edge cases" {
   let small2 : Float = 0.01
   let result2 = @math.atanf(small2)
   assert_false(result2.is_nan())
+}
+
+///|
+test "acosf and atanf round pi/2 and pi to nearest" {
+  // The nearest Floats to pi and pi/2. The ones just below are 0.63 ULP off.
+  let pi : Float = 0x1.921fb6p1
+  let pio2 : Float = 0x1.921fb6p0
+  assert_eq(@math.acosf(-1.0), pi)
+  let tiny : Array[Float] = [0.0, 0x1.0p-149, 0x1.0p-126, 1.0e-10, 0x1.0p-26]
+  for x in tiny {
+    assert_eq(@math.acosf(x), pio2)
+    assert_eq(@math.acosf(-x), pio2)
+  }
+  let large : Array[Float] = [
+    0x1.0p26, 0x1.000002p26, 1.0e20, 0x1.fffffep127, @float.infinity,
+  ]
+  for x in large {
+    assert_eq(@math.atanf(x), pio2)
+    assert_eq(@math.atanf(-x), -pio2)
+    assert_eq(@math.atanf(x), @math.atan2f(1.0, 0.0))
+  }
+}
+
+///|
+test "atan2f is pi/2 in every quadrant when |y/x| >= 2^26" {
+  let pio2 : Float = 0x1.921fb6p0
+  let cases : Array[(Float, Float)] = [
+    (0x1.0p26, 1.0), // the quotient is exactly 2^26
+    (0x1.8p-74, 0x1.8p-100),
+    (0x1.0p-101, 0x1.0p-149), // `x` is subnormal
+    (0x1.0p-100, 0x1.0p-130),
+    (0x1.fffffep127, 0x1.0p-149), // the quotient overflows
+    (@float.infinity, 2.0),
+  ]
+  for c in cases {
+    let (y, x) = c
+    assert_eq(@math.atan2f(y, x), pio2)
+    assert_eq(@math.atan2f(y, -x), pio2)
+    assert_eq(@math.atan2f(-y, x), -pio2)
+    assert_eq(@math.atan2f(-y, -x), -pio2)
+  }
 }
 
 ///|

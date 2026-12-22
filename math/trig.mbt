@@ -388,14 +388,14 @@ pub fn asinf(x : @float.Float) -> @float.Float {
 ///   inspect(
 ///     @math.acosf(0),
 ///     content=(
-///       #|1.5707963
+///       #|1.5707964
 ///     ),
 ///   )
 ///   inspect(@math.acosf(1), content="0")
 ///   inspect(
 ///     @math.acosf(-1),
 ///     content=(
-///       #|3.1415925
+///       #|3.1415927
 ///     ),
 ///   )
 ///   inspect(@math.acosf(@float.not_a_number), content="NaN")
@@ -423,7 +423,7 @@ pub fn acosf(x : @float.Float) -> @float.Float {
   if ix >= 0x3f800000 {
     if ix == 0x3f800000 {
       if hx >> 31 != 0 {
-        return two * pio2_hi + 0x1.0p-120
+        return two * (pio2_hi + pio2_lo)
       }
       return 0.0
     }
@@ -431,7 +431,7 @@ pub fn acosf(x : @float.Float) -> @float.Float {
   }
   if ix < 0x3f000000 {
     if ix <= 0x32800000 {
-      return pio2_hi + 0x1.0p-120
+      return pio2_hi + pio2_lo
     }
     return pio2_hi - (x - (pio2_lo - x * r(x * x)))
   }
@@ -484,13 +484,13 @@ pub fn acosf(x : @float.Float) -> @float.Float {
 ///   inspect(
 ///     @math.atanf(@float.infinity),
 ///     content=(
-///       #|1.5707963
+///       #|1.5707964
 ///     ),
 ///   )
 ///   inspect(
 ///     @math.atanf(@float.neg_infinity),
 ///     content=(
-///       #|-1.5707963
+///       #|-1.5707964
 ///     ),
 ///   )
 /// }
@@ -516,7 +516,7 @@ pub fn atanf(x : @float.Float) -> @float.Float {
     if x.is_nan() {
       return x
     }
-    let z = atanhi[3] + 0x1.0p-120
+    let z = atanhi[3] + atanlo[3]
     let z = if sign != 0 { -z } else { z }
     return z
   }
@@ -597,14 +597,14 @@ pub fn atanf(x : @float.Float) -> @float.Float {
 ///   inspect(
 ///     @math.atan2f(@float.infinity, 1.0),
 ///     content=(
-///       #|1.5707963
+///       #|1.5707964
 ///     ),
 ///   )
 ///   inspect(@math.atan2f(1.0, @float.infinity), content="0")
 ///   inspect(
 ///     @math.atan2f(@float.neg_infinity, 1.0),
 ///     content=(
-///       #|-1.5707963
+///       #|-1.5707964
 ///     ),
 ///   )
 ///   inspect(
@@ -682,14 +682,18 @@ pub fn atan2f(y : @float.Float, x : @float.Float) -> @float.Float {
       }
     }
   }
-  if ix + (26U << 23) < iy || iy == 0x7f800000 {
+  // `atanf(ratio)` is pi/2 from 2^26 on, infinity included. Adding `pi_lo` to
+  // that below would misround. Compare the quotient, not the exponents: `x` may
+  // be subnormal.
+  let ratio = y.abs() / x.abs()
+  if ratio >= 0x1.0p26 {
     let res = if (m & 1) != 0 { -pi / 2 } else { pi / 2 }
     return res
   }
   let z = if (m & 2) != 0 && iy + (26U << 23) < ix {
     zero
   } else {
-    atanf(y.abs() / x.abs())
+    atanf(ratio)
   }
   match m {
     0 => z
