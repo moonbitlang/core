@@ -57,16 +57,14 @@ struct Hasher {
 /// Parameters:
 ///
 /// * `seed` : An integer value used to initialize the hasher's internal state.
-/// When omitted, a randomly chosen process-wide seed is used on native, LLVM,
-/// and JavaScript targets. Wasm targets default to 0. Pass `0` explicitly when
-/// deterministic output is required.
+/// When omitted, all hashers share a seed drawn from the platform random
+/// source at startup. Linear Wasm uses WASI when enabled. If the source is
+/// unavailable or fails, the seed defaults to `0` except on JavaScript.
+/// Pass `0` explicitly when deterministic output is required.
 ///
-/// On JavaScript, the process-wide seed is drawn once, when the module loads,
-/// from `crypto.getRandomValues`. If the host has no Web Crypto, or refuses it
-/// at that point (Cloudflare Workers does, in global scope), the seed silently
-/// falls back to `Math.random`, which is not cryptographically secure. The
-/// seed may then be predictable, so hash tables keyed by untrusted input are
-/// easier to flood with colliding keys.
+/// JavaScript retries a failed Web Crypto call once. If Web Crypto is missing
+/// or both calls fail, it falls back to `Math.random`. This fallback can make
+/// the seed predictable and hash tables easier to flood with colliding keys.
 ///
 /// Returns a new `Hasher` instance initialized with the given seed value.
 ///
@@ -74,7 +72,7 @@ struct Hasher {
 ///
 /// ```mbt check
 /// test {
-///   let h1 = Hasher(seed=0) // Create a hasher with default seed
+///   let h1 = Hasher(seed=0)
 ///   let h2 = Hasher(seed=42) // Create a hasher with custom seed
 ///   let x = 123
 ///   h1.combine(x)
@@ -90,28 +88,19 @@ pub fn Hasher::Hasher(seed~ : Int32 = seed) -> Hasher {
 }
 
 ///|
-#cfg(any(target="native", target="js"))
 let seed : Int32 = random_seed()
 
 ///|
-// Keep hashing independent of WASI imports on linear Wasm.
-#cfg(any(target="wasm", target="wasm-gc"))
-let seed : Int32 = 0
-
-///|
-#cfg(any(target="native", target="js"))
 fn random_seed() -> Int32 {
   let bytes : FixedArray[Byte] = FixedArray::make(4, b'\x00')
-  // Only 1 indicates success. The source may be unavailable (0) or fail (-1).
-  if random_fill(bytes, 0, 4) == 1 {
-    fixedarray_read_uint32_le(bytes, 0).reinterpret_as_int()
-  } else {
-    fallback_hash_seed()
+  match random_fill(bytes, 0, 4) {
+    1 => fixedarray_read_uint32_le(bytes, 0).reinterpret_as_int()
+    status => fallback_hash_seed(status, bytes)
   }
 }
 
 ///|
-#cfg(any(target="native", target="js"))
+// The compiler selects the entropy source. Only 1 means the buffer is valid.
 fn random_fill(
   bytes : FixedArray[Byte],
   offset : Int32,
@@ -119,15 +108,25 @@ fn random_fill(
 ) -> Int32 = "%random_fill"
 
 ///|
-#cfg(target="native")
-fn fallback_hash_seed() -> Int32 {
+#cfg(not(target="js"))
+fn fallback_hash_seed(_status : Int32, _bytes : FixedArray[Byte]) -> Int32 {
   0
 }
 
 ///|
 #cfg(target="js")
-extern "js" fn fallback_hash_seed() -> Int32 =
-  #|() => Math.floor(Math.random() * 0x100000000) | 0
+fn fallback_hash_seed(status : Int32, bytes : FixedArray[Byte]) -> Int32 {
+  // Retry a failed call (-1) once. A missing Web Crypto API (0) cannot retry.
+  if status == -1 && random_fill(bytes, 0, 4) == 1 {
+    fixedarray_read_uint32_le(bytes, 0).reinterpret_as_int()
+  } else {
+    (math_random() * 0x1.0p32).to_uint().reinterpret_as_int()
+  }
+}
+
+///|
+#cfg(target="js")
+fn math_random() -> Double = "Math" "random"
 
 ///|
 /// Combines a hashable value with the current state of the hasher. This is

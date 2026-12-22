@@ -17,14 +17,15 @@
 #cfg(target="js")
 extern "js" fn with_stubbed_get_random_values(
   f : () -> Int32,
-  refuse : Bool,
+  failures : Int32,
+  expected_calls : Int32,
 ) -> Int32 =
-  #|(f, refuse) => {
+  #|(f, failures, expectedCalls) => {
   #|  let calls = 0;
   #|  const getRandomValues = bytes => {
   #|    calls += 1;
-  #|    if (refuse) throw new Error("refused");
   #|    bytes.set([0xfe, 0xff, 0xff, 0xff]);
+  #|    if (calls <= failures) throw new Error("refused");
   #|    return bytes;
   #|  };
   #|  const crypto = globalThis.crypto;
@@ -38,7 +39,7 @@ extern "js" fn with_stubbed_get_random_values(
   #|  try {
   #|    Math.random = () => 0.5;
   #|    const seed = f();
-  #|    if (calls !== 1) throw new Error("expected one getRandomValues call");
+  #|    if (calls !== expectedCalls) throw new Error("unexpected getRandomValues call count: " + calls);
   #|    return seed;
   #|  } finally {
   #|    Math.random = random;
@@ -54,8 +55,9 @@ extern "js" fn with_stubbed_get_random_values(
 /// Calls `f` while `globalThis.crypto` is undefined, or `null` when `as_null`
 /// is true, as on hosts without Web Crypto.
 #cfg(target="js")
-extern "js" fn with_missing_crypto(f : () -> Int32, as_null : Bool) -> Unit =
+extern "js" fn with_missing_crypto(f : () -> Int32, as_null : Bool) -> Int32 =
   #|(f, as_null) => {
+  #|  const random = Math.random;
   #|  const saved = Object.getOwnPropertyDescriptor(globalThis, "crypto");
   #|  Object.defineProperty(globalThis, "crypto", {
   #|    value: as_null ? null : undefined,
@@ -63,8 +65,10 @@ extern "js" fn with_missing_crypto(f : () -> Int32, as_null : Bool) -> Unit =
   #|    writable: true,
   #|  });
   #|  try {
-  #|    f();
+  #|    Math.random = () => 0.5;
+  #|    return f();
   #|  } finally {
+  #|    Math.random = random;
   #|    if (saved === undefined) {
   #|      delete globalThis.crypto;
   #|    } else {
@@ -84,15 +88,21 @@ extern "js" fn crypto_has_own_get_random_values() -> Bool =
 ///|
 #cfg(target="js")
 test "random_seed reads four random bytes as a signed little-endian word" {
-  inspect(with_stubbed_get_random_values(random_seed, false), content="-2")
+  inspect(with_stubbed_get_random_values(random_seed, 0, 1), content="-2")
 }
 
 ///|
 #cfg(target="js")
-test "random_seed falls back when getRandomValues is refused" {
+test "random_seed retries a failed getRandomValues call once" {
+  inspect(with_stubbed_get_random_values(random_seed, 1, 2), content="-2")
+}
+
+///|
+#cfg(target="js")
+test "random_seed falls back to Math.random after two failures" {
   let had_own = crypto_has_own_get_random_values()
   inspect(
-    with_stubbed_get_random_values(random_seed, true),
+    with_stubbed_get_random_values(random_seed, 2, 2),
     content="-2147483648",
   )
   inspect(crypto_has_own_get_random_values() == had_own, content="true")
@@ -101,11 +111,11 @@ test "random_seed falls back when getRandomValues is refused" {
 ///|
 #cfg(target="js")
 test "random_seed falls back without Web Crypto" {
-  with_missing_crypto(() => random_seed(), false)
+  inspect(with_missing_crypto(random_seed, false), content="-2147483648")
 }
 
 ///|
 #cfg(target="js")
 test "random_seed falls back when crypto is null" {
-  with_missing_crypto(() => random_seed(), true)
+  inspect(with_missing_crypto(random_seed, true), content="-2147483648")
 }
