@@ -117,6 +117,7 @@ fn StringBuilder::write_arg_with_windows_escape(
         break
       '"' => {
         flush(1)
+        trailing_backslash = 0
         builder <+ "\\\""
       }
       '\\' => trailing_backslash += 1
