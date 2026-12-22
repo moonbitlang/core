@@ -176,7 +176,11 @@ impl Logger with fn write(self, show) {
 ///|
 /// Writes a substring of the given string to the logger.
 impl Logger with fn write_substring(self, value, start, len) {
-  self.write_view(value[start:start + len])
+  let value_len = value.length()
+  guard start >= 0 && len >= 0 && start <= value_len && len <= value_len - start else {
+    abort("index out of bounds")
+  }
+  self.write_view(value.exact_view(start~, end=start + len))
 }
 
 ///|

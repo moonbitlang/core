@@ -680,7 +680,7 @@ fn string_contains_code_unit(
   end : Int32,
   code : UInt16,
 ) -> Bool {
-  guard start + 8 <= end else {
+  guard start <= end && end - start >= 8 else {
     return string_contains_code_unit_scalar(str, start, end, code)
   }
   let needle = i16x8_splat(code)
@@ -988,7 +988,10 @@ fn string_contains_any_ascii(
   bits3 : UInt32,
 ) -> Bool {
   let count = chars.length()
-  guard count >= 1 && count <= ASCII_CHAR_SET_SIMD_MAX_CHARS && start + 8 <= end else {
+  guard count >= 1 &&
+    count <= ASCII_CHAR_SET_SIMD_MAX_CHARS &&
+    start <= end &&
+    end - start >= 8 else {
     return string_contains_any_ascii_scalar(
       str, start, end, bits0, bits1, bits2, bits3,
     )
@@ -1001,7 +1004,7 @@ fn string_contains_any_ascii(
   let s5 = ascii_char_set_splat(chars, count, 5)
   let s6 = ascii_char_set_splat(chars, count, 6)
   let s7 = ascii_char_set_splat(chars, count, 7)
-  let tail_start = for pos = start; pos + 8 <= end; {
+  let tail_start = for pos = start; end - pos >= 8; {
     let block = v128_load_i16x8(str, pos)
     if v128_any_true(
         ascii_char_set_block_mask(block, s0, s1, s2, s3, s4, s5, s6, s7),
@@ -1048,7 +1051,10 @@ fn string_trim_start_ascii(
   bits3 : UInt32,
 ) -> Int32 {
   let count = chars.length()
-  guard count >= 1 && count <= ASCII_CHAR_SET_SIMD_MAX_CHARS && start + 8 <= end else {
+  guard count >= 1 &&
+    count <= ASCII_CHAR_SET_SIMD_MAX_CHARS &&
+    start <= end &&
+    end - start >= 8 else {
     return string_trim_start_ascii_scalar(
       str, start, end, bits0, bits1, bits2, bits3,
     )
@@ -1061,7 +1067,7 @@ fn string_trim_start_ascii(
   let s5 = ascii_char_set_splat(chars, count, 5)
   let s6 = ascii_char_set_splat(chars, count, 6)
   let s7 = ascii_char_set_splat(chars, count, 7)
-  let boundary = for pos = start; pos + 8 <= end; {
+  let boundary = for pos = start; end - pos >= 8; {
     let block = v128_load_i16x8(str, pos)
     let mask = ascii_char_set_block_mask(block, s0, s1, s2, s3, s4, s5, s6, s7)
     if i16x8_bitmask(mask) != 0xFF {
@@ -1103,7 +1109,10 @@ fn string_trim_end_ascii(
   bits3 : UInt32,
 ) -> Int32 {
   let count = chars.length()
-  guard count >= 1 && count <= ASCII_CHAR_SET_SIMD_MAX_CHARS && start + 8 <= end else {
+  guard count >= 1 &&
+    count <= ASCII_CHAR_SET_SIMD_MAX_CHARS &&
+    start <= end &&
+    end - start >= 8 else {
     return string_trim_end_ascii_scalar(
       str, start, end, bits0, bits1, bits2, bits3,
     )
@@ -1116,7 +1125,7 @@ fn string_trim_end_ascii(
   let s5 = ascii_char_set_splat(chars, count, 5)
   let s6 = ascii_char_set_splat(chars, count, 6)
   let s7 = ascii_char_set_splat(chars, count, 7)
-  let boundary = for pos = end; pos - 8 >= start; {
+  let boundary = for pos = end; pos - start >= 8; {
     let block = v128_load_i16x8(str, pos - 8)
     let mask = ascii_char_set_block_mask(block, s0, s1, s2, s3, s4, s5, s6, s7)
     if i16x8_bitmask(mask) != 0xFF {
@@ -2345,7 +2354,7 @@ pub fn StringView::replace_all(
   let buf = StringBuilder(capacity=len)
   let old_len = old.length()
   let new = new.to_owned()
-  // use write_substring to avoid intermediate allocations
+  // use write_view to avoid intermediate allocations
   if old_len == 0 {
     buf.write_string(new)
     for c in self {
@@ -2358,17 +2367,13 @@ pub fn StringView::replace_all(
     if first_end is Some(end) {
       for view = self, end = end {
         let seg = view.unsafe_view(start=0, end~)
-        buf.write_substring(seg.data(), seg.start_offset(), seg.length())
+        buf.write_view(seg)
         buf.write_string(new)
         // check if there is no more characters after the last occurrence of `old`
         guard end + old_len <= len else { break }
         let next_view = view.unsafe_view(start=end + old_len, end=view.length())
         guard next_view.find(old) is Some(next_end) else {
-          buf.write_substring(
-            next_view.data(),
-            next_view.start_offset(),
-            next_view.length(),
-          )
+          buf.write_view(next_view)
           break
         }
         continue next_view, next_end
@@ -2395,7 +2400,7 @@ pub fn String::replace_all(
   let buf = StringBuilder(capacity=len)
   let old_len = old.length()
   let new = new.to_owned()
-  // use write_substring to avoid intermediate allocations
+  // use write_view to avoid intermediate allocations
   if old_len == 0 {
     buf.write_string(new)
     for c in self {
@@ -2408,17 +2413,13 @@ pub fn String::replace_all(
     if first_end is Some(end) {
       for view = self[:], end = end {
         let seg = view.unsafe_view(start=0, end~)
-        buf.write_substring(seg.data(), seg.start_offset(), seg.length())
+        buf.write_view(seg)
         buf.write_string(new)
         // check if there is no more characters after the last occurrence of `old`
         guard end + old_len <= len else { break }
         let next_view = view.unsafe_view(start=end + old_len, end=view.length())
         guard next_view.find(old) is Some(next_end) else {
-          buf.write_substring(
-            next_view.data(),
-            next_view.start_offset(),
-            next_view.length(),
-          )
+          buf.write_view(next_view)
           break
         }
         continue next_view, next_end
@@ -2802,7 +2803,7 @@ pub fn StringView::to_lower(self : StringView) -> StringView {
   }
   let buf = StringBuilder(capacity=self.length())
   let head = self.unsafe_view(start=0, end=idx)
-  buf.write_substring(head.data(), head.start_offset(), head.length())
+  buf.write_view(head)
   for c in self.unsafe_view(start=idx, end=self.length()) {
     if c.is_ascii_uppercase() {
       buf.write_char((c.to_int() + 32).unsafe_to_char())
@@ -2825,7 +2826,7 @@ pub fn String::to_lower(self : String) -> String {
   }
   let buf = StringBuilder(capacity=self.length())
   let head = self.unsafe_view(start=0, end=idx)
-  buf.write_substring(head.data(), head.start_offset(), head.length())
+  buf.write_view(head)
   for c in self.unsafe_view(start=idx, end=self.length()) {
     if c.is_ascii_uppercase() {
       buf.write_char((c.to_int() + 32).unsafe_to_char())
@@ -2920,7 +2921,7 @@ pub fn StringView::to_upper(self : StringView) -> StringView {
   }
   let buf = StringBuilder(capacity=self.length())
   let head = self.unsafe_view(start=0, end=idx)
-  buf.write_substring(head.data(), head.start_offset(), head.length())
+  buf.write_view(head)
   for c in self.unsafe_view(start=idx, end=self.length()) {
     if c.is_ascii_lowercase() {
       buf.write_char((c.to_int() - 32).unsafe_to_char())
@@ -2943,7 +2944,7 @@ pub fn String::to_upper(self : String) -> String {
   }
   let buf = StringBuilder(capacity=self.length())
   let head = self.unsafe_view(start=0, end=idx)
-  buf.write_substring(head.data(), head.start_offset(), head.length())
+  buf.write_view(head)
   for c in self.unsafe_view(start=idx, end=self.length()) {
     if c.is_ascii_lowercase() {
       buf.write_char((c.to_int() - 32).unsafe_to_char())
