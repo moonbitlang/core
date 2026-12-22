@@ -716,8 +716,8 @@ test "atan2f adds pi_lo for x < 0" {
 
 ///|
 test "sinf, cosf and tanf reduce their argument in Double" {
-  // Rounding the reduced argument to Float left all of these more than one ulp
-  // away from the exact value. The expected results are correctly rounded.
+  // Reducing and evaluating in Float left all of these more than one ulp away
+  // from the exact value. The expected results are correctly rounded.
   inspect(@math.sinf(2.64), content="0.48082253")
   inspect(@math.sinf(899.0), content="0.48337072")
   inspect(@math.cosf(8.68), content="-0.7352386")
@@ -731,6 +731,10 @@ test "sinf, cosf and tanf reduce their argument in Double" {
   inspect(@math.cosf(1.1e25), content="-0.7131255")
   inspect(@math.tanf(5.7e9), content="-0.93743235")
   inspect(@math.tanf(-7.3e9), content="1.8981632")
+  // Close to an odd multiple of pi/2, where the lowest bits of 2/pi matter.
+  let near_pole = @float.Float::reinterpret_from_int(0x6f79be45)
+  assert_eq(@math.cosf(near_pole).reinterpret_as_uint(), 0xb0ddeea9)
+  assert_eq(@math.tanf(near_pole).reinterpret_as_uint(), 0xce13a60e)
 }
 
 ///|
