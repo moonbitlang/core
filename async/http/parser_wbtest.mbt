@@ -1023,3 +1023,110 @@ async test "numeric fields accept plain digits only" {
     ),
   )
 }
+
+///|
+async test "read_response Content-Encoding identity" {
+  async fn read_case_with(
+    header : String,
+    body : Bytes,
+    auto_decompress : Bool,
+  ) -> String {
+    let raw = @utf8.encode("HTTP/1.1 200 OK\r\n\{header}\r\n\r\n") + body
+    let source = @io.MemoryReader(w => w.write(raw))
+    defer source.close()
+    let reader = Reader::new(source)
+    let response = reader.read_response(
+      request_method=Some(Get),
+      auto_decompress~,
+    ) catch {
+      err => return @debug.to_string(err)
+    }
+    let decoded = @utf8.decode(reader.read_all())
+    let len = response.headers.get("Content-Length").unwrap_or("none")
+    "\{response.code} len=\{len} body=\{decoded}"
+  }
+
+  async fn read_case(header : String, body : Bytes) -> String {
+    read_case_with(header, body, true)
+  }
+
+  let mut compressed = b""
+  @async.with_task_group() <| group => {
+    let (r, w) = @io.memory_pipe()
+    group.spawn_bg() <| () => {
+      defer w.close()
+      @gzip.StreamEncoder(w)..write(b"zipped").end()
+    }
+    defer r.close()
+    compressed = r.read_all()
+  }
+  inspect(
+    read_case("Content-Length: 5\r\nContent-Encoding: identity", b"hello"),
+    content="200 len=5 body=hello",
+  )
+  inspect(
+    read_case("Content-Length: 5\r\nContent-Encoding:  IDENTITY\t", b"hello"),
+    content="200 len=5 body=hello",
+  )
+  inspect(
+    read_case("Content-Length: 5\r\nContent-Encoding:\tIdentity ", b"hello"),
+    content="200 len=5 body=hello",
+  )
+  inspect(
+    read_case("Content-Encoding: identity", b"close-delimited"),
+    content="200 len=none body=close-delimited",
+  )
+  inspect(
+    read_case(
+      "Transfer-Encoding: chunked\r\nContent-Encoding: identity", b"5\r\nchunk\r\n0\r\n\r\n",
+    ),
+    content="200 len=none body=chunk",
+  )
+  inspect(
+    read_case(
+      "Content-Length: 5\r\nContent-Encoding: identity, identity", b"hello",
+    ),
+    content="200 len=5 body=hello",
+  )
+  inspect(
+    read_case(
+      "Content-Length: \{compressed.length()}\r\nContent-Encoding:  GZip ",
+      compressed,
+    ),
+    content="200 len=none body=zipped",
+  )
+  inspect(
+    read_case(
+      "Content-Length: \{compressed.length()}\r\nContent-Encoding: identity, gzip",
+      compressed,
+    ),
+    content="200 len=none body=zipped",
+  )
+  inspect(
+    read_case(
+      "Content-Length: \{compressed.length()}\r\nContent-Encoding: gzip, identity",
+      compressed,
+    ),
+    content="200 len=none body=zipped",
+  )
+  inspect(
+    read_case("Content-Length: 5\r\nContent-Encoding: br", b"hello"),
+    content="NotImplemented",
+  )
+  inspect(
+    read_case_with("Content-Length: 5\r\nContent-Encoding: br", b"hello", false),
+    content="200 len=5 body=hello",
+  )
+  inspect(
+    read_case("Content-Length: 5\r\nContent-Encoding: gzip, gzip", b"hello"),
+    content="NotImplemented",
+  )
+  inspect(
+    read_case("Content-Length: 5\r\nContent-Encoding:", b"hello"),
+    content="NotImplemented",
+  )
+  inspect(
+    read_case("Content-Length: 5\r\nContent-Encoding:    ", b"hello"),
+    content="NotImplemented",
+  )
+}
