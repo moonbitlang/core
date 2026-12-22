@@ -1089,6 +1089,11 @@ pub extend StringView with Eq::{not_equal}
 pub extend StringView with Hash::{hash_combine}
 
 ///|
+#deprecated("Use `Default::default` instead", skip_current_package=true)
+#doc(hidden)
+pub extend Tuple10 with Default::{default}
+
+///|
 #deprecated("Use `!=` instead", skip_current_package=true)
 #doc(hidden)
 pub extend Tuple10 with Eq::{not_equal}
@@ -1102,6 +1107,11 @@ pub extend Tuple10 with Hash::{hash_combine}
 #deprecated("Use `@debug.Debug` instead of `Show` for collections", skip_current_package=true)
 #doc(hidden)
 pub extend Tuple10 with Show::{to_string}
+
+///|
+#deprecated("Use `Default::default` instead", skip_current_package=true)
+#doc(hidden)
+pub extend Tuple11 with Default::{default}
 
 ///|
 #deprecated("Use `!=` instead", skip_current_package=true)
@@ -1119,6 +1129,11 @@ pub extend Tuple11 with Hash::{hash_combine}
 pub extend Tuple11 with Show::{to_string}
 
 ///|
+#deprecated("Use `Default::default` instead", skip_current_package=true)
+#doc(hidden)
+pub extend Tuple12 with Default::{default}
+
+///|
 #deprecated("Use `!=` instead", skip_current_package=true)
 #doc(hidden)
 pub extend Tuple12 with Eq::{not_equal}
@@ -1132,6 +1147,11 @@ pub extend Tuple12 with Hash::{hash_combine}
 #deprecated("Use `@debug.Debug` instead of `Show` for collections", skip_current_package=true)
 #doc(hidden)
 pub extend Tuple12 with Show::{to_string}
+
+///|
+#deprecated("Use `Default::default` instead", skip_current_package=true)
+#doc(hidden)
+pub extend Tuple13 with Default::{default}
 
 ///|
 #deprecated("Use `!=` instead", skip_current_package=true)
@@ -1149,6 +1169,11 @@ pub extend Tuple13 with Hash::{hash_combine}
 pub extend Tuple13 with Show::{to_string}
 
 ///|
+#deprecated("Use `Default::default` instead", skip_current_package=true)
+#doc(hidden)
+pub extend Tuple14 with Default::{default}
+
+///|
 #deprecated("Use `!=` instead", skip_current_package=true)
 #doc(hidden)
 pub extend Tuple14 with Eq::{not_equal}
@@ -1162,6 +1187,11 @@ pub extend Tuple14 with Hash::{hash_combine}
 #deprecated("Use `@debug.Debug` instead of `Show` for collections", skip_current_package=true)
 #doc(hidden)
 pub extend Tuple14 with Show::{to_string}
+
+///|
+#deprecated("Use `Default::default` instead", skip_current_package=true)
+#doc(hidden)
+pub extend Tuple15 with Default::{default}
 
 ///|
 #deprecated("Use `!=` instead", skip_current_package=true)
@@ -1179,6 +1209,11 @@ pub extend Tuple15 with Hash::{hash_combine}
 pub extend Tuple15 with Show::{to_string}
 
 ///|
+#deprecated("Use `Default::default` instead", skip_current_package=true)
+#doc(hidden)
+pub extend Tuple16 with Default::{default}
+
+///|
 #deprecated("Use `!=` instead", skip_current_package=true)
 #doc(hidden)
 pub extend Tuple16 with Eq::{not_equal}
@@ -1192,6 +1227,11 @@ pub extend Tuple16 with Hash::{hash_combine}
 #deprecated("Use `@debug.Debug` instead of `Show` for collections", skip_current_package=true)
 #doc(hidden)
 pub extend Tuple16 with Show::{to_string}
+
+///|
+#deprecated("Use `Default::default` instead", skip_current_package=true)
+#doc(hidden)
+pub extend Tuple2 with Default::{default}
 
 ///|
 #deprecated("Use `!=` instead", skip_current_package=true)
@@ -1209,6 +1249,11 @@ pub extend Tuple2 with Hash::{hash_combine}
 pub extend Tuple2 with Show::{to_string}
 
 ///|
+#deprecated("Use `Default::default` instead", skip_current_package=true)
+#doc(hidden)
+pub extend Tuple3 with Default::{default}
+
+///|
 #deprecated("Use `!=` instead", skip_current_package=true)
 #doc(hidden)
 pub extend Tuple3 with Eq::{not_equal}
@@ -1222,6 +1267,11 @@ pub extend Tuple3 with Hash::{hash_combine}
 #deprecated("Use `@debug.Debug` instead of `Show` for collections", skip_current_package=true)
 #doc(hidden)
 pub extend Tuple3 with Show::{to_string}
+
+///|
+#deprecated("Use `Default::default` instead", skip_current_package=true)
+#doc(hidden)
+pub extend Tuple4 with Default::{default}
 
 ///|
 #deprecated("Use `!=` instead", skip_current_package=true)
@@ -1239,6 +1289,11 @@ pub extend Tuple4 with Hash::{hash_combine}
 pub extend Tuple4 with Show::{to_string}
 
 ///|
+#deprecated("Use `Default::default` instead", skip_current_package=true)
+#doc(hidden)
+pub extend Tuple5 with Default::{default}
+
+///|
 #deprecated("Use `!=` instead", skip_current_package=true)
 #doc(hidden)
 pub extend Tuple5 with Eq::{not_equal}
@@ -1252,6 +1307,11 @@ pub extend Tuple5 with Hash::{hash_combine}
 #deprecated("Use `@debug.Debug` instead of `Show` for collections", skip_current_package=true)
 #doc(hidden)
 pub extend Tuple5 with Show::{to_string}
+
+///|
+#deprecated("Use `Default::default` instead", skip_current_package=true)
+#doc(hidden)
+pub extend Tuple6 with Default::{default}
 
 ///|
 #deprecated("Use `!=` instead", skip_current_package=true)
@@ -1269,6 +1329,11 @@ pub extend Tuple6 with Hash::{hash_combine}
 pub extend Tuple6 with Show::{to_string}
 
 ///|
+#deprecated("Use `Default::default` instead", skip_current_package=true)
+#doc(hidden)
+pub extend Tuple7 with Default::{default}
+
+///|
 #deprecated("Use `!=` instead", skip_current_package=true)
 #doc(hidden)
 pub extend Tuple7 with Eq::{not_equal}
@@ -1284,6 +1349,11 @@ pub extend Tuple7 with Hash::{hash_combine}
 pub extend Tuple7 with Show::{to_string}
 
 ///|
+#deprecated("Use `Default::default` instead", skip_current_package=true)
+#doc(hidden)
+pub extend Tuple8 with Default::{default}
+
+///|
 #deprecated("Use `!=` instead", skip_current_package=true)
 #doc(hidden)
 pub extend Tuple8 with Eq::{not_equal}
@@ -1297,6 +1367,11 @@ pub extend Tuple8 with Hash::{hash_combine}
 #deprecated("Use `@debug.Debug` instead of `Show` for collections", skip_current_package=true)
 #doc(hidden)
 pub extend Tuple8 with Show::{to_string}
+
+///|
+#deprecated("Use `Default::default` instead", skip_current_package=true)
+#doc(hidden)
+pub extend Tuple9 with Default::{default}
 
 ///|
 #deprecated("Use `!=` instead", skip_current_package=true)
