@@ -101,7 +101,7 @@ test "tanf function comprehensive" {
   assert_true(result > 0.0)
 
   // Testing extreme values
-  assert_true(@math.tanf(10.0).is_close(0.6483607888221741))
+  assert_true(@math.tanf(10.0).is_close(0.6483608274590866))
 
   // Testing special values
   assert_true(@math.tanf(@float.not_a_number).is_nan())
@@ -273,8 +273,7 @@ test "trig reduce methods simple" {
 
 ///|
 test "large angle reduction for sinf" {
-  // Test angles larger than SIN_SWITCHOVER (201.15625)
-  // These should trigger the complex trig_reduce path
+  // Test angles that need several quadrants of reduction
   let result1 = @math.sinf(300.0)
   assert_true(result1.abs() <= 1.0)
   let result2 = @math.sinf(500.0)
@@ -287,7 +286,7 @@ test "large angle reduction for sinf" {
 
 ///|
 test "large angle reduction for cosf" {
-  // Test angles larger than COS_SWITCHOVER (142.90625)
+  // Test angles that need several quadrants of reduction
   let result1 = @math.cosf(200.0)
   assert_true(result1.abs() <= 1.0)
   let result2 = @math.cosf(400.0)
@@ -300,7 +299,7 @@ test "large angle reduction for cosf" {
 
 ///|
 test "large angle reduction for tanf" {
-  // Test angles larger than COS_SWITCHOVER used by tanf
+  // Test angles that need several quadrants of reduction
   let result1 = @math.tanf(200.0)
   assert_false(result1.is_nan())
   let result2 = @math.tanf(400.0)
@@ -713,4 +712,36 @@ test "atan2f adds pi_lo for x < 0" {
     ).reinterpret_as_uint(),
     content="3219661283",
   )
+}
+
+///|
+test "sinf, cosf and tanf reduce their argument in Double" {
+  // Rounding the reduced argument to Float left all of these more than one ulp
+  // away from the exact value. The expected results are correctly rounded.
+  inspect(@math.sinf(2.64), content="0.48082253")
+  inspect(@math.sinf(899.0), content="0.48337072")
+  inspect(@math.cosf(8.68), content="-0.7352386")
+  inspect(@math.cosf(222.0), content="-0.4948984")
+  inspect(@math.tanf(21.0), content="-1.5274985")
+  inspect(@math.tanf(240.0), content="2.9020853")
+  // Above 2^28 * (pi/2) the reduction multiplies by the bits of 2/pi instead.
+  inspect(@math.sinf(1.8e12), content="-0.4907038")
+  inspect(@math.sinf(-1.5e27), content="0.4986947")
+  inspect(@math.cosf(5.3e10), content="-0.7422554")
+  inspect(@math.cosf(1.1e25), content="-0.7131255")
+  inspect(@math.tanf(5.7e9), content="-0.93743235")
+  inspect(@math.tanf(-7.3e9), content="1.8981632")
+}
+
+///|
+test "sinf, cosf and tanf at the reduction threshold" {
+  // The largest Float below 2^28 * (pi/2), and the threshold itself.
+  let below = @float.Float::reinterpret_from_int(0x4dc90fda)
+  let at = @float.Float::reinterpret_from_int(0x4dc90fdb)
+  inspect(@math.sinf(below), content="-0.9881594")
+  inspect(@math.cosf(below), content="0.1534307")
+  inspect(@math.tanf(below), content="-6.4404283")
+  inspect(@math.sinf(at), content="-0.7397399")
+  inspect(@math.cosf(at), content="0.6728929")
+  inspect(@math.tanf(at), content="-1.0993426")
 }
