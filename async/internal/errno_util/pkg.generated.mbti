@@ -60,6 +60,8 @@ pub let macos_ENOTEMPTY : Int32
 
 pub let macos_ENOTSUP : Int32
 
+pub let macos_EOPNOTSUPP : Int32
+
 pub let macos_EWOULDBLOCK : Int32
 
 pub let not_directory : Int32
@@ -105,6 +107,12 @@ pub let windows_ERROR_NOT_SUPPORTED : Int32
 pub let windows_ERROR_OPERATION_ABORTED : Int32
 
 pub let windows_ERROR_PATH_NOT_FOUND : Int32
+
+pub let windows_WSAEACCES : Int32
+
+pub let windows_WSAECONNREFUSED : Int32
+
+pub let windows_WSAEOPNOTSUPP : Int32
 
 // Errors
 
