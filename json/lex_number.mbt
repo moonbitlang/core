@@ -28,7 +28,7 @@ const MAX_EXPONENT_FAST_PATH : Int64 = 22L
 const MAX_EXPONENT_DISGUISED_FAST_PATH : Int64 = 37L
 
 ///|
-const EXPONENT_CAP : Int64 = 100000L
+const EXPONENT_CAP : Int64 = 0x1000_0000_0000L
 
 ///|
 const MAX_UINT64 : UInt64 = 0xffffffffffffffffUL
@@ -62,6 +62,8 @@ priv struct JsonNumberScan {
   mantissa : UInt64
   exponent : Int64
   many_digits : Bool
+  exp_saturated : Bool
+  sci_exp : Int64
 }
 
 ///|
@@ -103,7 +105,8 @@ fn JsonNumberScan::try_fast_double(self : JsonNumberScan) -> Double {
     let value = 0.0
     return if self.negative { -value } else { value }
   }
-  if self.many_digits ||
+  if self.exp_saturated ||
+    self.many_digits ||
     self.exponent < MIN_EXPONENT_FAST_PATH ||
     self.exponent > MAX_EXPONENT_DISGUISED_FAST_PATH ||
     self.mantissa > MAX_MANTISSA_FAST_PATH {
@@ -145,7 +148,9 @@ fn ParseContext::scan_json_number(
   let mut has_exponent = false
   let mut exponent_negative = false
   let mut exponent_part = 0L
+  let mut exp_saturated = false
   let mut fractional_digits = 0
+  let mut first_digit_exp = 0
   let mut mantissa = 0UL
   let mut significant_digits = 0
   let mut seen_nonzero = false
@@ -154,12 +159,13 @@ fn ParseContext::scan_json_number(
       '0'..<='9' as c => {
         let digit = c.to_int() - '0'
         if has_exponent {
-          if exponent_part < EXPONENT_CAP {
+          if !exp_saturated {
             let next_exponent = exponent_part * 10L + digit.to_int64()
-            exponent_part = if next_exponent > EXPONENT_CAP {
-              EXPONENT_CAP
+            if next_exponent >= EXPONENT_CAP {
+              exponent_part = EXPONENT_CAP
+              exp_saturated = true
             } else {
-              next_exponent
+              exponent_part = next_exponent
             }
           }
         } else {
@@ -167,7 +173,14 @@ fn ParseContext::scan_json_number(
             fractional_digits += 1
           }
           if digit != 0 || seen_nonzero {
-            seen_nonzero = true
+            if !seen_nonzero {
+              seen_nonzero = true
+              if has_decimal {
+                first_digit_exp = -fractional_digits
+              }
+            } else if !has_decimal {
+              first_digit_exp += 1
+            }
             significant_digits += 1
             if significant_digits <= 19 {
               mantissa = mantissa * 10UL +
@@ -194,12 +207,19 @@ fn ParseContext::scan_json_number(
   } else {
     exponent_part
   }
+  let sci_exp = if exp_saturated {
+    exponent_part
+  } else {
+    first_digit_exp.to_int64() + exponent_part
+  }
   {
     negative,
     is_integer: !has_decimal && !has_exponent,
     mantissa,
     exponent: exponent_part - fractional_digits.to_int64(),
     many_digits: significant_digits > 19,
+    exp_saturated,
+    sci_exp,
   }
 }
 
@@ -312,6 +332,22 @@ fn ParseContext::lex_number_value(
       return { value, repr: None, }
     }
     return ctx.lex_integer_end(start, end)
+  }
+  if scan.mantissa == 0UL {
+    let zero = 0.0
+    return { value: if scan.negative { -zero } else { zero }, repr: None, }
+  }
+  if scan.exp_saturated || scan.sci_exp >= 309L || scan.sci_exp <= -325L {
+    if scan.sci_exp <= -325L {
+      let zero = 0.0
+      return { value: if scan.negative { -zero } else { zero }, repr: None, }
+    }
+    let s = ctx.input.unsafe_view(start~, end~)
+    return if scan.negative {
+      { value: @double.neg_infinity, repr: Some(s), }
+    } else {
+      { value: @double.infinity, repr: Some(s), }
+    }
   }
   let fast = scan.try_fast_double()
   if !fast.is_nan() {

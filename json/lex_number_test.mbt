@@ -222,3 +222,151 @@ test "invalid integer followed by non-BMP text returns an error" {
 test "invalid decimal followed by non-BMP text returns an error" {
   inspect(@json.valid("1.234567890123456789😀"), content="false")
 }
+
+///|
+test "parse number with leading fractional zeros and huge exponent" {
+  let huge_pos_frac = "0." + "0".repeat(99999) + "1e1000000"
+  guard @json.parse(huge_pos_frac) is Number(v, repr=Some(r)) else {
+    fail("expected Number(Infinity, repr=Some(...))")
+  }
+  assert_true(v == @double.infinity)
+  assert_eq(r, huge_pos_frac)
+
+  let huge_neg_frac = "-0." + "0".repeat(99999) + "1e1000000"
+  guard @json.parse(huge_neg_frac) is Number(v, repr=Some(r)) else {
+    fail("expected Number(-Infinity, repr=Some(...))")
+  }
+  assert_true(v == @double.neg_infinity)
+  assert_eq(r, huge_neg_frac)
+
+  let zero_pos = "0." + "0".repeat(99999) + "0e1000000"
+  guard @json.parse(zero_pos) is Number(v, repr=None) else {
+    fail("expected Number(0, repr=None)")
+  }
+  assert_eq(v.reinterpret_as_int64(), 0L)
+
+  let zero_neg = "-0." + "0".repeat(99999) + "0e1000000"
+  guard @json.parse(zero_neg) is Number(v, repr=None) else {
+    fail("expected Number(-0.0, repr=None)")
+  }
+  assert_true(v == 0.0 && v.reinterpret_as_int64() < 0L)
+
+  let tiny_pos_frac = "0." + "0".repeat(99999) + "1e-1000000"
+  guard @json.parse(tiny_pos_frac) is Number(v, repr=None) else {
+    fail("expected Number(0, repr=None)")
+  }
+  assert_eq(v.reinterpret_as_int64(), 0L)
+
+  let tiny_neg_frac = "-0." + "0".repeat(99999) + "1e-1000000"
+  guard @json.parse(tiny_neg_frac) is Number(v, repr=None) else {
+    fail("expected Number(-0.0, repr=None)")
+  }
+  assert_true(v == 0.0 && v.reinterpret_as_int64() < 0L)
+
+  // Exact cancellation within Double range
+  let exact_one = "0." + "0".repeat(99999) + "1e100000"
+  debug_inspect(@json.parse(exact_one), content="Number(1)")
+
+  // >19 significant digits + huge exponent
+  let many_sig_huge = "0." + "0".repeat(99999) + "12345678901234567890e1000000"
+  guard @json.parse(many_sig_huge) is Number(v, repr=Some(r)) else {
+    fail("expected Number(Infinity, repr=Some(...)) for >19 sig digits")
+  }
+  assert_true(v == @double.infinity)
+  assert_eq(r, many_sig_huge)
+
+  // >19 significant digits + strconv 0x10000L exponent cap cancellation
+  let many_sig_cancel = "0." +
+    "0".repeat(999999) +
+    "12345678901234567890e9999999"
+  guard @json.parse(many_sig_cancel) is Number(v, repr=Some(r)) else {
+    fail("expected Number(Infinity, repr=Some(...)) for 999999 zeros")
+  }
+  assert_true(v == @double.infinity)
+  assert_eq(r, many_sig_cancel)
+
+  // Saturated explicit exponent (positive/negative, zero/nonzero mantissa, >19 sig digits)
+  for
+    s in [
+      "0." + "0".repeat(99999) + "1e17592186044416",
+      "0." + "0".repeat(99999) + "1e1000000000000000000",
+      "1" + "0".repeat(99999) + "e1000000000000000000",
+      "0." + "0".repeat(99999) + "12345678901234567890e1000000000000000000",
+    ] {
+    guard @json.parse(s) is Number(v, repr=Some(r)) else {
+      fail("expected positive overflow for \{s.length()}-char literal")
+    }
+    assert_true(v == @double.infinity)
+    assert_eq(r, s)
+  }
+  for
+    s in [
+      "-0." + "0".repeat(99999) + "1e17592186044416",
+      "-0." + "0".repeat(99999) + "1e1000000000000000000",
+      "-1" + "0".repeat(99999) + "e1000000000000000000",
+      "-0." + "0".repeat(99999) + "12345678901234567890e1000000000000000000",
+    ] {
+    guard @json.parse(s) is Number(v, repr=Some(r)) else {
+      fail("expected negative overflow for \{s.length()}-char literal")
+    }
+    assert_true(v == @double.neg_infinity)
+    assert_eq(r, s)
+  }
+  for
+    s in [
+      "0." + "0".repeat(99999) + "1e99675",
+      "0." + "0".repeat(99999) + "1e-1000000000000000000",
+      "1" + "0".repeat(99999) + "e-1000000",
+      "1" + "0".repeat(99999) + "e-1000000000000000000",
+      "0." + "0".repeat(99999) + "0e1000000000000000000",
+      "0." + "0".repeat(99999) + "0e-1000000000000000000",
+    ] {
+    guard @json.parse(s) is Number(v, repr=None) else {
+      fail("expected +0.0 with repr=None")
+    }
+    assert_eq(v.reinterpret_as_int64(), 0L)
+  }
+  for
+    s in [
+      "-0." + "0".repeat(99999) + "1e99675",
+      "-0." + "0".repeat(99999) + "1e-1000000000000000000",
+      "-1" + "0".repeat(99999) + "e-1000000",
+      "-1" + "0".repeat(99999) + "e-1000000000000000000",
+      "-0." + "0".repeat(99999) + "0e1000000000000000000",
+      "-0." + "0".repeat(99999) + "0e-1000000000000000000",
+      "-0." + "0".repeat(99999) + "12345678901234567890e-1000000000000000000",
+    ] {
+    guard @json.parse(s) is Number(v, repr=None) else {
+      fail("expected -0.0 with repr=None")
+    }
+    assert_true(v == 0.0 && v.reinterpret_as_int64() < 0L)
+  }
+
+  // Exact cancellation at Double subnormal & max boundaries
+  let min_subnormal = "0." + "0".repeat(99999) + "5e99676"
+  guard @json.parse(min_subnormal) is Number(v, repr=None) else {
+    fail("expected subnormal 5e-324")
+  }
+  assert_eq(v.reinterpret_as_uint64(), 1UL)
+
+  let max_pow10 = "0." + "0".repeat(99999) + "1e100308"
+  guard @json.parse(max_pow10) is Number(v, repr=None) else {
+    fail("expected finite 1e308")
+  }
+  assert_eq(v, 1.0e308)
+
+  let over_pow10 = "0." + "0".repeat(99999) + "1e100309"
+  guard @json.parse(over_pow10) is Number(v, repr=Some(r)) else {
+    fail("expected Infinity at 1e309")
+  }
+  assert_true(v == @double.infinity)
+  assert_eq(r, over_pow10)
+
+  // preserve_number_repr=true retains literal text across zero, underflow, overflow
+  for s in [huge_pos_frac, tiny_neg_frac, zero_neg] {
+    guard @json.parse(s, preserve_number_repr=true) is Number(_, repr=Some(r)) else {
+      fail("expected preserved repr")
+    }
+    assert_eq(r, s)
+  }
+}
