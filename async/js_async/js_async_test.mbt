@@ -444,3 +444,39 @@ async test "Promise::from_async cancelled from outside" {
   )
   assert_true(!after_cancellation_region)
 }
+
+///|
+extern "js" fn js_signal_aborted(signal : @js_async.AbortSignal) -> Bool = "(signal) => signal.aborted"
+
+///|
+/// Mark rejections of `promise` as handled, however late it is waited for.
+extern "js" fn js_mark_handled(promise : @js_async.Promise[Unit]) = "(promise) => { promise.catch(() => {}) }"
+
+///|
+async test "Promise::from_async aborts every promise sharing a signal" {
+  let controller = @js_async.AbortController()
+  let signal = controller.signal()
+  let first = @js_async.Promise::from_async(abort_signal=signal, () => {
+    @async.sleep(10000)
+  })
+  // `second` is ready to run when the abort arrives, and returns as soon as it
+  // sees the aborted signal. It must be cancelled before it can do so.
+  let second = @js_async.Promise::from_async(abort_signal=signal) <| () => {
+    while !js_signal_aborted(signal) {
+      @async.pause()
+    }
+  }
+  js_mark_handled(first)
+  js_mark_handled(second)
+  js_set_timeout(20, () => controller.abort())
+  let errors = [
+    @test.expect_error_async(() => first.wait()),
+    @test.expect_error_async(() => second.wait()),
+  ]
+  debug_inspect(
+    errors,
+    content=(
+      #|[<@js_async.JsError: "AbortError">, <@js_async.JsError: "AbortError">]
+    ),
+  )
+}
