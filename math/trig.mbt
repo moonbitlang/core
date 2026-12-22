@@ -85,7 +85,7 @@ fn trig_reduce(x : @float.Float) -> (Double, Int32) {
 
 ///|
 /// `sin(x)` for `|x|` up to about `pi/4`, FreeBSD k_sinf.c:
-/// |sin(x)/x - s(x)| < 2**-37.5 (~[-4.89e-12, 4.824e-12]).
+/// |sin(x)/x - s(x)| < 2**-37.5.
 fn sinf_poly(x : Double) -> Double {
   let s1 = -0.166666666416265235595 // -0x15555554cbac77.0p-55
   let s2 = 0.0083333293858894631756 // 0x111110896efbb2.0p-59
@@ -100,7 +100,7 @@ fn sinf_poly(x : Double) -> Double {
 
 ///|
 /// `cos(x)` for `|x|` up to about `pi/4`, FreeBSD k_cosf.c:
-/// |cos(x) - c(x)| < 2**-34.1 (~[-5.37e-11, 5.295e-11]).
+/// |cos(x) - c(x)| < 2**-34.1.
 fn cosf_poly(x : Double) -> Double {
   let c0 = -0.499999997251031003120 // -0x1ffffffd0c5e81.0p-54
   let c1 = 0.0416666233237390631894 // 0x155553e1053a42.0p-57
