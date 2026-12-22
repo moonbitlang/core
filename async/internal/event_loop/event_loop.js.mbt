@@ -23,10 +23,56 @@ pub fn now() -> Int64 {
 let has_pending_reschedule : @ref.Ref[Bool] = Ref(false)
 
 ///|
+extern "js" fn get_yield_to_host(f : () -> Unit) -> () -> Unit =
+  #| (f) => {
+  #|   // Detection reads host objects that can throw (a cross-origin frame
+  #|   // named "process" is `window.process`); any failure keeps `setTimeout`.
+  #|   try {
+  #|     const g = globalThis
+  #|     const versions = typeof g.process === "object" && g.process !== null
+  #|       ? g.process.versions || {}
+  #|       : {}
+  #|     const node_like = typeof versions.node === "string" ||
+  #|       typeof versions.bun === "string"
+  #|     const nav = typeof g.navigator === "object" && g.navigator !== null
+  #|       ? g.navigator
+  #|       : {}
+  #|     const batched_host = nav.product === "ReactNative" ||
+  #|       nav.userAgent === "Cloudflare-Workers"
+  #|     const is_native = (fn) => typeof fn === "function" &&
+  #|       /\{\s*\[native code\]\s*\}\s*$/.test(Function.prototype.toString.call(fn))
+  #|     const browser = !node_like && (
+  #|       (typeof g.document === "object" && g.document !== null && g.window === g) ||
+  #|       (typeof g.WorkerGlobalScope === "function" && g instanceof g.WorkerGlobalScope)
+  #|     )
+  #|     if (batched_host) {
+  #|       // `setTimeout` only.
+  #|     } else if (node_like && typeof g.setImmediate === "function") {
+  #|       const setImmediate = g.setImmediate
+  #|       return () => setImmediate(f)
+  #|     } else if (browser && is_native(g.MessageChannel)) {
+  #|       const channel = new g.MessageChannel()
+  #|       if (typeof channel.port1.ref === "function") {
+  #|         // A Node `worker_threads` port (jsdom), which keeps Node running.
+  #|         channel.port1.close()
+  #|       } else {
+  #|         channel.port1.onmessage = () => f()
+  #|         return () => channel.port2.postMessage(null)
+  #|       }
+  #|     }
+  #|   } catch (_) {
+  #|   }
+  #|   return () => setTimeout(f, 0)
+  #| }
+
+///|
+let yield_to_host : @ref.Ref[(() -> Unit)?] = Ref(None)
+
+///|
 /// Perform a new round of scheduling by running all ready coroutines immediately.
 /// While running these coroutines, new coroutines may get waken or spawned,
 /// these new coroutines will *not* get executed immediately.
-/// Instead, they will be executed on the next JavaScript event loop (delayed via `setTimeout(0)`).
+/// Instead, they will be executed on the next macrotask cycle of the JavaScript event loop.
 /// This give other code in the same JS event loop get a chance to execute and prevent starvation.
 pub fn reschedule() -> Unit {
   guard !@coroutine.all_coroutines().is_empty() else {  }
@@ -38,9 +84,14 @@ pub fn reschedule() -> Unit {
   // so that those blocking jobs got a chance to execute instead of starving.
   if @coroutine.has_immediately_ready_task() && !has_pending_reschedule.val {
     has_pending_reschedule.val = true
-    let _ = set_timeout(0) <| () => {
-      has_pending_reschedule.val = false
-      reschedule()
+    if yield_to_host.val is None {
+      yield_to_host.val = Some(
+        get_yield_to_host(() => {
+          has_pending_reschedule.val = false
+          reschedule()
+        }),
+      )
     }
+    yield_to_host.val.unwrap()()
   }
 }
