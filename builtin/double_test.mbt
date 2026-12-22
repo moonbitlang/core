@@ -281,6 +281,20 @@ test "pow keeps the low-order correction term" {
 }
 
 ///|
+/// The deprecated `Double::pow` has its own copy of the fdlibm port; see the
+/// test of the same name in `math/pow_test.mbt`. The js backend calls
+/// `Math.pow` instead, so its results depend on the JavaScript engine.
+#cfg(not(target="js"))
+#warnings("-deprecated")
+test "pow is accurate for huge exponents and bases near one" {
+  inspect(0.9999999.pow(4.0e9), content="1.9151316969188544e-174")
+  inspect(0.9999999.pow(-7.0e9), content="1.0142671797745821e+304")
+  inspect(1.0000002.pow(2.5e9), content="1.4035216706298683e+217")
+  inspect(1.0000002.pow(-3.0e9), content="2.650556418628319e-261")
+  inspect((-0.9999999).pow(3000000001.0), content="-5.148123298093857e-131")
+}
+
+///|
 test "Double::min and Double::max follow the order of the values" {
   let values : Array[Double] = [
     @double.neg_infinity,
