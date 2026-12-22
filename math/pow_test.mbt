@@ -241,6 +241,99 @@ test "powf large exponents near one" {
 }
 
 ///|
+test "powf huge exponents near one subnormal and finite bounds" {
+  let pos_exp = Float::reinterpret_from_uint(0x4d000001U) // 2^27 + 16
+  let neg_exp = Float::reinterpret_from_uint(0xcd000001U) // -(2^27 + 16)
+  // 1 - 11 * 2^-24: finite subnormal for pos_exp, finite normal for neg_exp
+  let x_f5 = Float::reinterpret_from_uint(0x3f7ffff5U)
+  inspect(@math.powf(x_f5, pos_exp).reinterpret_as_uint(), content="4320538") // 0x0041ed1a
+  inspect(
+    @math.powf(x_f5, neg_exp).reinterpret_as_uint(),
+    content="2130216248", // 0x7ef88538
+  )
+  // 1 - 12 * 2^-24: finite subnormal for pos_exp, +Inf for neg_exp
+  let x_f4 = Float::reinterpret_from_uint(0x3f7ffff4U)
+  inspect(@math.powf(x_f4, pos_exp).reinterpret_as_uint(), content="1449") // 0x000005a9
+  inspect(
+    @math.powf(x_f4, neg_exp).reinterpret_as_uint(),
+    content="2139095040", // 0x7f800000 (+Inf)
+  )
+  // 1 - 13 * 2^-24 and 1 - 14 * 2^-24: exact underflow / overflow boundary
+  let x_f3 = Float::reinterpret_from_uint(0x3f7ffff3U)
+  inspect(@math.powf(x_f3, pos_exp).reinterpret_as_uint(), content="0")
+  inspect(
+    @math.powf(x_f3, neg_exp).reinterpret_as_uint(),
+    content="2139095040", // 0x7f800000 (+Inf)
+  )
+  let x_f2 = Float::reinterpret_from_uint(0x3f7ffff2U)
+  inspect(@math.powf(x_f2, pos_exp).reinterpret_as_uint(), content="0")
+  inspect(
+    @math.powf(x_f2, neg_exp).reinterpret_as_uint(),
+    content="2139095040", // 0x7f800000 (+Inf)
+  )
+  // Negative bases with |y| > 2^27 (even integer exponent -> positive sign)
+  let neg_x_f5 = Float::reinterpret_from_uint(0xbf7ffff5U)
+  let neg_x_f4 = Float::reinterpret_from_uint(0xbf7ffff4U)
+  inspect(
+    @math.powf(neg_x_f5, pos_exp).reinterpret_as_uint(),
+    content="4320538",
+  )
+  inspect(
+    @math.powf(neg_x_f5, neg_exp).reinterpret_as_uint(),
+    content="2130216248",
+  )
+  inspect(@math.powf(neg_x_f4, pos_exp).reinterpret_as_uint(), content="1449")
+  // Symmetric upper boundaries: 1 + 6 * 2^-23, 1 + 7 * 2^-23, 1 + 8 * 2^-23
+  let x_806 = Float::reinterpret_from_uint(0x3f800006U)
+  inspect(
+    @math.powf(x_806, pos_exp).reinterpret_as_uint(),
+    content="2139095040", // 0x7f800000 (+Inf)
+  )
+  inspect(@math.powf(x_806, neg_exp).reinterpret_as_uint(), content="1449") // 0x000005a9
+  let x_807 = Float::reinterpret_from_uint(0x3f800007U)
+  inspect(
+    @math.powf(x_807, pos_exp).reinterpret_as_uint(),
+    content="2139095040",
+  )
+  inspect(@math.powf(x_807, neg_exp).reinterpret_as_uint(), content="0")
+  let x_808 = Float::reinterpret_from_uint(0x3f800008U)
+  inspect(
+    @math.powf(x_808, pos_exp).reinterpret_as_uint(),
+    content="2139095040",
+  )
+  inspect(@math.powf(x_808, neg_exp).reinterpret_as_uint(), content="0")
+  // Larger finite exponents including Float::max_value / -Float::max_value
+  let larger_pos = Float::reinterpret_from_uint(0x4d001000U)
+  let larger_neg = Float::reinterpret_from_uint(0xcd001000U)
+  inspect(
+    @math.powf(x_f5, larger_pos).reinterpret_as_uint(),
+    content="4138866", // 0x003f2772
+  )
+  inspect(
+    @math.powf(x_f5, larger_neg).reinterpret_as_uint(),
+    content="2130818794", // 0x7f01b6ea
+  )
+  inspect(@math.powf(x_f4, larger_pos).reinterpret_as_uint(), content="1383") // 0x00000567
+  inspect(
+    @math.powf(x_f4, larger_neg).reinterpret_as_uint(),
+    content="2139095040",
+  )
+  let max_pos = Float::reinterpret_from_uint(0x7f7fffffU)
+  let max_neg = Float::reinterpret_from_uint(0xff7fffffU)
+  inspect(@math.powf(x_f5, max_pos).reinterpret_as_uint(), content="0")
+  inspect(@math.powf(x_f5, max_neg).reinterpret_as_uint(), content="2139095040")
+  inspect(@math.powf(x_f4, max_pos).reinterpret_as_uint(), content="0")
+  inspect(@math.powf(x_f4, max_neg).reinterpret_as_uint(), content="2139095040")
+  inspect(@math.powf(x_f3, max_pos).reinterpret_as_uint(), content="0")
+  inspect(@math.powf(x_f3, max_neg).reinterpret_as_uint(), content="2139095040")
+  inspect(
+    @math.powf(x_807, max_pos).reinterpret_as_uint(),
+    content="2139095040",
+  )
+  inspect(@math.powf(x_807, max_neg).reinterpret_as_uint(), content="0")
+}
+
+///|
 test "powf subnormal normalization path" {
   let sub = Float::reinterpret_from_int(1)
   let res = @math.powf(sub, 1.0)
