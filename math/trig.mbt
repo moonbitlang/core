@@ -49,6 +49,8 @@ fn trig_reduce(x : @float.Float) -> (Double, Int32) {
     return (x - n * pio2_1 - n * pio2_1t, n.to_int())
   }
   // Payne-Hanek: multiply the significand by the 96 bits of 2/pi that matter.
+  // The table holds (2/pi)/4 = 1/(2*pi) after a word of padding. Its last word
+  // is only read for the largest exponent, where exp is 0 and tp is not used.
   let bits = x.reinterpret_as_uint()
   let exp = ((bits >> 23) & 0xff).reinterpret_as_int() - 126
   let m = (((bits & 0x007fffff) << 8) | 0x80000000).to_uint64()
