@@ -735,6 +735,13 @@ test "sinf, cosf and tanf reduce their argument in Double" {
   let near_pole = @float.Float::reinterpret_from_int(0x6f79be45)
   assert_eq(@math.cosf(near_pole).reinterpret_as_uint(), 0xb0ddeea9)
   assert_eq(@math.tanf(near_pole).reinterpret_as_uint(), 0xce13a60e)
+  let near_pole = @float.Float::reinterpret_from_int(0x437ce5f1) // 252.89821
+  assert_eq(@math.cosf(near_pole).reinterpret_as_uint(), 0xb18fd1de)
+  assert_eq(@math.tanf(near_pole).reinterpret_as_uint(), 0xcd63d737)
+  // The largest exponent uses the end of the table.
+  inspect(@math.sinf(@float.max_value), content="-0.5218765")
+  inspect(@math.cosf(@float.max_value), content="0.853021")
+  inspect(@math.tanf(@float.max_value), content="-0.6117979")
 }
 
 ///|
@@ -748,4 +755,7 @@ test "sinf, cosf and tanf at the reduction threshold" {
   inspect(@math.sinf(at), content="-0.7397399")
   inspect(@math.cosf(at), content="0.6728929")
   inspect(@math.tanf(at), content="-1.0993426")
+  inspect(@math.sinf(-at), content="0.7397399")
+  inspect(@math.cosf(-at), content="0.6728929")
+  inspect(@math.tanf(-at), content="1.0993426")
 }
