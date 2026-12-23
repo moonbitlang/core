@@ -168,7 +168,9 @@ pub fn[T] UninitializedArray::unsafe_blit(
 /// Unsafe variant of `make` followed by `unsafe_blit`.
 #intrinsic("%fixedarray.make_with_blit")
 #owned(src)
-fn[T] UninitializedArray::unsafe_make_and_blit(
+#doc(hidden)
+#unsafe
+pub fn[T] UninitializedArray::unsafe_make_and_blit(
   src : UninitializedArray[T],
   allocate_len : Int32,
   src_offset : Int32,
