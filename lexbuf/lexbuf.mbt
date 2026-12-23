@@ -69,6 +69,7 @@ pub fn Lexbuf::__eof_reached(self : Lexbuf) -> Bool {
 /// `position` must be in the currently buffered half-open range. Generated
 /// `lexscan` code calls this only after checking against `__buffer_end`.
 #doc(hidden)
+#unsafe
 pub fn Lexbuf::__unsafe_code_unit_at(self : Lexbuf, position : Int32) -> Int32 {
   debug_assert(() => {
     position >= self.storage.buffer_start && position < self.__buffer_end()

@@ -19,36 +19,39 @@ fn check_invariant(_a : BigInt) -> Unit raise {
 
 ///|
 test "BigInt::to_uint" {
-  @test.assert_eq(BigInt::from_int64(-1L).to_uint(), (-1).reinterpret_as_uint())
+  @test.assert_eq(
+    BigInt::from_int64(Int64(-1)).to_uint(),
+    (-1).reinterpret_as_uint(),
+  )
 }
 
 ///|
 test "BigInt::to_int64" {
-  @test.assert_eq(BigInt::from_int64(-1).to_int64(), -1L)
+  @test.assert_eq(BigInt::from_int64(-1).to_int64(), Int64(-1))
 }
 
 ///|
 test "BigInt::bit_length" {
-  inspect(0N.bit_length(), content="0")
-  inspect(1N.bit_length(), content="1")
-  inspect((-1N).bit_length(), content="0")
-  inspect(16N.bit_length(), content="5")
-  inspect((-16N).bit_length(), content="4")
-  inspect(42N.bit_length(), content="6")
-  inspect((-42N).bit_length(), content="6")
-  inspect(1024N.bit_length(), content="11")
-  inspect(10000000N.bit_length(), content="24")
-  inspect((1N << 31).bit_length(), content="32")
-  inspect((1N << 63).bit_length(), content="64")
+  inspect(BigInt(0).bit_length(), content="0")
+  inspect(BigInt(1).bit_length(), content="1")
+  inspect(BigInt(-1).bit_length(), content="0")
+  inspect(BigInt(16).bit_length(), content="5")
+  inspect(BigInt(-16).bit_length(), content="4")
+  inspect(BigInt(42).bit_length(), content="6")
+  inspect(BigInt(-42).bit_length(), content="6")
+  inspect(BigInt(1024).bit_length(), content="11")
+  inspect(BigInt(10000000).bit_length(), content="24")
+  inspect((BigInt(1) << 31).bit_length(), content="32")
+  inspect((BigInt(1) << 63).bit_length(), content="64")
 }
 
 ///|
 test "BigInt::ctz" {
-  inspect(0N.ctz(), content="0")
-  inspect(1N.ctz(), content="0")
-  inspect(8N.ctz(), content="3") // 1000
-  inspect(12N.ctz(), content="2") // 1100
-  inspect(174056N.ctz(), content="3") // 101010011111101000
-  inspect((1N << 31).ctz(), content="31")
-  inspect((1N << 63).ctz(), content="63")
+  inspect(BigInt(0).ctz(), content="0")
+  inspect(BigInt(1).ctz(), content="0")
+  inspect(BigInt(8).ctz(), content="3") // 1000
+  inspect(BigInt(12).ctz(), content="2") // 1100
+  inspect(BigInt(174056).ctz(), content="3") // 101010011111101000
+  inspect((BigInt(1) << 31).ctz(), content="31")
+  inspect((BigInt(1) << 63).ctz(), content="63")
 }

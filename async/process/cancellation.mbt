@@ -33,7 +33,7 @@ fn kill_process(pid : Int32) = "moonbitlang/async" "process/kill"
 ///|
 /// A handler function used to stop spawned process on cancellation.
 /// The function receive the PID of the process as input.
-struct CancellationHandler(async (Int32) -> Unit)
+struct CancellationHandler(async (@event_loop.Process) -> Unit)
 
 ///|
 let default_signal : @signal.Signal = if @event_loop.platform is Windows {
@@ -57,7 +57,7 @@ pub fn graceful_cancel(
   timeout~ : Int32,
   signal? : @signal.Signal,
 ) -> CancellationHandler {
-  pid => {
+  proc => {
     let code = match signal {
       Some(signal) => signal.to_int()
       None =>
@@ -69,11 +69,14 @@ pub fn graceful_cancel(
           default_signal.to_int()
         }
     }
+    guard !proc.reaped else { return }
     if code >= 0 {
-      terminate_process(pid, code)
+      terminate_process(proc.pid, code)
     }
     @async.sleep(timeout)
-    kill_process(pid)
+    if !proc.reaped {
+      kill_process(proc.pid)
+    }
   }
 }
 
@@ -81,5 +84,5 @@ pub fn graceful_cancel(
 /// A process cancellation handler that forcefully stop the process.
 /// Implemented via `SIGKILL` on POSIX-like systems and `TerminateProcess` on Windows.
 pub fn hard_cancel() -> CancellationHandler {
-  pid => kill_process(pid)
+  proc => if !proc.reaped { kill_process(proc.pid) }
 }

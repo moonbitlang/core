@@ -321,10 +321,14 @@ pub fn pow(x : Double, y : Double) -> Double {
     }
     // now |1-x| is tiny <= 2**-20, suffice to compute
     // log(x) by x-x^2/2+x^3/3-x^4/4 */
-    t = ax - ONE // t has 20 trailing zeros */
+    t = ax - ONE // exact, with up to 32 significant bits
     w = t * t * (0.5 - t * (0.3333333333333333333333 - t * 0.25))
-    u = POW_ivln2_h * t // POW_ivln2_h has 21 sig. bits */
-    v = t * POW_ivln2_l - w * POW_ivln2
+    // POW_ivln2_h has 24 significant bits, so its product with all of t is not
+    // exact as fdlibm assumes, and |y| > 2^31 magnifies the rounding error to
+    // hundreds of ulps. Multiply by the high 21 bits of t and leave the rest to v.
+    let t_h = set_low_word(t, 0)
+    u = POW_ivln2_h * t_h
+    v = POW_ivln2_h * (t - t_h) + (t * POW_ivln2_l - w * POW_ivln2)
     t1 = u + v
     t1 = set_low_word(t1, 0)
     t2 = v - (t1 - u)

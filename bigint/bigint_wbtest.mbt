@@ -14,20 +14,20 @@
 
 ///|
 test "trivial property" {
-  let a = BigInt::from_int64(0L)
+  let a = BigInt::from_int64(Int64(0))
   let b = -a
   @test.assert_eq(a, b)
-  let a = BigInt::from_int(65537)
+  let a = BigInt(65537)
   let b = BigInt::from_int64(65537)
   @test.assert_eq(a, b)
-  let a = BigInt::from_int(65537)
-  let b = BigInt::from_int(65536)
+  let a = BigInt(65537)
+  let b = BigInt(65536)
   inspect(a / b, content="1")
 }
 
 ///|
 test "neg" {
-  let a = BigInt::from_int64(123456789012345678L)
+  let a = BigInt::from_int64(Int64(123456789012345678))
   let b = -a
   inspect(b, content="-123456789012345678")
   check_invariant(b)
@@ -53,8 +53,8 @@ test "neg" {
 
 ///|
 test "add" {
-  let a = BigInt::from_int64(123456789012345678L)
-  let b = BigInt::from_int64(987654321098765432L)
+  let a = BigInt::from_int64(Int64(123456789012345678))
+  let b = BigInt::from_int64(Int64(987654321098765432))
   let c = a + b
   inspect(c, content="1111111110111111110")
   check_invariant(c)
@@ -122,8 +122,8 @@ test "add" {
 
 ///|
 test "sub" {
-  let a = BigInt::from_int64(987654321098765432L)
-  let b = BigInt::from_int64(123456789012345678L)
+  let a = BigInt::from_int64(Int64(987654321098765432))
+  let b = BigInt::from_int64(Int64(123456789012345678))
   let c = a - b
   check_invariant(c)
   inspect(c, content="864197532086419754")
@@ -165,12 +165,12 @@ test "sub" {
 
 ///|
 test "mul" {
-  let a = BigInt::from_int64(987654321098765432L)
-  let b = BigInt::from_int64(123456789012345678L)
+  let a = BigInt::from_int64(Int64(987654321098765432))
+  let b = BigInt::from_int64(Int64(123456789012345678))
   let c = a * b
   check_invariant(c)
   inspect(c, content="121932631137021794322511812221002896")
-  let b = BigInt::from_int(0)
+  let b = BigInt(0)
   let c = a * b
   check_invariant(c)
   inspect(c, content="0")
@@ -222,8 +222,8 @@ test "mul" {
 
 ///|
 test "div" {
-  let a = BigInt::from_int64(987654321098765432L)
-  let b = BigInt::from_int64(123456789012345678L)
+  let a = BigInt::from_int64(Int64(987654321098765432))
+  let b = BigInt::from_int64(Int64(123456789012345678))
   let c = a / b
   check_invariant(c)
   inspect(c, content="8")
@@ -307,7 +307,7 @@ test "div" {
   let c = a % b
   check_invariant(c)
   inspect(c, content="0")
-  let b = BigInt::from_int(42)
+  let b = BigInt(42)
   let c = a / b
   check_invariant(c)
   inspect(
@@ -317,8 +317,8 @@ test "div" {
   let c = a % b
   check_invariant(c)
   inspect(c, content="-18")
-  let a = BigInt::from_int64(1L << 17)
-  let b = BigInt::from_int(3)
+  let a = BigInt::from_int64(Int64(1) << 17)
+  let b = BigInt(3)
   let c = a / b
   check_invariant(c)
   inspect(c, content="43690")
@@ -354,7 +354,7 @@ test "shl" {
   let c = a << 64
   check_invariant(c)
   inspect(c, content="22773757910726981402256170801141121024")
-  let a = 0N
+  let a = BigInt(0)
   let b = a << 1
   check_invariant(b)
   inspect(b, content="0")
@@ -368,22 +368,22 @@ test "decimal_string" {
   let a = parse_bigint("123")
   check_invariant(a)
   inspect(a, content="123")
-  @test.assert_eq(a, BigInt::from_int64(123L))
+  @test.assert_eq(a, BigInt::from_int64(Int64(123)))
   let a = parse_bigint("1234567890123456789")
   check_invariant(a)
   inspect(a, content="1234567890123456789")
   let b = parse_bigint("-1234567890")
   check_invariant(b)
   inspect(b, content="-1234567890")
-  @test.assert_eq(a, BigInt::from_int64(1234567890123456789L))
+  @test.assert_eq(a, BigInt::from_int64(Int64(1234567890123456789)))
   let str = "12345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812"
   let a = parse_bigint(str)
   check_invariant(a)
   inspect(a, content=str)
-  let a = BigInt::from_int64(1234567890123456789L)
+  let a = BigInt::from_int64(Int64(1234567890123456789))
   check_invariant(a)
   inspect(a, content="1234567890123456789")
-  let b = BigInt::from_int64(-1234567890L)
+  let b = BigInt::from_int64(Int64(-1234567890))
   check_invariant(b)
   inspect(b, content="-1234567890")
 }
@@ -396,28 +396,84 @@ test "parse_bigint radix 16 with leading zeros" {
 
 ///|
 test "from_int" {
-  let a = BigInt::from_int(1234567899)
+  let a = BigInt(1234567899)
   check_invariant(a)
   inspect(a, content="1234567899")
-  let b = BigInt::from_int(-1234567890)
+  let b = BigInt(-1234567890)
   check_invariant(b)
   inspect(b, content="-1234567890")
 }
 
 ///|
+test "from_int/uint/int64/uint64 boundaries" {
+  let ints : Array[Int32] = [0, 1, -1, 2, -2, -2147483648, 2147483647]
+  for x in ints {
+    let b = BigInt::from_int(x)
+    check_invariant(b)
+    @test.assert_eq(b.to_string(), x.to_string())
+  }
+  let uints : Array[UInt32] = [
+    UInt(0),
+    UInt(1),
+    UInt(2),
+    UInt(0x7FFF_FFFF),
+    UInt(0x8000_0000),
+    UInt(0xFFFF_FFFF),
+  ]
+  for x in uints {
+    let b = BigInt::from_uint(x)
+    check_invariant(b)
+    @test.assert_eq(b.to_string(), x.to_string())
+  }
+  let int64s : Array[Int64] = [
+    Int64(0),
+    Int64(1),
+    Int64(-1),
+    Int64(2),
+    Int64(-2),
+    Int64(0xFFFF_FFFF),
+    Int64(0x1_0000_0000),
+    Int64(-0xFFFF_FFFF),
+    Int64(-0x1_0000_0000),
+    Int64(-9223372036854775808),
+    Int64(9223372036854775807),
+  ]
+  for x in int64s {
+    let b = BigInt::from_int64(x)
+    check_invariant(b)
+    @test.assert_eq(b.to_string(), x.to_string())
+  }
+  let uint64s : Array[UInt64] = [
+    UInt64(0),
+    UInt64(1),
+    UInt64(2),
+    UInt64(0xFFFF_FFFF),
+    UInt64(0x1_0000_0000),
+    UInt64(0x7FFF_FFFF_FFFF_FFFF),
+    UInt64(0x8000_0000_0000_0000),
+    UInt64(0xFFFF_FFFF_FFFF_FFFF),
+  ]
+  for x in uint64s {
+    let b = BigInt::from_uint64(x)
+    check_invariant(b)
+    @test.assert_eq(b.to_string(), x.to_string())
+  }
+}
+
+///|
 test "compare" {
-  let a = BigInt::from_int64(1234567890123456789L)
-  let b = BigInt::from_int64(-1234567890123456789L)
+  let a = BigInt::from_int64(Int64(1234567890123456789))
+  let b = BigInt::from_int64(Int64(-1234567890123456789))
   inspect(a.compare(b), content="1")
   inspect(b.compare(a), content="-1")
   let a = -a
-  let b = BigInt::from_int64(-1234567890123456788L)
-  @test.assert_eq(a.compare(b) < 0, true)
-  @test.assert_eq(b.compare(a) > 0, true)
-  let a = BigInt::from_int64(-1234567890123456789L)
-  let b = BigInt::from_int64(-1234569L)
-  @test.assert_eq(a.compare(b) < 0, true)
-  @test.assert_eq(b.compare(a) > 0, true)
+  let b = BigInt::from_int64(Int64(-1234567890123456788))
+  inspect(a.compare(b), content="-1")
+  inspect(b.compare(a), content="1")
+  let a = BigInt::from_int64(Int64(-1234567890123456789))
+  let b = BigInt::from_int64(Int64(-1234569))
+  inspect(a.compare(b), content="-1")
+  inspect(b.compare(a), content="1")
 }
 
 ///|
@@ -577,8 +633,8 @@ test "from_octets" {
   let a = BigInt::from_octets(b"\x00\x00\x00\x00\x00\x00\x00\x00\x26")
   check_invariant(a)
   inspect(a.to_string(), content="38")
-  @test.assert_eq(a, 38N)
-  @test.assert_eq(a.compare(38N), 0)
+  @test.assert_eq(a, BigInt(38))
+  @test.assert_eq(a.compare(BigInt(38)), 0)
 
   // Test zero spanning multiple limbs
   let a = BigInt::from_octets(
@@ -586,16 +642,16 @@ test "from_octets" {
   )
   check_invariant(a)
   inspect(a.to_string(), content="0")
-  @test.assert_eq(a, 0N)
-  @test.assert_eq(a.compare(0N), 0)
+  @test.assert_eq(a, BigInt(0))
+  @test.assert_eq(a.compare(BigInt(0)), 0)
   let a = BigInt::from_octets(
     b"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00",
     signum=-1,
   )
   check_invariant(a)
   inspect(a.to_string(), content="0")
-  @test.assert_eq(a, 0N)
-  @test.assert_eq(a.compare(0N), 0)
+  @test.assert_eq(a, BigInt(0))
+  @test.assert_eq(a.compare(BigInt(0)), 0)
 
   // Test positive number
   let a = BigInt::from_octets(b"\x01")
@@ -672,7 +728,7 @@ test "from_octets" {
 ///|
 test "to_octets" {
   // Check zero
-  let a = 0x00N
+  let a = BigInt(0x00)
   check_invariant(a)
   inspect(
     a.to_octets(),
@@ -682,7 +738,7 @@ test "to_octets" {
   )
 
   // Test positive number
-  let a = 0x0FN
+  let a = BigInt(0x0F)
   check_invariant(a)
   inspect(
     a.to_octets(),
@@ -692,7 +748,7 @@ test "to_octets" {
   )
 
   // Test positive number with leading zero
-  let a = 0x10N
+  let a = BigInt(0x10)
   check_invariant(a)
   inspect(
     a.to_octets(),
@@ -702,7 +758,7 @@ test "to_octets" {
   )
 
   // Test large positive number
-  let a = 0x01234567890123456789N
+  let a = BigInt(0x01234567890123456789)
   check_invariant(a)
   inspect(
     a.to_octets(),
@@ -712,7 +768,7 @@ test "to_octets" {
   )
 
   // Check padding
-  let a = 0x100000N
+  let a = BigInt(0x100000)
   check_invariant(a)
   inspect(
     a.to_octets(),
@@ -722,7 +778,7 @@ test "to_octets" {
   )
 
   // Test very large positive number
-  let a = 0x11E3444DC1F35F057AD2CBC2791737468140A426FAC3CBA7AF8C92A8F34EN
+  let a = BigInt(0x11E3444DC1F35F057AD2CBC2791737468140A426FAC3CBA7AF8C92A8F34E)
   check_invariant(a)
   inspect(
     a.to_octets(),
@@ -730,7 +786,9 @@ test "to_octets" {
       #|b"\x11\xe3DM\xc1\xf3_\x05z\xd2\xcb\xc2y\x177F\x81@\xa4&\xfa\xc3\xcb\xa7\xaf\x8c\x92\xa8\xf3N"
     ),
   )
-  let a = 0x123456789012345678123456789012345678123456789012345678123456789012345678N
+  let a = BigInt(
+    0x123456789012345678123456789012345678123456789012345678123456789012345678,
+  )
   check_invariant(a)
   inspect(
     a.to_octets(),
@@ -738,7 +796,9 @@ test "to_octets" {
       #|b"\x124Vx\x90\x124Vx\x124Vx\x90\x124Vx\x124Vx\x90\x124Vx\x124Vx\x90\x124Vx"
     ),
   )
-  let a = 0x805146F2F58580962A0A2E6134BC75E25AD97AE3D09CD34BA4F629AB8911F3F5CB8573A62EDD16B0D46775A415F545A75518DA3439914D9CAA26449067D85E704E8FCF9B29182485B41F952616BACDFDDF52B413B524D0EB743E8264A9C6AE32D12C3D20C5B81189060F4AC5D216713D503A69644EA8E4EA220A720C41F6B3D18BED65B4238318E6B0A41D8540D756865EC92DF40E8D365A230F17DF1D0A440BC6A557CD46D00B10D74C0E75500B2ADB3A0336223F9285B78CD04F485E417E1DB562B9EFCF79433209E6D6E2F43A484E471DE4F1F5AE38E08E7DAEB644C2C0A22697DD6D29BE0B40FF50DB575FEF02FA5525953C7C198B4A3600BA8CE1F917852A4B957151189F09DCDFCB79963E7D850127858A97855B94870ACCBE8203E73FE79791EE6EA1B1282A0CEAC54D6F6B7CD6C7B8D8092E949FF0A84N
+  let a = BigInt(
+    0x805146F2F58580962A0A2E6134BC75E25AD97AE3D09CD34BA4F629AB8911F3F5CB8573A62EDD16B0D46775A415F545A75518DA3439914D9CAA26449067D85E704E8FCF9B29182485B41F952616BACDFDDF52B413B524D0EB743E8264A9C6AE32D12C3D20C5B81189060F4AC5D216713D503A69644EA8E4EA220A720C41F6B3D18BED65B4238318E6B0A41D8540D756865EC92DF40E8D365A230F17DF1D0A440BC6A557CD46D00B10D74C0E75500B2ADB3A0336223F9285B78CD04F485E417E1DB562B9EFCF79433209E6D6E2F43A484E471DE4F1F5AE38E08E7DAEB644C2C0A22697DD6D29BE0B40FF50DB575FEF02FA5525953C7C198B4A3600BA8CE1F917852A4B957151189F09DCDFCB79963E7D850127858A97855B94870ACCBE8203E73FE79791EE6EA1B1282A0CEAC54D6F6B7CD6C7B8D8092E949FF0A84,
+  )
   check_invariant(a)
   inspect(
     a.to_octets(),
@@ -759,7 +819,7 @@ test "to_octets with padding" {
     ),
   )
   // some random number
-  let a = 0x10000N
+  let a = BigInt(0x10000)
   check_invariant(a)
   inspect(
     a.to_octets(),
@@ -777,11 +837,11 @@ test "to_octets with padding" {
 
 ///|
 test "pow" {
-  inspect(4N.pow(13N, modulus=497N), content="445")
-  inspect(65N.pow(17, modulus=3233), content="2790")
-  inspect(2790N.pow(413, modulus=3233), content="65")
+  inspect(BigInt(4).pow(BigInt(13), modulus=BigInt(497)), content="445")
+  inspect(BigInt(65).pow(17, modulus=3233), content="2790")
+  inspect(BigInt(2790).pow(413, modulus=3233), content="65")
   inspect(
-    2790N.pow(413),
+    BigInt(2790).pow(413),
     content="10827693458027068918752254513689369927451498632867702850871449492721716762882046359646654407147290095143376244612860740505063304616869045757879636651922242895944635094287526023557872050108996014618928707382416906723717536207944990935946477343103732942220495426003253324856391048675505527041527544249845903325107575822015010197006079682477544271998209608154757421132764034059289159228295810448568286783859864141487725512980856505994152145510660350938086763233208252511256291934375881870590480237727775536326670654123168787472077359939510018827829233028430183558108518520524567765780717109616748933630364200317687291046055118737587697510939517252245710306646155772831436013971724481443654932630319085588147436112198934867224850036968074130558127066188475740553149587714112808551835880666012903651859580234129805580074844684526620091506655345299434455806896837926335229779632528684030400890708579038639280240022309690038032176604539091205540422068492362106868171343650410145963283813864374487990607671475570427243900000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
   )
 }
@@ -791,7 +851,14 @@ test "canonical zero has positive sign" {
   // A zero must be recognized as zero AND carry a non-negative sign, so no
   // zero-producing path may yield a negative zero. `signum()` cannot detect
   // this (it returns 0 whenever `is_zero()` holds), so assert both directly.
-  let zeros = [0N, -0N, 0N - 0N, 0N * 5N, 1N - 1N, 0N - 1N + 1N]
+  let zeros = [
+    BigInt(0),
+    BigInt(-0),
+    BigInt(0) - BigInt(0),
+    BigInt(0) * BigInt(5),
+    BigInt(1) - BigInt(1),
+    BigInt(0) - BigInt(1) + BigInt(1),
+  ]
   for x in zeros {
     @test.assert_eq(x.is_zero(), true)
     @test.assert_eq(is_neg(x), false)

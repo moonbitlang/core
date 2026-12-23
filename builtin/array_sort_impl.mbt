@@ -442,18 +442,22 @@ fn[T : Compare] fixed_heap_sort(arr : MutArrayView[T]) -> Unit {
 ///|
 fn[T : Compare] fixed_sift_down(arr : MutArrayView[T], index : Int32) -> Unit {
   let len = arr.length()
-  for index = index, child = index * 2 + 1; child < len; {
-    let child = if child + 1 < len &&
-      arr.unsafe_get(child) < arr.unsafe_get(child + 1) {
-      child + 1
+  // Check for children before computing `index * 2 + 1`, which overflows Int32
+  // for leaves at index >= 2^30.
+  let half = len / 2
+  for index = index; index < half; {
+    let left = index * 2 + 1
+    let right = left + 1
+    let child = if right < len && arr.unsafe_get(left) < arr.unsafe_get(right) {
+      right
     } else {
-      child
+      left
     }
     if arr.unsafe_get(index) >= arr.unsafe_get(child) {
       return
     }
     arr.swap(index, child)
-    continue child, child * 2 + 1
+    continue child
   }
 }
 

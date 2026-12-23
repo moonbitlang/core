@@ -818,21 +818,20 @@ fn[A] compute_sizes(
 ) -> FixedArray[Int32]? {
   let len = children.length()
   let sizes = FixedArray::make(len, 0)
-  let mut sum = 0
-  let mut flag = true
   let full_subtree_size = BRANCHING_FACTOR << shift
-  for i, child in children {
+  for i, child in children; sum = 0, flag = true {
     let sz = child.size(shift)
+    let sum = sum + sz
+    sizes[i] = sum
     // Dropping the sizes array commits every reader to radix descent, so the
     // children must be full *and* radix themselves.
-    flag = flag && sz == full_subtree_size && child.is_radix()
-    sum += sz
-    sizes[i] = sum
-  }
-  if flag {
-    None
-  } else {
-    Some(sizes)
+    continue sum, flag && sz == full_subtree_size && child.is_radix()
+  } nobreak {
+    if flag {
+      None
+    } else {
+      Some(sizes)
+    }
   }
 }
 

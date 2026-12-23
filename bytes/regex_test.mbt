@@ -13,33 +13,32 @@
 // limitations under the License.
 
 ///|
-fn content(pattern : String, input : Bytes) -> Bytes? {
-  let re = try! @bytes.BytesRegex(pattern)
+fn content(re : @bytes.BytesRegex, input : Bytes) -> Bytes? {
   re.execute(input).map(m => m.content().to_owned())
 }
 
 ///|
 test "BytesRegex: any byte" {
   debug_inspect(
-    content("a.c", b"a\xffc"),
+    content(reb"a.c", b"a\xffc"),
     content=(
       #|Some(<Bytes: [0x61, 0xff, 0x63]>)
     ),
   )
   debug_inspect(
-    content("a.c", b"a\x00c"),
+    content(reb"a.c", b"a\x00c"),
     content=(
       #|Some(<Bytes: [0x61, 0x00, 0x63]>)
     ),
   )
   debug_inspect(
-    content("a.c", b"a\nc"),
+    content(reb"a.c", b"a\nc"),
     content=(
       #|Some(<Bytes: [0x61, 0x0a, 0x63]>)
     ),
   )
   debug_inspect(
-    content("^.{3}$", b"\xe2\x82\xac"),
+    content(reb"^.{3}$", b"\xe2\x82\xac"),
     content=(
       #|Some(<Bytes: [0xe2, 0x82, 0xac]>)
     ),
@@ -49,27 +48,27 @@ test "BytesRegex: any byte" {
 ///|
 test "BytesRegex: byte escapes and high bytes in classes" {
   debug_inspect(
-    content("[\\x80-\\xbf]+", b"a\xe2\x82\xacb"),
+    content(reb"[\x80-\xbf]+", b"a\xe2\x82\xacb"),
     content=(
       #|Some(<Bytes: [0x82, 0xac]>)
     ),
   )
   debug_inspect(
-    content("[^a]", b"a\x80"),
+    content(reb"[^a]", b"a\x80"),
     content=(
       #|Some(<Bytes: [0x80]>)
     ),
   )
   debug_inspect(
-    content("[^[:word:]]", b"ab\xe9"),
+    content(reb"[^[:word:]]", b"ab\xe9"),
     content=(
       #|Some(<Bytes: [0xe9]>)
     ),
   )
-  debug_inspect(content("[^\\x00-\\x7f]+", b"abc"), content="None")
+  debug_inspect(content(reb"[^\x00-\x7f]+", b"abc"), content="None")
   // Input need not be UTF-8.
   debug_inspect(
-    content("\\xff\\xfe", b"\x00\xff\xfe"),
+    content(reb"\xff\xfe", b"\x00\xff\xfe"),
     content=(
       #|Some(<Bytes: [0xff, 0xfe]>)
     ),
@@ -79,28 +78,28 @@ test "BytesRegex: byte escapes and high bytes in classes" {
 ///|
 test "BytesRegex: ASCII-only case folding and word boundaries" {
   // `\xc9` and `\xe9` are `É` and `é` in Latin-1, but only ASCII folds.
-  debug_inspect(content("(?i:\\xc9)", b"\xe9"), content="None")
+  debug_inspect(content(reb"(?i:\xc9)", b"\xe9"), content="None")
   debug_inspect(
-    content("(?i:abc)", b"xAbC"),
+    content(reb"(?i:abc)", b"xAbC"),
     content=(
       #|Some(<Bytes: [0x41, 0x62, 0x43]>)
     ),
   )
   // A byte above `0x7F` is not a word byte.
   debug_inspect(
-    content("a\\b", b"a\xe9"),
+    content(reb"a\b", b"a\xe9"),
     content=(
       #|Some(<Bytes: [0x61]>)
     ),
   )
   debug_inspect(
-    content("\\b\\xe9", b"a\xe9"),
+    content(reb"\b\xe9", b"a\xe9"),
     content=(
       #|Some(<Bytes: [0xe9]>)
     ),
   )
   debug_inspect(
-    content("\\B\\xe9", b"\xe9\xe9"),
+    content(reb"\B\xe9", b"\xe9\xe9"),
     content=(
       #|Some(<Bytes: [0xe9]>)
     ),
@@ -109,10 +108,10 @@ test "BytesRegex: ASCII-only case folding and word boundaries" {
 
 ///|
 test "BytesRegex: last_index keeps anchors and look-behind" {
-  let re = @bytes.BytesRegex("\\bb")
+  let re = reb"\bb"
   debug_inspect(re.execute(b"ab", last_index=1) is Some(_), content="false")
   debug_inspect(re.execute(b" b", last_index=1) is Some(_), content="true")
-  let re = @bytes.BytesRegex("^b")
+  let re = reb"^b"
   debug_inspect(re.execute(b"ab", last_index=1) is Some(_), content="false")
 }
 
@@ -120,7 +119,7 @@ test "BytesRegex: last_index keeps anchors and look-behind" {
 test "BytesRegex: groups are views of the searched view" {
   let data = b"xx key=\xffvalue yy"
   let input = data[3:]
-  let re = @bytes.BytesRegex("(?<key>[[:alpha:]]+)=(?<value>[^ ]*)|(z)")
+  let re = reb"(?<key>[[:alpha:]]+)=(?<value>[^ ]*)|(z)"
   guard re.execute(input) is Some(m) else { fail("expected a match") }
   debug_inspect(
     m.before().to_owned(),
@@ -185,6 +184,7 @@ test "BytesRegex: pattern errors" {
 
 ///|
 test "BytesRegex: Debug" {
+  // Inspect the runtime parser's alternation; the literal folds it into a class.
   debug_inspect(
     @bytes.BytesRegex("a|\\xff"),
     content=(
@@ -196,7 +196,7 @@ test "BytesRegex: Debug" {
 
 ///|
 test "a match stays valid after the next search" {
-  let regex = @bytes.BytesRegex::BytesRegex("(a)|(b)")
+  let regex = reb"(a)|(b)"
   guard regex.execute(b"xa") is Some(first) else { fail("expected a match") }
   guard regex.execute(b"b") is Some(second) else { fail("expected a match") }
   inspect(first.group(1) is Some(_), content="true")
@@ -207,7 +207,7 @@ test "a match stays valid after the next search" {
 
 ///|
 test "internal_search reuses its offsets" {
-  let regex = @bytes.BytesRegex::BytesRegex("(a)|(b)")
+  let regex = reb"(a)|(b)"
   guard regex.internal_search(b"xa") is Some(offsets) else {
     fail("expected a match")
   }
@@ -218,4 +218,93 @@ test "internal_search reuses its offsets" {
   assert_true(physical_equal(offsets, next))
   debug_inspect(offsets, content="<FixedArray: [0, 1, -1, -1, 0, 1]>")
   assert_true(regex.internal_search(b"c") is None)
+}
+
+///|
+test "BytesRegex: repeated named groups across combinators" {
+  let alt_re = reb"(?<x>a)" | reb"(?<x>b)"
+  guard alt_re.execute(b"a") is Some(m1) else { fail("expected match on a") }
+  debug_inspect(
+    m1.named_group("x").map(g => g.to_owned()),
+    content=(
+      #|Some(<Bytes: [0x61]>)
+    ),
+  )
+  guard alt_re.execute(b"b") is Some(m2) else { fail("expected match on b") }
+  debug_inspect(
+    m2.named_group("x").map(g => g.to_owned()),
+    content=(
+      #|Some(<Bytes: [0x62]>)
+    ),
+  )
+
+  // Empty capture in a later branch must be returned (start >= 0 && end >= 0).
+  let opt_alt_re = reb"(?<x>a)" | reb"(?<x>b?)"
+  guard opt_alt_re.execute(b"c") is Some(m3) else {
+    fail("expected empty match on c")
+  }
+  debug_inspect(
+    m3.named_group("x").map(g => g.to_owned()),
+    content=(
+      #|Some(<Bytes: []>)
+    ),
+  )
+  let empty_alt_re = reb"(?<x>a)" | reb"(?<x>)"
+  let data = b"zza"
+  let slice = data[1:]
+  guard empty_alt_re.execute(slice) is Some(m4) else {
+    fail("expected empty match on slice")
+  }
+  debug_inspect(
+    m4
+    .named_group("x")
+    .map(g => (g.to_owned(), g.start_offset() - slice.start_offset())),
+    content=(
+      #|Some((<Bytes: []>, 0))
+    ),
+  )
+  guard empty_alt_re.execute(slice, last_index=1) is Some(m5) else {
+    fail("expected match at last_index=1")
+  }
+  debug_inspect(
+    m5
+    .named_group("x")
+    .map(g => (g.to_owned(), g.start_offset() - slice.start_offset())),
+    content=(
+      #|Some((<Bytes: [0x61]>, 1))
+    ),
+  )
+
+  // Repeated named groups via `+`: skip non-participating first group, keep first participating.
+  let seq_opt_re = reb"(?<x>a)?" + reb"(?<x>b)"
+  guard seq_opt_re.execute(b"b") is Some(m6) else {
+    fail("expected match on b")
+  }
+  debug_inspect(
+    m6.named_group("x").map(g => g.to_owned()),
+    content=(
+      #|Some(<Bytes: [0x62]>)
+    ),
+  )
+  guard seq_opt_re.execute(b"ab") is Some(m7) else {
+    fail("expected match on ab")
+  }
+  debug_inspect(
+    m7.named_group("x").map(g => g.to_owned()),
+    content=(
+      #|Some(<Bytes: [0x61]>)
+    ),
+  )
+
+  // Participating empty capture comes before later non-empty capture with same name.
+  let seq_empty_re = reb"(?<x>a?)" + reb"(?<x>b)"
+  guard seq_empty_re.execute(b"b") is Some(m8) else {
+    fail("expected match on b")
+  }
+  debug_inspect(
+    m8.named_group("x").map(g => g.to_owned()),
+    content=(
+      #|Some(<Bytes: []>)
+    ),
+  )
 }

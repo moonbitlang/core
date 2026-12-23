@@ -852,3 +852,67 @@ test "Vector from empty array" {
   inspect(v.is_empty(), content="true")
   inspect(v.push(1).length(), content="1")
 }
+
+///|
+/// Regression test for `radix_indexing` wrapping shifts >= 32 modulo 32.
+///
+/// How this public-API counterexample reaches a strict (`None`) node at
+/// `shift = 35` without exceeding `Int32` length:
+///
+/// 1. Start with a 32,800-element vector (`shift = 15`: child 0 holds 32^3 =
+///    32,768 elements, child 1 holds 32) and slice 2 elements across the root
+///    boundary (`32767..32769`). Because the root still has 2 children,
+///    `shrink_top` cannot reduce `shift`, leaving a 2-element relaxed vector
+///    at `shift = 15`.
+/// 2. Repeatedly double it with `big = big.concat(big)`. `rebalance` packs
+///    based on immediate child counts (`local_size`) rather than total element
+///    counts, so 14 doublings (32,768 elements) overflow `shift = 15` to
+///    `shift = 20`. Slicing 2 elements across the new root boundary
+///    (`30078..30080`) drops back to length 2 while preserving `shift = 20`.
+/// 3. Repeating 15 doublings (65,536 elements) + boundary slice
+///    (`60030..60032`) climbs `shift = 20 -> 25 -> 30 -> 35 -> 40` at a fixed
+///    size of 65,536 elements per step.
+/// 4. Slicing the `shift = 40` vector to its first child (`0..60031`) yields a
+///    relaxed `shift = 35` vector whose right-spine child counts are
+///    `[32, 32, 32, 1, 1, 1, 2]`.
+/// 5. Concatenating a 32-element chunk takes the tail-only `normalize_tree` ->
+///    `append_right_leaf` path, which never rebalances, so the top three `32`s
+///    stay intact. After `32^4 = 1,048,576` chunks, the remaining 4 levels
+///    fill and overflow `shift = 35` into a relaxed `shift = 40` root whose
+///    second child is `new_branch_left(chunk, 35)` — a unary strict (`None`)
+///    radix subtree at `shift = 35`.
+/// 6. Reading/updating/slicing offset `8` inside that strict branch enters
+///    `radix_indexing(8, 35)`. Without `guard shift < 32`, `35 & 31 = 3`
+///    computes `(8 >> 3) & 31 = 1` and aborts indexing past the single child.
+test "tall vector radix indexing does not wrap shift above 32 bits" {
+  let mut u = @vector.makei(32800, i => i).slice(32767, 32769)
+  let mut big = u
+  for _ in 0..<14 {
+    big = big.concat(big)
+  }
+  u = big.slice(30078, 30080)
+  for _ in 0..<4 {
+    big = u
+    for _ in 0..<15 {
+      big = big.concat(big)
+    }
+    u = big.slice(60030, 60032)
+  }
+  let mut v = big.slice(0, 60031)
+  let chunk = @vector.makei(32, i => i)
+  for _ in 0..<1_048_576 {
+    v = v.concat(chunk)
+  }
+  // The last 32 elements sit in `v.tail`; the 32 elements before them live in
+  // the newly created strict (`None`) branch at `shift = 35`, so `length - 56`
+  // lands at offset 8 inside that branch.
+  let idx = v.length() - 56
+  inspect(v[idx], content="8")
+  let updated = v.set(idx, -1)
+  inspect(updated[idx], content="-1")
+  inspect(v[idx], content="8")
+  let sliced = v.slice(idx, idx + 2)
+  inspect(sliced.length(), content="2")
+  inspect(sliced[0], content="8")
+  inspect(sliced[1], content="9")
+}

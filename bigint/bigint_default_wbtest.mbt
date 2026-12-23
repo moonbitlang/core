@@ -20,7 +20,7 @@ priv struct MyBigInt(BigInt)
 ///|
 impl Show for MyBigInt with fn output(self, logger) {
   logger <+
-    "{limbs : \{@debug.Repr(self.limbs)}, sign : \{@debug.Repr(self.sign)}, len : \{self.len} }"
+    "{limbs : \{@debug.Repr(self.limbs[:self.len])}, sign : \{@debug.Repr(self.sign)}, len : \{self.len} }"
 }
 
 ///|
@@ -36,15 +36,15 @@ test "debug_string" {
   inspect(
     buf,
     content=(
-      #|{limbs : <FixedArray: [0, 0]>, sign : Positive, len : 1 }
-      #|{limbs : <FixedArray: [1, 0]>, sign : Positive, len : 1 }
-      #|{limbs : <FixedArray: [2, 0]>, sign : Positive, len : 1 }
-      #|{limbs : <FixedArray: [3, 0]>, sign : Positive, len : 1 }
-      #|{limbs : <FixedArray: [4, 0]>, sign : Positive, len : 1 }
-      #|{limbs : <FixedArray: [0, 0]>, sign : Positive, len : 1 }
-      #|{limbs : <FixedArray: [1, 0]>, sign : Negative, len : 1 }
-      #|{limbs : <FixedArray: [2, 0]>, sign : Negative, len : 1 }
-      #|{limbs : <FixedArray: [3, 0]>, sign : Negative, len : 1 }
+      #|{limbs : <ArrayView: [0]>, sign : Positive, len : 1 }
+      #|{limbs : <ArrayView: [1]>, sign : Positive, len : 1 }
+      #|{limbs : <ArrayView: [2]>, sign : Positive, len : 1 }
+      #|{limbs : <ArrayView: [3]>, sign : Positive, len : 1 }
+      #|{limbs : <ArrayView: [4]>, sign : Positive, len : 1 }
+      #|{limbs : <ArrayView: [0]>, sign : Positive, len : 1 }
+      #|{limbs : <ArrayView: [1]>, sign : Negative, len : 1 }
+      #|{limbs : <ArrayView: [2]>, sign : Negative, len : 1 }
+      #|{limbs : <ArrayView: [3]>, sign : Negative, len : 1 }
     ),
   )
 }
@@ -81,7 +81,7 @@ fn check_invariant(a : BigInt) -> Unit raise {
 
 ///|
 test "shr" {
-  let a = BigInt::from_int64(1234567890123456789L)
+  let a = BigInt::from_int64(Int64(1234567890123456789))
   let b = a >> 1
   check_invariant(b)
   inspect(b, content="617283945061728394")
@@ -91,7 +91,7 @@ test "shr" {
   // 2^63 spans two 32-bit limbs; shifting right by 2 * RADIX_BIT_LEN bits
   // (64) drops both limbs to 0. Built as a BigInt because 2^63 overflows the
   // UInt64 product RADIX * RADIX (= 2^64, wraps to 0) and Int64's range.
-  let a = 1N << 63
+  let a = BigInt(1) << 63
   let b = a >> (RADIX_BIT_LEN * 2)
   check_invariant(b)
   inspect(b, content="0")
@@ -100,12 +100,12 @@ test "shr" {
 ///|
 test "mul_single_limb boundaries" {
   // 1-limb x 1-limb with maximal carry-out: (2^32 - 1)^2
-  let max_limb = 4294967295N
+  let max_limb = BigInt(4294967295)
   let p = max_limb * max_limb
   check_invariant(p)
   inspect(p, content="18446744065119617025")
   // all-max limbs: (2^96 - 1) * (2^32 - 1), carry grows len to n + 1
-  let a = (1N << 96) - 1N
+  let a = (BigInt(1) << 96) - BigInt(1)
   let p = a * max_limb
   check_invariant(p)
   inspect(p, content="340282366841710300949110269833929293825")
@@ -114,7 +114,7 @@ test "mul_single_limb boundaries" {
   check_invariant(p)
   inspect(p, content="340282366841710300949110269833929293825")
   // no carry-out: len stays at self.len, the spare limb beyond len stays zero
-  let p = (1N << 64) * 2N
+  let p = (BigInt(1) << 64) * BigInt(2)
   check_invariant(p)
   inspect(p, content="36893488147419103232")
   // the dispatch applies the sign on top of the magnitude-only helper
@@ -122,15 +122,15 @@ test "mul_single_limb boundaries" {
   inspect(-a * max_limb, content="-340282366841710300949110269833929293825")
   inspect(-a * -max_limb, content="340282366841710300949110269833929293825")
   // fast path agrees with the general routine on the same magnitudes
-  let fast = a.mul_single_limb(4294967295U)
+  let fast = a.mul_single_limb(UInt(4294967295))
   check_invariant(fast)
   @test.assert_eq(fast, a.grade_school_mul(max_limb))
 }
 
 ///|
 test "add coverage for max(self_len, other_len)" {
-  let a = BigInt::from_int(123456789)
-  let b = BigInt::from_int(987654321)
+  let a = BigInt(123456789)
+  let b = BigInt(987654321)
   let result = a + b
   inspect(a.len, content="1")
   inspect(b.len, content="1")
@@ -139,8 +139,8 @@ test "add coverage for max(self_len, other_len)" {
 
 ///|
 test "sub coverage for max(self_len, other_len)" {
-  let a = BigInt::from_int(987654321)
-  let b = BigInt::from_int(123456789)
+  let a = BigInt(987654321)
+  let b = BigInt(123456789)
   let result = a - b
   inspect(a.len, content="1")
   inspect(b.len, content="1")
@@ -149,39 +149,43 @@ test "sub coverage for max(self_len, other_len)" {
 
 ///|
 test "BigInt::bit_length" {
-  inspect(0N.bit_length(), content="0")
-  inspect(1N.bit_length(), content="1")
-  inspect((-1N).bit_length(), content="0")
-  inspect(16N.bit_length(), content="5")
-  inspect((-16N).bit_length(), content="4")
-  inspect(42N.bit_length(), content="6")
-  inspect((-42N).bit_length(), content="6")
-  inspect(1024N.bit_length(), content="11")
-  inspect(10000000N.bit_length(), content="24")
-  inspect((1N << 31).bit_length(), content="32")
-  inspect((1N << 63).bit_length(), content="64")
+  inspect(BigInt(0).bit_length(), content="0")
+  inspect(BigInt(1).bit_length(), content="1")
+  inspect(BigInt(-1).bit_length(), content="0")
+  inspect(BigInt(16).bit_length(), content="5")
+  inspect(BigInt(-16).bit_length(), content="4")
+  inspect(BigInt(42).bit_length(), content="6")
+  inspect(BigInt(-42).bit_length(), content="6")
+  inspect(BigInt(1024).bit_length(), content="11")
+  inspect(BigInt(10000000).bit_length(), content="24")
+  inspect((BigInt(1) << 31).bit_length(), content="32")
+  inspect((BigInt(1) << 63).bit_length(), content="64")
 }
 
 ///|
 test "BigInt::ctz" {
-  inspect(0N.ctz(), content="0")
-  inspect(1N.ctz(), content="0")
-  inspect(8N.ctz(), content="3") // 1000
-  inspect(12N.ctz(), content="2") // 1100
-  inspect(174056N.ctz(), content="3") // 101010011111101000
-  inspect((1N << 31).ctz(), content="31")
-  inspect((1N << 63).ctz(), content="63")
+  inspect(BigInt(0).ctz(), content="0")
+  inspect(BigInt(1).ctz(), content="0")
+  inspect(BigInt(8).ctz(), content="3") // 1000
+  inspect(BigInt(12).ctz(), content="2") // 1100
+  inspect(BigInt(174056).ctz(), content="3") // 101010011111101000
+  inspect((BigInt(1) << 31).ctz(), content="31")
+  inspect((BigInt(1) << 63).ctz(), content="63")
 }
 
 ///|
 test {
   inspect(
-    MyBigInt(-9223372036854775809N),
-    content="{limbs : <FixedArray: [1, 2147483648, 0, 0]>, sign : Negative, len : 2 }",
+    MyBigInt(BigInt(-9223372036854775809)),
+    content=(
+      #|{limbs : <ArrayView: [1, 2147483648]>, sign : Negative, len : 2 }
+    ),
   ) // Int64.min_value - 1
   inspect(
-    MyBigInt(-9223372036854775810N),
-    content="{limbs : <FixedArray: [2, 2147483648, 0, 0]>, sign : Negative, len : 2 }",
+    MyBigInt(BigInt(-9223372036854775810)),
+    content=(
+      #|{limbs : <ArrayView: [2, 2147483648]>, sign : Negative, len : 2 }
+    ),
   ) // Int64.min_value - 2
 }
 
@@ -204,9 +208,20 @@ test "decimal_limb_capacity holds every decimal input" {
   // ceil(len * log2(10)) bits. 3.321928095 > log2(10) = 3.32192809488...,
   // so the integer bound below is an upper bound of that bit count.
   for len in 1..<=200000 {
-    let needed = (len.to_int64() * 3321928095L + 999999999L) / 1000000000L
+    let needed = (len.to_int64() * Int64(3321928095) + Int64(999999999)) /
+      Int64(1000000000)
     let capacity = decimal_limb_capacity(len).to_int64() *
       RADIX_BIT_LEN.to_int64()
     assert_true(capacity >= needed, msg="len = \{len}")
   }
+}
+
+///|
+test "from_int and from_int64 cache -1" {
+  let a = BigInt::from_int(-1)
+  let b = BigInt::from_int64(Int64(-1))
+  inspect(a, content="-1")
+  inspect(b, content="-1")
+  assert_true(physical_equal(a.limbs, one.limbs))
+  assert_true(physical_equal(b.limbs, one.limbs))
 }

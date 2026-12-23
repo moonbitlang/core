@@ -17,49 +17,51 @@ test "div_rem signed quotient and remainder" {
   let cases : Array[
     (@bigint.BigInt, @bigint.BigInt, @bigint.BigInt, @bigint.BigInt),
   ] = [
-    (0N, 5N, 0N, 0N),
-    (0N, -5N, 0N, 0N),
-    (3N, 5N, 0N, 3N),
-    (-3N, 5N, 0N, -3N),
-    (3N, -5N, 0N, 3N),
-    (-3N, -5N, 0N, -3N),
-    (5N, 5N, 1N, 0N),
-    (-5N, 5N, -1N, 0N),
-    (5N, -5N, -1N, 0N),
-    (-5N, -5N, 1N, 0N),
-    (42N, 1N, 42N, 0N),
-    (-42N, 1N, -42N, 0N),
-    (42N, -1N, -42N, 0N),
-    (-42N, -1N, 42N, 0N),
-    (7N, 3N, 2N, 1N),
-    (-7N, 3N, -2N, -1N),
-    (7N, -3N, -2N, 1N),
-    (-7N, -3N, 2N, -1N),
-    (9N, 3N, 3N, 0N),
-    (-9N, 3N, -3N, 0N),
-    (9N, -3N, -3N, 0N),
-    (-9N, -3N, 3N, 0N),
+    (BigInt(0), BigInt(5), BigInt(0), BigInt(0)),
+    (BigInt(0), BigInt(-5), BigInt(0), BigInt(0)),
+    (BigInt(3), BigInt(5), BigInt(0), BigInt(3)),
+    (BigInt(-3), BigInt(5), BigInt(0), BigInt(-3)),
+    (BigInt(3), BigInt(-5), BigInt(0), BigInt(3)),
+    (BigInt(-3), BigInt(-5), BigInt(0), BigInt(-3)),
+    (BigInt(5), BigInt(5), BigInt(1), BigInt(0)),
+    (BigInt(-5), BigInt(5), BigInt(-1), BigInt(0)),
+    (BigInt(5), BigInt(-5), BigInt(-1), BigInt(0)),
+    (BigInt(-5), BigInt(-5), BigInt(1), BigInt(0)),
+    (BigInt(42), BigInt(1), BigInt(42), BigInt(0)),
+    (BigInt(-42), BigInt(1), BigInt(-42), BigInt(0)),
+    (BigInt(42), BigInt(-1), BigInt(-42), BigInt(0)),
+    (BigInt(-42), BigInt(-1), BigInt(42), BigInt(0)),
+    (BigInt(7), BigInt(3), BigInt(2), BigInt(1)),
+    (BigInt(-7), BigInt(3), BigInt(-2), BigInt(-1)),
+    (BigInt(7), BigInt(-3), BigInt(-2), BigInt(1)),
+    (BigInt(-7), BigInt(-3), BigInt(2), BigInt(-1)),
+    (BigInt(9), BigInt(3), BigInt(3), BigInt(0)),
+    (BigInt(-9), BigInt(3), BigInt(-3), BigInt(0)),
+    (BigInt(9), BigInt(-3), BigInt(-3), BigInt(0)),
+    (BigInt(-9), BigInt(-3), BigInt(3), BigInt(0)),
     (
-      123456789012345678901234567890123456789N, 9876543210987654321N, 12499999886093750001N,
-      5420524680542052468N,
+      BigInt(123456789012345678901234567890123456789),
+      BigInt(9876543210987654321),
+      BigInt(12499999886093750001),
+      BigInt(5420524680542052468),
     ),
     (
-      -123456789012345678901234567890123456789N,
-      9876543210987654321N,
-      -12499999886093750001N,
-      -5420524680542052468N,
+      BigInt(-123456789012345678901234567890123456789),
+      BigInt(9876543210987654321),
+      BigInt(-12499999886093750001),
+      BigInt(-5420524680542052468),
     ),
     (
-      123456789012345678901234567890123456789N,
-      -9876543210987654321N,
-      -12499999886093750001N,
-      5420524680542052468N,
+      BigInt(123456789012345678901234567890123456789),
+      BigInt(-9876543210987654321),
+      BigInt(-12499999886093750001),
+      BigInt(5420524680542052468),
     ),
     (
-      -123456789012345678901234567890123456789N,
-      -9876543210987654321N,
-      12499999886093750001N,
-      -5420524680542052468N,
+      BigInt(-123456789012345678901234567890123456789),
+      BigInt(-9876543210987654321),
+      BigInt(12499999886093750001),
+      BigInt(-5420524680542052468),
     ),
   ]
   for row in cases {
@@ -76,42 +78,42 @@ test "div_rem signed quotient and remainder" {
 
 ///|
 test "div_rem with divisors exceeding 64 and 128 bits" {
-  let p64 = 1N << 64
-  let b64p = p64 + 1N
+  let p64 = @bigint.BigInt(1) << 64
+  let b64p = p64 + BigInt(1)
   // (2^64 + 1) * 2^64 = 2^128 + 2^64, so the quotient is exactly 2^64.
   let exact = p64 * b64p
   @debug.debug_inspect(exact.div_rem(b64p), content="(18446744073709551616, 0)")
   @debug.debug_inspect(
-    (exact + 1N).div_rem(b64p),
+    (exact + BigInt(1)).div_rem(b64p),
     content="(18446744073709551616, 1)",
   )
   @debug.debug_inspect(
-    (-(exact + 1N)).div_rem(b64p),
+    (-(exact + BigInt(1))).div_rem(b64p),
     content="(-18446744073709551616, -1)",
   )
   @debug.debug_inspect(
-    (exact + 1N).div_rem(-b64p),
+    (exact + BigInt(1)).div_rem(-b64p),
     content="(-18446744073709551616, 1)",
   )
   @debug.debug_inspect(
-    (-(exact + 1N)).div_rem(-b64p),
+    (-(exact + BigInt(1))).div_rem(-b64p),
     content="(18446744073709551616, -1)",
   )
 
   // Divisor exceeding 128 bits: 2^128 + 1.
-  let p128 = 1N << 128
-  let b128p = p128 + 1N
+  let p128 = @bigint.BigInt(1) << 128
+  let b128p = p128 + BigInt(1)
   let square = b128p * b128p
   @debug.debug_inspect(
     square.div_rem(b128p),
     content="(340282366920938463463374607431768211457, 0)",
   )
   @debug.debug_inspect(
-    (square + 1N).div_rem(b128p),
+    (square + BigInt(1)).div_rem(b128p),
     content="(340282366920938463463374607431768211457, 1)",
   )
   @debug.debug_inspect(
-    (-(square + 1N)).div_rem(-b128p),
+    (-(square + BigInt(1))).div_rem(-b128p),
     content="(340282366920938463463374607431768211457, -1)",
   )
 }

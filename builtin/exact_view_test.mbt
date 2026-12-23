@@ -110,6 +110,59 @@ test "panic exact_view rejects a split string view surrogate pair" {
 }
 
 ///|
+test "panic exact_view rejects an empty slice inside a surrogate pair" {
+  ignore("ab😀cd".exact_view(start=3, end=3))
+}
+
+///|
+test "panic exact_view rejects inverted string bounds" {
+  ignore("ab😀cd".exact_view(start=4, end=2))
+}
+
+///|
+test "panic exact_view rejects overflowing string view start" {
+  ignore("xxab😀cdyy"[2:8].exact_view(start=2147483647))
+}
+
+///|
+test "exact_view agrees with unsafe_exact offset helpers" {
+  let text = "ab😀cd"
+  let view = "xxab😀cdyy"[2:8]
+  let valid_bounds = [0, 1, 2, 4, 5, 6]
+  for start in valid_bounds {
+    let text_lo = text.unsafe_exact_start_offset(0, text.length(), start)
+    assert_eq(
+      text.exact_view(start~),
+      text.unsafe_view(start=text_lo, end=text.length()),
+    )
+    let view_lo = "xxab😀cdyy".unsafe_exact_start_offset(2, 8, start)
+    assert_eq(
+      view.exact_view(start~),
+      "xxab😀cdyy".unsafe_view(start=view_lo, end=8),
+    )
+    for end in valid_bounds {
+      if end >= start {
+        let text_hi = text.unsafe_exact_end_offset(
+          0,
+          text_lo,
+          text.length(),
+          end,
+        )
+        assert_eq(
+          text.exact_view(start~, end~),
+          text.unsafe_view(start=text_lo, end=text_hi),
+        )
+        let view_hi = "xxab😀cdyy".unsafe_exact_end_offset(2, view_lo, 8, end)
+        assert_eq(
+          view.exact_view(start~, end~),
+          "xxab😀cdyy".unsafe_view(start=view_lo, end=view_hi),
+        )
+      }
+    }
+  }
+}
+
+///|
 test "text operations retain raw UTF-16 behavior" {
   // Testing a nonmatching one-unit prefix/suffix must not split the emoji
   // through exact_view and panic before the comparison can return None.

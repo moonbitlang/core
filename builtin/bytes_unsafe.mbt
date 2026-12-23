@@ -38,6 +38,7 @@
 /// - `bytes[index+7]` ← bits 56-63 (most significant)
 #borrow(bytes)
 #intrinsic("%bytes.unsafe_write_uint64_le")
+#unsafe
 pub fn FixedArray::unsafe_write_uint64_le(
   bytes : FixedArray[Byte],
   index : Int32,
@@ -77,6 +78,7 @@ pub fn FixedArray::unsafe_write_uint64_le(
 /// - `bytes[index+7]` ← bits 0-7 (least significant)
 #borrow(bytes)
 #intrinsic("%bytes.unsafe_write_uint64_be")
+#unsafe
 pub fn FixedArray::unsafe_write_uint64_be(
   bytes : FixedArray[Byte],
   index : Int32,
@@ -116,6 +118,7 @@ pub fn FixedArray::unsafe_write_uint64_be(
 /// - `bytes[index+3]` ← bits 24-31 (most significant)
 #borrow(bytes)
 #intrinsic("%bytes.unsafe_write_uint32_le")
+#unsafe
 pub fn FixedArray::unsafe_write_uint32_le(
   bytes : FixedArray[Byte],
   index : Int32,
@@ -151,6 +154,7 @@ pub fn FixedArray::unsafe_write_uint32_le(
 /// - `bytes[index+3]` ← bits 0-7 (least significant)
 #borrow(bytes)
 #intrinsic("%bytes.unsafe_write_uint32_be")
+#unsafe
 pub fn FixedArray::unsafe_write_uint32_be(
   bytes : FixedArray[Byte],
   index : Int32,
@@ -184,6 +188,7 @@ pub fn FixedArray::unsafe_write_uint32_be(
 /// - `bytes[index+1]` ← bits 8-15 (most significant)
 #borrow(bytes)
 #intrinsic("%bytes.unsafe_write_uint16_le")
+#unsafe
 pub fn FixedArray::unsafe_write_uint16_le(
   bytes : FixedArray[Byte],
   index : Int32,
@@ -215,6 +220,7 @@ pub fn FixedArray::unsafe_write_uint16_le(
 /// - `bytes[index+1]` ← bits 0-7 (least significant)
 #borrow(bytes)
 #intrinsic("%bytes.unsafe_write_uint16_be")
+#unsafe
 pub fn FixedArray::unsafe_write_uint16_be(
   bytes : FixedArray[Byte],
   index : Int32,
@@ -251,6 +257,7 @@ pub fn FixedArray::unsafe_write_uint16_be(
 #borrow(bytes)
 #intrinsic("%bytes.unsafe_read_uint64_le")
 #doc(hidden)
+#unsafe
 pub fn Bytes::unsafe_read_uint64_le(bytes : Bytes, index : Int32) -> UInt64 {
   bytes.unsafe_get(index).to_uint64() |
   (bytes.unsafe_get(index + 1).to_uint64() << 8) |
@@ -286,6 +293,7 @@ pub fn Bytes::unsafe_read_uint64_le(bytes : Bytes, index : Int32) -> UInt64 {
 #borrow(bytes)
 #intrinsic("%bytes.unsafe_read_uint64_be")
 #doc(hidden)
+#unsafe
 pub fn Bytes::unsafe_read_uint64_be(bytes : Bytes, index : Int32) -> UInt64 {
   (bytes.unsafe_get(index).to_uint64() << 56) |
   (bytes.unsafe_get(index + 1).to_uint64() << 48) |
@@ -321,6 +329,7 @@ pub fn Bytes::unsafe_read_uint64_be(bytes : Bytes, index : Int32) -> UInt64 {
 #borrow(bytes)
 #intrinsic("%bytes.unsafe_read_uint32_le")
 #doc(hidden)
+#unsafe
 pub fn Bytes::unsafe_read_uint32_le(bytes : Bytes, index : Int32) -> UInt32 {
   bytes.unsafe_get(index).to_uint() |
   (bytes.unsafe_get(index + 1).to_uint() << 8) |
@@ -352,6 +361,7 @@ pub fn Bytes::unsafe_read_uint32_le(bytes : Bytes, index : Int32) -> UInt32 {
 #borrow(bytes)
 #intrinsic("%bytes.unsafe_read_uint32_be")
 #doc(hidden)
+#unsafe
 pub fn Bytes::unsafe_read_uint32_be(bytes : Bytes, index : Int32) -> UInt32 {
   (bytes.unsafe_get(index).to_uint() << 24) |
   (bytes.unsafe_get(index + 1).to_uint() << 16) |
@@ -381,6 +391,7 @@ pub fn Bytes::unsafe_read_uint32_be(bytes : Bytes, index : Int32) -> UInt32 {
 #borrow(bytes)
 #intrinsic("%bytes.unsafe_read_uint16_le")
 #doc(hidden)
+#unsafe
 pub fn Bytes::unsafe_read_uint16_le(bytes : Bytes, index : Int32) -> UInt16 {
   bytes.unsafe_get(index).to_uint16() |
   (bytes.unsafe_get(index + 1).to_uint16() << 8)
@@ -408,6 +419,7 @@ pub fn Bytes::unsafe_read_uint16_le(bytes : Bytes, index : Int32) -> UInt16 {
 #borrow(bytes)
 #intrinsic("%bytes.unsafe_read_uint16_be")
 #doc(hidden)
+#unsafe
 pub fn Bytes::unsafe_read_uint16_be(bytes : Bytes, index : Int32) -> UInt16 {
   (bytes.unsafe_get(index).to_uint16() << 8) |
   bytes.unsafe_get(index + 1).to_uint16()
@@ -430,6 +442,7 @@ pub fn Bytes::unsafe_read_uint16_be(bytes : Bytes, index : Int32) -> UInt16 {
 /// # Note
 /// This function delegates to `Bytes::unsafe_read_uint64_le` with the proper offset calculation.
 #doc(hidden)
+#unsafe
 pub fn BytesView::unsafe_read_uint64_le(
   bytes : BytesView,
   index : Int32,
@@ -454,6 +467,7 @@ pub fn BytesView::unsafe_read_uint64_le(
 /// # Note
 /// This function delegates to `Bytes::unsafe_read_uint64_be` with the proper offset calculation.
 #doc(hidden)
+#unsafe
 pub fn BytesView::unsafe_read_uint64_be(
   bytes : BytesView,
   index : Int32,
@@ -478,6 +492,7 @@ pub fn BytesView::unsafe_read_uint64_be(
 /// # Note
 /// This function delegates to `Bytes::unsafe_read_uint32_le` with the proper offset calculation.
 #doc(hidden)
+#unsafe
 pub fn BytesView::unsafe_read_uint32_le(
   bytes : BytesView,
   index : Int32,
@@ -502,6 +517,7 @@ pub fn BytesView::unsafe_read_uint32_le(
 /// # Note
 /// This function delegates to `Bytes::unsafe_read_uint32_be` with the proper offset calculation.
 #doc(hidden)
+#unsafe
 pub fn BytesView::unsafe_read_uint32_be(
   bytes : BytesView,
   index : Int32,
@@ -526,6 +542,7 @@ pub fn BytesView::unsafe_read_uint32_be(
 /// # Note
 /// This function delegates to `Bytes::unsafe_read_uint16_le` with the proper offset calculation.
 #doc(hidden)
+#unsafe
 pub fn BytesView::unsafe_read_uint16_le(
   bytes : BytesView,
   index : Int32,
@@ -550,6 +567,7 @@ pub fn BytesView::unsafe_read_uint16_le(
 /// # Note
 /// This function delegates to `Bytes::unsafe_read_uint16_be` with the proper offset calculation.
 #doc(hidden)
+#unsafe
 pub fn BytesView::unsafe_read_uint16_be(
   bytes : BytesView,
   index : Int32,

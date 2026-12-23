@@ -16,7 +16,7 @@
 type BigInt
 
 ///|
-let zero = 0N
+let zero : BigInt = BigInt(0)
 
 ///|
 /// Parses a string into a `BigInt` using the specified base (2 to 36).
@@ -91,7 +91,7 @@ fn BigInt::from_string_radix(str : StringView, radix : Int32) -> BigInt raise {
   }
   let acc = match pow2_shift(radix) {
     Some(shift) =>
-      for cu in digits.code_units(); acc = 0N {
+      for cu in digits.code_units(); acc = BigInt(0) {
         guard digit_from_char(cu) is Some(digit) && digit < radix else {
           syntax_err()
         }
@@ -101,7 +101,7 @@ fn BigInt::from_string_radix(str : StringView, radix : Int32) -> BigInt raise {
       }
     None => {
       let base = BigInt::from_int(radix)
-      for cu in digits.code_units(); acc = 0N {
+      for cu in digits.code_units(); acc = BigInt(0) {
         guard digit_from_char(cu) is Some(digit) && digit < radix else {
           syntax_err()
         }
@@ -134,12 +134,12 @@ fn BigInt::from_string_radix(str : StringView, radix : Int32) -> BigInt raise {
 ///
 /// ```mbt check
 /// test {
-///   let n = 12345678901234567890N
+///   let n = @bigint.BigInt(12345678901234567890)
 ///   inspect(n.to_string(), content="12345678901234567890")
 ///   inspect(n.to_string(radix=16), content="ab54a98ceb1f0ad2")
-///   let neg = -42N
+///   let neg = @bigint.BigInt(-42)
 ///   inspect(neg.to_string(), content="-42")
-///   let zero = 0N
+///   let zero = @bigint.BigInt(0)
 ///   inspect(zero.to_string(), content="0")
 /// }
 /// ```
@@ -179,13 +179,13 @@ extern "js" fn hex2(b : Byte) -> String =
 /// of Java's `BigInteger`, Python's `int.from_bytes`, and Rust's `num-bigint`.
 pub fn BigInt::from_octets(octets : BytesView, signum~ : Int32 = 1) -> BigInt {
   if signum < 0 {
-    return -1N * BigInt::from_octets(octets, signum=1)
+    return BigInt(-1) * BigInt::from_octets(octets, signum=1)
   }
   if signum == 0 {
-    return 0N
+    return BigInt(0)
   }
   if octets.is_empty() {
-    return 0N
+    return BigInt(0)
   }
   let str = StringBuilder()
   for octet in octets {
@@ -266,6 +266,35 @@ extern "js" fn BigInt::compare_js(self : BigInt, other : BigInt) -> Int32 =
   #|(x, y) => x < y ? -1 : x > y ? 1 : 0
 
 ///|
+/// Compares two arbitrary-precision integers and returns their relative order.
+///
+/// Parameters:
+///
+/// * `self` : The first arbitrary-precision integer to compare.
+/// * `other` : The second arbitrary-precision integer to compare.
+///
+/// Returns `-1`, `0`, or `1` across all backends:
+///
+/// * `-1` if `self` is less than `other`
+/// * `0` if `self` equals `other`
+/// * `1` if `self` is greater than `other`
+///
+/// Although the general `Compare` trait only requires the sign of the result,
+/// `BigInt::compare` guarantees exact `-1`, `0`, or `1` return values.
+///
+/// Example:
+///
+/// ```mbt check
+/// test {
+///   let a = @bigint.BigInt(42)
+///   let b = @bigint.BigInt(24)
+///   let c = @bigint.BigInt(-42)
+///   inspect(a.compare(b), content="1") // 42 > 24
+///   inspect(b.compare(a), content="-1") // 24 < 42
+///   inspect(c.compare(a), content="-1") // -42 < 42
+///   inspect(a.compare(a), content="0") // 42 = 42
+/// }
+/// ```
 pub impl Compare for BigInt with fn compare(self, other) {
   self.compare_js(other)
 }
@@ -304,6 +333,9 @@ pub extern "js" fn BigInt::from_uint(x : UInt32) -> BigInt =
 ///|
 /// Converts a signed 64-bit integer to a `BigInt`.
 ///
+/// Note: Called directly by the compiler on non-JS targets to lower `BigInt`
+/// literals that fit in `Int64`. Keep this unary, non-error, and dependency-minimal.
+///
 /// Parameters:
 ///
 /// * `x` : The signed 64-bit integer to be converted.
@@ -316,6 +348,9 @@ pub extern "js" fn BigInt::from_int64(x : Int64) -> BigInt =
 ///|
 /// Converts an unsigned 64-bit integer to a `BigInt`.
 ///
+/// Note: Called directly by the compiler on non-JS targets to lower `BigInt`
+/// literals in `[2^63, 2^64 - 1]`. Keep this unary, non-error, and dependency-minimal.
+///
 /// Parameters:
 ///
 /// * `x` : The unsigned 64-bit integer to be converted.
@@ -325,6 +360,9 @@ pub fn BigInt::from_uint64(x : UInt64) -> BigInt = "%identity"
 
 ///|
 /// Checks whether a `BigInt` value is equal to zero.
+///
+/// Note: Called directly by the compiler on non-JS targets to lower `0`
+/// `BigInt` pattern matches.
 ///
 /// Parameters:
 ///
@@ -400,10 +438,16 @@ pub impl Mod for BigInt with fn mod(self, other) {
 ///
 /// ```mbt check
 /// test {
-///   @debug.debug_inspect(7N.div_rem(3N), content="(2, 1)")
-///   @debug.debug_inspect((-7N).div_rem(3N), content="(-2, -1)")
-///   @debug.debug_inspect(7N.div_rem(-3N), content="(-2, 1)")
-///   @debug.debug_inspect((-7N).div_rem(-3N), content="(2, -1)")
+///   @debug.debug_inspect(@bigint.BigInt(7).div_rem(BigInt(3)), content="(2, 1)")
+///   @debug.debug_inspect(
+///     @bigint.BigInt(-7).div_rem(BigInt(3)),
+///     content="(-2, -1)",
+///   )
+///   @debug.debug_inspect(@bigint.BigInt(7).div_rem(BigInt(-3)), content="(-2, 1)")
+///   @debug.debug_inspect(
+///     @bigint.BigInt(-7).div_rem(BigInt(-3)),
+///     content="(2, -1)",
+///   )
 /// }
 /// ```
 pub fn BigInt::div_rem(self : BigInt, other : BigInt) -> (BigInt, BigInt) {
@@ -526,11 +570,11 @@ extern "js" fn BigInt::js_lor(self : BigInt, other : BigInt) -> BigInt =
 ///
 /// ```mbt check
 /// test {
-///   let a = 42N
-///   let b = -12N
+///   let a = @bigint.BigInt(42)
+///   let b = @bigint.BigInt(-12)
 ///   inspect(a | b, content="-2")
-///   let c = -8N
-///   let d = -4N
+///   let c = @bigint.BigInt(-8)
+///   let d = @bigint.BigInt(-4)
 ///   inspect(c | d, content="-4")
 /// }
 /// ```
@@ -564,13 +608,13 @@ extern "js" fn BigInt::js_lxor(self : BigInt, other : BigInt) -> BigInt =
 ///
 /// ```mbt check
 /// test {
-///   let a = 42N // 0b101010
-///   let b = 25N // 0b011001
+///   let a = @bigint.BigInt(42) // 0b101010
+///   let b = @bigint.BigInt(25) // 0b011001
 ///   inspect(a ^ b, content="51") // 0b110011
-///   let a = 42N
-///   let b = -7N
+///   let a = @bigint.BigInt(42)
+///   let b = @bigint.BigInt(-7)
 ///   inspect(a ^ b, content="-45")
-///   let a = 42N
+///   let a = @bigint.BigInt(42)
 ///   inspect(a ^ a, content="0") // XOR with self gives 0
 /// }
 /// ```
@@ -592,9 +636,9 @@ pub impl BitXOr for BigInt with fn lxor(self, other) {
 ///
 /// ```mbt check
 /// test {
-///   let n = 42N
+///   let n = @bigint.BigInt(42)
 ///   inspect(n.to_uint(), content="42")
-///   let neg = -1N
+///   let neg = @bigint.BigInt(-1)
 ///   inspect(neg.to_uint(), content="4294967295") // 2^32 - 1
 /// }
 /// ```
@@ -615,7 +659,7 @@ pub extern "js" fn BigInt::to_uint(self : BigInt) -> UInt32 =
 ///
 /// ```mbt check
 /// test {
-///   let big = 2147483648N // 2^31
+///   let big = @bigint.BigInt(2147483648) // 2^31
 ///   inspect(big.to_int(), content="-2147483648") // Overflow to Int.min_value
 /// }
 /// ```
@@ -636,9 +680,9 @@ pub extern "js" fn BigInt::to_int(self : BigInt) -> Int32 =
 ///
 /// ```mbt check
 /// test {
-///   let n = 12345678901234567890N
+///   let n = @bigint.BigInt(12345678901234567890)
 ///   inspect(n.to_uint64(), content="12345678901234567890")
-///   let neg = -1N
+///   let neg = @bigint.BigInt(-1)
 ///   inspect(neg.to_uint64(), content="18446744073709551615") // 2^64 - 1
 /// }
 /// ```
@@ -662,7 +706,7 @@ pub fn BigInt::to_uint64(self : BigInt) -> UInt64 {
 ///
 /// ```mbt check
 /// test {
-///   let big = 9223372036854775807N // max value of Int64
+///   let big = @bigint.BigInt(9223372036854775807) // max value of Int64
 ///   inspect(big.to_int64(), content="9223372036854775807")
 ///   let bigger = big + 1
 ///   inspect(bigger.to_int64(), content="-9223372036854775808") // Overflow to Int64.min_value
@@ -686,11 +730,11 @@ pub fn BigInt::to_int64(self : BigInt) -> Int64 {
 ///
 /// ```mbt check
 /// test {
-///   let pos = 16N // 10000
+///   let pos = @bigint.BigInt(16) // 10000
 ///   inspect(pos.bit_length(), content="5")
-///   let neg = -16N // 
+///   let neg = @bigint.BigInt(-16) // 
 ///   inspect(neg.bit_length(), content="4")
-///   let zero = 0N
+///   let zero = @bigint.BigInt(0)
 ///   inspect(zero.bit_length(), content="0")
 /// }
 /// ```
@@ -714,9 +758,9 @@ pub extern "js" fn BigInt::bit_length(self : BigInt) -> Int32 =
 /// Example:
 /// ```mbt check
 /// test {
-///   inspect(8N.ctz(), content="3") // 0b1000
-///   inspect(12N.ctz(), content="2") // 0b1100
-///   inspect(0N.ctz(), content="0")
+///   inspect(@bigint.BigInt(8).ctz(), content="3") // 0b1000
+///   inspect(@bigint.BigInt(12).ctz(), content="2") // 0b1100
+///   inspect(@bigint.BigInt(0).ctz(), content="0")
 /// }
 /// ```
 pub extern "js" fn BigInt::ctz(self : BigInt) -> Int32 =
@@ -732,12 +776,149 @@ pub extern "js" fn BigInt::ctz(self : BigInt) -> Int32 =
   #|}
 
 ///|
-extern "js" fn can_convert_to_int(x : BigInt) -> Bool =
-  #|(x) => x >= -(2n ** 31n) && x < 2n ** 31n
+/// Tests equality between a `BigInt` and an `Int` value.
+///
+/// Note: Called directly by the compiler on non-JS targets to lower non-zero
+/// `Int32` `BigInt` pattern matches.
+///
+/// Example:
+///
+/// ```mbt check
+/// test {
+///   let big = @bigint.BigInt(42)
+///   inspect(big.equal_int(42), content="true")
+///   inspect(big.equal_int(41), content="false")
+///   let large = @bigint.BigInt(9223372036854775808) // Beyond Int64 range
+///   inspect(large.equal_int(42), content="false")
+/// }
+/// ```
+pub extern "js" fn BigInt::equal_int(self : BigInt, other : Int32) -> Bool =
+  #|(x, y) => x === BigInt(y)
 
 ///|
-extern "js" fn can_convert_to_int64(x : BigInt) -> Bool =
-  #|(x) => x >= -(2n ** 63n) && x < 2n ** 63n
+/// Tests whether a `BigInt` value is equal to an `Int64` value.
+///
+/// Note: Called directly by the compiler on non-JS targets to lower `Int64`
+/// `BigInt` pattern matches outside `Int32` range.
+///
+/// Example:
+///
+/// ```mbt check
+/// test {
+///   let big = @bigint.BigInt::from_int64(Int64(9223372036854775807)) // Int64 max value
+///   inspect(big.equal_int64(Int64(9223372036854775807)), content="true")
+///   inspect(big.equal_int64(Int64(42)), content="false")
+///   let overflow = @bigint.BigInt(9223372036854775808) // Beyond Int64 range
+///   inspect(overflow.equal_int64(Int64(9223372036854775807)), content="false")
+/// }
+/// ```
+pub extern "js" fn BigInt::equal_int64(self : BigInt, other : Int64) -> Bool =
+  #|(x, y) => x === BigInt.asIntN(64, y)
+
+///|
+/// Tests whether a `BigInt` value is equal to a `UInt` value.
+pub extern "js" fn BigInt::equal_uint(self : BigInt, other : UInt32) -> Bool =
+  #|(x, y) => x === BigInt(y >>> 0)
+
+///|
+/// Tests whether a `BigInt` value is equal to a `UInt64` value.
+pub extern "js" fn BigInt::equal_uint64(self : BigInt, other : UInt64) -> Bool =
+  #|(x, y) => x === y
+
+///|
+/// Compares a `BigInt` with an `Int` and returns their relative order.
+///
+/// Returns `-1`, `0`, or `1` across all backends (matching
+/// `self.compare(BigInt::from_int(other))`):
+///
+/// * `-1` if `self` is less than `other`
+/// * `0` if `self` equals `other`
+/// * `1` if `self` is greater than `other`
+///
+/// Example:
+///
+/// ```mbt check
+/// test {
+///   let big = @bigint.BigInt(42)
+///   inspect(big.compare_int(24), content="1") // 42 > 24
+///   inspect(big.compare_int(42), content="0") // 42 = 42
+///   inspect(big.compare_int(100), content="-1") // 42 < 100
+/// }
+/// ```
+pub extern "js" fn BigInt::compare_int(self : BigInt, other : Int32) -> Int32 =
+  #|(x, y) => { const v = BigInt(y); return x < v ? -1 : x > v ? 1 : 0; }
+
+///|
+/// Compares a `BigInt` with an `Int64` and returns their relative order.
+///
+/// Returns `-1`, `0`, or `1` across all backends (matching
+/// `self.compare(BigInt::from_int64(other))`):
+///
+/// * `-1` if `self` is less than `other`
+/// * `0` if `self` equals `other`
+/// * `1` if `self` is greater than `other`
+///
+/// Example:
+///
+/// ```mbt check
+/// test {
+///   let big = @bigint.BigInt(42)
+///   inspect(big.compare_int64(Int64(24)), content="1") // 42 > 24
+///   inspect(big.compare_int64(Int64(42)), content="0") // 42 = 42
+///   inspect(big.compare_int64(Int64(100)), content="-1") // 42 < 100
+/// }
+/// ```
+pub extern "js" fn BigInt::compare_int64(self : BigInt, other : Int64) -> Int32 =
+  #|(x, y) => { const v = BigInt.asIntN(64, y); return x < v ? -1 : x > v ? 1 : 0; }
+
+///|
+/// Compares a `BigInt` with a `UInt` and returns their relative order.
+///
+/// Returns `-1`, `0`, or `1` across all backends (matching
+/// `self.compare(BigInt::from_uint(other))`):
+///
+/// * `-1` if `self` is less than `other`
+/// * `0` if `self` equals `other`
+/// * `1` if `self` is greater than `other`
+///
+/// Example:
+///
+/// ```mbt check
+/// test {
+///   let big = @bigint.BigInt(42)
+///   inspect(big.compare_uint(UInt(24)), content="1") // 42 > 24
+///   inspect(big.compare_uint(UInt(42)), content="0") // 42 = 42
+///   inspect(big.compare_uint(UInt(100)), content="-1") // 42 < 100
+/// }
+/// ```
+pub extern "js" fn BigInt::compare_uint(self : BigInt, other : UInt32) -> Int32 =
+  #|(x, y) => { const v = BigInt(y >>> 0); return x < v ? -1 : x > v ? 1 : 0; }
+
+///|
+/// Compares a `BigInt` with a `UInt64` and returns their relative order.
+///
+/// Returns `-1`, `0`, or `1` across all backends (matching
+/// `self.compare(BigInt::from_uint64(other))`):
+///
+/// * `-1` if `self` is less than `other`
+/// * `0` if `self` equals `other`
+/// * `1` if `self` is greater than `other`
+///
+/// Example:
+///
+/// ```mbt check
+/// test {
+///   let big = @bigint.BigInt(42)
+///   inspect(big.compare_uint64(UInt64(24)), content="1") // 42 > 24
+///   inspect(big.compare_uint64(UInt64(42)), content="0") // 42 = 42
+///   inspect(big.compare_uint64(UInt64(100)), content="-1") // 42 < 100
+/// }
+/// ```
+pub extern "js" fn BigInt::compare_uint64(
+  self : BigInt,
+  other : UInt64,
+) -> Int32 =
+  #|(x, y) => x < y ? -1 : x > y ? 1 : 0
 
 ///|
 extern "js" fn is_neg(x : BigInt) -> Bool =
@@ -746,7 +927,7 @@ extern "js" fn is_neg(x : BigInt) -> Bool =
 ///|
 fn BigInt::hash_magnitude_words(self : Self, hasher : Hasher) -> Unit {
   guard !self.is_zero() else {
-    hasher.combine(0U)
+    hasher.combine(UInt(0))
     return
   }
   for n = self * BigInt::from_int(self.signum()); n > 0; n = n >> 32 {

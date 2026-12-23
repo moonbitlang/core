@@ -101,7 +101,7 @@ test "tanf function comprehensive" {
   assert_true(result > 0.0)
 
   // Testing extreme values
-  assert_true(@math.tanf(10.0).is_close(0.6483607888221741))
+  assert_true(@math.tanf(10.0).is_close(0.6483608274590866))
 
   // Testing special values
   assert_true(@math.tanf(@float.not_a_number).is_nan())
@@ -148,13 +148,13 @@ test "acosf function comprehensive" {
   inspect(
     @math.acosf(0.0),
     content=(
-      #|1.5707963
+      #|1.5707964
     ),
   )
   inspect(
     @math.acosf(-1.0),
     content=(
-      #|3.1415925
+      #|3.1415927
     ),
   )
 
@@ -187,8 +187,18 @@ test "atanf function comprehensive" {
 
   // Testing special values
   assert_true(@math.atanf(@float.not_a_number).is_nan())
-  assert_true(@math.atanf(@float.infinity).is_close(1.570796251296997))
-  assert_true(@math.atanf(@float.neg_infinity).is_close(-1.570796251296997))
+  inspect(
+    @math.atanf(@float.infinity),
+    content=(
+      #|1.5707964
+    ),
+  )
+  inspect(
+    @math.atanf(@float.neg_infinity),
+    content=(
+      #|-1.5707964
+    ),
+  )
 }
 
 ///|
@@ -263,8 +273,7 @@ test "trig reduce methods simple" {
 
 ///|
 test "large angle reduction for sinf" {
-  // Test angles larger than SIN_SWITCHOVER (201.15625)
-  // These should trigger the complex trig_reduce path
+  // Test angles that need several quadrants of reduction
   let result1 = @math.sinf(300.0)
   assert_true(result1.abs() <= 1.0)
   let result2 = @math.sinf(500.0)
@@ -277,7 +286,7 @@ test "large angle reduction for sinf" {
 
 ///|
 test "large angle reduction for cosf" {
-  // Test angles larger than COS_SWITCHOVER (142.90625)
+  // Test angles that need several quadrants of reduction
   let result1 = @math.cosf(200.0)
   assert_true(result1.abs() <= 1.0)
   let result2 = @math.cosf(400.0)
@@ -290,7 +299,7 @@ test "large angle reduction for cosf" {
 
 ///|
 test "large angle reduction for tanf" {
-  // Test angles larger than COS_SWITCHOVER used by tanf
+  // Test angles that need several quadrants of reduction
   let result1 = @math.tanf(200.0)
   assert_false(result1.is_nan())
   let result2 = @math.tanf(400.0)
@@ -339,6 +348,47 @@ test "atanf edge cases" {
   let small2 : Float = 0.01
   let result2 = @math.atanf(small2)
   assert_false(result2.is_nan())
+}
+
+///|
+test "acosf and atanf round pi/2 and pi to nearest" {
+  // The nearest Floats to pi and pi/2. The ones just below are 0.63 ULP off.
+  let pi : Float = 0x1.921fb6p1
+  let pio2 : Float = 0x1.921fb6p0
+  assert_eq(@math.acosf(-1.0), pi)
+  let tiny : Array[Float] = [0.0, 0x1.0p-149, 0x1.0p-126, 1.0e-10, 0x1.0p-26]
+  for x in tiny {
+    assert_eq(@math.acosf(x), pio2)
+    assert_eq(@math.acosf(-x), pio2)
+  }
+  let large : Array[Float] = [
+    0x1.0p26, 0x1.000002p26, 1.0e20, 0x1.fffffep127, @float.infinity,
+  ]
+  for x in large {
+    assert_eq(@math.atanf(x), pio2)
+    assert_eq(@math.atanf(-x), -pio2)
+    assert_eq(@math.atanf(x), @math.atan2f(1.0, 0.0))
+  }
+}
+
+///|
+test "atan2f is pi/2 in every quadrant when |y/x| >= 2^26" {
+  let pio2 : Float = 0x1.921fb6p0
+  let cases : Array[(Float, Float)] = [
+    (0x1.0p26, 1.0), // the quotient is exactly 2^26
+    (0x1.8p-74, 0x1.8p-100),
+    (0x1.0p-101, 0x1.0p-149), // `x` is subnormal
+    (0x1.0p-100, 0x1.0p-130),
+    (0x1.fffffep127, 0x1.0p-149), // the quotient overflows
+    (@float.infinity, 2.0),
+  ]
+  for c in cases {
+    let (y, x) = c
+    assert_eq(@math.atan2f(y, x), pio2)
+    assert_eq(@math.atan2f(y, -x), pio2)
+    assert_eq(@math.atan2f(-y, x), -pio2)
+    assert_eq(@math.atan2f(-y, -x), -pio2)
+  }
 }
 
 ///|
@@ -662,4 +712,55 @@ test "atan2f adds pi_lo for x < 0" {
     ).reinterpret_as_uint(),
     content="3219661283",
   )
+}
+
+///|
+test "sinf, cosf and tanf reduce their argument in Double" {
+  // Reducing and evaluating in Float left all of these more than one ulp away
+  // from the exact value. The expected results are correctly rounded.
+  inspect(@math.sinf(2.64), content="0.48082253")
+  inspect(@math.sinf(899.0), content="0.48337072")
+  inspect(@math.cosf(8.68), content="-0.7352386")
+  inspect(@math.cosf(222.0), content="-0.4948984")
+  inspect(@math.tanf(21.0), content="-1.5274985")
+  inspect(@math.tanf(240.0), content="2.9020853")
+  // Above 2^28 * (pi/2) the reduction multiplies by the bits of 2/pi instead.
+  inspect(@math.sinf(1.8e12), content="-0.4907038")
+  inspect(@math.sinf(-1.5e27), content="0.4986947")
+  inspect(@math.cosf(5.3e10), content="-0.7422554")
+  inspect(@math.cosf(1.1e25), content="-0.7131255")
+  inspect(@math.tanf(5.7e9), content="-0.93743235")
+  inspect(@math.tanf(-7.3e9), content="1.8981632")
+  // Close to an odd multiple of pi/2, where the lowest bits of 2/pi matter. The
+  // second input also depends on the last word of the table that is not zero.
+  let near_pole = @float.Float::reinterpret_from_int(0x6f79be45)
+  assert_eq(@math.cosf(near_pole).reinterpret_as_uint(), 0xb0ddeea9)
+  assert_eq(@math.tanf(near_pole).reinterpret_as_uint(), 0xce13a60e)
+  let near_pole = @float.Float::reinterpret_from_int(0x7ebdcda0)
+  assert_eq(@math.cosf(near_pole).reinterpret_as_uint(), 0xb2c6a3dd)
+  assert_eq(@math.tanf(near_pole).reinterpret_as_uint(), 0x4c24f630)
+  // The same below the threshold, where the lowest bits of pi/2 matter.
+  let near_pole = @float.Float::reinterpret_from_int(0x437ce5f1) // 252.89821
+  assert_eq(@math.cosf(near_pole).reinterpret_as_uint(), 0xb18fd1de)
+  assert_eq(@math.tanf(near_pole).reinterpret_as_uint(), 0xcd63d737)
+  // The largest exponent uses the end of the table.
+  inspect(@math.sinf(@float.max_value), content="-0.5218765")
+  inspect(@math.cosf(@float.max_value), content="0.853021")
+  inspect(@math.tanf(@float.max_value), content="-0.6117979")
+}
+
+///|
+test "sinf, cosf and tanf at the reduction threshold" {
+  // The largest Float below 2^28 * (pi/2), and the threshold itself.
+  let below = @float.Float::reinterpret_from_int(0x4dc90fda)
+  let at = @float.Float::reinterpret_from_int(0x4dc90fdb)
+  inspect(@math.sinf(below), content="-0.9881594")
+  inspect(@math.cosf(below), content="0.1534307")
+  inspect(@math.tanf(below), content="-6.4404283")
+  inspect(@math.sinf(at), content="-0.7397399")
+  inspect(@math.cosf(at), content="0.6728929")
+  inspect(@math.tanf(at), content="-1.0993426")
+  inspect(@math.sinf(-at), content="0.7397399")
+  inspect(@math.cosf(-at), content="0.6728929")
+  inspect(@math.tanf(-at), content="1.0993426")
 }

@@ -66,7 +66,7 @@ pub impl Shrink for UInt16 with fn shrink(x) {
 
 ///|
 pub impl Shrink for @bigint.BigInt with fn shrink(x) {
-  let zero = @bigint.BigInt::from_int(0)
+  let zero = @bigint.BigInt(0)
   guard x != zero else { return Iter::empty() }
   let magnitude = if x < zero { -x } else { x }
   let bit_length = magnitude.bit_length()

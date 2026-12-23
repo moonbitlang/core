@@ -111,7 +111,7 @@ test "shrink uint16" {
 ///|
 test "shrink arbitrary-precision bigint" {
   let input = 100000000000000000000N
-  let zero = @bigint.BigInt::from_int(0)
+  let zero = @bigint.BigInt(0)
   let candidates = @shrink.Shrink::shrink(input).collect()
   let tail = candidates.length() - 3
   debug_inspect(
@@ -138,7 +138,7 @@ test "shrink arbitrary-precision bigint" {
 ///|
 test "shrink negative arbitrary-precision bigint" {
   let input = -100000000000000000000N
-  let zero = @bigint.BigInt::from_int(0)
+  let zero = @bigint.BigInt(0)
   let candidates = @shrink.Shrink::shrink(input).collect()
   let tail = candidates.length() - 3
   debug_inspect(
@@ -164,9 +164,9 @@ test "shrink negative arbitrary-precision bigint" {
 
 ///|
 test "shrink bigint boundary values" {
-  let negative_one = @bigint.BigInt::from_int(-1)
-  let zero = @bigint.BigInt::from_int(0)
-  let one = @bigint.BigInt::from_int(1)
+  let negative_one = @bigint.BigInt(-1)
+  let zero = @bigint.BigInt(0)
+  let one = @bigint.BigInt(1)
   debug_inspect(
     (
       @shrink.Shrink::shrink(negative_one).collect(),

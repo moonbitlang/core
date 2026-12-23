@@ -1,0 +1,25 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbitlang/core/math/correctly_rounded"
+
+// Values
+pub fn acos(Double) -> Double
+
+pub fn asin(Double) -> Double
+
+pub fn atan(Double) -> Double
+
+pub fn atan2(Double, Double) -> Double
+
+pub fn cos(Double) -> Double
+
+pub fn sin(Double) -> Double
+
+pub fn tan(Double) -> Double
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

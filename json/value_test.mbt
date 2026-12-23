@@ -206,7 +206,7 @@ test "test form feed" {
 
 ///|
 test "to_json BigInt" {
-  let n = BigInt::from_int(42)
+  let n = BigInt(42)
   debug_inspect(Json(n), content="String(\"42\")")
 }
 

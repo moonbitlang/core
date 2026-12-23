@@ -77,6 +77,7 @@ pub fn BytesScanner::BytesScanner(
 /// generated `lexscan` code, which commits the end of a match. The caller must
 /// keep `cursor` in `0..=self.data.length()`.
 #doc(hidden)
+#unsafe
 pub fn BytesScanner::__unsafe_set_cursor(
   self : BytesScanner,
   cursor : Int32,

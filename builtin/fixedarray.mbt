@@ -1401,6 +1401,7 @@ pub impl[T : Compare] Compare for FixedArray[T] with fn compare(self, other) {
 pub impl[T] Add for FixedArray[T] with fn add(self, other) {
   let slen = self.length()
   let nlen = other.length()
+  guard! slen <= 0x7FFFFFFF - nlen
   FixedArray::makei(slen + nlen, i => {
     if i < slen {
       self[i]

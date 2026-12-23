@@ -303,7 +303,7 @@ async fn RunningSubCommand::wait_propagate_cancel(
           let mut result = 0
           @async.protect_from_cancel() <| () => {
             @async.with_task_group() <| group => {
-              group.spawn_bg(no_wait=true, () => cancel_handler(proc.pid))
+              group.spawn_bg(no_wait=true, () => cancel_handler(proc))
               result = proc.wait_pid(context~)
             }
           }

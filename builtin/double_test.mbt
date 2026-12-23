@@ -250,12 +250,15 @@ test "Double::min and Double::max" {
 
 ///|
 test "Double::min and Double::max with NaN" {
-  @test.assert_eq(@double.not_a_number.min(1.0), 1.0)
-  @test.assert_eq(1.0.min(@double.not_a_number), 1.0)
-  @test.assert_eq(@double.not_a_number.max(1.0), 1.0)
-  @test.assert_eq(1.0.max(@double.not_a_number), 1.0)
-  assert_true(@double.not_a_number.min(@double.not_a_number).is_nan())
-  assert_true(@double.not_a_number.max(@double.not_a_number).is_nan())
+  let nan = @double.not_a_number
+  assert_true(nan.min(1.0).is_nan())
+  assert_true(1.0.min(nan).is_nan())
+  assert_true(nan.max(1.0).is_nan())
+  assert_true(1.0.max(nan).is_nan())
+  assert_true(nan.min(nan).is_nan())
+  assert_true(nan.max(nan).is_nan())
+  assert_true(nan.min(@double.neg_infinity).is_nan())
+  assert_true(nan.max(@double.infinity).is_nan())
 }
 
 ///|
@@ -275,4 +278,47 @@ test "pow keeps the low-order correction term" {
   inspect(10.0.pow(-4.0), content="0.0001")
   inspect(5.0.pow(-4.0), content="0.0016")
   inspect(20.0.pow(-4.0), content="0.00000625")
+}
+
+///|
+/// The deprecated `Double::pow` has its own copy of the fdlibm port; see the
+/// test of the same name in `math/pow_test.mbt`. The js backend calls
+/// `Math.pow` instead, so its results depend on the JavaScript engine.
+#cfg(not(target="js"))
+#warnings("-deprecated")
+test "pow is accurate for huge exponents and bases near one" {
+  inspect(0.9999999.pow(4.0e9), content="1.9151316969188544e-174")
+  inspect(0.9999999.pow(-7.0e9), content="1.0142671797745821e+304")
+  inspect(1.0000002.pow(2.5e9), content="1.4035216706298683e+217")
+  inspect(1.0000002.pow(-3.0e9), content="2.650556418628319e-261")
+  inspect((-0.9999999).pow(3000000001.0), content="-5.148123298093857e-131")
+}
+
+///|
+test "Double::min and Double::max follow the order of the values" {
+  let values : Array[Double] = [
+    @double.neg_infinity,
+    @double.min_value,
+    -1.5,
+    -@double.min_positive,
+    -5.0e-324,
+    -0.0,
+    0.0,
+    5.0e-324,
+    @double.min_positive,
+    1.5,
+    @double.max_value,
+    @double.infinity,
+  ]
+  let bits = (x : Double) => x.reinterpret_as_uint64()
+  // `values` is sorted, with -0.0 before 0.0.
+  for i, a in values {
+    for j, b in values {
+      let (lo, hi) = if i <= j { (a, b) } else { (b, a) }
+      assert_eq(bits(a.min(b)), bits(lo))
+      assert_eq(bits(a.max(b)), bits(hi))
+      assert_true(a.min(@double.not_a_number).is_nan())
+      assert_true(@double.not_a_number.max(b).is_nan())
+    }
+  }
 }

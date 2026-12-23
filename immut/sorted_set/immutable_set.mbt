@@ -200,6 +200,13 @@ fn[A : Compare] sorted_set_compact_ordered_array(
 }
 
 ///|
+/// Middle index of the nonempty range `[start, end)`.
+#inline
+fn midpoint(start : Int32, end : Int32) -> Int32 {
+  start + (end - start) / 2
+}
+
+///|
 /// Build a balanced tree from a slice sorted in ascending order.
 /// The ascending case of a monotonic array is exactly this construction.
 fn[A] sorted_set_from_ascending_array(
@@ -210,7 +217,7 @@ fn[A] sorted_set_from_ascending_array(
   if start >= end {
     Empty
   } else {
-    let mid = (start + end) / 2
+    let mid = midpoint(start, end)
     let value = array[mid]
     let left = sorted_set_from_ascending_array(array, start, mid)
     let right = sorted_set_from_ascending_array(array, mid + 1, end)
@@ -230,7 +237,7 @@ fn[A] sorted_set_from_descending_array(
   if start >= end {
     Empty
   } else {
-    let mid = (start + end) / 2
+    let mid = midpoint(start, end)
     let value = array[mid]
     let left = sorted_set_from_descending_array(array, mid + 1, end)
     let right = sorted_set_from_descending_array(array, start, mid)

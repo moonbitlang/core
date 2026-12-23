@@ -301,28 +301,50 @@ impl BinaryReader with fn peek_exactly(self, len) {
 pub async fn[R : BinaryReader] read_all_binary(
   reader : R,
   prefix_list~ : FixedArray[BytesView] = [],
-  chunk_size~ : Int32 = 4096,
+  chunk_size~ : Int32 = READ_ALL_INITIAL_CHUNK,
+  max_chunk_size~ : Int32 = READ_ALL_MAX_CHUNK,
 ) -> Bytes raise ReaderError {
-  let buffer_list = []
+  // Each full buffer doubles the next one, up to `max_chunk_size`: a short
+  // body allocates little, and a long one needs few reads. Every read can be
+  // a scheduler round trip (a pipe handoff, a syscall), so a fixed small
+  // buffer makes a large body cost one round trip per few KiB.
+  let max_chunk_size = if max_chunk_size < chunk_size {
+    chunk_size
+  } else {
+    max_chunk_size
+  }
+  let buffer_list : Array[FixedArray[Byte]] = []
   let mut buffer = FixedArray::make(chunk_size, b'\x00')
   let mut offset = 0
+  let mut full_len = 0
   while reader.read_into(buffer.mut_view(start=offset)) is n && n > 0 {
     offset += n
     if offset == buffer.length() {
+      if full_len > @int.MAX_VALUE - buffer.length() {
+        raise LengthLimitExceeded
+      }
+      full_len += buffer.length()
       buffer_list.push(buffer)
-      buffer = FixedArray::make(chunk_size, b'0')
+      let next = if buffer.length() > max_chunk_size / 2 {
+        max_chunk_size
+      } else {
+        buffer.length() * 2
+      }
+      buffer = FixedArray::make(next, b'\x00')
       offset = 0
     }
   }
-  let prefix_len = for prefix in prefix_list; len = 0 {
-    continue len + prefix.length()
-  } nobreak {
-    len
+  let mut prefix_len = 0
+  for prefix in prefix_list {
+    if prefix_len > @int.MAX_VALUE - prefix.length() {
+      raise LengthLimitExceeded
+    }
+    prefix_len += prefix.length()
   }
-  if buffer_list.length() > (@int.MAX_VALUE - offset - prefix_len) / chunk_size {
+  if full_len > @int.MAX_VALUE - offset - prefix_len {
     raise LengthLimitExceeded
   }
-  let total_size = prefix_len + buffer_list.length() * chunk_size + offset
+  let total_size = prefix_len + full_len + offset
   let result = FixedArray::make(total_size, b'0')
   for
     prefix in prefix_list
@@ -330,17 +352,22 @@ pub async fn[R : BinaryReader] read_all_binary(
     dst_offset = dst_offset + prefix.length() {
     result.blit_from_bytesview(dst_offset, prefix)
   }
-  for i, buf in buffer_list {
-    result.unsafe_blit(prefix_len + i * chunk_size, buf, 0, chunk_size)
+  let mut dst_offset = prefix_len
+  for buf in buffer_list {
+    result.unsafe_blit(dst_offset, buf, 0, buf.length())
+    dst_offset += buf.length()
   }
-  result.unsafe_blit(
-    prefix_len + buffer_list.length() * chunk_size,
-    buffer,
-    0,
-    offset,
-  )
+  result.unsafe_blit(dst_offset, buffer, 0, offset)
   result.unsafe_reinterpret_as_bytes()
 }
+
+///|
+/// The buffer `read_all_binary` starts with.
+const READ_ALL_INITIAL_CHUNK = 4096
+
+///|
+/// The largest buffer `read_all_binary` grows to.
+const READ_ALL_MAX_CHUNK = 65536
 
 ///|
 /// Read all remaining content from a binary reader, until EOF is reached.

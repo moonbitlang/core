@@ -1284,3 +1284,20 @@ test "pow keeps the low-order correction term" {
   inspect(@math.pow(5.0, -4.0), content="0.0016")
   inspect(@math.pow(20.0, -4.0), content="0.00000625")
 }
+
+///|
+/// The js backend calls `Math.pow` instead of this port, so its results
+/// depend on the JavaScript engine.
+#cfg(not(target="js"))
+test "pow is accurate for huge exponents and bases near one" {
+  // For |y| > 2^31 a rounding error in log2(x) is multiplied by y. These
+  // results were 142 to 535 ulps away from the correctly rounded value.
+  inspect(@math.pow(0.9999999, 4.0e9), content="1.9151316969188544e-174")
+  inspect(@math.pow(0.9999999, -7.0e9), content="1.0142671797745821e+304")
+  inspect(@math.pow(1.0000002, 2.5e9), content="1.4035216706298683e+217")
+  inspect(@math.pow(1.0000002, -3.0e9), content="2.650556418628319e-261")
+  inspect(
+    @math.pow(-0.9999999, 3000000001.0),
+    content="-5.148123298093857e-131",
+  )
+}

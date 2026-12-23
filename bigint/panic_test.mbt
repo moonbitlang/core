@@ -14,50 +14,50 @@
 
 ///|
 test "panic division by zero" {
-  let a = @bigint.BigInt::from_int(10)
-  let b = @bigint.BigInt::from_int(0)
+  let a = @bigint.BigInt(10)
+  let b = @bigint.BigInt(0)
   (a / b) |> ignore
 }
 
 ///|
 test "panic modulo by zero" {
-  let a = @bigint.BigInt::from_int(10)
-  let b = @bigint.BigInt::from_int(0)
+  let a = @bigint.BigInt(10)
+  let b = @bigint.BigInt(0)
   (a % b) |> ignore
 }
 
 ///|
 test "panic div_rem by zero" {
-  let a = @bigint.BigInt::from_int(10)
-  let b = @bigint.BigInt::from_int(0)
+  let a = @bigint.BigInt(10)
+  let b = @bigint.BigInt(0)
   a.div_rem(b) |> ignore
 }
 
 ///|
 test "panic negative shift left" {
-  let a = @bigint.BigInt::from_int(10)
+  let a = @bigint.BigInt(10)
   (a << -1) |> ignore
 }
 
 ///|
 test "panic negative shift right" {
-  let a = @bigint.BigInt::from_int(10)
+  let a = @bigint.BigInt(10)
   (a >> -1) |> ignore
 }
 
 ///|
 test "panic to_string invalid radix" {
-  1N.to_string(radix=37) |> ignore
+  @bigint.BigInt(1).to_string(radix=37) |> ignore
 }
 
 ///|
 test "panic pow negative exponent" {
-  let base = @bigint.BigInt::from_int(2)
-  let exp = @bigint.BigInt::from_int(-1)
+  let base = @bigint.BigInt(2)
+  let exp = @bigint.BigInt(-1)
   base.pow(exp) |> ignore
 }
 
 ///|
 test "panic to_octets negative" {
-  (-1N).to_octets() |> ignore
+  @bigint.BigInt(-1).to_octets() |> ignore
 }

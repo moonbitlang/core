@@ -80,6 +80,23 @@ test "map / filter (lazy)" {
 }
 
 ///|
+test "the head of a lazy prefix does not demand its second element" {
+  let pulls = Ref(0)
+  let xs = @lazy_list.lazy_cons(4, () => {
+    pulls.val += 1
+    LazyList([8])
+  })
+  assert_eq(xs.take(2).head(), Some(4))
+  assert_eq(pulls.val, 0)
+  assert_eq(xs.take_while(x => x < 7).head(), Some(4))
+  assert_eq(pulls.val, 0)
+  assert_eq(xs.iter().next(), Some(4))
+  assert_eq(pulls.val, 0)
+  assert_eq(xs.take(2).to_array(), [4, 8])
+  assert_eq(pulls.val, 1)
+}
+
+///|
 test "take / drop / take_while / drop_while" {
   let xs = @lazy_list.from_iter([|1, 2, 3, 4, 5|])
   debug_inspect(xs.take(3).to_array(), content="[1, 2, 3]")
@@ -183,6 +200,24 @@ test "drop_while accepts a raising predicate" {
   } noraise {
     _ => fail("expected NegativeFound to propagate")
   }
+}
+
+///|
+test "zip leaves both tails suspended until the next pair is needed" {
+  let pulls = Ref(0)
+  let left = @lazy_list.lazy_cons(4, () => {
+    pulls.val += 1
+    @lazy_list.empty()
+  })
+  let right = @lazy_list.lazy_cons(8, () => {
+    pulls.val += 1
+    @lazy_list.empty()
+  })
+  let pairs = left.zip(right)
+  assert_eq(pairs.head(), Some((4, 8)))
+  assert_eq(pulls.val, 0)
+  assert_eq(pairs.to_array(), [(4, 8)])
+  assert_eq(pulls.val, 1)
 }
 
 ///|
@@ -321,6 +356,28 @@ test "concat: appending empty lists neither accumulates nor diverges" {
     acc = acc.concat(@lazy_list.empty())
   }
   debug_inspect(acc.to_array(), content="[1, 2, 3]")
+}
+
+///|
+test "flat_map forces the inner and outer tails only when each is needed" {
+  let outer = Ref(0)
+  let inner = Ref(0)
+  let xs = @lazy_list.lazy_cons(4, () => {
+    outer.val += 1
+    @lazy_list.empty()
+  })
+  let ys = xs.flat_map(x => {
+    @lazy_list.lazy_cons(x, () => {
+      inner.val += 1
+      LazyList([x + 1])
+    })
+  })
+  assert_eq(ys.head(), Some(4))
+  assert_eq((inner.val, outer.val), (0, 0))
+  assert_eq(ys.take(2).to_array(), [4, 5])
+  assert_eq((inner.val, outer.val), (1, 0))
+  assert_eq(ys.to_array(), [4, 5])
+  assert_eq((inner.val, outer.val), (1, 1))
 }
 
 ///|

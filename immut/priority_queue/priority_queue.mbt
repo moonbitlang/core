@@ -104,9 +104,11 @@ fn[A : Compare] sift_down(
   start : Int32,
   len : Int32,
 ) -> Unit {
-  for root = start {
+  // Check for children before computing `root * 2 + 1`, which overflows Int32
+  // for leaves at index >= 2^30.
+  let half = len / 2
+  for root = start; root < half; {
     let left = root * 2 + 1
-    guard left < len else { break }
     let right = left + 1
     let child = if right < len && heap.unsafe_get(right) > heap.unsafe_get(left) {
       right
@@ -133,15 +135,17 @@ fn[A] priority_queue_node_from_heap(
     Empty
   } else {
     let value = heap.unsafe_get(index)
-    let left_index = index * 2 + 1
-    if left_index >= len {
-      Leaf(value)
-    } else {
+    // Check for children before computing `index * 2 + 1`, which overflows
+    // Int32 for leaves at index >= 2^30.
+    if index < len / 2 {
+      let left_index = index * 2 + 1
       Branch(
         value,
         left=priority_queue_node_from_heap(heap, left_index, len),
         right=priority_queue_node_from_heap(heap, left_index + 1, len),
       )
+    } else {
+      Leaf(value)
     }
   }
 }

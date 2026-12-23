@@ -582,6 +582,8 @@ test "Int16 clz/ctz/popcnt match a bitwise reference for every value" {
 test "Int16 min, max, clamp are signed" {
   inspect(@int16.MIN_VALUE.min(@int16.MAX_VALUE), content="-32768")
   inspect(@int16.MIN_VALUE.max(@int16.MAX_VALUE), content="32767")
+  inspect(Int16(7).min(Int16(-2)), content="-2")
+  inspect(Int16(7).max(Int16(-2)), content="7")
   inspect(Int16(-1).clamp(min=Int16(-1), max=Int16(-1)), content="-1")
   inspect(
     @int16.MIN_VALUE.clamp(min=Int16(-100), max=Int16(100)),

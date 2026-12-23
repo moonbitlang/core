@@ -295,7 +295,7 @@ test "point group order and double scalar mult consistency" {
 
 ///|
 fn wb_bigint_from_le(bs : BytesView) -> @bigint.BigInt {
-  let mut acc = @bigint.BigInt::from_int(0)
+  let mut acc = @bigint.BigInt(0)
   for i = bs.length() - 1; i >= 0; i = i - 1 {
     acc = (acc << 8) + @bigint.BigInt::from_int(bs[i].to_int())
   }
@@ -306,7 +306,7 @@ fn wb_bigint_from_le(bs : BytesView) -> @bigint.BigInt {
 fn wb_le_from_bigint(x : @bigint.BigInt, len : Int32) -> Bytes {
   let out = FixedArray::make(len, b'\x00')
   let mut v = x
-  let mask = @bigint.BigInt::from_int(0xFF)
+  let mask = @bigint.BigInt(0xFF)
   for i = 0; i < len; i = i + 1 {
     out[i] = (v & mask).to_int().to_byte()
     v = v >> 8
@@ -333,7 +333,7 @@ fn wb_prng_bytes(state : FixedArray[UInt64], len : Int32) -> Bytes {
 
 ///|
 test "randomized field arithmetic matches BigInt mod 2^255 - 19" {
-  let p = (@bigint.BigInt::from_int(1) << 255) - @bigint.BigInt::from_int(19)
+  let p = (@bigint.BigInt(1) << 255) - BigInt(19)
   let rng : FixedArray[UInt64] = [0x1234_5678_9ABC_DEF0UL]
   let tmp = FieldElement::zero()
   for _ in 0..<50 {
@@ -370,10 +370,10 @@ test "randomized field arithmetic matches BigInt mod 2^255 - 19" {
     tmp.set_square2(fa)
     @test.assert_eq(
       wb_fe_bytes(tmp),
-      wb_le_from_bigint(ba * ba * @bigint.BigInt::from_int(2) % p, 32),
+      wb_le_from_bigint(ba * ba * BigInt(2) % p, 32),
     )
     // invert: fa * inv(fa) == 1 (for nonzero ba)
-    if ba != @bigint.BigInt::from_int(0) {
+    if ba != BigInt(0) {
       let inv = FieldElement::zero()
       inv.set_invert(fa)
       tmp.set_mul(fa, inv)

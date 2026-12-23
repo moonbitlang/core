@@ -422,3 +422,25 @@ async test "JsError prints any rejection value without throwing" {
     ),
   )
 }
+
+///|
+extern "js" fn js_set_timeout(duration : Int32, f : () -> Unit) = "(t, f) => setTimeout(f, t)"
+
+///|
+async test "Promise::from_async cancelled from outside" {
+  let controller = @js_async.AbortController()
+  let promise = @js_async.Promise::from_async(
+    abort_signal=controller.signal(),
+    () => @async.sleep(10000),
+  )
+  let mut after_cancellation_region = false
+  js_set_timeout(500, () => controller.abort())
+  js_set_timeout(750, () => after_cancellation_region = true)
+  debug_inspect(
+    @test.expect_error_async(() => promise.wait()),
+    content=(
+      #|<@js_async.JsError: "AbortError">
+    ),
+  )
+  assert_true(!after_cancellation_region)
+}

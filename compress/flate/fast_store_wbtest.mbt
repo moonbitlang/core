@@ -24,6 +24,21 @@ fn fast_store_noise(size : Int32) -> Bytes {
 }
 
 ///|
+test "fast store reuses sampled bytes for both local comparisons" {
+  // The stride is four. Each probe can read its three preceding bytes
+  // without overlapping a previous probe's four-byte window.
+  let reads = FixedArray::make(8192, 0)
+  let fast = fast_store_sample(8192, i => {
+    reads[i] += 1
+    (i % 251).to_byte()
+  })
+  assert_true(fast)
+  for count in reads {
+    assert_true(count <= 1)
+  }
+}
+
+///|
 test "fast store remains opt in across compression entry points" {
   let input = Bytes::makei(32768, i => (i % 251).to_byte())
   for level in [0, 1, 6, 9] {

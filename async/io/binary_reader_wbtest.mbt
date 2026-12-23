@@ -24,6 +24,24 @@ async test "read_all_binary preserves multiple prefixes" {
 }
 
 ///|
+async test "read_all_binary keeps every byte as its buffer grows" {
+  // 1 + 2 + 4 + 8 + 8 + 8 + 3 bytes: the buffer doubles from 1 to the cap of
+  // 8, then stays there, and the last buffer is partly filled.
+  let data = Bytes::makei(34, i => (i % 251).to_byte())
+  let reader = MemoryReader() <| writer => { writer.write(data) }
+  defer reader.close()
+  let prefixes : FixedArray[BytesView] = [b"p"]
+  let result = read_all_binary(
+    reader,
+    prefix_list=prefixes,
+    chunk_size=1,
+    max_chunk_size=8,
+  )
+  inspect(result.length(), content="35")
+  inspect(result[0] == b'p' && result[1:] == data, content="true")
+}
+
+///|
 test "BinaryReaderController reserves aligned prefix storage" {
   let controller = BinaryReaderController()
   inspect(controller.buf_start, content="8")

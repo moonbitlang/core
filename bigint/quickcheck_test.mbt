@@ -57,11 +57,11 @@ fn via_decimal(v : @bigint.BigInt) -> @bigint.BigInt {
 /// The same value rebuilt through zero-padded big-endian octets — the
 /// fixed-width buffer shape crypto-style callers pass.
 fn via_octets(v : @bigint.BigInt, pad : Int32) -> @bigint.BigInt {
-  let magnitude = if v < 0N { -v } else { v }
+  let magnitude = if v < BigInt(0) { -v } else { v }
   let octets = magnitude.to_octets()
   let padded = magnitude.to_octets(length=octets.length() + pad)
   let rebuilt = @bigint.BigInt::from_octets(padded)
-  if v < 0N {
+  if v < BigInt(0) {
     -rebuilt
   } else {
     rebuilt
@@ -89,7 +89,7 @@ test "negation identities for every single-bit value" {
     for v in ([p, q] : Array[_]) {
       assert_true((v & -v) == p)
       assert_true((v | -v) == -p)
-      assert_true((v ^ -v) == -2N * p)
+      assert_true((v ^ -v) == BigInt(-2) * p)
     }
   }
 }
@@ -98,7 +98,7 @@ test "negation identities for every single-bit value" {
 /// Spread a small generated value across the full 64-bit range while
 /// keeping it a deterministic function of the input.
 fn spread(v : Int64) -> Int64 {
-  v * 6364136223846793005L + 1442695040888963407L
+  v * Int64(6364136223846793005) + Int64(1442695040888963407)
 }
 
 ///|
@@ -118,7 +118,23 @@ test "quickcheck: Int64 oracle for every operation" {
       let a = @bigint.BigInt::from_int64(x)
       let b = @bigint.BigInt::from_int64(y)
       guard (a == b) == (x == y) else { return false }
-      guard a.compare(b) == x.compare(y) else { return false }
+      let cmp = a.compare(b)
+      guard cmp == -1 || cmp == 0 || cmp == 1 else { return false }
+      guard cmp == x.compare(y) else { return false }
+      guard a.compare_int64(y) == cmp else { return false }
+      let y32 = y.to_int()
+      guard a.compare_int(y32) == a.compare(@bigint.BigInt::from_int(y32)) else {
+        return false
+      }
+      let yu64 = y.reinterpret_as_uint64()
+      guard a.compare_uint64(yu64) ==
+        a.compare(@bigint.BigInt::from_uint64(yu64)) else {
+        return false
+      }
+      let yu32 = yu64.to_uint()
+      guard a.compare_uint(yu32) == a.compare(@bigint.BigInt::from_uint(yu32)) else {
+        return false
+      }
       guard (a & b) == @bigint.BigInt::from_int64(x & y) else { return false }
       guard (a | b) == @bigint.BigInt::from_int64(x | y) else { return false }
       guard (a ^ b) == @bigint.BigInt::from_int64(x ^ y) else { return false }
@@ -203,8 +219,8 @@ test "quickcheck: algebraic and two's-complement laws" {
     let a = via_hex(xs, neg)
     let b = via_hex(ys, !neg)
     let c = via_hex(zs, neg)
-    let zero = 0N
-    let neg_one = -1N
+    let zero = @bigint.BigInt(0)
+    let neg_one = @bigint.BigInt(-1)
     // ring laws
     guard a + b == b + a else { return false }
     guard a + b + c == a + (b + c) else { return false }
@@ -212,7 +228,7 @@ test "quickcheck: algebraic and two's-complement laws" {
     guard a * (b + c) == a * b + a * c else { return false }
     guard a + b - b == a else { return false }
     guard a - a == zero else { return false }
-    guard @bigint.BigInt::pow(a, 2N) == a * a else { return false }
+    guard @bigint.BigInt::pow(a, BigInt(2)) == a * a else { return false }
     // truncated division laws
     if !b.is_zero() {
       guard a / b * b + a % b == a else { return false }
@@ -236,7 +252,7 @@ test "quickcheck: algebraic and two's-complement laws" {
       return false
     }
     // complement identity and De Morgan: ~x == x ^ -1 == -x - 1
-    guard (a ^ neg_one) == -a - 1N else { return false }
+    guard (a ^ neg_one) == -a - BigInt(1) else { return false }
     guard ((a & b) ^ neg_one) == ((a ^ neg_one) | (b ^ neg_one)) else {
       return false
     }
@@ -245,9 +261,9 @@ test "quickcheck: algebraic and two's-complement laws" {
     // negation identities: the lowest set bit governs all three
     if !a.is_zero() {
       let l = a & -a
-      guard (l & (l - 1N)) == zero else { return false }
+      guard (l & (l - BigInt(1))) == zero else { return false }
       guard (a | -a) == -l else { return false }
-      guard (a ^ -a) == -2N * l else { return false }
+      guard (a ^ -a) == BigInt(-2) * l else { return false }
     }
     // shifts: compose, cancel, and floor decomposition — deterministic
     // amounts crossing limb boundaries (the generated heads are
@@ -259,7 +275,7 @@ test "quickcheck: algebraic and two's-complement laws" {
     }
     for n in ([0, 1, 5, 31, 32, 33, 63, 64, 100] : Array[Int32]) {
       guard a << n >> n == a else { return false }
-      let mask = (1N << n) - 1N
+      let mask = (@bigint.BigInt(1) << n) - BigInt(1)
       guard (a >> n << n) + (a & mask) == a else { return false }
     }
     // round trips

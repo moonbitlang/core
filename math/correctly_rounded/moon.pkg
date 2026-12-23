@@ -1,0 +1,18 @@
+import {
+  "moonbitlang/core/builtin",
+  "moonbitlang/core/bigint",
+  "moonbitlang/core/double",
+}
+
+import {
+  "moonbitlang/core/bench",
+  "moonbitlang/core/math",
+  "moonbitlang/core/random",
+} for "wbtest"
+
+options(
+  targets: {
+    "two_prod_native.mbt": [ "native", "llvm" ],
+    "two_prod_nonnative.mbt": [ "not", "native", "llvm" ],
+  },
+)

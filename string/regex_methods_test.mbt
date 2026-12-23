@@ -173,7 +173,7 @@ test "split/entire_match" {
 
 ///|
 test "split/word_boundaries" {
-  let regex = @string.Regex("\\b")
+  let regex = re"\b"
   let result = regex.split("hello world").to_array()
   inspect(result.length(), content="5")
   inspect(result[0], content="")
@@ -185,7 +185,7 @@ test "split/word_boundaries" {
 
 ///|
 test "split/non_word_boundary_does_not_break_surrogate_pair" {
-  let regex = @string.Regex("\\B")
+  let regex = re"\B"
   let result = regex.split("a😀b").to_array()
   let has_broken_part = for part in result; has_broken_part = false {
     continue has_broken_part || has_unpaired_surrogate(part)
@@ -247,7 +247,7 @@ test "replace_by/zero_width_with_surrogate_pair" {
 
 ///|
 test "replace_by/non_word_boundary_does_not_break_surrogate_pair" {
-  let regex = @string.Regex("\\B")
+  let regex = re"\B"
   let result = regex.replace_by("a😀b", _m => "x")
   inspect(has_unpaired_surrogate(result), content="false")
 }
@@ -305,7 +305,7 @@ test "split/alternation_multiple" {
 
 ///|
 test "split/tab_and_newline" {
-  let regex = @string.Regex("[\t\n]")
+  let regex = re"[\t\n]"
   let result = regex.split("a\tb\nc").to_array()
   inspect(result.length(), content="3")
   inspect(result[0], content="a")
@@ -365,7 +365,7 @@ test "find/no_match" {
 
 ///|
 test "find/word_boundary_positions" {
-  let regex = @string.Regex("\\b")
+  let regex = re"\b"
   let positions = regex
     .find("hello world")
     .map(m => m.before().length())

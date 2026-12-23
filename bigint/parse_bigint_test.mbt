@@ -131,11 +131,11 @@ test "parse_bigint rejects digits in shared radix loops" {
 test "parse_bigint leading zeros and zero sign across radices" {
   for base in [2, 3, 4, 8, 10, 16, 32, 36] {
     for input in ["0", "-0", "0000", "-0000"] {
-      assert_eq(@bigint.parse_bigint(input, base~), 0N)
+      assert_eq(@bigint.parse_bigint(input, base~), BigInt(0))
       assert_eq(@bigint.parse_bigint(input, base~).to_string(), "0")
     }
-    assert_eq(@bigint.parse_bigint("00001", base~), 1N)
-    assert_eq(@bigint.parse_bigint("-00001", base~), -1N)
+    assert_eq(@bigint.parse_bigint("00001", base~), BigInt(1))
+    assert_eq(@bigint.parse_bigint("-00001", base~), BigInt(-1))
   }
 }
 
@@ -191,7 +191,7 @@ test "parse_bigint rejects unpaired surrogates without aborting" {
 
 ///|
 test "parse_bigint valid across all radices 2..=36" {
-  let value = 123456789012345678901234567890N
+  let value = @bigint.BigInt(123456789012345678901234567890)
   for base in 2..<=36 {
     let s = value.to_string(radix=base)
     assert_eq(@bigint.parse_bigint(s, base~), value)
@@ -206,10 +206,16 @@ test "parse_bigint valid across all radices 2..=36" {
 test "parse_bigint sliced StringView across radices" {
   // Non-zero start_offset and end < data.length() across decimal, pow2, non-pow2.
   let dec = "xx-12345yy"
-  assert_eq(@bigint.parse_bigint(dec.exact_view(start=2, end=8)), -12345N)
-  assert_eq(@bigint.parse_bigint(dec.exact_view(start=3, end=8)), 12345N)
+  assert_eq(
+    @bigint.parse_bigint(dec.exact_view(start=2, end=8)),
+    BigInt(-12345),
+  )
+  assert_eq(@bigint.parse_bigint(dec.exact_view(start=3, end=8)), BigInt(12345))
   let neg_zero = "ab-0cd"
-  assert_eq(@bigint.parse_bigint(neg_zero.exact_view(start=2, end=4)), 0N)
+  assert_eq(
+    @bigint.parse_bigint(neg_zero.exact_view(start=2, end=4)),
+    BigInt(0),
+  )
   assert_eq(
     @bigint.parse_bigint(neg_zero.exact_view(start=2, end=4)).to_string(),
     "0",
@@ -218,13 +224,13 @@ test "parse_bigint sliced StringView across radices" {
   for base in [2, 4, 8, 16, 32] {
     assert_eq(
       @bigint.parse_bigint(pow2_zeros.exact_view(start=2, end=7), base~),
-      0N,
+      BigInt(0),
     )
     assert_eq(
       @bigint.parse_bigint(pow2_zeros.exact_view(start=2, end=7), base~).to_string(),
       "0",
     )
-    let expected = -(@bigint.BigInt::from_int(base * base) + 1N)
+    let expected = -(@bigint.BigInt::from_int(base * base) + BigInt(1))
     assert_eq(
       @bigint.parse_bigint(pow2_zeros.exact_view(start=2, end=10), base~),
       expected,
@@ -233,11 +239,11 @@ test "parse_bigint sliced StringView across radices" {
   let non_pow2 = "pp-102qq"
   assert_eq(
     @bigint.parse_bigint(non_pow2.exact_view(start=2, end=6), base=3),
-    -11N,
+    BigInt(-11),
   )
   assert_eq(
     @bigint.parse_bigint(non_pow2.exact_view(start=2, end=6), base=36),
-    -1298N,
+    BigInt(-1298),
   )
   // Empty slice and sign-only slice surrounded by valid digits.
   let digits = "123"
@@ -287,7 +293,7 @@ test "parse_bigint rejects invalid prefixes, whitespace, and out-of-range bases"
       is Failure::Failure("invalid syntax"),
     )
   }
-  assert_eq(@bigint.parse_bigint("0b10", base=16), 2832N)
+  assert_eq(@bigint.parse_bigint("0b10", base=16), BigInt(2832))
   for base in [-1, 0, 1, 37] {
     assert_true(
       @test.expect_error(() => @bigint.parse_bigint("10", base~))

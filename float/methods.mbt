@@ -291,15 +291,39 @@ pub fn Float::is_finite(self : Float) -> Bool {
 }
 
 ///|
-/// Returns the minimum of two floating-point values.
+/// Returns the min of `self` and `other`, as IEEE 754-2019 `minimum`
+/// defines it:
 ///
-/// If exactly one argument is NaN, returns the other argument.
+/// * if either argument is NaN, the result is NaN;
+/// * `-0.0` is less than `0.0`, whatever the order of the arguments.
+///
+/// This is what WebAssembly's `f32.min` computes. To skip NaN arguments
+/// instead, test for them first:
+/// `if x.is_nan() { acc } else { acc.min(x) }`.
+///
+/// Example:
+///
+/// ```mbt check
+/// test {
+///   inspect(Float(2.0).min(1.0), content="1")
+///   inspect(Float(1.0).min(@float.not_a_number), content="NaN")
+///   inspect(@float.not_a_number.min(@float.neg_infinity), content="NaN")
+///   // `-0.0` prints as `0`; dividing by it shows the sign.
+///   inspect(Float(1.0) / Float(-0.0).min(0.0), content="-Infinity")
+///   inspect(Float(1.0) / Float(0.0).min(-0.0), content="-Infinity")
+/// }
+/// ```
 pub fn Float::min(self : Float, other : Float) -> Float {
   if self.is_nan() {
-    other
-  } else if other.is_nan() {
     self
+  } else if other.is_nan() {
+    other
   } else if self < other {
+    self
+  } else if other < self {
+    other
+  } else if self.reinterpret_as_int() < 0 {
+    // Equal: the same value, or zeros of opposite signs. Take the negative.
     self
   } else {
     other
@@ -307,18 +331,42 @@ pub fn Float::min(self : Float, other : Float) -> Float {
 }
 
 ///|
-/// Returns the maximum of two floating-point values.
+/// Returns the max of `self` and `other`, as IEEE 754-2019 `maximum`
+/// defines it:
 ///
-/// If exactly one argument is NaN, returns the other argument.
+/// * if either argument is NaN, the result is NaN;
+/// * `-0.0` is less than `0.0`, whatever the order of the arguments.
+///
+/// This is what WebAssembly's `f32.max` computes. To skip NaN arguments
+/// instead, test for them first:
+/// `if x.is_nan() { acc } else { acc.max(x) }`.
+///
+/// Example:
+///
+/// ```mbt check
+/// test {
+///   inspect(Float(2.0).max(1.0), content="2")
+///   inspect(Float(1.0).max(@float.not_a_number), content="NaN")
+///   inspect(@float.not_a_number.max(@float.infinity), content="NaN")
+///   // `-0.0` prints as `0`; dividing by it shows the sign.
+///   inspect(Float(1.0) / Float(-0.0).max(0.0), content="Infinity")
+///   inspect(Float(1.0) / Float(0.0).max(-0.0), content="Infinity")
+/// }
+/// ```
 pub fn Float::max(self : Float, other : Float) -> Float {
   if self.is_nan() {
-    other
-  } else if other.is_nan() {
     self
+  } else if other.is_nan() {
+    other
   } else if self > other {
     self
-  } else {
+  } else if other > self {
     other
+  } else if self.reinterpret_as_int() < 0 {
+    // Equal: the same value, or zeros of opposite signs. Take the positive.
+    other
+  } else {
+    self
   }
 }
 
@@ -332,6 +380,7 @@ pub fn Float::max(self : Float, other : Float) -> Float {
 /// * `max` : The upper bound of the range.
 ///
 /// Returns `min` if `self < min`, `max` if `self > max`, and `self` otherwise.
+/// A NaN `self` is returned unchanged.
 ///
 /// Example:
 ///

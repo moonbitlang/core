@@ -273,12 +273,42 @@ test "Float::min and Float::max" {
 
 ///|
 test "Float::min and Float::max with NaN" {
-  assert_eq(@float.not_a_number.min(1.0), 1.0)
-  assert_eq(Float(1.0).min(@float.not_a_number), 1.0)
-  assert_eq(@float.not_a_number.max(1.0), 1.0)
-  assert_eq(Float(1.0).max(@float.not_a_number), 1.0)
-  assert_true(@float.not_a_number.min(@float.not_a_number).is_nan())
-  assert_true(@float.not_a_number.max(@float.not_a_number).is_nan())
+  let nan = @float.not_a_number
+  assert_true(nan.min(1.0).is_nan())
+  assert_true(Float(1.0).min(nan).is_nan())
+  assert_true(nan.max(1.0).is_nan())
+  assert_true(Float(1.0).max(nan).is_nan())
+  assert_true(nan.min(nan).is_nan())
+  assert_true(nan.max(nan).is_nan())
+  assert_true(nan.min(@float.neg_infinity).is_nan())
+  assert_true(nan.max(@float.infinity).is_nan())
+}
+
+///|
+test "Float::min and Float::max follow the order of the values" {
+  let values : Array[Float] = [
+    @float.neg_infinity,
+    @float.min_value,
+    -1.5,
+    -@float.min_positive,
+    -Float::from_double(1.0e-45),
+    -0.0,
+    0.0,
+    Float::from_double(1.0e-45),
+    @float.min_positive,
+    1.5,
+    @float.max_value,
+    @float.infinity,
+  ]
+  let bits = (x : Float) => x.reinterpret_as_uint()
+  // `values` is sorted, with -0.0 before 0.0.
+  for i, a in values {
+    for j, b in values {
+      let (lo, hi) = if i <= j { (a, b) } else { (b, a) }
+      assert_eq(bits(a.min(b)), bits(lo))
+      assert_eq(bits(a.max(b)), bits(hi))
+    }
+  }
 }
 
 ///|

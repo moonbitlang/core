@@ -158,6 +158,7 @@ pub async fn IoHandle::write_at(Self, Bytes, offset~ : Int32, len~ : Int32, posi
 
 pub struct Process {
   pid : Int32
+  mut reaped : Bool
   // private fields
 }
 pub fn Process::close(Self) -> Unit

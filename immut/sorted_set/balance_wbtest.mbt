@@ -116,6 +116,13 @@ test "remove rebalances: minimal repro" {
 }
 
 ///|
+test "strictly descending bulk input builds a size-balanced tree" {
+  let tree = sorted_set_from_array([7, 6, 5, 4, 3, 2, 1])
+  assert_true(is_valid(tree))
+  assert_true(height(tree) == 3)
+}
+
+///|
 test "height of sequentially built sets" {
   let mut asc : SortedSet[Int32] = SortedSet::empty()
   let mut desc : SortedSet[Int32] = SortedSet::empty()
@@ -318,4 +325,10 @@ test "map rebuilds a balanced tree" {
   let folded = s.map(x => x * 7919 % 500)
   inspect(folded.length(), content="500")
   inspect(is_valid(folded), content="true")
+}
+
+///|
+test "midpoint of a large array range" {
+  inspect(midpoint(1_073_741_824, 1_073_741_825), content="1073741824")
+  inspect(midpoint(2_147_483_643, 2_147_483_647), content="2147483645")
 }

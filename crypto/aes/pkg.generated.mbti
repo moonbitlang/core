@@ -15,16 +15,19 @@ pub impl Show for AesError
 
 // Types and methods
 type Cipher
-pub fn Cipher::Cipher(BytesView) -> Self raise AesError
+#label_migration(key, allow_positional=true)
+pub fn Cipher::Cipher(key~ : BytesView) -> Self raise AesError
 pub fn Cipher::decrypt_block(Self, MutArrayView[Byte]) -> Unit
 pub fn Cipher::encrypt_block(Self, MutArrayView[Byte]) -> Unit
 
 type Ctr
-pub fn Ctr::Ctr(BytesView, iv~ : BytesView) -> Self raise AesError
+#label_migration(key, allow_positional=true)
+pub fn Ctr::Ctr(key~ : BytesView, iv~ : BytesView) -> Self raise AesError
 pub fn Ctr::xor_key_stream(Self, MutArrayView[Byte]) -> Unit
 
 type Gcm
-pub fn Gcm::Gcm(BytesView) -> Self raise AesError
+#label_migration(key, allow_positional=true)
+pub fn Gcm::Gcm(key~ : BytesView) -> Self raise AesError
 pub fn Gcm::open(Self, nonce~ : BytesView, BytesView, aad? : BytesView) -> Bytes raise AesError
 pub fn Gcm::seal(Self, nonce~ : BytesView, BytesView, aad? : BytesView) -> Bytes raise AesError
 

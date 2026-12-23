@@ -374,6 +374,35 @@ pub fn BytesView::iter(self : BytesView) -> Iter[Byte] {
 }
 
 ///|
+/// Returns a reverse iterator over the `View`.
+///
+/// # Example
+///
+/// ```mbt check
+/// test {
+///   let bv = b"\x01\x02\x03"[:]
+///   let values = bv.rev_iter().collect()
+///   debug_inspect(values, content="[0x03, 0x02, 0x01]")
+/// }
+/// ```
+// Released `moonc` does not know `%bytesview.rev_iter` yet and runs the body;
+// drop `#warnings` once a released compiler knows it.
+#intrinsic("%bytesview.rev_iter")
+#warnings("-unknown_intrinsic")
+pub fn BytesView::rev_iter(self : BytesView) -> Iter[Byte] {
+  let len = self.length()
+  let mut i = len
+  Iter(
+    fn() {
+      guard i > 0 else { None }
+      i -= 1
+      Some(self.unsafe_get(i))
+    },
+    size_hint=len,
+  )
+}
+
+///|
 /// Returns an iterator over the `View` with index.
 /// 
 /// Example:

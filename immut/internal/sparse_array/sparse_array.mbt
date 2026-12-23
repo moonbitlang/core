@@ -144,6 +144,7 @@ pub fn[X] SparseArray::remove(
 
 ///|
 /// Combine two sparse arrays into one.
+/// `self` is expected to be non-empty.
 pub fn[X] SparseArray::union(
   self : SparseArray[X],
   other : SparseArray[X],
@@ -207,6 +208,7 @@ pub fn[X] SparseArray::intersection(
 ///|
 /// Keep every index of self: an index absent from other keeps its value, an
 /// index present in both keeps f's result, or is dropped when f returns None.
+/// Returns `None` if the result is empty. `self` is expected to be non-empty.
 pub fn[X] SparseArray::difference(
   self : SparseArray[X],
   other : SparseArray[X],
@@ -253,7 +255,8 @@ pub fn[X, Y] SparseArray::map(
 
 ///|
 /// Keep the elements for which `pred` returns `Some`, each replaced by the
-/// value `pred` returns; `None` if no element is kept.
+/// value `pred` returns; `None` if no element is kept. `self` is expected to
+/// be non-empty.
 ///
 /// If `pred` returns every element unchanged (`physical_equal` to its
 /// input), `self` itself is returned and nothing is allocated. That is why

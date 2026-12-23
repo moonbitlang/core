@@ -1732,9 +1732,9 @@ pub fn String::unsafe_get(self : String, idx : Int32) -> UInt16 = "%string.unsaf
 /// }
 /// ```
 /// TODO: rename to `unsafe_get`
-#internal(unsafe, "Panic if index is out of bounds.")
 #doc(hidden)
 #deprecated("Use `String::unsafe_get` instead")
+#unsafe
 pub fn String::unsafe_charcode_at(self : String, idx : Int32) -> Int32 = "%string.unsafe_get"
 
 ///|

@@ -477,6 +477,7 @@ pub fn Double::convert_uint64(UInt64) -> Double
 pub fn Double::div(Double, Double) -> Double
 pub fn Double::equal(Double, Double) -> Bool
 pub fn Double::floor(Double) -> Double
+pub fn Double::fma(Double, Double, Double) -> Double
 #deprecated
 pub fn Double::from_int(Int32) -> Double
 pub fn Double::hash(Double) -> Int32
@@ -623,13 +624,17 @@ pub fn String::to_string_view(String) -> StringView
 pub fn String::to_upper(String) -> String
 #label_migration(chars, alias=char_set)
 pub fn String::trim(String, chars? : StringView) -> StringView
+pub fn String::trim_by(String, (Char) -> Bool raise?) -> StringView raise?
 #label_migration(chars, alias=char_set)
 pub fn String::trim_end(String, chars? : StringView) -> StringView
+pub fn String::trim_end_by(String, (Char) -> Bool raise?) -> StringView raise?
 #deprecated
 pub fn String::trim_space(String) -> StringView
 #label_migration(chars, alias=char_set)
 pub fn String::trim_start(String, chars? : StringView) -> StringView
+pub fn String::trim_start_by(String, (Char) -> Bool raise?) -> StringView raise?
 #deprecated
+#unsafe
 pub fn String::unsafe_char_at(String, Int32) -> Char
 #unsafe
 pub fn String::unsafe_range_equal(String, start~ : Int32, String, other_start~ : Int32, len~ : Int32) -> Bool
@@ -771,11 +776,17 @@ pub fn[A] FixedArray::unsafe_blit(Self[A], Int32, Self[A], Int32, Int32) -> Unit
 pub fn[T] FixedArray::unsafe_mut_view(Self[T], start~ : Int32, end~ : Int32) -> MutArrayView[T]
 #unsafe
 pub fn[T] FixedArray::unsafe_view(Self[T], start~ : Int32, end~ : Int32) -> ArrayView[T]
+#unsafe
 pub fn FixedArray::unsafe_write_uint16_be(Self[Byte], Int32, UInt16) -> Unit
+#unsafe
 pub fn FixedArray::unsafe_write_uint16_le(Self[Byte], Int32, UInt16) -> Unit
+#unsafe
 pub fn FixedArray::unsafe_write_uint32_be(Self[Byte], Int32, UInt32) -> Unit
+#unsafe
 pub fn FixedArray::unsafe_write_uint32_le(Self[Byte], Int32, UInt32) -> Unit
+#unsafe
 pub fn FixedArray::unsafe_write_uint64_be(Self[Byte], Int32, UInt64) -> Unit
+#unsafe
 pub fn FixedArray::unsafe_write_uint64_le(Self[Byte], Int32, UInt64) -> Unit
 pub impl[T] Add for FixedArray[T]
 pub impl[T : Compare] Compare for FixedArray[T]
@@ -902,6 +913,7 @@ pub fn Bytes::strip_suffix(Bytes, BytesView) -> BytesView?
 pub fn Bytes::to_array(Bytes) -> Array[Byte]
 #label_migration(len, fill=false)
 pub fn Bytes::to_fixedarray(Bytes, len? : Int32) -> FixedArray[Byte]
+#unsafe
 #label_migration(len, alias=length, msg="Use len= instead")
 pub fn Bytes::to_unchecked_string(Bytes, offset? : Int32, len? : Int32) -> String
 #unsafe
@@ -1376,10 +1388,13 @@ pub impl Show for StringBuilder
 
 type UninitializedArray[T]
 #alias("_[_]")
+#unsafe
 pub fn[T] UninitializedArray::at(Self[T], Int32) -> T
 #alias("_[_:_]")
+#unsafe
 pub fn[T] UninitializedArray::clamped_view(Self[T], start? : Int32, end? : Int32) -> ArrayView[T]
 #alias(sub, deprecated)
+#unsafe
 pub fn[T] UninitializedArray::exact_view(Self[T], start? : Int32, end? : Int32) -> ArrayView[T]
 pub fn[A] UninitializedArray::length(Self[A]) -> Int32
 pub fn[T] UninitializedArray::make(Int32) -> Self[T]
@@ -1416,6 +1431,7 @@ pub fn BytesView::length(Self) -> Int32
 pub fn BytesView::lexical_compare(Self, Self) -> Int32
 pub fn BytesView::range_equal(Self, start~ : Int32, Self, other_start~ : Int32, len~ : Int32) -> Bool
 pub fn BytesView::rev_find(Self, Self) -> Int32?
+pub fn BytesView::rev_iter(Self) -> Iter[Byte]
 pub fn BytesView::start_offset(Self) -> Int32
 #alias(chop_prefix, deprecated)
 pub fn BytesView::strip_prefix(Self, Self) -> Self?
@@ -1522,13 +1538,17 @@ pub fn StringView::to_string_view(Self) -> Self
 pub fn StringView::to_upper(Self) -> Self
 #label_migration(chars, alias=char_set)
 pub fn StringView::trim(Self, chars? : Self) -> Self
+pub fn StringView::trim_by(Self, (Char) -> Bool raise?) -> Self raise?
 #label_migration(chars, alias=char_set)
 pub fn StringView::trim_end(Self, chars? : Self) -> Self
+pub fn StringView::trim_end_by(Self, (Char) -> Bool raise?) -> Self raise?
 #deprecated
 pub fn StringView::trim_space(Self) -> Self
 #label_migration(chars, alias=char_set)
 pub fn StringView::trim_start(Self, chars? : Self) -> Self
+pub fn StringView::trim_start_by(Self, (Char) -> Bool raise?) -> Self raise?
 #deprecated
+#unsafe
 pub fn StringView::unsafe_charcode_at(Self, Int32) -> Int32
 #unsafe
 pub fn StringView::unsafe_get(Self, Int32) -> UInt16
@@ -1599,6 +1619,21 @@ pub impl[T0 : Compare, T1 : Compare, T2 : Compare, T3 : Compare, T4 : Compare, T
 pub(open) trait Default {
   fn default() -> Self
 }
+pub impl[A : Default, B : Default] Default for (A, B)
+pub impl[A : Default, B : Default, C : Default] Default for (A, B, C)
+pub impl[A : Default, B : Default, C : Default, D : Default] Default for (A, B, C, D)
+pub impl[A : Default, B : Default, C : Default, D : Default, E : Default] Default for (A, B, C, D, E)
+pub impl[A : Default, B : Default, C : Default, D : Default, E : Default, F : Default] Default for (A, B, C, D, E, F)
+pub impl[A : Default, B : Default, C : Default, D : Default, E : Default, F : Default, G : Default] Default for (A, B, C, D, E, F, G)
+pub impl[A : Default, B : Default, C : Default, D : Default, E : Default, F : Default, G : Default, H : Default] Default for (A, B, C, D, E, F, G, H)
+pub impl[A : Default, B : Default, C : Default, D : Default, E : Default, F : Default, G : Default, H : Default, I : Default] Default for (A, B, C, D, E, F, G, H, I)
+pub impl[A : Default, B : Default, C : Default, D : Default, E : Default, F : Default, G : Default, H : Default, I : Default, J : Default] Default for (A, B, C, D, E, F, G, H, I, J)
+pub impl[A : Default, B : Default, C : Default, D : Default, E : Default, F : Default, G : Default, H : Default, I : Default, J : Default, K : Default] Default for (A, B, C, D, E, F, G, H, I, J, K)
+pub impl[A : Default, B : Default, C : Default, D : Default, E : Default, F : Default, G : Default, H : Default, I : Default, J : Default, K : Default, L : Default] Default for (A, B, C, D, E, F, G, H, I, J, K, L)
+pub impl[A : Default, B : Default, C : Default, D : Default, E : Default, F : Default, G : Default, H : Default, I : Default, J : Default, K : Default, L : Default, M : Default] Default for (A, B, C, D, E, F, G, H, I, J, K, L, M)
+pub impl[A : Default, B : Default, C : Default, D : Default, E : Default, F : Default, G : Default, H : Default, I : Default, J : Default, K : Default, L : Default, M : Default, N : Default] Default for (A, B, C, D, E, F, G, H, I, J, K, L, M, N)
+pub impl[A : Default, B : Default, C : Default, D : Default, E : Default, F : Default, G : Default, H : Default, I : Default, J : Default, K : Default, L : Default, M : Default, N : Default, O : Default] Default for (A, B, C, D, E, F, G, H, I, J, K, L, M, N, O)
+pub impl[A : Default, B : Default, C : Default, D : Default, E : Default, F : Default, G : Default, H : Default, I : Default, J : Default, K : Default, L : Default, M : Default, N : Default, O : Default, P : Default] Default for (A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P)
 
 pub(open) trait Div {
   fn div(Self, Self) -> Self

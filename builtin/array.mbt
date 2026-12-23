@@ -28,6 +28,7 @@ struct Array[T] {
 /// Prefer `Array::makei` unless the initializing loop cannot be expressed as
 /// a function of the index.
 #doc(hidden)
+#unsafe
 pub fn[T] Array::unsafe_make_uninit(len : Int32) -> Array[T] {
   { buf: UninitializedArray::make(len), len, }
 }
@@ -2154,14 +2155,17 @@ pub fn[T] Array::resize(self : Array[T], new_len : Int32, f : T) -> Unit {
 /// ```
 pub fn[T] Array::flatten(self : Array[Array[T]]) -> Array[T] {
   let len = for x in self; len = 0 {
-    continue len + x.length()
+    let x_len = x.length()
+    guard! x_len <= 0x7FFFFFFF - len
+    continue len + x_len
   } nobreak {
     len
   }
   let res = Array::unsafe_make_uninit(len)
   for xs in self; i = 0 {
-    res.unsafe_blit(i, xs, 0, xs.length())
-    continue i + xs.length()
+    let xs_len = xs.length()
+    res.unsafe_blit(i, xs, 0, xs_len)
+    continue i + xs_len
   }
   res
 }
@@ -2607,6 +2611,10 @@ pub fn[T] Array::iter(self : Array[T]) -> Iter[T] {
 ///   debug_inspect(result, content="[3, 2, 1]")
 /// }
 /// ```
+// Released `moonc` does not know `%array.rev_iter` yet and runs the body;
+// drop `#warnings` once a released compiler knows it.
+#intrinsic("%array.rev_iter")
+#warnings("-unknown_intrinsic")
 #alias(rev_iterator, deprecated)
 pub fn[T] Array::rev_iter(self : Array[T]) -> Iter[T] {
   self[:].rev_iter()

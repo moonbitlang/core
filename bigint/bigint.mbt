@@ -41,7 +41,7 @@ pub fn BigInt::BigInt(self : BigInt) -> BigInt = "%identity"
 ///
 /// ```mbt check
 /// test {
-///   let big = 12345678901234567890N
+///   let big = @bigint.BigInt(12345678901234567890)
 ///   let json = Json(big)
 ///   @debug.debug_inspect(
 ///     json,
@@ -83,222 +83,6 @@ pub impl Default for BigInt with fn default() {
 }
 
 ///|
-/// Tests equality between a `BigInt` and an `Int` value.
-///
-/// This function performs a safe comparison by first checking if the `BigInt`
-/// can be converted to an `Int` without overflow, then comparing the converted
-/// value with the `Int` parameter. If the `BigInt` is too large or too small to
-/// fit in an `Int`, the function returns `false`.
-///
-/// Parameters:
-///
-/// * `self` : The `BigInt` value to compare.
-/// * `other` : The `Int` value to compare against.
-///
-/// Returns `true` if the `BigInt` and `Int` represent the same numerical value,
-/// `false` otherwise.
-///
-/// Example:
-///
-/// ```mbt check
-/// test {
-///   let big = 42N
-///   inspect(big.equal_int(42), content="true")
-///   inspect(big.equal_int(41), content="false")
-///   let large = 9223372036854775808N // Beyond Int64 range
-///   inspect(large.equal_int(42), content="false")
-/// }
-/// ```
-///
-pub fn BigInt::equal_int(self : BigInt, other : Int32) -> Bool {
-  can_convert_to_int(self) && self.to_int() == other
-}
-
-///|
-/// Tests whether a `BigInt` value is equal to an `Int64` value.
-///
-/// This function performs an efficient equality check by first verifying if the
-/// `BigInt` can be represented as an `Int64` without overflow. If it can be
-/// converted, it then compares the converted value with the given `Int64`.
-///
-/// Parameters:
-///
-/// * `self` : The `BigInt` value to compare.
-/// * `other` : The `Int64` value to compare against.
-///
-/// Returns `true` if the `BigInt` and `Int64` represent the same numerical
-/// value, `false` otherwise.
-///
-/// Example:
-///
-/// ```mbt check
-/// test {
-///   let big = @bigint.BigInt::from_int64(9223372036854775807L) // Int64 max value
-///   inspect(big.equal_int64(9223372036854775807L), content="true")
-///   inspect(big.equal_int64(42L), content="false")
-///   let overflow = 9223372036854775808N // Beyond Int64 range
-///   inspect(overflow.equal_int64(9223372036854775807L), content="false")
-/// }
-/// ```
-///
-pub fn BigInt::equal_int64(self : BigInt, other : Int64) -> Bool {
-  can_convert_to_int64(self) && self.to_int64() == other
-}
-
-///|
-/// Tests whether a `BigInt` value is equal to a `UInt` value.
-///
-/// This is a convenience helper mirroring `equal_int`/`equal_int64` and avoids
-/// forcing callers to construct a temporary `BigInt` manually.
-pub fn BigInt::equal_uint(self : BigInt, other : UInt32) -> Bool {
-  if is_neg(self) || self.bit_length() > 32 {
-    false
-  } else {
-    self.to_uint() == other
-  }
-}
-
-///|
-/// Tests whether a `BigInt` value is equal to a `UInt64` value.
-///
-/// This is a convenience helper mirroring `equal_int`/`equal_int64` and avoids
-/// forcing callers to construct a temporary `BigInt` manually.
-pub fn BigInt::equal_uint64(self : BigInt, other : UInt64) -> Bool {
-  if is_neg(self) || self.bit_length() > 64 {
-    false
-  } else {
-    self.to_uint64() == other
-  }
-}
-
-///|
-/// Compares a `BigInt` with an `Int` and returns their relative order.
-///
-/// Parameters:
-///
-/// * `self` : The `BigInt` value to compare.
-/// * `other` : The `Int` value to compare against.
-///
-/// Returns an integer indicating the relative order:
-///
-/// * A negative value if `self` is less than `other`
-/// * Zero if `self` equals `other`
-/// * A positive value if `self` is greater than `other`
-///
-/// Example:
-///
-/// ```mbt check
-/// test {
-///   let big = 42N
-///   inspect(big.compare_int(24), content="1") // 42 > 24
-///   inspect(big.compare_int(42), content="0") // 42 = 42
-///   inspect(big.compare_int(100), content="-1") // 42 < 100
-/// }
-/// ```
-///
-pub fn BigInt::compare_int(self : BigInt, other : Int32) -> Int32 {
-  guard can_convert_to_int(self) else {
-    return if is_neg(self) { -1 } else { 1 }
-  }
-  let self = self.to_int()
-  Int32::compare(self, other)
-}
-
-///|
-/// Compares a `BigInt` with an `Int64` and returns their relative order.
-///
-/// Parameters:
-///
-/// * `self` : The `BigInt` value to compare.
-/// * `other` : The `Int64` value to compare against.
-///
-/// Returns an integer indicating the relative order:
-///
-/// * A negative value if `self` is less than `other`
-/// * Zero if `self` equals `other`
-/// * A positive value if `self` is greater than `other`
-///
-/// Example:
-///
-/// ```mbt check
-/// test {
-///   let big = 42N
-///   inspect(big.compare_int64(24L), content="1") // 42 > 24
-///   inspect(big.compare_int64(42L), content="0") // 42 = 42
-///   inspect(big.compare_int64(100L), content="-1") // 42 < 100
-/// }
-/// ```
-pub fn BigInt::compare_int64(self : BigInt, other : Int64) -> Int32 {
-  guard can_convert_to_int64(self) else {
-    return if is_neg(self) { -1 } else { 1 }
-  }
-  let self = self.to_int64()
-  Int64::compare(self, other)
-}
-
-///|
-/// Compares a `BigInt` with a `UInt` and returns their relative order.
-pub fn BigInt::compare_uint(self : BigInt, other : UInt32) -> Int32 {
-  if is_neg(self) {
-    -1
-  } else if self.bit_length() > 32 {
-    1
-  } else {
-    UInt32::compare(self.to_uint(), other)
-  }
-}
-
-///|
-/// Compares a `BigInt` with a `UInt64` and returns their relative order.
-pub fn BigInt::compare_uint64(self : BigInt, other : UInt64) -> Int32 {
-  if is_neg(self) {
-    -1
-  } else if self.bit_length() > 64 {
-    1
-  } else {
-    UInt64::compare(self.to_uint64(), other)
-  }
-}
-
-///|
-test "can_convert_to_int" {
-  assert_true(can_convert_to_int(0N))
-  assert_true(can_convert_to_int(1N))
-  assert_true(can_convert_to_int(-1N))
-  assert_true(can_convert_to_int(2147483647N)) // Int.max_value
-  assert_true(can_convert_to_int(-2147483648N)) // Int.min_value
-  assert_false(can_convert_to_int(2147483648N)) // Int.max_value + 1
-  assert_false(can_convert_to_int(-2147483649N)) // Int.min_value - 1
-  assert_false(can_convert_to_int(4294967295N)) // 2^32 - 1
-  assert_false(can_convert_to_int(-4294967295N)) // -(2^32 - 1)
-  assert_false(can_convert_to_int(4294967296N)) // 2^32
-  assert_false(can_convert_to_int(-4294967296N)) // -2^32
-}
-
-///|
-test "can_convert_to_int64" {
-  assert_true(can_convert_to_int64(0N))
-  assert_true(can_convert_to_int64(1N))
-  assert_true(can_convert_to_int64(-1N))
-  assert_true(can_convert_to_int64(2147483647N)) // Int.max_value
-  assert_true(can_convert_to_int64(-2147483648N)) // Int.min_value
-  assert_true(can_convert_to_int64(2147483648N)) // Int.max_value + 1
-  assert_true(can_convert_to_int64(-2147483649N)) // Int.min_value - 1
-  assert_true(can_convert_to_int64(4294967295N)) // 2^32 - 1
-  assert_true(can_convert_to_int64(-4294967295N)) // -(2^32 - 1)
-  assert_true(can_convert_to_int64(4294967296N)) // 2^32
-  assert_true(can_convert_to_int64(-4294967296N)) // -2^32
-  assert_true(can_convert_to_int64(9223372036854775807N)) // Int64.max_value
-  assert_true(can_convert_to_int64(-9223372036854775808N)) // Int64.min_value
-  assert_false(can_convert_to_int64(9223372036854775808N)) // Int64.max_value + 1
-  assert_false(can_convert_to_int64(-9223372036854775809N)) // Int64.min_value - 1
-  assert_false(can_convert_to_int64(18446744073709551615N)) // 2^64 - 1
-  assert_false(can_convert_to_int64(-18446744073709551615N)) // -(2^64 - 1)
-  assert_false(can_convert_to_int64(18446744073709551616N)) // 2^64
-  assert_false(can_convert_to_int64(-18446744073709551616N)) // -2^64
-}
-
-///|
 /// Implements the `Hash` trait for `BigInt` type by providing a `hash_combine`
 /// method that combines a BigInt value with a hasher using the computed hash.
 ///
@@ -313,7 +97,7 @@ test "can_convert_to_int64" {
 /// ```mbt check
 /// test {
 ///   let hasher = Hasher(seed=0)
-///   let big = 12345N
+///   let big = @bigint.BigInt(12345)
 ///   hasher.combine(big)
 ///   inspect(hasher.finalize(), content="890579181")
 /// }
@@ -348,9 +132,9 @@ fn BigInt::signum(self : Self) -> Int32 {
 ///
 /// ```mbt check
 /// test {
-///   let n = 42N
+///   let n = @bigint.BigInt(42)
 ///   inspect(n.to_uint16(), content="42")
-///   let neg = -1N
+///   let neg = @bigint.BigInt(-1)
 ///   inspect(neg.to_uint16(), content="65535") // 2^16 - 1
 /// }
 /// ```
@@ -373,11 +157,11 @@ pub fn BigInt::to_uint16(self : BigInt) -> UInt16 {
 ///
 /// ```mbt check
 /// test {
-///   let n = 42N
+///   let n = @bigint.BigInt(42)
 ///   inspect(n.to_int16(), content="42")
-///   let neg = -1N
+///   let neg = @bigint.BigInt(-1)
 ///   inspect(neg.to_int16(), content="-1")
-///   let big = 32768N // 2^15
+///   let big = @bigint.BigInt(32768) // 2^15
 ///   inspect(big.to_int16(), content="-32768") // Overflow to Int16.min_value
 /// }
 /// ```
@@ -427,9 +211,9 @@ fn pow2_shift(radix : Int32) -> Int32? {
 ///
 /// ```mbt check
 /// test {
-///   inspect((-42N).abs(), content="42")
-///   inspect(42N.abs(), content="42")
-///   inspect(0N.abs(), content="0")
+///   inspect(@bigint.BigInt(-42).abs(), content="42")
+///   inspect(@bigint.BigInt(42).abs(), content="42")
+///   inspect(@bigint.BigInt(0).abs(), content="0")
 /// }
 /// ```
 pub fn BigInt::abs(self : BigInt) -> BigInt {
@@ -450,11 +234,14 @@ pub fn BigInt::abs(self : BigInt) -> BigInt {
 ///
 /// ```mbt check
 /// test {
-///   inspect(42N.to_double(), content="42")
-///   inspect((-42N).to_double(), content="-42")
+///   inspect(@bigint.BigInt(42).to_double(), content="42")
+///   inspect(@bigint.BigInt(-42).to_double(), content="-42")
 ///   // 2^53 + 1 is not representable; it rounds to the even neighbour 2^53.
-///   inspect(9007199254740993N.to_double(), content="9007199254740992")
-///   inspect((1N << 1024).to_double(), content="Infinity")
+///   inspect(
+///     @bigint.BigInt(9007199254740993).to_double(),
+///     content="9007199254740992",
+///   )
+///   inspect((@bigint.BigInt(1) << 1024).to_double(), content="Infinity")
 /// }
 /// ```
 pub fn BigInt::to_double(self : BigInt) -> Double {
@@ -475,9 +262,10 @@ pub fn BigInt::to_double(self : BigInt) -> Double {
     let sticky = mag.ctz() < shift
     let mut significand = top >> 1
     let mut exponent = shift + 1
-    if (top & 1UL) != 0UL && (sticky || (significand & 1UL) != 0UL) {
-      significand += 1UL
-      if significand == 1UL << 53 {
+    if (top & UInt64(1)) != UInt64(0) &&
+      (sticky || (significand & UInt64(1)) != UInt64(0)) {
+      significand += UInt64(1)
+      if significand == UInt64(1) << 53 {
         significand = significand >> 1
         exponent += 1
       }
@@ -486,10 +274,10 @@ pub fn BigInt::to_double(self : BigInt) -> Double {
     // [2^52, 2^53), i.e. `1.f * 2^(52 + exponent)`.
     let unbiased = 52 + exponent
     if unbiased > 1023 {
-      0x7FF0000000000000UL.reinterpret_as_double()
+      UInt64(0x7FF0000000000000).reinterpret_as_double()
     } else {
       (((unbiased + 1023).to_uint64() << 52) |
-      (significand & 0x000FFFFFFFFFFFFFUL)).reinterpret_as_double()
+      (significand & UInt64(0x000FFFFFFFFFFFFF))).reinterpret_as_double()
     }
   }
   if negative {

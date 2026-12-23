@@ -14,7 +14,7 @@
 
 ///|
 test "neg" {
-  let a = @bigint.BigInt::from_int64(123456789012345678L)
+  let a = @bigint.BigInt::from_int64(Int64(123456789012345678))
   let b = -a
   inspect(b.to_string(), content="-123456789012345678")
   let a = @bigint.parse_bigint(
@@ -37,27 +37,27 @@ test "neg" {
 
 ///|
 test "bit_length zero" {
-  let zero = 0N
+  let zero = @bigint.BigInt(0)
   inspect(zero.bit_length(), content="0")
 }
 
 ///|
 test "bit_length negative non_power_of_two" {
-  let value = 1N + (1N << 33) + (1N << 70)
+  let value = @bigint.BigInt(1) + (BigInt(1) << 33) + (BigInt(1) << 70)
   let neg = -value
   inspect(neg.bit_length(), content="71")
 }
 
 ///|
 test "int64 comparison helpers" {
-  let one = 1N
-  inspect(one.equal_int64(1L), content="true")
-  inspect(one.compare_int64(1L), content="0")
-  let neg_one = -1N
-  inspect(neg_one.equal_int64(-1L), content="true")
-  inspect(neg_one.compare_int64(1L), content="-1")
-  let overflow = 9223372036854775808N
-  inspect(overflow.equal_int64(0L), content="false")
+  let one = @bigint.BigInt(1)
+  inspect(one.equal_int64(Int64(1)), content="true")
+  inspect(one.compare_int64(Int64(1)), content="0")
+  let neg_one = @bigint.BigInt(-1)
+  inspect(neg_one.equal_int64(Int64(-1)), content="true")
+  inspect(neg_one.compare_int64(Int64(1)), content="-1")
+  let overflow = @bigint.BigInt(9223372036854775808)
+  inspect(overflow.equal_int64(Int64(0)), content="false")
 }
 
 ///|
@@ -75,8 +75,8 @@ test "from_octets treats empty input as zero" {
 
 ///|
 test "add" {
-  let a = @bigint.BigInt::from_int64(123456789012345678L)
-  let b = @bigint.BigInt::from_int64(987654321098765432L)
+  let a = @bigint.BigInt::from_int64(Int64(123456789012345678))
+  let b = @bigint.BigInt::from_int64(Int64(987654321098765432))
   let c = a + b
   inspect(c.to_string(), content="1111111110111111110")
   let a = @bigint.parse_bigint("123456789012345678123456789012345678")
@@ -147,16 +147,16 @@ test "add" {
     a + b,
     content="999999999999999999999999999999999999999999999999999999999999999999999999",
   )
-  inspect(-1N + 1N, content="0")
-  inspect(1N + -1N, content="0")
-  inspect(-11N + 11N, content="0")
-  inspect(11N + -11N, content="0")
+  inspect(@bigint.BigInt(-1) + BigInt(1), content="0")
+  inspect(@bigint.BigInt(1) + BigInt(-1), content="0")
+  inspect(@bigint.BigInt(-11) + BigInt(11), content="0")
+  inspect(@bigint.BigInt(11) + BigInt(-11), content="0")
 }
 
 ///|
 test "sub" {
-  let a = @bigint.BigInt::from_int64(987654321098765432L)
-  let b = @bigint.BigInt::from_int64(123456789012345678L)
+  let a = @bigint.BigInt::from_int64(Int64(987654321098765432))
+  let b = @bigint.BigInt::from_int64(Int64(123456789012345678))
   let c = a - b
   inspect(c.to_string(), content="864197532086419754")
   let c = b - a
@@ -204,11 +204,11 @@ test "sub" {
 
 ///|
 test "mul" {
-  let a = @bigint.BigInt::from_int64(987654321098765432L)
-  let b = @bigint.BigInt::from_int64(123456789012345678L)
+  let a = @bigint.BigInt::from_int64(Int64(987654321098765432))
+  let b = @bigint.BigInt::from_int64(Int64(123456789012345678))
   let c = a * b
   inspect(c.to_string(), content="121932631137021794322511812221002896")
-  let b = @bigint.BigInt::from_int(0)
+  let b = @bigint.BigInt(0)
   let c = a * b
   inspect(c.to_string(), content="0")
   let a = @bigint.parse_bigint("987654321098765432987654321098765432")
@@ -273,12 +273,12 @@ test "mul by single-limb scalar" {
   // boundary cases for the (n-limb) x (1-limb) fast path; on the js
   // backend these go through the native BigInt, which doubles as a
   // cross-backend oracle
-  let max_limb = 4294967295N // 2^32 - 1
+  let max_limb = @bigint.BigInt(4294967295) // 2^32 - 1
   inspect(max_limb * max_limb, content="18446744065119617025")
-  let a = (1N << 96) - 1N
+  let a = (@bigint.BigInt(1) << 96) - BigInt(1)
   inspect(a * max_limb, content="340282366841710300949110269833929293825")
   inspect(max_limb * a, content="340282366841710300949110269833929293825")
-  inspect((1N << 64) * 2N, content="36893488147419103232")
+  inspect((@bigint.BigInt(1) << 64) * BigInt(2), content="36893488147419103232")
   inspect(a * -max_limb, content="-340282366841710300949110269833929293825")
   inspect(-a * max_limb, content="-340282366841710300949110269833929293825")
   inspect(-a * -max_limb, content="340282366841710300949110269833929293825")
@@ -286,8 +286,8 @@ test "mul by single-limb scalar" {
 
 ///|
 test "div" {
-  let a = @bigint.BigInt::from_int64(987654321098765432L)
-  let b = @bigint.BigInt::from_int64(123456789012345678L)
+  let a = @bigint.BigInt::from_int64(Int64(987654321098765432))
+  let b = @bigint.BigInt::from_int64(Int64(123456789012345678))
   let c = a / b
   inspect(c.to_string(), content="8")
   let c = a % b
@@ -356,7 +356,7 @@ test "div" {
   inspect(c.to_string(), content="-1")
   let c = a % b
   inspect(c.to_string(), content="0")
-  let b = @bigint.BigInt::from_int(42)
+  let b = @bigint.BigInt(42)
   let c = a / b
   inspect(
     c.to_string(),
@@ -407,33 +407,33 @@ test "shl" {
   inspect(b.to_string(), content="2469135780246913578")
   let c = a << 64
   inspect(c.to_string(), content="22773757910726981402256170801141121024")
-  let a = 0N
+  let a = @bigint.BigInt(0)
   let b = a << 1
   inspect(b.to_string(), content="0")
 }
 
 ///|
 test "shr" {
-  let a = @bigint.BigInt::from_int64(1234567890123456789L)
+  let a = @bigint.BigInt::from_int64(Int64(1234567890123456789))
   let b = a >> 1
   inspect(b.to_string(), content="617283945061728394")
   let c = a >> 64
   inspect(c.to_string(), content="0")
-  let a = @bigint.BigInt::from_int64(-1234567890123456789L)
+  let a = @bigint.BigInt::from_int64(Int64(-1234567890123456789))
   let b = a >> 1
   inspect(b.to_string(), content="-617283945061728395")
   let c = a >> 64
   inspect(c.to_string(), content="-1")
   assert_eq(
-    @bigint.BigInt::from_int64(0b1111_1111L) >> 4,
-    @bigint.BigInt::from_int64(0b1111L),
+    @bigint.BigInt::from_int64(Int64(0b1111_1111)) >> 4,
+    @bigint.BigInt::from_int64(Int64(0b1111)),
   )
   assert_eq(
-    @bigint.BigInt::from_int64(0b1111_1111L) >> 24,
+    @bigint.BigInt::from_int64(Int64(0b1111_1111)) >> 24,
     @bigint.BigInt::from_int64(0),
   )
   assert_eq(
-    @bigint.BigInt::from_int64(0b1111_1111L) >> 44,
+    @bigint.BigInt::from_int64(Int64(0b1111_1111)) >> 44,
     @bigint.BigInt::from_int64(0),
   )
 }
@@ -441,13 +441,13 @@ test "shr" {
 ///|
 test "shr_negative_floor_division" {
   // -(2^32 + 1) >> 32 should be -2 (floor division)
-  assert_eq(-4294967297N >> 32, -2N)
+  assert_eq(@bigint.BigInt(-4294967297) >> 32, BigInt(-2))
   // -(2^32) >> 32 should be -1 (exact division)
-  assert_eq(-4294967296N >> 32, -1N)
+  assert_eq(@bigint.BigInt(-4294967296) >> 32, BigInt(-1))
   // -(2^33 + 1) >> 33 should be -2
-  assert_eq(-8589934593N >> 33, -2N)
+  assert_eq(@bigint.BigInt(-8589934593) >> 33, BigInt(-2))
   // -(2^16 + 1) >> 16 should be -2
-  assert_eq(-65537N >> 16, -2N)
+  assert_eq(@bigint.BigInt(-65537) >> 16, BigInt(-2))
 }
 
 ///|
@@ -456,61 +456,186 @@ test "decimal_string" {
   inspect(a.to_string(), content="0")
   let a = @bigint.parse_bigint("123")
   inspect(a.to_string(), content="123")
-  assert_eq(a, @bigint.BigInt::from_int64(123L))
+  assert_eq(a, @bigint.BigInt::from_int64(Int64(123)))
   let a = @bigint.parse_bigint("1234567890123456789")
   inspect(a.to_string(), content="1234567890123456789")
   let b = @bigint.parse_bigint("-1234567890")
   inspect(b.to_string(), content="-1234567890")
-  assert_eq(a, @bigint.BigInt::from_int64(1234567890123456789L))
+  assert_eq(a, @bigint.BigInt::from_int64(Int64(1234567890123456789)))
   let str = "12345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812345678901234567812"
   let a = @bigint.parse_bigint(str)
   inspect(a.to_string(), content=str)
-  let a = @bigint.BigInt::from_int64(1234567890123456789L)
+  let a = @bigint.BigInt::from_int64(Int64(1234567890123456789))
   inspect(a.to_string(), content="1234567890123456789")
-  let b = @bigint.BigInt::from_int64(-1234567890L)
+  let b = @bigint.BigInt::from_int64(Int64(-1234567890))
   inspect(b.to_string(), content="-1234567890")
 }
 
 ///|
 test "from_int" {
-  let a = @bigint.BigInt::from_int(1234567899)
+  let a = @bigint.BigInt(1234567899)
   inspect(a.to_string(), content="1234567899")
-  let b = @bigint.BigInt::from_int(-1234567890)
+  let b = @bigint.BigInt(-1234567890)
   inspect(b.to_string(), content="-1234567890")
 }
 
 ///|
 test "compare" {
-  let a = @bigint.BigInt::from_int64(1234567890123456789L)
-  let b = @bigint.BigInt::from_int64(-1234567890123456789L)
+  let a = @bigint.BigInt::from_int64(Int64(1234567890123456789))
+  let b = @bigint.BigInt::from_int64(Int64(-1234567890123456789))
   inspect(a.compare(b), content="1")
   inspect(b.compare(a), content="-1")
   let a = -a
-  let b = @bigint.BigInt::from_int64(-1234567890123456788L)
-  assert_true(a.compare(b) < 0)
-  assert_true(b.compare(a) > 0)
-  let a = @bigint.BigInt::from_int64(-1234567890123456789L)
-  let b = @bigint.BigInt::from_int64(-1234569L)
-  assert_true(a.compare(b) < 0)
-  assert_true(b.compare(a) > 0)
+  let b = @bigint.BigInt::from_int64(Int64(-1234567890123456788))
+  inspect(a.compare(b), content="-1")
+  inspect(b.compare(a), content="1")
+  let a = @bigint.BigInt::from_int64(Int64(-1234567890123456789))
+  let b = @bigint.BigInt::from_int64(Int64(-1234569))
+  inspect(a.compare(b), content="-1")
+  inspect(b.compare(a), content="1")
+}
+
+///|
+fn[T : Compare] compare_via_trait(a : T, b : T) -> Int32 {
+  a.compare(b)
 }
 
 ///|
 /// `compare` returns exactly -1, 0 or 1 on every backend, including when the
-/// operands have different limb counts (#4335).
+/// operands have different limb counts (#4335, #5219).
 test "compare operands with different limb counts" {
-  let big = @bigint.BigInt::from_int(1) << 70
-  let huge = @bigint.BigInt::from_int(1) << 200
-  inspect(big.compare(0N), content="1")
-  inspect(0N.compare(big), content="-1")
-  inspect(huge.compare(1N), content="1")
-  inspect(1N.compare(huge), content="-1")
-  inspect((-big).compare(-1N), content="-1")
-  inspect((-1N).compare(-big), content="1")
+  let two64 = @bigint.BigInt(0x10000000000000000)
+  let big = @bigint.BigInt(1) << 70
+  let huge = @bigint.BigInt(1) << 200
+  inspect(two64.compare(BigInt(0)), content="1")
+  inspect(@bigint.BigInt(0).compare(two64), content="-1")
+  inspect((-two64).compare(BigInt(0)), content="-1")
+  inspect(@bigint.BigInt(0).compare(-two64), content="1")
+  inspect(big.compare(BigInt(0)), content="1")
+  inspect(@bigint.BigInt(0).compare(big), content="-1")
+  inspect(huge.compare(BigInt(1)), content="1")
+  inspect(@bigint.BigInt(1).compare(huge), content="-1")
+  inspect((-big).compare(BigInt(-1)), content="-1")
+  inspect(@bigint.BigInt(-1).compare(-big), content="1")
   inspect((-huge).compare(-big), content="-1")
   inspect((-big).compare(-huge), content="1")
   inspect(huge.compare(huge), content="0")
   inspect((-huge).compare(-huge), content="0")
+  inspect(@bigint.BigInt(0).compare(-BigInt(0)), content="0")
+  inspect((-@bigint.BigInt(0)).compare(BigInt(0)), content="0")
+  // Same limb count on both 32-bit and 64-bit backends, differing in low or high limbs.
+  let lo_a = (@bigint.BigInt(1) << 128) + BigInt(1)
+  let lo_b = (@bigint.BigInt(1) << 128) + BigInt(2)
+  let hi_a = (@bigint.BigInt(2) << 128) + BigInt(1)
+  inspect(lo_a.compare(lo_b), content="-1")
+  inspect(lo_b.compare(lo_a), content="1")
+  inspect((-lo_a).compare(-lo_b), content="1")
+  inspect((-lo_b).compare(-lo_a), content="-1")
+  inspect(hi_a.compare(lo_b), content="1")
+  inspect(lo_b.compare(hi_a), content="-1")
+  inspect((-hi_a).compare(-lo_b), content="-1")
+  inspect((-lo_b).compare(-hi_a), content="1")
+  // Trait dispatch preserves exact -1 / 0 / 1 results.
+  inspect(compare_via_trait(two64, BigInt(0)), content="1")
+  inspect(compare_via_trait(@bigint.BigInt(0), two64), content="-1")
+  inspect(compare_via_trait(two64, two64), content="0")
+}
+
+///|
+/// `BigInt::compare` and its primitive helpers (`compare_int`, `compare_int64`,
+/// `compare_uint`, `compare_uint64`) all return strictly -1, 0, or 1 and agree
+/// identically across all backends (#5219).
+test "compare exact -1/0/1 contract across matrix and primitive helpers" {
+  let ordered : Array[@bigint.BigInt] = [
+    -(BigInt(1) << 200),
+    -(BigInt(1) << 128) - BigInt(1),
+    -(BigInt(1) << 128),
+    -(BigInt(1) << 64) - BigInt(1),
+    -(BigInt(1) << 64),
+    BigInt(-9223372036854775809),
+    BigInt(-9223372036854775808),
+    BigInt(-4294967296),
+    BigInt(-2147483649),
+    BigInt(-2147483648),
+    BigInt(-1),
+    BigInt(0),
+    BigInt(1),
+    BigInt(2147483647),
+    BigInt(2147483648),
+    BigInt(4294967295),
+    BigInt(4294967296),
+    BigInt(9223372036854775807),
+    BigInt(9223372036854775808),
+    BigInt(18446744073709551615),
+    BigInt(18446744073709551616),
+    (BigInt(1) << 64) + BigInt(1),
+    BigInt(1) << 128,
+    (BigInt(1) << 128) + BigInt(1),
+    BigInt(1) << 200,
+  ]
+  for i in 0..<ordered.length() {
+    for j in 0..<ordered.length() {
+      let expected = if i < j { -1 } else if i == j { 0 } else { 1 }
+      assert_eq(ordered[i].compare(ordered[j]), expected)
+      assert_eq(compare_via_trait(ordered[i], ordered[j]), expected)
+    }
+  }
+  let int_vals : Array[Int32] = [
+    -2147483648, -2147483647, -1, 0, 1, 2147483646, 2147483647,
+  ]
+  let int64_vals : Array[Int64] = [
+    Int64(-9223372036854775808),
+    Int64(-9223372036854775807),
+    Int64(-2147483649),
+    Int64(-2147483648),
+    Int64(-1),
+    Int64(0),
+    Int64(1),
+    Int64(2147483647),
+    Int64(2147483648),
+    Int64(9223372036854775806),
+    Int64(9223372036854775807),
+  ]
+  let uint_vals : Array[UInt32] = [
+    UInt(0),
+    UInt(1),
+    UInt(2147483647),
+    UInt(2147483648),
+    UInt(4294967294),
+    UInt(4294967295),
+  ]
+  let uint64_vals : Array[UInt64] = [
+    UInt64(0),
+    UInt64(1),
+    UInt64(4294967295),
+    UInt64(4294967296),
+    UInt64(9223372036854775807),
+    UInt64(9223372036854775808),
+    UInt64(18446744073709551614),
+    UInt64(18446744073709551615),
+  ]
+  for x in ordered {
+    for k in int_vals {
+      let got = x.compare_int(k)
+      assert_eq(got, x.compare(@bigint.BigInt::from_int(k)))
+      assert_true(got == -1 || got == 0 || got == 1)
+    }
+    for k in int64_vals {
+      let got = x.compare_int64(k)
+      assert_eq(got, x.compare(@bigint.BigInt::from_int64(k)))
+      assert_true(got == -1 || got == 0 || got == 1)
+    }
+    for k in uint_vals {
+      let got = x.compare_uint(k)
+      assert_eq(got, x.compare(@bigint.BigInt::from_uint(k)))
+      assert_true(got == -1 || got == 0 || got == 1)
+    }
+    for k in uint64_vals {
+      let got = x.compare_uint64(k)
+      assert_eq(got, x.compare(@bigint.BigInt::from_uint64(k)))
+      assert_true(got == -1 || got == 0 || got == 1)
+    }
+  }
 }
 
 ///|
@@ -605,25 +730,25 @@ test "parse_bigint pow2 radix leading zeros" {
 test "parse_bigint negative zero" {
   let z = @bigint.parse_bigint("-0")
   inspect(z.to_string(), content="0")
-  assert_true(z == 0N)
-  assert_eq(z.compare(0N), 0)
+  assert_true(z == BigInt(0))
+  assert_eq(z.compare(BigInt(0)), 0)
 }
 
 ///|
 test "parse_bigint radix 16 negative zero" {
   let z = @bigint.parse_bigint("-0", base=16)
   inspect(z.to_string(), content="0")
-  assert_true(z == 0N)
-  assert_eq(z.compare(0N), 0)
+  assert_true(z == BigInt(0))
+  assert_eq(z.compare(BigInt(0)), 0)
 }
 
 ///|
 test "radix string conversions" {
-  let n = 255N
+  let n = @bigint.BigInt(255)
   inspect(n.to_string(radix=2), content="11111111")
   inspect(n.to_string(radix=16), content="ff")
   inspect(n.to_string(radix=36), content="73")
-  let neg = -10N
+  let neg = @bigint.BigInt(-10)
   inspect(neg.to_string(radix=2), content="-1010")
   inspect(@bigint.parse_bigint("11111111", base=2), content="255")
   inspect(@bigint.parse_bigint("ff", base=16), content="255")
@@ -692,7 +817,7 @@ test "to_string radix 16" {
 
 ///|
 test "pow" {
-  let x = 2N.pow(5664N).to_string(radix=16)
+  let x = @bigint.BigInt(2).pow(BigInt(5664)).to_string(radix=16)
   assert_eq(x.get_char(0).unwrap(), '1')
   assert_eq(x[1:], String::make(5664 / 4, '0'))
 }
@@ -870,28 +995,28 @@ test "lxor_result_zero_normalization" {
 ///|
 test "bitwise ops depend on value, not construction history" {
   let from_hex = @bigint.parse_bigint("80000000", base=16)
-  let literal = 2147483648N
+  let literal = @bigint.BigInt(2147483648)
 
   assert_eq(from_hex, literal)
 
   // x & -x = lowest set bit = 2^31
   assert_eq(from_hex & -from_hex, literal & -literal)
-  assert_eq(from_hex & -from_hex, 2147483648N)
+  assert_eq(from_hex & -from_hex, BigInt(2147483648))
   // x | -x = -2^31 = -2147483648
   assert_eq(from_hex | -from_hex, literal | -literal)
-  assert_eq(from_hex | -from_hex, -2147483648N)
+  assert_eq(from_hex | -from_hex, BigInt(-2147483648))
   // x ^ -x = -(2^31 + 2^31) = -2^32 = -4294967296
   assert_eq(from_hex ^ -from_hex, literal ^ -literal)
-  assert_eq(from_hex ^ -from_hex, -4294967296N)
+  assert_eq(from_hex ^ -from_hex, BigInt(-4294967296))
 }
 
 ///|
 test "to_int" {
-  let a = @bigint.BigInt::from_int(1234567899)
+  let a = @bigint.BigInt(1234567899)
   inspect(a.to_int(), content="1234567899")
-  let b = @bigint.BigInt::from_int(-1234567890)
+  let b = @bigint.BigInt(-1234567890)
   inspect(b.to_int(), content="-1234567890")
-  let max = 2N.pow(32) - 1
+  let max = @bigint.BigInt(2).pow(32) - 1
   inspect(max.to_int(), content="-1")
   inspect((max + 1).to_int(), content="0")
 }
@@ -900,59 +1025,59 @@ test "to_int" {
 test "to_uint" {
   let a = @bigint.BigInt::from_uint(1234567899)
   inspect(a.to_uint(), content="1234567899")
-  let b = @bigint.BigInt::from_int(-1234567890)
+  let b = @bigint.BigInt(-1234567890)
   inspect(b.to_uint(), content="3060399406")
-  let max = 2N.pow(32) - 1
+  let max = @bigint.BigInt(2).pow(32) - 1
   inspect(max.to_uint(), content="4294967295")
   inspect((max + 1).to_uint(), content="0")
 }
 
 ///|
 test "to_int64" {
-  let a = @bigint.BigInt::from_int64(1234567890123456789L)
+  let a = @bigint.BigInt::from_int64(Int64(1234567890123456789))
   inspect(a.to_int64(), content="1234567890123456789")
-  let b = @bigint.BigInt::from_int64(-1234567890123456789L)
+  let b = @bigint.BigInt::from_int64(Int64(-1234567890123456789))
   inspect(b.to_int64(), content="-1234567890123456789")
-  let max = 2N.pow(63) - 1
+  let max = @bigint.BigInt(2).pow(63) - 1
   inspect(max.to_int64(), content="9223372036854775807")
   inspect((max + 1).to_int64(), content="-9223372036854775808")
 }
 
 ///|
 test "to_uint64" {
-  let a = @bigint.BigInt::from_uint64(1234567890123456789UL)
+  let a = @bigint.BigInt::from_uint64(UInt64(1234567890123456789))
   inspect(a.to_uint64(), content="1234567890123456789")
-  let b = @bigint.BigInt::from_int64(-1234567890123456789L)
+  let b = @bigint.BigInt::from_int64(Int64(-1234567890123456789))
   inspect(b.to_uint64(), content="17212176183586094827")
-  let max = 2N.pow(64) - 1
+  let max = @bigint.BigInt(2).pow(64) - 1
   inspect(max.to_uint64(), content="18446744073709551615")
   inspect((max + 1).to_uint64(), content="0")
 }
 
 ///|
 test "equal_int" {
-  assert_true(@bigint.BigInt::equal_int(1N, 1))
-  assert_true(@bigint.BigInt::equal_int(-1N, -1))
-  assert_false(@bigint.BigInt::equal_int(1N, -1))
-  assert_false(@bigint.BigInt::equal_int(-1N, 1))
-  assert_true(@bigint.BigInt::equal_int(0N, 0))
-  assert_false(@bigint.BigInt::equal_int(0N, 1))
-  assert_false(@bigint.BigInt::equal_int(1N, 0))
+  assert_true(@bigint.BigInt::equal_int(BigInt(1), 1))
+  assert_true(@bigint.BigInt::equal_int(BigInt(-1), -1))
+  assert_false(@bigint.BigInt::equal_int(BigInt(1), -1))
+  assert_false(@bigint.BigInt::equal_int(BigInt(-1), 1))
+  assert_true(@bigint.BigInt::equal_int(BigInt(0), 0))
+  assert_false(@bigint.BigInt::equal_int(BigInt(0), 1))
+  assert_false(@bigint.BigInt::equal_int(BigInt(1), 0))
 
   // Test with max/min int values
-  assert_true(@bigint.BigInt::equal_int(2147483647N, 2147483647))
-  assert_true(@bigint.BigInt::equal_int(-2147483648N, -2147483648))
-  assert_false(@bigint.BigInt::equal_int(2147483647N, -2147483648))
-  assert_false(@bigint.BigInt::equal_int(-2147483648N, 2147483647))
+  assert_true(@bigint.BigInt::equal_int(BigInt(2147483647), 2147483647))
+  assert_true(@bigint.BigInt::equal_int(BigInt(-2147483648), -2147483648))
+  assert_false(@bigint.BigInt::equal_int(BigInt(2147483647), -2147483648))
+  assert_false(@bigint.BigInt::equal_int(BigInt(-2147483648), 2147483647))
 
   // Test with large BigInt that doesn't fit in int
-  let large = 2N.pow(32)
+  let large = @bigint.BigInt(2).pow(32)
   assert_false(@bigint.BigInt::equal_int(large, 0))
   assert_false(@bigint.BigInt::equal_int(large, 1))
   assert_false(@bigint.BigInt::equal_int(large, -1))
 
   // Test with negative large BigInt
-  let neg_large = -2N.pow(32)
+  let neg_large = @bigint.BigInt(-2).pow(32)
   assert_false(@bigint.BigInt::equal_int(neg_large, 0))
   assert_false(@bigint.BigInt::equal_int(neg_large, 1))
   assert_false(@bigint.BigInt::equal_int(neg_large, -1))
@@ -960,131 +1085,180 @@ test "equal_int" {
 
 ///|
 test "equal_int64" {
-  assert_true(@bigint.BigInt::equal_int64(1N, 1L))
-  assert_true(@bigint.BigInt::equal_int64(-1N, -1L))
-  assert_false(@bigint.BigInt::equal_int64(1N, -1L))
-  assert_false(@bigint.BigInt::equal_int64(-1N, 1L))
-  assert_true(@bigint.BigInt::equal_int64(0N, 0L))
-  assert_false(@bigint.BigInt::equal_int64(0N, 1L))
-  assert_false(@bigint.BigInt::equal_int64(1N, 0L))
+  assert_true(@bigint.BigInt::equal_int64(BigInt(1), Int64(1)))
+  assert_true(@bigint.BigInt::equal_int64(BigInt(-1), Int64(-1)))
+  assert_false(@bigint.BigInt::equal_int64(BigInt(1), Int64(-1)))
+  assert_false(@bigint.BigInt::equal_int64(BigInt(-1), Int64(1)))
+  assert_true(@bigint.BigInt::equal_int64(BigInt(0), Int64(0)))
+  assert_false(@bigint.BigInt::equal_int64(BigInt(0), Int64(1)))
+  assert_false(@bigint.BigInt::equal_int64(BigInt(1), Int64(0)))
 
   // Test with max/min int64 values
   assert_true(
-    @bigint.BigInt::equal_int64(9223372036854775807N, 9223372036854775807L),
+    @bigint.BigInt::equal_int64(
+      BigInt(9223372036854775807),
+      Int64(9223372036854775807),
+    ),
   )
   assert_true(
-    @bigint.BigInt::equal_int64(-9223372036854775808N, -9223372036854775808L),
+    @bigint.BigInt::equal_int64(
+      BigInt(-9223372036854775808),
+      Int64(-9223372036854775808),
+    ),
   )
   assert_false(
-    @bigint.BigInt::equal_int64(9223372036854775807N, -9223372036854775808L),
+    @bigint.BigInt::equal_int64(
+      BigInt(9223372036854775807),
+      Int64(-9223372036854775808),
+    ),
   )
   assert_false(
-    @bigint.BigInt::equal_int64(-9223372036854775808N, 9223372036854775807L),
+    @bigint.BigInt::equal_int64(
+      BigInt(-9223372036854775808),
+      Int64(9223372036854775807),
+    ),
   )
 
   // Test with large values that fit in int64
   assert_true(
-    @bigint.BigInt::equal_int64(1234567890123456789N, 1234567890123456789L),
+    @bigint.BigInt::equal_int64(
+      BigInt(1234567890123456789),
+      Int64(1234567890123456789),
+    ),
   )
   assert_true(
-    @bigint.BigInt::equal_int64(-1234567890123456789N, -1234567890123456789L),
+    @bigint.BigInt::equal_int64(
+      BigInt(-1234567890123456789),
+      Int64(-1234567890123456789),
+    ),
   )
   assert_false(
-    @bigint.BigInt::equal_int64(1234567890123456789N, -1234567890123456789L),
+    @bigint.BigInt::equal_int64(
+      BigInt(1234567890123456789),
+      Int64(-1234567890123456789),
+    ),
   )
   assert_false(
-    @bigint.BigInt::equal_int64(-1234567890123456789N, 1234567890123456789L),
+    @bigint.BigInt::equal_int64(
+      BigInt(-1234567890123456789),
+      Int64(1234567890123456789),
+    ),
   )
 
   // Test with BigInt that doesn't fit in int64
-  let large = 2N.pow(64)
-  assert_false(@bigint.BigInt::equal_int64(large, 0L))
-  assert_false(@bigint.BigInt::equal_int64(large, 1L))
-  assert_false(@bigint.BigInt::equal_int64(large, -1L))
-  assert_false(@bigint.BigInt::equal_int64(large, 9223372036854775807L))
-  assert_false(@bigint.BigInt::equal_int64(large, -9223372036854775808L))
+  let large = @bigint.BigInt(2).pow(64)
+  assert_false(@bigint.BigInt::equal_int64(large, Int64(0)))
+  assert_false(@bigint.BigInt::equal_int64(large, Int64(1)))
+  assert_false(@bigint.BigInt::equal_int64(large, Int64(-1)))
+  assert_false(@bigint.BigInt::equal_int64(large, Int64(9223372036854775807)))
+  assert_false(@bigint.BigInt::equal_int64(large, Int64(-9223372036854775808)))
 
   // Test with negative large BigInt that doesn't fit in int64
-  let neg_large = -2N.pow(64)
-  assert_false(@bigint.BigInt::equal_int64(neg_large, 0L))
-  assert_false(@bigint.BigInt::equal_int64(neg_large, 1L))
-  assert_false(@bigint.BigInt::equal_int64(neg_large, -1L))
-  assert_false(@bigint.BigInt::equal_int64(neg_large, 9223372036854775807L))
-  assert_false(@bigint.BigInt::equal_int64(neg_large, -9223372036854775808L))
+  let neg_large = @bigint.BigInt(-2).pow(64)
+  assert_false(@bigint.BigInt::equal_int64(neg_large, Int64(0)))
+  assert_false(@bigint.BigInt::equal_int64(neg_large, Int64(1)))
+  assert_false(@bigint.BigInt::equal_int64(neg_large, Int64(-1)))
+  assert_false(
+    @bigint.BigInt::equal_int64(neg_large, Int64(9223372036854775807)),
+  )
+  assert_false(
+    @bigint.BigInt::equal_int64(neg_large, Int64(-9223372036854775808)),
+  )
 
   // Test edge cases around int64 boundaries
-  let max_plus_one = 9223372036854775808N // 2^63
-  let min_minus_one = -9223372036854775809N // -2^63 - 1
-  assert_false(@bigint.BigInt::equal_int64(max_plus_one, 9223372036854775807L))
+  let max_plus_one = @bigint.BigInt(9223372036854775808) // 2^63
+  let min_minus_one = @bigint.BigInt(-9223372036854775809) // -2^63 - 1
   assert_false(
-    @bigint.BigInt::equal_int64(min_minus_one, -9223372036854775808L),
+    @bigint.BigInt::equal_int64(max_plus_one, Int64(9223372036854775807)),
+  )
+  assert_false(
+    @bigint.BigInt::equal_int64(min_minus_one, Int64(-9223372036854775808)),
   )
 
   // Test with powers of 2
-  assert_true(@bigint.BigInt::equal_int64(2N.pow(32), 4294967296L))
-  assert_true(@bigint.BigInt::equal_int64(2N.pow(62), 4611686018427387904L))
-  assert_false(@bigint.BigInt::equal_int64(2N.pow(63), 9223372036854775807L)) // This would overflow
+  assert_true(
+    @bigint.BigInt::equal_int64(@bigint.BigInt(2).pow(32), Int64(4294967296)),
+  )
+  assert_true(
+    @bigint.BigInt::equal_int64(
+      @bigint.BigInt(2).pow(62),
+      Int64(4611686018427387904),
+    ),
+  )
+  assert_false(
+    @bigint.BigInt::equal_int64(
+      @bigint.BigInt(2).pow(63),
+      Int64(9223372036854775807),
+    ),
+  ) // This would overflow
 }
 
 ///|
 test "equal_uint and equal_uint64" {
-  assert_true(@bigint.BigInt::equal_uint(0N, 0U))
-  assert_true(@bigint.BigInt::equal_uint(42N, 42U))
-  assert_true(@bigint.BigInt::equal_uint(4294967295N, 4294967295U))
-  assert_false(@bigint.BigInt::equal_uint(-1N, 4294967295U))
-  assert_false(@bigint.BigInt::equal_uint(4294967296N, 0U))
+  assert_true(@bigint.BigInt::equal_uint(BigInt(0), UInt(0)))
+  assert_true(@bigint.BigInt::equal_uint(BigInt(42), UInt(42)))
+  assert_true(@bigint.BigInt::equal_uint(BigInt(4294967295), UInt(4294967295)))
+  assert_false(@bigint.BigInt::equal_uint(BigInt(-1), UInt(4294967295)))
+  assert_false(@bigint.BigInt::equal_uint(BigInt(4294967296), UInt(0)))
 
-  assert_true(@bigint.BigInt::equal_uint64(0N, 0UL))
+  assert_true(@bigint.BigInt::equal_uint64(BigInt(0), UInt64(0)))
   assert_true(
-    @bigint.BigInt::equal_uint64(18446744073709551615N, 18446744073709551615UL),
+    @bigint.BigInt::equal_uint64(
+      BigInt(18446744073709551615),
+      UInt64(18446744073709551615),
+    ),
   )
-  assert_false(@bigint.BigInt::equal_uint64(-1N, 18446744073709551615UL))
-  assert_false(@bigint.BigInt::equal_uint64(18446744073709551616N, 0UL))
+  assert_false(
+    @bigint.BigInt::equal_uint64(BigInt(-1), UInt64(18446744073709551615)),
+  )
+  assert_false(
+    @bigint.BigInt::equal_uint64(BigInt(18446744073709551616), UInt64(0)),
+  )
 }
 
 ///|
 test "compare_int" {
   // Test with zero
-  assert_eq(@bigint.BigInt::compare_int(0N, 0), 0)
-  assert_eq(@bigint.BigInt::compare_int(0N, 1), -1)
-  assert_eq(@bigint.BigInt::compare_int(0N, -1), 1)
+  assert_eq(@bigint.BigInt::compare_int(BigInt(0), 0), 0)
+  assert_eq(@bigint.BigInt::compare_int(BigInt(0), 1), -1)
+  assert_eq(@bigint.BigInt::compare_int(BigInt(0), -1), 1)
 
   // Test with positive values
-  assert_eq(@bigint.BigInt::compare_int(1N, 1), 0)
-  assert_eq(@bigint.BigInt::compare_int(1N, 0), 1)
-  assert_eq(@bigint.BigInt::compare_int(1N, 2), -1)
-  assert_eq(@bigint.BigInt::compare_int(42N, 42), 0)
-  assert_eq(@bigint.BigInt::compare_int(100N, 50), 1)
-  assert_eq(@bigint.BigInt::compare_int(25N, 100), -1)
+  assert_eq(@bigint.BigInt::compare_int(BigInt(1), 1), 0)
+  assert_eq(@bigint.BigInt::compare_int(BigInt(1), 0), 1)
+  assert_eq(@bigint.BigInt::compare_int(BigInt(1), 2), -1)
+  assert_eq(@bigint.BigInt::compare_int(BigInt(42), 42), 0)
+  assert_eq(@bigint.BigInt::compare_int(BigInt(100), 50), 1)
+  assert_eq(@bigint.BigInt::compare_int(BigInt(25), 100), -1)
 
   // Test with negative values
-  assert_eq(@bigint.BigInt::compare_int(-1N, -1), 0)
-  assert_eq(@bigint.BigInt::compare_int(-1N, 0), -1)
-  assert_eq(@bigint.BigInt::compare_int(-1N, 1), -1)
-  assert_eq(@bigint.BigInt::compare_int(-42N, -42), 0)
-  assert_eq(@bigint.BigInt::compare_int(-25N, -100), 1)
-  assert_eq(@bigint.BigInt::compare_int(-100N, -50), -1)
+  assert_eq(@bigint.BigInt::compare_int(BigInt(-1), -1), 0)
+  assert_eq(@bigint.BigInt::compare_int(BigInt(-1), 0), -1)
+  assert_eq(@bigint.BigInt::compare_int(BigInt(-1), 1), -1)
+  assert_eq(@bigint.BigInt::compare_int(BigInt(-42), -42), 0)
+  assert_eq(@bigint.BigInt::compare_int(BigInt(-25), -100), 1)
+  assert_eq(@bigint.BigInt::compare_int(BigInt(-100), -50), -1)
 
   // Test with mixed signs
-  assert_eq(@bigint.BigInt::compare_int(1N, -1), 1)
-  assert_eq(@bigint.BigInt::compare_int(-1N, 1), -1)
-  assert_eq(@bigint.BigInt::compare_int(100N, -50), 1)
-  assert_eq(@bigint.BigInt::compare_int(-100N, 50), -1)
+  assert_eq(@bigint.BigInt::compare_int(BigInt(1), -1), 1)
+  assert_eq(@bigint.BigInt::compare_int(BigInt(-1), 1), -1)
+  assert_eq(@bigint.BigInt::compare_int(BigInt(100), -50), 1)
+  assert_eq(@bigint.BigInt::compare_int(BigInt(-100), 50), -1)
 
   // Test with Int boundary values
-  assert_eq(@bigint.BigInt::compare_int(2147483647N, 2147483647), 0) // Int.max_value
-  assert_eq(@bigint.BigInt::compare_int(-2147483648N, -2147483648), 0) // Int.min_value
-  assert_eq(@bigint.BigInt::compare_int(2147483647N, 2147483646), 1)
-  assert_eq(@bigint.BigInt::compare_int(2147483646N, 2147483647), -1)
-  assert_eq(@bigint.BigInt::compare_int(-2147483648N, -2147483647), -1)
-  assert_eq(@bigint.BigInt::compare_int(-2147483647N, -2147483648), 1)
+  assert_eq(@bigint.BigInt::compare_int(BigInt(2147483647), 2147483647), 0) // Int.max_value
+  assert_eq(@bigint.BigInt::compare_int(BigInt(-2147483648), -2147483648), 0) // Int.min_value
+  assert_eq(@bigint.BigInt::compare_int(BigInt(2147483647), 2147483646), 1)
+  assert_eq(@bigint.BigInt::compare_int(BigInt(2147483646), 2147483647), -1)
+  assert_eq(@bigint.BigInt::compare_int(BigInt(-2147483648), -2147483647), -1)
+  assert_eq(@bigint.BigInt::compare_int(BigInt(-2147483647), -2147483648), 1)
 
   // Test with BigInt that doesn't fit in Int
-  let large = 2147483648N // Int.max_value + 1
+  let large = @bigint.BigInt(2147483648) // Int.max_value + 1
   assert_eq(@bigint.BigInt::compare_int(large, 2147483647), 1)
   assert_eq(@bigint.BigInt::compare_int(large, -2147483648), 1)
   assert_eq(@bigint.BigInt::compare_int(large, 0), 1)
-  let neg_large = -2147483649N // Int.min_value - 1
+  let neg_large = @bigint.BigInt(-2147483649) // Int.min_value - 1
   assert_eq(@bigint.BigInt::compare_int(neg_large, -2147483648), -1)
   assert_eq(@bigint.BigInt::compare_int(neg_large, 2147483647), -1)
   assert_eq(@bigint.BigInt::compare_int(neg_large, 0), -1)
@@ -1100,134 +1274,323 @@ test "compare_int" {
   assert_eq(@bigint.BigInt::compare_int(very_neg_large, 0), -1)
 
   // Test with powers of 2
-  assert_eq(@bigint.BigInt::compare_int(2N.pow(10), 1024), 0)
-  assert_eq(@bigint.BigInt::compare_int(2N.pow(20), 1048576), 0)
-  assert_eq(@bigint.BigInt::compare_int(2N.pow(30), 1073741824), 0)
-  assert_eq(@bigint.BigInt::compare_int(2N.pow(31), 2147483647), 1) // 2^31 > Int.max_value
+  assert_eq(@bigint.BigInt::compare_int(@bigint.BigInt(2).pow(10), 1024), 0)
+  assert_eq(@bigint.BigInt::compare_int(@bigint.BigInt(2).pow(20), 1048576), 0)
+  assert_eq(
+    @bigint.BigInt::compare_int(@bigint.BigInt(2).pow(30), 1073741824),
+    0,
+  )
+  assert_eq(
+    @bigint.BigInt::compare_int(@bigint.BigInt(2).pow(31), 2147483647),
+    1,
+  ) // 2^31 > Int.max_value
 }
 
 ///|
 test "compare_int64" {
   // Test with zero
-  assert_eq(@bigint.BigInt::compare_int64(0N, 0L), 0)
-  assert_eq(@bigint.BigInt::compare_int64(0N, 1L), -1)
-  assert_eq(@bigint.BigInt::compare_int64(0N, -1L), 1)
+  assert_eq(@bigint.BigInt::compare_int64(BigInt(0), Int64(0)), 0)
+  assert_eq(@bigint.BigInt::compare_int64(BigInt(0), Int64(1)), -1)
+  assert_eq(@bigint.BigInt::compare_int64(BigInt(0), Int64(-1)), 1)
 
   // Test with positive values
-  assert_eq(@bigint.BigInt::compare_int64(1N, 1L), 0)
-  assert_eq(@bigint.BigInt::compare_int64(42N, 42L), 0)
-  assert_eq(@bigint.BigInt::compare_int64(100N, 50L), 1)
-  assert_eq(@bigint.BigInt::compare_int64(25N, 100L), -1)
+  assert_eq(@bigint.BigInt::compare_int64(BigInt(1), Int64(1)), 0)
+  assert_eq(@bigint.BigInt::compare_int64(BigInt(42), Int64(42)), 0)
+  assert_eq(@bigint.BigInt::compare_int64(BigInt(100), Int64(50)), 1)
+  assert_eq(@bigint.BigInt::compare_int64(BigInt(25), Int64(100)), -1)
 
   // Test with negative values
-  assert_eq(@bigint.BigInt::compare_int64(-1N, -1L), 0)
-  assert_eq(@bigint.BigInt::compare_int64(-1N, 0L), -1)
-  assert_eq(@bigint.BigInt::compare_int64(-1N, 1L), -1)
-  assert_eq(@bigint.BigInt::compare_int64(-42N, -42L), 0)
-  assert_eq(@bigint.BigInt::compare_int64(-25N, -100L), 1)
-  assert_eq(@bigint.BigInt::compare_int64(-100N, -50L), -1)
+  assert_eq(@bigint.BigInt::compare_int64(BigInt(-1), Int64(-1)), 0)
+  assert_eq(@bigint.BigInt::compare_int64(BigInt(-1), Int64(0)), -1)
+  assert_eq(@bigint.BigInt::compare_int64(BigInt(-1), Int64(1)), -1)
+  assert_eq(@bigint.BigInt::compare_int64(BigInt(-42), Int64(-42)), 0)
+  assert_eq(@bigint.BigInt::compare_int64(BigInt(-25), Int64(-100)), 1)
+  assert_eq(@bigint.BigInt::compare_int64(BigInt(-100), Int64(-50)), -1)
 
   // Test with mixed signs
-  assert_eq(@bigint.BigInt::compare_int64(1N, -1L), 1)
-  assert_eq(@bigint.BigInt::compare_int64(-1N, 1L), -1)
-  assert_eq(@bigint.BigInt::compare_int64(100N, -50L), 1)
-  assert_eq(@bigint.BigInt::compare_int64(-100N, 50L), -1)
+  assert_eq(@bigint.BigInt::compare_int64(BigInt(1), Int64(-1)), 1)
+  assert_eq(@bigint.BigInt::compare_int64(BigInt(-1), Int64(1)), -1)
+  assert_eq(@bigint.BigInt::compare_int64(BigInt(100), Int64(-50)), 1)
+  assert_eq(@bigint.BigInt::compare_int64(BigInt(-100), Int64(50)), -1)
 
   // Test with Int64 boundary values
   assert_eq(
-    @bigint.BigInt::compare_int64(9223372036854775807N, 9223372036854775807L),
+    @bigint.BigInt::compare_int64(
+      BigInt(9223372036854775807),
+      Int64(9223372036854775807),
+    ),
     0,
   ) // Int64.max_value
   assert_eq(
-    @bigint.BigInt::compare_int64(-9223372036854775808N, -9223372036854775808L),
+    @bigint.BigInt::compare_int64(
+      BigInt(-9223372036854775808),
+      Int64(-9223372036854775808),
+    ),
     0,
   ) // Int64.min_value
   assert_eq(
-    @bigint.BigInt::compare_int64(9223372036854775807N, 9223372036854775806L),
+    @bigint.BigInt::compare_int64(
+      BigInt(9223372036854775807),
+      Int64(9223372036854775806),
+    ),
     1,
   )
   assert_eq(
-    @bigint.BigInt::compare_int64(9223372036854775806N, 9223372036854775807L),
+    @bigint.BigInt::compare_int64(
+      BigInt(9223372036854775806),
+      Int64(9223372036854775807),
+    ),
     -1,
   )
   assert_eq(
-    @bigint.BigInt::compare_int64(-9223372036854775808N, -9223372036854775807L),
+    @bigint.BigInt::compare_int64(
+      BigInt(-9223372036854775808),
+      Int64(-9223372036854775807),
+    ),
     -1,
   )
   assert_eq(
-    @bigint.BigInt::compare_int64(-9223372036854775807N, -9223372036854775808L),
+    @bigint.BigInt::compare_int64(
+      BigInt(-9223372036854775807),
+      Int64(-9223372036854775808),
+    ),
     1,
   )
 
   // Test with BigInt that doesn't fit in Int64
   let large = @bigint.parse_bigint("9223372036854775808") // Int64.max_value + 1
-  assert_eq(@bigint.BigInt::compare_int64(large, 9223372036854775807L), 1)
-  assert_eq(@bigint.BigInt::compare_int64(large, -9223372036854775808L), 1)
-  assert_eq(@bigint.BigInt::compare_int64(large, 0L), 1)
+  assert_eq(@bigint.BigInt::compare_int64(large, Int64(9223372036854775807)), 1)
+  assert_eq(
+    @bigint.BigInt::compare_int64(large, Int64(-9223372036854775808)),
+    1,
+  )
+  assert_eq(@bigint.BigInt::compare_int64(large, Int64(0)), 1)
   let neg_large = @bigint.parse_bigint("-9223372036854775809") // Int64.min_value - 1
-  assert_eq(@bigint.BigInt::compare_int64(neg_large, -9223372036854775808L), -1)
-  assert_eq(@bigint.BigInt::compare_int64(neg_large, 9223372036854775807L), -1)
-  assert_eq(@bigint.BigInt::compare_int64(neg_large, 0L), -1)
+  assert_eq(
+    @bigint.BigInt::compare_int64(neg_large, Int64(-9223372036854775808)),
+    -1,
+  )
+  assert_eq(
+    @bigint.BigInt::compare_int64(neg_large, Int64(9223372036854775807)),
+    -1,
+  )
+  assert_eq(@bigint.BigInt::compare_int64(neg_large, Int64(0)), -1)
 
   // Test with very large BigInt values
   let very_large = @bigint.parse_bigint("123456789012345678901234567890")
-  assert_eq(@bigint.BigInt::compare_int64(very_large, 9223372036854775807L), 1)
-  assert_eq(@bigint.BigInt::compare_int64(very_large, -9223372036854775808L), 1)
-  assert_eq(@bigint.BigInt::compare_int64(very_large, 0L), 1)
+  assert_eq(
+    @bigint.BigInt::compare_int64(very_large, Int64(9223372036854775807)),
+    1,
+  )
+  assert_eq(
+    @bigint.BigInt::compare_int64(very_large, Int64(-9223372036854775808)),
+    1,
+  )
+  assert_eq(@bigint.BigInt::compare_int64(very_large, Int64(0)), 1)
   let very_neg_large = @bigint.parse_bigint("-123456789012345678901234567890")
   assert_eq(
-    @bigint.BigInt::compare_int64(very_neg_large, 9223372036854775807L),
+    @bigint.BigInt::compare_int64(very_neg_large, Int64(9223372036854775807)),
     -1,
   )
   assert_eq(
-    @bigint.BigInt::compare_int64(very_neg_large, -9223372036854775808L),
+    @bigint.BigInt::compare_int64(very_neg_large, Int64(-9223372036854775808)),
     -1,
   )
-  assert_eq(@bigint.BigInt::compare_int64(very_neg_large, 0L), -1)
+  assert_eq(@bigint.BigInt::compare_int64(very_neg_large, Int64(0)), -1)
 
   // Test with powers of 2
-  assert_eq(@bigint.BigInt::compare_int64(2N.pow(10), 1024L), 0)
-  assert_eq(@bigint.BigInt::compare_int64(2N.pow(20), 1048576L), 0)
-  assert_eq(@bigint.BigInt::compare_int64(2N.pow(30), 1073741824L), 0)
-  assert_eq(@bigint.BigInt::compare_int64(2N.pow(40), 1099511627776L), 0)
-  assert_eq(@bigint.BigInt::compare_int64(2N.pow(50), 1125899906842624L), 0)
-  assert_eq(@bigint.BigInt::compare_int64(2N.pow(60), 1152921504606846976L), 0)
-  assert_eq(@bigint.BigInt::compare_int64(2N.pow(62), 4611686018427387904L), 0)
-  assert_eq(@bigint.BigInt::compare_int64(2N.pow(63), 9223372036854775807L), 1) // 2^63 > Int64.max_value
+  assert_eq(
+    @bigint.BigInt::compare_int64(@bigint.BigInt(2).pow(10), Int64(1024)),
+    0,
+  )
+  assert_eq(
+    @bigint.BigInt::compare_int64(@bigint.BigInt(2).pow(20), Int64(1048576)),
+    0,
+  )
+  assert_eq(
+    @bigint.BigInt::compare_int64(@bigint.BigInt(2).pow(30), Int64(1073741824)),
+    0,
+  )
+  assert_eq(
+    @bigint.BigInt::compare_int64(
+      @bigint.BigInt(2).pow(40),
+      Int64(1099511627776),
+    ),
+    0,
+  )
+  assert_eq(
+    @bigint.BigInt::compare_int64(
+      @bigint.BigInt(2).pow(50),
+      Int64(1125899906842624),
+    ),
+    0,
+  )
+  assert_eq(
+    @bigint.BigInt::compare_int64(
+      @bigint.BigInt(2).pow(60),
+      Int64(1152921504606846976),
+    ),
+    0,
+  )
+  assert_eq(
+    @bigint.BigInt::compare_int64(
+      @bigint.BigInt(2).pow(62),
+      Int64(4611686018427387904),
+    ),
+    0,
+  )
+  assert_eq(
+    @bigint.BigInt::compare_int64(
+      @bigint.BigInt(2).pow(63),
+      Int64(9223372036854775807),
+    ),
+    1,
+  ) // 2^63 > Int64.max_value
 
   // Test with values around 32-bit boundaries (to ensure 64-bit handling)
-  let val_32bit = 4294967296N // 2^32
-  assert_eq(@bigint.BigInt::compare_int64(val_32bit, 4294967296L), 0)
-  assert_eq(@bigint.BigInt::compare_int64(val_32bit, 4294967295L), 1)
-  assert_eq(@bigint.BigInt::compare_int64(val_32bit, 4294967297L), -1)
-  let neg_val_32bit = -4294967296N // -2^32
-  assert_eq(@bigint.BigInt::compare_int64(neg_val_32bit, -4294967296L), 0)
-  assert_eq(@bigint.BigInt::compare_int64(neg_val_32bit, -4294967295L), -1)
-  assert_eq(@bigint.BigInt::compare_int64(neg_val_32bit, -4294967297L), 1)
+  let val_32bit = @bigint.BigInt(4294967296) // 2^32
+  assert_eq(@bigint.BigInt::compare_int64(val_32bit, Int64(4294967296)), 0)
+  assert_eq(@bigint.BigInt::compare_int64(val_32bit, Int64(4294967295)), 1)
+  assert_eq(@bigint.BigInt::compare_int64(val_32bit, Int64(4294967297)), -1)
+  let neg_val_32bit = @bigint.BigInt(-4294967296) // -2^32
+  assert_eq(@bigint.BigInt::compare_int64(neg_val_32bit, Int64(-4294967296)), 0)
+  assert_eq(
+    @bigint.BigInt::compare_int64(neg_val_32bit, Int64(-4294967295)),
+    -1,
+  )
+  assert_eq(@bigint.BigInt::compare_int64(neg_val_32bit, Int64(-4294967297)), 1)
 }
 
 ///|
 test "compare_uint and compare_uint64" {
-  assert_eq(@bigint.BigInt::compare_uint(0N, 0U), 0)
-  assert_eq(@bigint.BigInt::compare_uint(1N, 0U), 1)
-  assert_eq(@bigint.BigInt::compare_uint(-1N, 0U), -1)
-  assert_eq(@bigint.BigInt::compare_uint(4294967296N, 4294967295U), 1)
+  assert_eq(@bigint.BigInt::compare_uint(BigInt(0), UInt(0)), 0)
+  assert_eq(@bigint.BigInt::compare_uint(BigInt(1), UInt(0)), 1)
+  assert_eq(@bigint.BigInt::compare_uint(BigInt(-1), UInt(0)), -1)
+  assert_eq(
+    @bigint.BigInt::compare_uint(BigInt(4294967296), UInt(4294967295)),
+    1,
+  )
 
-  assert_eq(@bigint.BigInt::compare_uint64(0N, 0UL), 0)
-  assert_eq(@bigint.BigInt::compare_uint64(1N, 0UL), 1)
-  assert_eq(@bigint.BigInt::compare_uint64(-1N, 0UL), -1)
+  assert_eq(@bigint.BigInt::compare_uint64(BigInt(0), UInt64(0)), 0)
+  assert_eq(@bigint.BigInt::compare_uint64(BigInt(1), UInt64(0)), 1)
+  assert_eq(@bigint.BigInt::compare_uint64(BigInt(-1), UInt64(0)), -1)
   assert_eq(
     @bigint.BigInt::compare_uint64(
-      18446744073709551615N, 18446744073709551615UL,
+      BigInt(18446744073709551615),
+      UInt64(18446744073709551615),
     ),
     0,
   )
   assert_eq(
     @bigint.BigInt::compare_uint64(
-      18446744073709551616N, 18446744073709551615UL,
+      BigInt(18446744073709551616),
+      UInt64(18446744073709551615),
     ),
     1,
   )
+}
+
+///|
+#cfg(not(target="js"))
+test "equal_uint/compare_uint with huge BigInt overflowing bit_length" {
+  // 2^31 bits: bit_length() overflows signed Int32 to a negative value.
+  let x = @bigint.BigInt(0x8000_0000) << 2_147_483_616
+  inspect(x.equal_uint(UInt(0)), content="false")
+  inspect(x.equal_uint64(UInt64(0)), content="false")
+  inspect(x.compare_uint(UInt(0)), content="1")
+  inspect(x.compare_uint(UInt(1)), content="1")
+  inspect(x.compare_uint(UInt(0xFFFF_FFFF)), content="1")
+  inspect(x.compare_uint64(UInt64(0)), content="1")
+  inspect(x.compare_uint64(UInt64(1)), content="1")
+  inspect(x.compare_uint64(UInt64(0xFFFF_FFFF_FFFF_FFFF)), content="1")
+  let neg_x = -x
+  inspect(neg_x.equal_uint(UInt(0)), content="false")
+  inspect(neg_x.equal_uint64(UInt64(0)), content="false")
+  inspect(neg_x.compare_uint(UInt(0)), content="-1")
+  inspect(neg_x.compare_uint64(UInt64(0)), content="-1")
+}
+
+///|
+test "equal/compare int/uint boundaries match BigInt oracle" {
+  let bigs : Array[@bigint.BigInt] = [
+    BigInt(0),
+    -BigInt(0),
+    BigInt(1),
+    BigInt(-1),
+    BigInt(2147483647), // Int32::max_value
+    BigInt(-2147483648), // Int32::min_value
+    BigInt(2147483648), // 2^31
+    BigInt(-2147483649), // -2^31 - 1
+    BigInt(4294967295), // UInt32::max_value
+    BigInt(-4294967295),
+    BigInt(4294967296), // 2^32
+    BigInt(-4294967296),
+    BigInt(9223372036854775807), // Int64::max_value
+    BigInt(-9223372036854775808), // Int64::min_value
+    BigInt(9223372036854775808), // 2^63
+    BigInt(-9223372036854775809), // -2^63 - 1
+    BigInt(18446744073709551615), // UInt64::max_value
+    BigInt(-18446744073709551615),
+    BigInt(18446744073709551616), // 2^64
+    BigInt(-18446744073709551616),
+    BigInt(1) << 128,
+    -(BigInt(1) << 128),
+  ]
+  let ints : Array[Int32] = [-2147483648, -2147483647, -1, 0, 1, 2147483647]
+  let int64s : Array[Int64] = [
+    Int64(-9223372036854775808),
+    Int64(-9223372036854775807),
+    Int64(-4294967296),
+    Int64(-4294967295),
+    Int64(-2147483648),
+    Int64(-1),
+    Int64(0),
+    Int64(1),
+    Int64(2147483647),
+    Int64(4294967295),
+    Int64(4294967296),
+    Int64(9223372036854775807),
+  ]
+  let uints : Array[UInt32] = [
+    UInt(0),
+    UInt(1),
+    UInt(0x7FFF_FFFF),
+    UInt(0x8000_0000),
+    UInt(0xFFFF_FFFF),
+  ]
+  let uint64s : Array[UInt64] = [
+    UInt64(0),
+    UInt64(1),
+    UInt64(0x7FFF_FFFF),
+    UInt64(0x8000_0000),
+    UInt64(0xFFFF_FFFF),
+    UInt64(0x1_0000_0000),
+    UInt64(0x7FFF_FFFF_FFFF_FFFF),
+    UInt64(0x8000_0000_0000_0000),
+    UInt64(0xFFFF_FFFF_FFFF_FFFF),
+  ]
+  for b in bigs {
+    for x in ints {
+      let bx = @bigint.BigInt::from_int(x)
+      assert_eq(b.equal_int(x), b == bx)
+      assert_eq(b.compare_int(x), b.compare(bx))
+    }
+    for x in int64s {
+      let bx = @bigint.BigInt::from_int64(x)
+      assert_eq(b.equal_int64(x), b == bx)
+      assert_eq(b.compare_int64(x), b.compare(bx))
+    }
+    for x in uints {
+      let bx = @bigint.BigInt::from_uint(x)
+      assert_eq(b.equal_uint(x), b == bx)
+      assert_eq(b.compare_uint(x), b.compare(bx))
+    }
+    for x in uint64s {
+      let bx = @bigint.BigInt::from_uint64(x)
+      assert_eq(b.equal_uint64(x), b == bx)
+      assert_eq(b.compare_uint64(x), b.compare(bx))
+    }
+  }
 }
 
 ///|
@@ -1235,19 +1598,19 @@ test "@bigint.BigInt::hash" {
   // Test zero
   let hash1 = Hasher(seed=0)
     |> x => {
-      x.combine(0N)
+      x.combine(@bigint.BigInt(0))
       x.finalize()
     }
   inspect(hash1, content="-813420232")
-  assert_eq(Hash::hash(0N), Hash::hash(-0N))
+  assert_eq(Hash::hash(@bigint.BigInt(0)), Hash::hash(@bigint.BigInt(-0)))
 
   // Positive and negative of same magnitude should have different hashes
-  assert_not_eq(Hash::hash(1N), Hash::hash(-1N))
+  assert_not_eq(Hash::hash(@bigint.BigInt(1)), Hash::hash(@bigint.BigInt(-1)))
 
   // Test small positive numbers
   let hash2 = Hasher(seed=0)
     |> x => {
-      x.combine(42N)
+      x.combine(@bigint.BigInt(42))
       x.finalize()
     }
   inspect(hash2, content="2103260413")
@@ -1255,13 +1618,13 @@ test "@bigint.BigInt::hash" {
   // Test small negative numbers
   let hash3 = Hasher(seed=0)
     |> x => {
-      x.combine(-42N)
+      x.combine(@bigint.BigInt(-42))
       x.finalize()
     }
   inspect(hash3, content="-504604139")
 
   // Test larger numbers
-  let large = 123456789N
+  let large = @bigint.BigInt(123456789)
   let hash4 = Hasher(seed=0)
     |> x => {
       x.combine(large)
@@ -1276,7 +1639,7 @@ test "@bigint.BigInt::hash" {
   inspect(hash5, content="-200902609")
 
   // Test very large numbers (multi-limb)
-  let very_large = 12345678901234567890123456789N
+  let very_large = @bigint.BigInt(12345678901234567890123456789)
   let hash6 = Hasher(seed=0)
     |> x => {
       x.combine(very_large)
@@ -1291,7 +1654,7 @@ test "@bigint.BigInt::hash" {
   inspect(hash7, content="-1781872667")
 
   // Test that equal BigInts have equal hashes
-  let a = 987654321098765432N
+  let a = @bigint.BigInt(987654321098765432)
   let b = @bigint.parse_bigint("00987654321098765432")
   let hash8 = Hasher(seed=0)
     |> x => {
@@ -1307,7 +1670,7 @@ test "@bigint.BigInt::hash" {
   inspect(hash9, content="-1950963429")
 
   // Test that different BigInts have different hashes (usually)
-  let c = a + 1N
+  let c = a + BigInt(1)
   let hash10 = Hasher(seed=0)
     |> x => {
       x.combine(c)
@@ -1319,7 +1682,7 @@ test "@bigint.BigInt::hash" {
 ///|
 test "@bigint.BigInt::hash consistency" {
   // Test that hash is consistent across multiple calls
-  let big = 999888777666555444333222111N
+  let big = @bigint.BigInt(999888777666555444333222111)
   let hash1 = Hash::hash(big)
   let hash2 = Hash::hash(big)
   let hash3 = Hash::hash(big)
@@ -1337,12 +1700,12 @@ test "@bigint.BigInt::hash consistency" {
 ///|
 test "default" {
   let a = (Default::default() : @bigint.BigInt)
-  assert_eq(a, 0N)
+  assert_eq(a, BigInt(0))
 }
 
 ///|
 test "BigInt bit ops" {
-  let small = @bigint.BigInt::from_int(1)
+  let small = @bigint.BigInt(1)
   let big = @bigint.parse_bigint("123456789012345678901234567891")
   inspect(small.land(big).to_string(), content="1")
   inspect(small.lor(big).to_string(), content="123456789012345678901234567891")
@@ -1357,7 +1720,7 @@ test "BigInt bit_length negative multi-limb" {
 
 ///|
 test "BigInt bit_length zero" {
-  inspect(@bigint.BigInt::from_int(0).bit_length(), content="0")
+  inspect(@bigint.BigInt(0).bit_length(), content="0")
 }
 
 ///|
@@ -1373,29 +1736,29 @@ test "BigInt bit_length negative multi-limb power of two" {
 ///|
 test "BigInt modpow modulus=1 returns 0" {
   // 2^0 mod 1 should be 0, not 1
-  inspect(2N.pow(0N, modulus=1N), content="0")
+  inspect(@bigint.BigInt(2).pow(BigInt(0), modulus=BigInt(1)), content="0")
 }
 
 ///|
 test "BigInt modpow sanity check" {
   // 3^4 = 81, 81 mod 10 = 1
-  inspect(3N.pow(4N, modulus=10N), content="1")
+  inspect(@bigint.BigInt(3).pow(BigInt(4), modulus=BigInt(10)), content="1")
 }
 
 ///|
 test "BigInt modpow negative base normalization" {
   // (-3)^3 = -27, -27 mod 10 = 3 (canonical non-negative)
-  inspect((-3N).pow(3N, modulus=10N), content="3")
+  inspect(@bigint.BigInt(-3).pow(BigInt(3), modulus=BigInt(10)), content="3")
 }
 
 ///|
 test "to_string non-power-of-two radixes round-trip and match known values" {
   // known small values
-  inspect(255N.to_string(radix=3), content="100110")
-  inspect((-255N).to_string(radix=3), content="-100110")
-  inspect(35N.to_string(radix=36), content="z")
-  inspect(36N.to_string(radix=36), content="10")
-  inspect(6N.to_string(radix=6), content="10")
+  inspect(@bigint.BigInt(255).to_string(radix=3), content="100110")
+  inspect(@bigint.BigInt(-255).to_string(radix=3), content="-100110")
+  inspect(@bigint.BigInt(35).to_string(radix=36), content="z")
+  inspect(@bigint.BigInt(36).to_string(radix=36), content="10")
+  inspect(@bigint.BigInt(6).to_string(radix=6), content="10")
   // round-trip large values through every non-power-of-two radix
   let big = (@bigint.parse_bigint("123456789123456789") << 700) +
     @bigint.parse_bigint("987654321987654321")
@@ -1430,9 +1793,9 @@ test "bitwise negation carry recurrence" {
   assert_eq(neg | zero, neg)
   // Mixed-sign operands with a maximum-value limb.
   let max64 = @bigint.parse_bigint("18446744073709551615") // 2^64 - 1
-  assert_eq(-1N & max64, max64)
-  assert_eq(-1N | max64, -1N)
-  assert_eq(-1N ^ max64, -(max64 + 1N))
+  assert_eq(@bigint.BigInt(-1) & max64, max64)
+  assert_eq(@bigint.BigInt(-1) | max64, BigInt(-1))
+  assert_eq(@bigint.BigInt(-1) ^ max64, -(max64 + BigInt(1)))
 }
 
 ///|
@@ -1468,7 +1831,13 @@ test "BigInt hash matches independent canonical word sequence" {
     let x = @bigint.parse_bigint(s)
     let prod = Hasher(seed=0)
     prod.combine(x)
-    let sign : Int32 = if x.is_zero() { 0 } else if x < 0N { -1 } else { 1 }
+    let sign : Int32 = if x.is_zero() {
+      0
+    } else if x < BigInt(0) {
+      -1
+    } else {
+      1
+    }
     let reference = Hasher(seed=0)
     reference.combine(sign)
     for w in canonical_magnitude_words(x) {
@@ -1482,7 +1851,7 @@ test "BigInt hash matches independent canonical word sequence" {
 test "BigInt hash is representation independent" {
   let a = @bigint.parse_bigint("12345678901234567890")
   let b = @bigint.parse_bigint("0012345678901234567890")
-  let c = 12345678901234567890N
+  let c = @bigint.BigInt(12345678901234567890)
   let h1 = Hasher(seed=0)
   h1.combine(a)
   let h2 = Hasher(seed=0)
@@ -1492,13 +1861,13 @@ test "BigInt hash is representation independent" {
   assert_eq(h1.finalize(), h2.finalize())
   assert_eq(h1.finalize(), h3.finalize())
   let hz = Hasher(seed=0)
-  hz.combine(0N)
+  hz.combine(@bigint.BigInt(0))
   let hnz = Hasher(seed=0)
   hnz.combine(@bigint.parse_bigint("-0"))
   assert_eq(hz.finalize(), hnz.finalize())
   let hp = Hasher(seed=0)
-  hp.combine(42N)
+  hp.combine(@bigint.BigInt(42))
   let hn = Hasher(seed=0)
-  hn.combine(-42N)
+  hn.combine(@bigint.BigInt(-42))
   assert_not_eq(hp.finalize(), hn.finalize())
 }

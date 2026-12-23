@@ -19,6 +19,20 @@
 const DEEP : Int32 = 20000
 
 ///|
+test "deferred constructs one iterator on first demand and continues it" {
+  let mut builds = 0
+  let xs = deferred(() => {
+    builds += 1
+    [4, 8].iter()
+  })
+  guard builds == 0 else { abort("built before first pull") }
+  guard xs.next() == Some(4) && builds == 1 else { abort("first pull") }
+  guard xs.next() == Some(8) && xs.next() == None && builds == 1 else {
+    abort("the deferred iterator should be shared")
+  }
+}
+
+///|
 /// `removes_list` used to recurse once per removed block, with the recursive
 /// call in argument position, so the whole descent ran while the iterator was
 /// being built -- before it could yield anything. With `k = 1` that was one

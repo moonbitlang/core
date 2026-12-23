@@ -15,7 +15,7 @@
 ///|
 fn radix_bench_value() -> @bigint.BigInt {
   // ~4000 bits
-  (7N << 4000) + 12345678901234567890N
+  (BigInt(7) << 4000) + BigInt(12345678901234567890)
 }
 
 ///|

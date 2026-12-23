@@ -6,22 +6,26 @@
 
 #### Added
 
+- Added the `math/correctly_rounded` package with correctly rounded `sin`, `cos`, `tan`, `asin`, `acos`, `atan` and `atan2`: each returns the double nearest the exact value, so results are the same on every backend and platform, JavaScript included (`@math`'s take their last bit from the C library, fdlibm or the host). A double-double fast path decides almost every argument, and a big-integer slow path settles the rest.
 - Added the `net/url` package for RFC 3986 URL (URI reference) parsing, construction, relative resolution, redaction, and `application/x-www-form-urlencoded` query encoding/decoding.
 - Added the `hash/crc32` and `hash/adler32` packages, publishing the CRC-32 and Adler-32 implementations previously kept in `internal/checksum` (#5070).
 - Added `@percent.encode_bytes` and `@percent.decode_to_bytes` for percent-encoding raw bytes, including non-UTF-8 payloads.
 - Added Node.js support for `@os_error.OsError`, preserving libuv error codes and mapping common system errors to portable `Kind` values.
+- Added `Double::fma`, a fused multiply-add with a single rounding. Native backends call the C library's `fma`; wasm, wasm-gc and JS use an exact software implementation.
 
 - Added `unsafe_view(start~, end~)` for built-in arrays, bytes, strings, and their views. It skips validation and requires valid bounds. `clamped_view` remains the named form of bracket slicing, `exact_view` remains strict, and legacy `view` behavior is preserved. String `view` deprecation awaits compiler migration.
 
 - Added `@cmp.Bound` (`Included`, `Excluded`, `Unbounded`) and `SortedMap::range_bounds`, `rev_range_bounds` and `rev_range` for bounded iteration.
 - Added `eprintln` for writing a line to standard error (#4222).
 - Added the `encoding/percent` package for RFC 3986 URI-component encoding, strict decoding, and lossy decoding (#4214).
+- Added `trim_by`, `trim_start_by` and `trim_end_by` to `String` and `StringView`. They remove leading or trailing characters that satisfy a predicate, for example `s.trim_by(Char::is_whitespace)` to trim Unicode white space.
 - Added ordered navigation to `@sorted_map.SortedMap`: `first`, `last`, `pop_first`, `pop_last`, the nearest-key queries `first_ge`, `first_gt`, `last_le` and `last_lt`, and reverse iteration with `rev_iter`, `rev_iter2`, `rev_keys` and `rev_values`.
 
 #### Changed
 
 - **BREAKING**: `@base64.decode_lossy` now defaults to `ignore_whitespace=true` so it can decode line-wrapped input. Pass `ignore_whitespace=false` to stop at the first space, tab, CR, or LF.
 - **BREAKING**: `StringBuilder` capacity hints now count UTF-16 code units instead of bytes (#3627). Remove byte-count multipliers from existing hints. The default hint is 8; an explicit 0 requests an empty initial buffer. Negative hints now abort on every backend.
+- **BREAKING**: `Double::min`, `Double::max`, `Float::min` and `Float::max` now follow IEEE 754-2019 `minimum` and `maximum`, as JavaScript's `Math.min` and WebAssembly's `f64.min` do: a NaN argument gives NaN instead of being skipped, and `-0.0` is less than `0.0` whatever the argument order. To keep skipping NaNs, test for them first: `if x.is_nan() { acc } else { acc.max(x) }`.
 
 #### Removed
 

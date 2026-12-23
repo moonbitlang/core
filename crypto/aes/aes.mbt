@@ -165,7 +165,8 @@ fn decrypt_block_unchecked(cipher : Cipher, block : MutArrayView[Byte]) -> Unit 
 /// AES-128, AES-192, or AES-256 respectively).
 ///
 /// Raises `AesError` if `key.length()` is not 16, 24, or 32.
-pub fn Cipher::Cipher(key : BytesView) -> Cipher raise AesError {
+#label_migration(key, allow_positional=true)
+pub fn Cipher::Cipher(key~ : BytesView) -> Cipher raise AesError {
   let rounds = rounds_for_key_len(key.length())
   make_cipher(key, rounds)
 }
