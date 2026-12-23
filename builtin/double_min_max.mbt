@@ -13,10 +13,17 @@
 // limitations under the License.
 
 ///|
+/// The top fraction bit marks a NaN as quiet.
+fn Double::quiet_nan(self : Double) -> Double {
+  let quiet_bit = 1UL << 51
+  (self.reinterpret_as_uint64() | quiet_bit).reinterpret_as_double()
+}
+
+///|
 /// Returns the min of `self` and `other`, as IEEE 754-2019 `minimum`
 /// defines it:
 ///
-/// * if either argument is NaN, the result is NaN;
+/// * If either argument is NaN, the result is a quiet NaN.
 /// * `-0.0` is less than `0.0`, whatever the order of the arguments.
 ///
 /// This is what JavaScript's `Math.min`, Java's `Math.min` and
@@ -37,9 +44,9 @@
 /// ```
 pub fn Double::min(self : Double, other : Double) -> Double {
   if self.is_nan() {
-    self
+    self.quiet_nan()
   } else if other.is_nan() {
-    other
+    other.quiet_nan()
   } else if self < other {
     self
   } else if other < self {
@@ -56,7 +63,7 @@ pub fn Double::min(self : Double, other : Double) -> Double {
 /// Returns the max of `self` and `other`, as IEEE 754-2019 `maximum`
 /// defines it:
 ///
-/// * if either argument is NaN, the result is NaN;
+/// * If either argument is NaN, the result is a quiet NaN.
 /// * `-0.0` is less than `0.0`, whatever the order of the arguments.
 ///
 /// This is what JavaScript's `Math.max`, Java's `Math.max` and
@@ -77,9 +84,9 @@ pub fn Double::min(self : Double, other : Double) -> Double {
 /// ```
 pub fn Double::max(self : Double, other : Double) -> Double {
   if self.is_nan() {
-    self
+    self.quiet_nan()
   } else if other.is_nan() {
-    other
+    other.quiet_nan()
   } else if self > other {
     self
   } else if other > self {

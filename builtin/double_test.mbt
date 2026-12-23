@@ -262,6 +262,23 @@ test "Double::min and Double::max with NaN" {
 }
 
 ///|
+test "Double::min and Double::max quiet signaling NaNs" {
+  fn is_quiet_nan(x : Double) -> Bool {
+    x.is_nan() && (x.reinterpret_as_uint64() & 0x0008_0000_0000_0000UL) != 0UL
+  }
+
+  for bits in [0x7ff0_0000_0000_0001UL, 0xfff0_0000_0000_0001UL] {
+    let nan = bits.reinterpret_as_double()
+    assert_true(is_quiet_nan(nan.min(1.0)))
+    assert_true(is_quiet_nan(1.0.min(nan)))
+    assert_true(is_quiet_nan(nan.max(1.0)))
+    assert_true(is_quiet_nan(1.0.max(nan)))
+    assert_true(is_quiet_nan(nan.min(nan)))
+    assert_true(is_quiet_nan(nan.max(nan)))
+  }
+}
+
+///|
 test "equal double signed zero values hash equally" {
   inspect(Hash::hash(0.0) == Hash::hash(-0.0), content="true")
   let map : Map[Double, Int32] = { 0.0: 42 }
