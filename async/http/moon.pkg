@@ -20,6 +20,7 @@ import {
   "moonbitlang/core/string",
   "moonbitlang/core/set",
   "moonbitlang/core/cmp",
+  "moonbitlang/core/async/internal/coroutine",
   "moonbitlang/core/async/socket",
   "moonbitlang/core/compress/gzip",
 }
@@ -70,6 +71,8 @@ options(
     "parser.mbt": [ "native", "wasm" ],
     "parser_wbtest.mbt": [ "native", "wasm" ],
     "parser_trailer_wbtest.mbt": [ "native", "wasm" ],
+    "poll_read.mbt": [ "native", "wasm" ],
+    "poll_read_wbtest.mbt": [ "native", "wasm" ],
     "proxy.mbt": [ "native", "js", "wasm" ],
     "proxy_test.mbt": [ "native", "wasm" ],
     "request.mbt": [ "native", "js", "wasm" ],
