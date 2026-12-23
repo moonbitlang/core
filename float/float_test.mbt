@@ -285,6 +285,23 @@ test "Float::min and Float::max with NaN" {
 }
 
 ///|
+test "Float::min and Float::max quiet signaling NaNs" {
+  fn is_quiet_nan(x : Float) -> Bool {
+    x.is_nan() && (x.reinterpret_as_uint() & 0x0040_0000U) != 0U
+  }
+
+  for bits in [0x7f80_0001U, 0xff80_0001U] {
+    let nan = Float::reinterpret_from_uint(bits)
+    assert_true(is_quiet_nan(nan.min(1.0)))
+    assert_true(is_quiet_nan(Float(1.0).min(nan)))
+    assert_true(is_quiet_nan(nan.max(1.0)))
+    assert_true(is_quiet_nan(Float(1.0).max(nan)))
+    assert_true(is_quiet_nan(nan.min(nan)))
+    assert_true(is_quiet_nan(nan.max(nan)))
+  }
+}
+
+///|
 test "Float::min and Float::max follow the order of the values" {
   let values : Array[Float] = [
     @float.neg_infinity,

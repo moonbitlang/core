@@ -291,10 +291,17 @@ pub fn Float::is_finite(self : Float) -> Bool {
 }
 
 ///|
+/// The top fraction bit marks a NaN as quiet.
+fn Float::quiet_nan(self : Float) -> Float {
+  let quiet_bit = 1U << 22
+  Float::reinterpret_from_uint(self.reinterpret_as_uint() | quiet_bit)
+}
+
+///|
 /// Returns the min of `self` and `other`, as IEEE 754-2019 `minimum`
 /// defines it:
 ///
-/// * if either argument is NaN, the result is NaN;
+/// * If either argument is NaN, the result is a quiet NaN.
 /// * `-0.0` is less than `0.0`, whatever the order of the arguments.
 ///
 /// This is what WebAssembly's `f32.min` computes. To skip NaN arguments
@@ -315,9 +322,9 @@ pub fn Float::is_finite(self : Float) -> Bool {
 /// ```
 pub fn Float::min(self : Float, other : Float) -> Float {
   if self.is_nan() {
-    self
+    self.quiet_nan()
   } else if other.is_nan() {
-    other
+    other.quiet_nan()
   } else if self < other {
     self
   } else if other < self {
@@ -334,7 +341,7 @@ pub fn Float::min(self : Float, other : Float) -> Float {
 /// Returns the max of `self` and `other`, as IEEE 754-2019 `maximum`
 /// defines it:
 ///
-/// * if either argument is NaN, the result is NaN;
+/// * If either argument is NaN, the result is a quiet NaN.
 /// * `-0.0` is less than `0.0`, whatever the order of the arguments.
 ///
 /// This is what WebAssembly's `f32.max` computes. To skip NaN arguments
@@ -355,9 +362,9 @@ pub fn Float::min(self : Float, other : Float) -> Float {
 /// ```
 pub fn Float::max(self : Float, other : Float) -> Float {
   if self.is_nan() {
-    self
+    self.quiet_nan()
   } else if other.is_nan() {
-    other
+    other.quiet_nan()
   } else if self > other {
     self
   } else if other > self {
