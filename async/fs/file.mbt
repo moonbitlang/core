@@ -393,7 +393,9 @@ fn unlock_ffi(fd : @fd_util.Fd) -> Int32 = "moonbitlang/async" "fs/unlock_file"
 pub fn File::unlock(self : File) -> Unit {
   let fd = self.fd()
   if @fd_util.fd_is_valid(fd) {
-    // swallow the error so that we can use `unlock` in `defer`
+    // This API is initially created at a time where `defer` does not support error.
+    // Although `defer` already supports expression that may raise error now,
+    // we swallow the error here instead to avoid breaking the API.
     ignore(unlock_ffi(fd))
   }
 }
