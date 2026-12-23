@@ -79,7 +79,9 @@ fn[T] UninitializedArray::unsafe_blit_fixed(
 /// Unsafe variant of `make` followed by `unsafe_blit`.
 #intrinsic("%fixedarray.make_with_init_blit")
 #owned(src, init)
-fn[T] FixedArray::unsafe_make_and_blit(
+#doc(hidden)
+#unsafe
+pub fn[T] FixedArray::unsafe_make_and_blit(
   src : FixedArray[T],
   allocate_len : Int32,
   init : T,
