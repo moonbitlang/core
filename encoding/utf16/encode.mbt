@@ -52,7 +52,7 @@ fn encode_be_into(
   out : FixedArray[Byte],
   offset : Int32,
 ) -> Unit {
-  for code_unit in str.code_units(); i = offset {
+  for code_unit in str.code_unit_iter(); i = offset {
     out[i] = (code_unit >> 8).to_byte()
     out[i + 1] = (code_unit & 0xFF).to_byte()
     continue i + 2

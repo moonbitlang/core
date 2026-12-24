@@ -69,7 +69,7 @@ fn model_push_uint64_be(model : Array[Byte], value : UInt64) -> Unit {
 /// UTF-16LE: each code unit is written low byte first; supplementary
 /// characters are already surrogate pairs in the code-unit sequence.
 fn model_push_string_utf16le(model : Array[Byte], s : String) -> Unit {
-  for cu in s.code_units() {
+  for cu in s.code_unit_iter() {
     model_push_uint16_le(model, cu.to_int())
   }
 }

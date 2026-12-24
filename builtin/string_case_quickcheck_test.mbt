@@ -80,7 +80,7 @@ fn model_case_map(
   delta : Int32,
 ) -> String {
   let units : Array[UInt16] = [
-    for u in s.code_units() => {
+    for u in s.code_unit_iter() => {
       if u >= first && u <= last {
         (u.to_int() + delta).to_uint16()
       } else {

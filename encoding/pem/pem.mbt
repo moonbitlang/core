@@ -340,7 +340,7 @@ fn write_ascii_label(
   label : StringView,
 ) -> Int32 {
   let mut pos = offset
-  for cu in label.code_units() {
+  for cu in label.code_unit_iter() {
     out[pos] = cu.to_byte()
     pos += 1
   }

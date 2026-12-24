@@ -91,7 +91,7 @@ fn BigInt::from_string_radix(str : StringView, radix : Int32) -> BigInt raise {
   }
   let acc = match pow2_shift(radix) {
     Some(shift) =>
-      for cu in digits.code_units(); acc = BigInt(0) {
+      for cu in digits.code_unit_iter(); acc = BigInt(0) {
         guard digit_from_char(cu) is Some(digit) && digit < radix else {
           syntax_err()
         }
@@ -101,7 +101,7 @@ fn BigInt::from_string_radix(str : StringView, radix : Int32) -> BigInt raise {
       }
     None => {
       let base = BigInt::from_int(radix)
-      for cu in digits.code_units(); acc = BigInt(0) {
+      for cu in digits.code_unit_iter(); acc = BigInt(0) {
         guard digit_from_char(cu) is Some(digit) && digit < radix else {
           syntax_err()
         }

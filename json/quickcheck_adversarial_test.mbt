@@ -112,7 +112,7 @@ fn fully_escaped(s : String) -> String {
   let hex_upper = "0123456789ABCDEF".to_array()
   let buf = StringBuilder()
   buf.write_char('"')
-  for i, unit in s.code_units() {
+  for i, unit in s.code_unit_iter() {
     let code = unit.to_int()
     let hex = if i % 2 == 0 { hex_lower } else { hex_upper }
     buf.write_char('\\')

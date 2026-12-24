@@ -66,6 +66,7 @@ test "unsafe_get" {
 }
 
 ///|
+#warnings("-deprecated")
 test "StringView::code_units" {
   let view = "ZA😀BY"[1:5]
   let units = view.code_units()
@@ -82,6 +83,7 @@ test "StringView::code_units" {
 }
 
 ///|
+#warnings("-deprecated")
 test "StringView::code_units start offset" {
   // Index 0 of the returned view must map to the view's start offset, not the
   // start of the underlying string.
@@ -98,6 +100,30 @@ test "StringView::code_units start offset" {
   inspect(emoji_units.length(), content="2")
   inspect(emoji_units[0], content="97") // 'a'
   inspect(emoji_units[1], content="98") // 'b'
+}
+
+///|
+test "StringView::code_unit_iter" {
+  let view = "ZA😀BY"[1:5]
+  debug_inspect(
+    view.code_unit_iter().collect(),
+    content="[65, 55357, 56832, 66]",
+  )
+  let mut sum = 0
+  for unit in view.code_unit_iter() {
+    sum += unit.to_int()
+  }
+  inspect(sum, content="112320")
+  let indexed = []
+  for i, unit in view.code_unit_iter() {
+    indexed.push((i, unit.to_int()))
+  }
+  debug_inspect(indexed, content="[(0, 65), (1, 55357), (2, 56832), (3, 66)]")
+  inspect(view.code_unit_iter().any(u => u == 56832), content="true")
+  let s = "Hello, 世界"
+  debug_inspect(s[7:].code_unit_iter().collect(), content="[19990, 30028]")
+  debug_inspect("😀ab"[2:].code_unit_iter().collect(), content="[97, 98]")
+  debug_inspect("abc"[1:1].code_unit_iter().collect(), content="[]")
 }
 
 ///|

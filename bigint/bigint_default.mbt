@@ -1282,7 +1282,7 @@ fn BigInt::from_string_radix(input : StringView, radix : Int32) -> BigInt raise 
         syntax_err()
       }
       let base = BigInt::from_int(radix)
-      let acc = for cu in digits.code_units(); acc = zero {
+      let acc = for cu in digits.code_unit_iter(); acc = zero {
         guard digit_from_char(cu) is Some(digit) && digit < radix else {
           syntax_err()
         }
@@ -1314,7 +1314,7 @@ fn BigInt::from_string_radix_pow2(
   }
   // Skip leading zeros and validate the first non-zero digit before allocating
   // `limbs` so malformed huge inputs fail fast.
-  let first = for i, cu in digits.code_units() {
+  let first = for i, cu in digits.code_unit_iter() {
     if cu != '0' {
       guard digit_from_char(cu) is Some(digit) && digit < radix else {
         syntax_err()

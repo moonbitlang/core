@@ -327,3 +327,30 @@ pub fn[X, Y] Iter2::new(f : () -> (X, Y)?, size_hint? : Int32) -> Iter2[X, Y] {
   }
   Iter2({ f, size_hint, })
 }
+
+///|
+/// Returns an `ArrayView` containing the UTF-16 code units of the string.
+///
+/// This method yields code units, not Unicode characters. Surrogate pairs are
+/// represented as two `UInt16` values.
+#deprecated("Use `code_unit_iter` instead; `code_units` may allocate on some backends")
+#intrinsic("%string.code_units")
+pub fn String::code_units(self : String) -> ArrayView[UInt16] {
+  FixedArray::makei(self.length(), i => self.unsafe_get(i))
+}
+
+///|
+/// Returns an `ArrayView` containing the UTF-16 code units of the string view.
+///
+/// This method yields code units, not Unicode characters. Surrogate pairs are
+/// represented as two `UInt16` values.
+///
+/// Note: the default implementation copies the entire underlying string into a
+/// fresh `FixedArray` and then slices it, so the returned view does not alias
+/// the original string's storage. Some backends lower the intrinsic to a
+/// zero-copy view instead.
+#deprecated("Use `code_unit_iter` instead; `code_units` may allocate on some backends")
+#intrinsic("%stringview.code_units")
+pub fn StringView::code_units(self : StringView) -> ArrayView[UInt16] {
+  FixedArray::makei(self.str().length(), i => self.str().unsafe_get(i))[self.start():self.end()]
+}

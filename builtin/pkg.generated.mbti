@@ -549,6 +549,8 @@ pub fn String::char_length_eq(String, Int32, start? : Int32, end? : Int32) -> Bo
 pub fn String::char_length_ge(String, Int32, start? : Int32, end? : Int32) -> Bool
 #alias("_[_:_]")
 pub fn String::clamped_view(String, start? : Int32, end? : Int32) -> StringView
+pub fn String::code_unit_iter(String) -> Iter[UInt16]
+#deprecated
 pub fn String::code_units(String) -> ArrayView[UInt16]
 pub fn String::compare(String, String) -> Int32
 pub fn String::compare_ignore_ascii_case(String, String) -> Int32
@@ -1464,6 +1466,8 @@ pub fn StringView::char_length_eq(Self, Int32) -> Bool
 pub fn StringView::char_length_ge(Self, Int32) -> Bool
 #alias("_[_:_]")
 pub fn StringView::clamped_view(Self, start? : Int32, end? : Int32) -> Self
+pub fn StringView::code_unit_iter(Self) -> Iter[UInt16]
+#deprecated
 pub fn StringView::code_units(Self) -> ArrayView[UInt16]
 pub fn StringView::compare(Self, Self) -> Int32
 pub fn StringView::compare_ignore_ascii_case(Self, Self) -> Int32

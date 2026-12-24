@@ -160,7 +160,7 @@ fn lower_media_type_view(s : StringView) -> String {
 ///|
 /// Appends the UTF-8 encoding of `s` to `out`.
 fn append_utf8(out : Array[Byte], s : StringView) -> Unit {
-  for i, cu in s.code_units() {
+  for i, cu in s.code_unit_iter() {
     if cu >= 0x80 {
       for b in @utf8.encode(s[i:]) {
         out.push(b)

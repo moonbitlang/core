@@ -461,13 +461,29 @@ pub fn String::to_array(self : String) -> Array[Char] {
 }
 
 ///|
-/// Returns an `ArrayView` containing the UTF-16 code units of the string.
+/// Returns an iterator over the UTF-16 code units of the string.
 ///
 /// This method yields code units, not Unicode characters. Surrogate pairs are
 /// represented as two `UInt16` values.
-#intrinsic("%string.code_units")
-pub fn String::code_units(self : String) -> ArrayView[UInt16] {
-  FixedArray::makei(self.length(), i => self.unsafe_get(i))
+///
+/// When used directly in a `for` loop (`for u in s.code_unit_iter()` or
+/// `for i, u in s.code_unit_iter()`), the compiler lowers the traversal to a
+/// direct indexed loop without allocating an iterator.
+// Drop `#warnings("-unknown_intrinsic")` once a released compiler knows `%string.code_unit_iter`.
+#intrinsic("%string.code_unit_iter")
+#warnings("-unknown_intrinsic")
+pub fn String::code_unit_iter(self : String) -> Iter[UInt16] {
+  let len = self.length()
+  let mut index = 0
+  Iter(
+    fn() {
+      guard index < len else { None }
+      let cu = self.unsafe_get(index)
+      index += 1
+      Some(cu)
+    },
+    size_hint=len,
+  )
 }
 
 ///|

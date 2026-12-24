@@ -102,7 +102,7 @@ fn decode_scalar(
   let buffer = @buffer.Buffer(capacity=text.length() / 4 * 3)
   let quartet = FixedArray::make(4, 0)
   let mut count = 0
-  for i, code_unit in text.code_units() {
+  for i, code_unit in text.code_unit_iter() {
     match base64_value(code_unit.to_int(), url_safe) {
       WRITESPACE =>
         if ignore_whitespace {
@@ -132,7 +132,7 @@ fn decode_scalar(
             }
             // check no rest
             if ignore_whitespace {
-              for code_unit in text.code_units()[i + 1:] {
+              for code_unit in text[i + 1:].code_unit_iter() {
                 guard code_unit is (' ' | '\n' | '\r' | '\t') else {
                   raise Malformed(text)
                 }
@@ -198,7 +198,7 @@ pub fn decode_lossy(
   let buffer = @buffer.Buffer(capacity=text.length() / 4 * 3)
   let quartet = FixedArray::make(4, 0)
   let mut count = 0
-  for code_unit in text.code_units() {
+  for code_unit in text.code_unit_iter() {
     match base64_value(code_unit.to_int(), url_safe) {
       WRITESPACE => if !ignore_whitespace { break }
       PADDING => break

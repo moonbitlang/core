@@ -36,7 +36,7 @@ fn finish_create_string(handle : XStringCreateHandle) -> XExternString = "__moon
 ///|
 fn string_to_extern(s : String) -> XExternString {
   let handle = begin_create_string()
-  for code_unit in s.code_units() {
+  for code_unit in s.code_unit_iter() {
     string_append_char(handle, code_unit.unsafe_to_char())
   }
   finish_create_string(handle)

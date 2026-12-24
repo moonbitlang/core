@@ -19,7 +19,7 @@
 pub fn encode(str : StringView) -> Bytes {
   let length = str.length()
   let arr = FixedArray::make(length, b'\x00')
-  for i, code_unit in str.code_units() {
+  for i, code_unit in str.code_unit_iter() {
     if code_unit > '\u{7F}' {
       panic()
     }

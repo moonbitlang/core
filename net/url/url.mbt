@@ -325,7 +325,7 @@ fn UrlScanner::fail_remaining(
 
 ///|
 fn lower_if_needed(s : StringView) -> String {
-  for cu in s.code_units() {
+  for cu in s.code_unit_iter() {
     if cu is ('A'..<='Z') {
       return s.to_lower().to_owned()
     }

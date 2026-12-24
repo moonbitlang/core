@@ -975,9 +975,9 @@ pub fn Buffer::write_string_utf16le(buf : Self, string : StringView) -> Unit {
     buf.grow(required)
   }
   // SAFETY: the guard above reserves `len * 2` bytes at `buf.len`, and
-  // `code_units()` yields exactly `len` code units.
+  // `code_unit_iter()` yields exactly `len` code units.
   let data = buf.data
-  for code_unit in string.code_units(); j = buf.len {
+  for code_unit in string.code_unit_iter(); j = buf.len {
     let c = code_unit.to_int().reinterpret_as_uint()
     data.unsafe_set(j, (c & 0xff).to_byte())
     data.unsafe_set(j + 1, (c >> 8).to_byte())
@@ -1010,9 +1010,9 @@ pub fn Buffer::write_string_utf16be(buf : Self, string : StringView) -> Unit {
     buf.grow(required)
   }
   // SAFETY: the guard above reserves `len * 2` bytes at `buf.len`, and
-  // `code_units()` yields exactly `len` code units.
+  // `code_unit_iter()` yields exactly `len` code units.
   let data = buf.data
-  for code_unit in string.code_units(); j = buf.len {
+  for code_unit in string.code_unit_iter(); j = buf.len {
     let c = code_unit.to_int().reinterpret_as_uint()
     data.unsafe_set(j + 1, (c & 0xff).to_byte())
     data.unsafe_set(j, (c >> 8).to_byte())

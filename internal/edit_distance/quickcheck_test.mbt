@@ -347,13 +347,13 @@ test "quickcheck: the empty input is at distance length" {
 ///|
 test "quickcheck: the string API is the array API over code units" {
   // `edit_distance_str` is documented as UTF-16 code-unit distance,
-  // which is exactly what the array API computes over `code_units()`.
+  // which is exactly what the array API computes over `code_unit_iter()`.
   @quickcheck.check(
     (input : (String, String, Int32)) => {
       let a = input.0
       let b = input.1
-      let ua = a.code_units().map(u => u.to_int())
-      let ub = b.code_units().map(u => u.to_int())
+      let ua = a.code_unit_iter().map(u => u.to_int()).collect()
+      let ub = b.code_unit_iter().map(u => u.to_int()).collect()
       let expected = oracle(ua, ub)
       guard @edit_distance.edit_distance_str(a, b) == expected &&
         @edit_distance.edit_distance_str(b, a) == expected &&
