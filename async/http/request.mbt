@@ -14,6 +14,7 @@
 
 ///|
 /// Supported HTTP protocols
+#derive(Eq, Hash)
 priv enum Protocol {
   Http
   Https

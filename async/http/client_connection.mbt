@@ -19,14 +19,33 @@ priv enum ClientTransport {
 }
 
 ///|
+priv struct PhysicalConnection {
+  start_time : Int64
+  transport : ClientTransport
+  tls : @tls.Tls?
+}
+
+///|
+fn ClientTransport::streams(
+  self : ClientTransport,
+) -> (&@io.BinaryReader, &@io.BinaryWriter) {
+  match self {
+    Plain(conn) => (conn, conn)
+    Proxied(proxy) => (proxy, proxy)
+  }
+}
+
+///|
 /// Simple HTTP client which connect to a remote host via TCP
 pub struct ClientConnection {
   /// A builtin text view for reading UTF-8 encoded response body
   /// and writing UTF-8 encoded request payload directly
   text : @io.Utf8TextView
   priv reader : Reader
-  priv transport : ClientTransport
-  priv tls : @tls.Tls?
+  priv physical : PhysicalConnection
+  priv mut lease : Lease?
+  priv mut closed : Bool
+  priv mut reusable : Bool
   priv sender : Sender
   priv mut request_method : RequestMethod?
   /// whether automatic decompression should be enabled for current request
@@ -49,9 +68,29 @@ async fn ClientConnection::connect(
   trust~ : @tls.TrustedRoot = SystemRoot,
 ) -> ClientConnection {
   let (hostname, port) = resolve_host(host, protocol~)
+  let physical = PhysicalConnection::connect(
+    hostname,
+    port,
+    protocol,
+    proxy,
+    trust~,
+  )
+  physical.checkout(host, headers)
+}
+
+///|
+async fn PhysicalConnection::connect(
+  hostname : StringView,
+  port : UInt16,
+  protocol : Protocol,
+  proxy : Proxy?,
+  trust~ : @tls.TrustedRoot = SystemRoot,
+) -> PhysicalConnection {
   let transport = if proxy is Some(proxy) {
     let conn = (proxy.setup)(hostname, port)
-    guard conn.sender.mode is PassThrough && conn.reader.body is PassThrough else {
+    guard !conn.closed &&
+      conn.sender.mode is PassThrough &&
+      conn.reader.body is PassThrough else {
       conn.close()
       raise Failure("proxy connection not properly set to passthrough mode")
     }
@@ -60,14 +99,10 @@ async fn ClientConnection::connect(
     Plain(@socket.Tcp::connect_to_host(hostname, port~))
   }
   errdefer transport.close()
-  let user_agent = headers.get("User-Agent")
-  let (transport_read, transport_write) = match transport {
-    Plain(conn) => (conn as &@io.BinaryReader, conn as &@io.BinaryWriter)
-    Proxied(proxy) => (proxy as &@io.BinaryReader, proxy as &@io.BinaryWriter)
-  }
-  let (tls, transport_read, transport_write) = match protocol {
-    Http => (None, transport_read, transport_write)
+  let tls = match protocol {
+    Http => None
     Https => {
+      let (transport_read, transport_write) = transport.streams()
       // HTTP has its own message delimiter so TLS shutdown is unnecessary.
       // Many realworld HTTP server does not perform proper TLS shutdown.
       let tls = @tls.Tls::client_from_pair(
@@ -77,15 +112,34 @@ async fn ClientConnection::connect(
         trust~,
         require_shutdown=false,
       )
-      (Some(tls), tls, tls)
+      Some(tls)
     }
+  }
+  { transport, tls, start_time: @event_loop.now(), }
+}
+
+///|
+// Give each borrower its own HTTP state and text view. Old handles never
+// become valid again, even if the physical connection is checked out again.
+fn PhysicalConnection::checkout(
+  self : PhysicalConnection,
+  host : StringView,
+  headers : Headers,
+  lease? : Lease,
+) -> ClientConnection {
+  let user_agent = headers.get("User-Agent")
+  let (transport_read, transport_write) = match self.tls {
+    None => self.transport.streams()
+    Some(tls) => (tls as &@io.BinaryReader, tls as &@io.BinaryWriter)
   }
   let reader = Reader::new(transport_read)
   let sender = Sender::client(transport_write, host~, user_agent?, headers~)
   let client = {
     text: @io.Utf8TextView::new_uninitialized(),
-    transport,
-    tls,
+    physical: self,
+    lease,
+    closed: false,
+    reusable: lease is Some(_) && !connection_token(headers, "close"),
     reader,
     sender,
     request_method: None,
@@ -139,16 +193,49 @@ fn ClientTransport::close(self : ClientTransport) -> Unit {
 }
 
 ///|
-/// Close a HTTP client and release underlying resource.
-/// In particular close the underlying TCP connection.
-/// This function is idempotent: it is safe to call `.close()` multiple times,
-/// only the first `.close()` call takes effect.
-pub fn ClientConnection::close(self : ClientConnection) -> Unit {
+fn PhysicalConnection::close(self : PhysicalConnection) -> Unit {
   if self.tls is Some(tls) {
     tls.close()
   }
-  self.text.close()
   self.transport.close()
+}
+
+///|
+/// Return a fully consumed, persistent connection to its client pool.
+/// Standalone connections, tunnels, and incomplete exchanges are closed.
+/// This function is idempotent: it is safe to call `.close()` multiple times,
+/// only the first `.close()` call takes effect.
+pub fn ClientConnection::close(self : ClientConnection) -> Unit {
+  guard !self.closed else { return }
+  self.closed = true
+  self.text.close()
+  if self.lease is Some(lease) {
+    self.lease = None
+    if self.reusable &&
+      self.request_method is None &&
+      self.sender.mode is SendingHeader &&
+      self.reader.body is Empty &&
+      self.reader.ctrl.buffered().is_empty() {
+      lease.release(self.physical)
+      return
+    }
+    self.physical.close()
+    lease.detach()
+  } else {
+    self.physical.close()
+  }
+}
+
+///|
+fn ClientConnection::check_open(self : ClientConnection) -> Unit raise {
+  guard !self.closed else { raise Failure("HTTP connection is closed") }
+}
+
+///|
+// Once an operation fails, even a subsequent successful request on the
+// same handle cannot establish that the byte stream is synchronized.
+fn ClientConnection::disable_reuse(self : ClientConnection) -> Unit {
+  self.reusable = false
 }
 
 ///|
@@ -161,6 +248,8 @@ impl @io.BinaryReaderImpl for ClientConnection with fn raw_read_impl(
   offset~,
   max_len~,
 ) {
+  self.check_open()
+  errdefer self.disable_reuse()
   @io.BinaryReaderImpl::raw_read_impl(self.reader, buf, offset~, max_len~)
 }
 
@@ -217,6 +306,8 @@ impl @io.BinaryWriterImpl for ClientConnection with fn raw_write_impl(
   offset~,
   len~,
 ) {
+  self.check_open()
+  errdefer self.disable_reuse()
   guard! !(self.sender.mode is SendingHeader)
   @io.BinaryWriterImpl::raw_write_impl(self.sender, buf, offset~, len~)
 }
@@ -233,6 +324,8 @@ impl @io.BinaryWriterImpl for ClientConnection with fn get_controller(self) {
 
 ///|
 impl @io.BinaryWriterImpl for ClientConnection with fn flush_partial_data(self) {
+  self.check_open()
+  errdefer self.disable_reuse()
   @io.BinaryWriter::flush_partial_data(self.sender)
 }
 
@@ -241,6 +334,8 @@ pub impl @io.BinaryWriter for ClientConnection with fn write_reader(
   self,
   reader,
 ) {
+  self.check_open()
+  errdefer self.disable_reuse()
   guard! !(self.sender.mode is SendingHeader)
   self.sender.optimized_write_reader(reader) catch {
     @io.ReaderError::_ as err => raise err
@@ -280,6 +375,8 @@ pub async fn ClientConnection::end_request(
   self : ClientConnection,
   on_informational_response? : async (ResponseHeader) -> Unit,
 ) -> ResponseHeader {
+  self.check_open()
+  errdefer self.disable_reuse()
   self.sender.end_body()
   for ;; {
     self.reader.skip_body()
@@ -287,6 +384,9 @@ pub async fn ClientConnection::end_request(
       request_method=self.request_method,
       auto_decompress=self.auto_decompress,
     )
+    if !self.reader.persistent {
+      self.reusable = false
+    }
     if response.code is (100 | 102..<200) {
       if on_informational_response is Some(callback) {
         callback(response)
@@ -329,8 +429,13 @@ pub async fn ClientConnection::request(
   path : StringView,
   extra_headers~ : Headers = Map([]),
 ) -> Unit {
-  self.auto_decompress = self.sender.send_request(meth, path, extra_headers~)
+  self.check_open()
+  errdefer self.disable_reuse()
+  if connection_token(extra_headers, "close") {
+    self.reusable = false
+  }
   self.request_method = Some(meth)
+  self.auto_decompress = self.sender.send_request(meth, path, extra_headers~)
 }
 
 ///|
@@ -339,6 +444,8 @@ pub async fn ClientConnection::request(
 pub async fn ClientConnection::skip_response_body(
   self : ClientConnection,
 ) -> Unit {
+  self.check_open()
+  errdefer self.disable_reuse()
   self.reader.skip_body()
 }
 
@@ -355,10 +462,17 @@ pub async fn ClientConnection::skip_response_body(
 /// the client must be in a clean state
 /// (i.e. not in the middle of sending a request).
 /// Unread data from the body of the last response will be discarded.
+/// The tunnel immediately stops counting towards the client's connection limit.
 pub async fn ClientConnection::enter_passthrough_mode(
   self : ClientConnection,
 ) -> Unit {
+  self.check_open()
+  self.disable_reuse()
   guard! self.sender.mode is SendingHeader
   self.reader.enter_passthrough_mode()
   self.sender.enter_passthrough_mode()
+  if self.lease is Some(lease) {
+    self.lease = None
+    lease.detach()
+  }
 }
