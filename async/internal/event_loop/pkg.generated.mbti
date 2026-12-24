@@ -165,7 +165,10 @@ pub fn Process::close(Self) -> Unit
 pub fn Process::from_pid(Int32, context~ : String) -> Self raise
 pub async fn Process::wait_pid(Self, context~ : String) -> Int32
 
-type Timer
+pub struct Timer {
+  expire_time : Int64
+  // private fields
+}
 pub fn Timer::cancel(Self) -> Unit
 pub fn Timer::new(Int32, () -> Unit) -> Self
 
