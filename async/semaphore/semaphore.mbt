@@ -152,3 +152,10 @@ pub fn Semaphore::try_acquire(self : Semaphore) -> Bool {
     false
   }
 }
+
+///|
+/// Get current value of a semaphore.
+/// If the value is non-zero, `acquire`/`try_acquire` would succeed immediately.
+pub fn Semaphore::get_value(self : Semaphore) -> Int32 {
+  self.value
+}
