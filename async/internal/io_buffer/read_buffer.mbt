@@ -21,10 +21,13 @@ pub(all) struct Buffer {
 }
 
 ///|
-/// Create a new buffer
+/// Create a new buffer. `size` must be non-negative.
+///
+/// Only `buf[start:start + len]` holds buffered data. The contents of the rest
+/// of `buf` are unspecified, and must be written before they are read.
 #as_free_fn
 pub fn Buffer::new(size : Int32) -> Buffer {
-  { buf: FixedArray::make(size, 0), start: 0, len: 0, }
+  { buf: FixedArray::unsafe_make_uninit_bytes(size), start: 0, len: 0, }
 }
 
 ///|
@@ -53,7 +56,7 @@ pub fn Buffer::enlarge_to(self : Buffer, n : Int32) -> Unit {
   }
   let padding = n % SEGMENT_SIZE
   let target_len = if padding == 0 { n } else { n - padding + SEGMENT_SIZE }
-  let new_buf = FixedArray::make(target_len, b'0')
+  let new_buf = FixedArray::unsafe_make_uninit_bytes(target_len)
   self.buf.blit_to(new_buf, src_offset=self.start, dst_offset=0, len=self.len)
   self.buf = new_buf
   self.start = 0

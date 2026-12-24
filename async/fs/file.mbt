@@ -224,7 +224,9 @@ pub impl @io.BinaryReader for File with fn read_all(self) {
     @io.read_all_binary(self)
   }
   let size_hint = size.to_int()
-  let buf = FixedArray::make(size_hint, b'\x00')
+  // Safety: `size_hint` is positive, and only the `n` bytes reported as read
+  // are returned or copied.
+  let buf = FixedArray::unsafe_make_uninit_bytes(size_hint)
   let n = self.read_into(buf.mut_view())
   if n is 0 {
     return b""
