@@ -2,6 +2,7 @@
 package "moonbitlang/core/async/stdio"
 
 import {
+  "moonbitlang/core/async/fs",
   "moonbitlang/core/async/io",
   "moonbitlang/core/async/types",
 }
@@ -23,6 +24,7 @@ pub struct Input {
 pub async fn Input::drop_all(Self) -> Int64 raise @io.ReaderError
 pub async fn Input::drop_exactly(Self, Int32) -> Unit raise @io.ReaderError
 pub fn Input::fd(Self) -> @types.Fd raise
+pub fn Input::kind(Self) -> @fs.FileKind raise
 pub async fn Input::peek(Self) -> BytesView? raise @io.ReaderError
 pub async fn Input::peek_at_least(Self, Int32) -> BytesView raise @io.ReaderError
 pub async fn Input::peek_exactly(Self, Int32) -> BytesView raise @io.ReaderError
@@ -40,6 +42,7 @@ pub struct Output {
   // private fields
 }
 pub fn Output::fd(Self) -> @types.Fd raise
+pub fn Output::kind(Self) -> @fs.FileKind raise
 pub async fn Output::write(Self, BytesView) -> Unit raise @io.WriterError
 pub async fn Output::write_reader(Self, &@io.BinaryReader) -> Unit
 pub impl @io.BinaryWriter for Output

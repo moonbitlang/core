@@ -1,11 +1,11 @@
 import {
   "moonbitlang/core/builtin",
+  "moonbitlang/core/debug",
 }
 
 #cfg(any(target="native", target="wasm"))
 import {
   "moonbitlang/core/int",
-  "moonbitlang/core/debug",
   "moonbitlang/core/buffer",
   "moonbitlang/core/set",
   "moonbitlang/core/random",
@@ -50,7 +50,6 @@ options(
   targets: {
     "README.mbt.md": [ "native" ],
     "access_test.mbt": [ "native", "wasm" ],
-    "constants.mbt": [ "native", "wasm" ],
     "create_test.mbt": [ "native", "wasm" ],
     "cursor_test.mbt": [ "native" ],
     "extends.mbt": [ "native", "wasm" ],
