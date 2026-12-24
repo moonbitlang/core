@@ -123,7 +123,10 @@ fn encode_v128(bytes : BytesView, padding : Bool, url_safe : Bool) -> String {
   if remainder != 0 {
     char_count += if padding { 4 } else { remainder + 1 }
   }
-  let out = FixedArray::make(char_count * 2, b'\x00')
+  // SAFETY: the loop writes consecutively: eight bytes per three-byte group,
+  // then two bytes per code unit of the partial group and its padding. That is
+  // exactly the `char_count` code units counted above.
+  let out = FixedArray::unsafe_make_uninit_bytes(char_count * 2)
   // The load reads sixteen bytes but only twelve are consumed, so the loop
   // stops four bytes short of the end and the tail is encoded scalar.
   for rest = bytes, written = 0 {

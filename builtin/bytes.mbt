@@ -1047,7 +1047,9 @@ pub fn Bytes::repeat(self : Self, count : Int32) -> Bytes {
   let len = self.length()
   let total = len * count
   guard total / count == len else { abort("repeat result too large") }
-  let arr = FixedArray::make(total, (0 : Byte))
+  // SAFETY: the first copy fills `[0, len)`. Each later copy reads only the
+  // filled prefix and extends it, until all `total` bytes are written.
+  let arr = FixedArray::unsafe_make_uninit_bytes(total)
   arr.blit_from_bytes(0, self, 0, len)
   for filled = len; filled < total; {
     let remaining = total - filled

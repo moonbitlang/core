@@ -742,7 +742,8 @@ pub fn BytesView::to_owned(self : BytesView) -> Bytes {
     // If the view covers the entire bytes, return the original bytes to avoid copying
     return self.bytes()
   }
-  let bytes = FixedArray::make(self.length(), (0 : Byte))
+  // SAFETY: the copy below fills all `self.length()` bytes.
+  let bytes = FixedArray::unsafe_make_uninit_bytes(self.length())
   bytes.blit_from_bytes(0, self.bytes(), self.start_offset(), self.length())
   unsafe_to_bytes(bytes)
 }

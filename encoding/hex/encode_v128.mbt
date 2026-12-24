@@ -51,7 +51,9 @@ fn encode_v128(bytes : BytesView) -> String {
   // from here.
   guard length <= 0x1FFF_FFFF else { return encode_scalar(bytes) } // Int::MAX / 4
   // 2 output code units per byte, 2 bytes per UTF-16 code unit
-  let out = FixedArray::make(length * 4, b'\x00')
+  // SAFETY: the loop consumes all of `bytes` and writes four consecutive
+  // output bytes per source byte, which fills `out`.
+  let out = FixedArray::unsafe_make_uninit_bytes(length * 4)
   let table = hex_digits_v128()
   for rest = bytes, written = 0 {
     match rest {
