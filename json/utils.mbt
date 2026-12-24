@@ -14,7 +14,7 @@
 
 ///|
 fn offset_to_position(input : StringView, offset : Int32) -> Position {
-  for code_unit in input.code_units()[:offset]; line = 1, column = 0 {
+  for code_unit in input[:offset].code_unit_iter(); line = 1, column = 0 {
     if code_unit == '\n' {
       continue line + 1, 0
     } else {

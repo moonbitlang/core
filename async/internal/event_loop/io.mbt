@@ -312,7 +312,7 @@ fn utf8_decode_lossy_to_utf16(
   // Reuse core's lossy decoding, including surrogate pairs and malformed input,
   // then copy code units into the console's existing output buffer.
   let decoded = @utf8.decode_lossy(src[src_offset:src_offset + src_len])
-  for i, unit in decoded.code_units() {
+  for i, unit in decoded.code_unit_iter() {
     dst[dst_offset + i] = unit
   }
   decoded.length()
@@ -355,7 +355,7 @@ async fn IoHandle::write_console(
       let decoded = @utf8.decode_lossy(
         handle.console_state.pending.unsafe_reinterpret_as_bytes()[:total],
       )
-      for i, value in decoded.code_units() {
+      for i, value in decoded.code_unit_iter() {
         handle.console_state.buffer[i] = value
       }
       (decoded.length(), required)

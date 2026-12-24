@@ -2751,9 +2751,9 @@ fn ascii_case_copy(
   let output : FixedArray[UInt16] = FixedArray::make(len, 0)
   output.unsafe_blit_from_string(0, view.data(), view.start_offset(), len)
   let tail = view.unsafe_view(start=first_match, end=view.length())
-  // Keep `tail.code_units()` directly in the loop so compiler backends can
+  // Keep `tail.code_unit_iter()` directly in the loop so compiler backends can
   // recognize and lower the zero-copy traversal at the use site.
-  for i, u in tail.code_units() {
+  for i, u in tail.code_unit_iter() {
     if u >= first && u <= last {
       output.unsafe_set(first_match + i, (u.to_int() + delta).to_uint16())
     }

@@ -495,7 +495,7 @@ fn Decimal::new_digits(self : Decimal, s : Int32) -> Int32 {
   let new_digits = left_shift_cheats[s].0
   let cheat_num = left_shift_cheats[s].1
   // check if the leading digits lexicographically less than cheats num.
-  let less = for i, code_unit in cheat_num.code_units() {
+  let less = for i, code_unit in cheat_num.code_unit_iter() {
     if i >= self.digits_num {
       break true
     }

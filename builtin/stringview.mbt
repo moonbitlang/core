@@ -109,18 +109,31 @@ pub fn StringView::unsafe_get(self : StringView, index : Int32) -> UInt16 {
 }
 
 ///|
-/// Returns an `ArrayView` containing the UTF-16 code units of the string view.
+/// Returns an iterator over the UTF-16 code units of the string view.
 ///
 /// This method yields code units, not Unicode characters. Surrogate pairs are
 /// represented as two `UInt16` values.
 ///
-/// Note: the default implementation copies the entire underlying string into a
-/// fresh `FixedArray` and then slices it, so the returned view does not alias
-/// the original string's storage. Some backends lower the intrinsic to a
-/// zero-copy view instead.
-#intrinsic("%stringview.code_units")
-pub fn StringView::code_units(self : StringView) -> ArrayView[UInt16] {
-  FixedArray::makei(self.str().length(), i => self.str().unsafe_get(i))[self.start():self.end()]
+/// When used directly in a `for` loop (`for u in view.code_unit_iter()` or
+/// `for i, u in view.code_unit_iter()`), the compiler lowers the traversal to a
+/// direct indexed loop without allocating an iterator.
+// Drop `#warnings("-unknown_intrinsic")` once a released compiler knows `%stringview.code_unit_iter`.
+#intrinsic("%stringview.code_unit_iter")
+#warnings("-unknown_intrinsic")
+pub fn StringView::code_unit_iter(self : StringView) -> Iter[UInt16] {
+  let str = self.str()
+  let start = self.start()
+  let end = self.end()
+  let mut index = start
+  Iter(
+    fn() {
+      guard index < end else { None }
+      let cu = str.unsafe_get(index)
+      index += 1
+      Some(cu)
+    },
+    size_hint=end - start,
+  )
 }
 
 ///|

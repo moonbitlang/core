@@ -405,7 +405,7 @@ pub fn Hasher::combine_bytes(self : Hasher, value : Bytes) -> Unit {
 /// }
 /// ```
 pub fn Hasher::combine_string(self : Hasher, value : String) -> Unit {
-  for cu in value.code_units() {
+  for cu in value.code_unit_iter() {
     self.combine_uint(cu.to_uint())
   }
 }
@@ -527,7 +527,7 @@ pub impl Hash for String with fn hash_combine(self, hasher) {
 // `Hash for Int with fn hash` for the broader rationale.
 pub impl Hash for String with fn hash(self : String) -> Int32 {
   let mut acc = seed.reinterpret_as_uint() + GPRIME5
-  for cu in self.code_units() {
+  for cu in self.code_unit_iter() {
     acc += 4U
     acc = consume4_acc(acc, cu.to_uint())
   }
@@ -539,7 +539,7 @@ pub impl Hash for StringView with fn hash_combine(
   self : StringView,
   hasher : Hasher,
 ) -> Unit {
-  for cu in self.code_units() {
+  for cu in self.code_unit_iter() {
     hasher.combine_uint(cu.to_uint())
   }
 }
@@ -549,7 +549,7 @@ pub impl Hash for StringView with fn hash_combine(
 // applied to the substring case.
 pub impl Hash for StringView with fn hash(self : StringView) -> Int32 {
   let mut acc = seed.reinterpret_as_uint() + GPRIME5
-  for cu in self.code_units() {
+  for cu in self.code_unit_iter() {
     acc += 4U
     acc = consume4_acc(acc, cu.to_uint())
   }

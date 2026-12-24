@@ -67,8 +67,8 @@ fn qc_sign(x : Int32) -> Int32 {
 /// lengths fall back to UTF-16 code-unit order. Comparisons go through `Int`
 /// so the specialized `UInt16` operators stay out of the reference.
 fn qc_shortlex_ref(a : String, b : String) -> Int32 {
-  let au = a.code_units()
-  let bu = b.code_units()
+  let au = a.code_unit_iter().collect()
+  let bu = b.code_unit_iter().collect()
   if au.length() != bu.length() {
     return au.length().compare(bu.length())
   }
@@ -86,8 +86,8 @@ fn qc_shortlex_ref(a : String, b : String) -> Int32 {
 /// Plain lexicographic reference for `lexical_compare`: code-unit order with
 /// the prefix rule, again routed through `Int`.
 fn qc_lexical_ref(a : String, b : String) -> Int32 {
-  let au = a.code_units()
-  let bu = b.code_units()
+  let au = a.code_unit_iter().collect()
+  let bu = b.code_unit_iter().collect()
   let min_len = if au.length() < bu.length() {
     au.length()
   } else {
@@ -107,8 +107,8 @@ fn qc_lexical_ref(a : String, b : String) -> Int32 {
 /// Naive first-occurrence scan over UTF-16 code units, the specification for
 /// `String::find` / `String::contains`.
 fn qc_naive_find(s : String, pat : String) -> Int32? {
-  let su = s.code_units()
-  let pu = pat.code_units()
+  let su = s.code_unit_iter().collect()
+  let pu = pat.code_unit_iter().collect()
   let n = su.length()
   let m = pu.length()
   if m > n {

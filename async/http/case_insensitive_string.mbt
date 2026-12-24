@@ -43,7 +43,7 @@ pub extend CaseInsensitiveString with Show::{to_string}
 
 ///|
 pub impl Hash for CaseInsensitiveString with fn hash_combine(self, hasher) {
-  for code in self.0.code_units() {
+  for code in self.0.code_unit_iter() {
     let code = match code {
       'A'..<='Z' => code + ('a' - 'A')
       _ => code

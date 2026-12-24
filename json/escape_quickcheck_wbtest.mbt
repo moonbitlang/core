@@ -83,7 +83,7 @@ fn valid_adversarial_string(seeds : Array[Int32]) -> String {
 /// grammar with no fast path and no SIMD.
 fn model_escape(str : String, escape_slash : Bool) -> String {
   let buf = StringBuilder(capacity=str.length())
-  for code in str.code_units() {
+  for code in str.code_unit_iter() {
     match code {
       '"' => buf <+ "\\\""
       '\\' => buf <+ "\\\\"

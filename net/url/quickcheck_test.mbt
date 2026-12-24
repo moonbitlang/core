@@ -14,7 +14,7 @@
 
 ///|
 fn repair_utf16(text : String) -> String {
-  let units = text.code_units()
+  let units = text.code_unit_iter().collect()
   let out = StringBuilder(capacity=2 * units.length())
   let mut i = 0
   while i < units.length() {
@@ -120,7 +120,7 @@ impl @quickcheck.Arbitrary for SpikyQueryText with fn arbitrary(size, state) {
 
 ///|
 impl @shrink.Shrink for SpikyQueryText with fn shrink(self) {
-  let units = self.0.code_units()
+  let units = self.0.code_unit_iter().collect()
   let candidates : Array[SpikyQueryText] = []
   for i in 0..<units.length() {
     let out = StringBuilder()

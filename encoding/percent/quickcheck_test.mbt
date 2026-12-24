@@ -20,7 +20,7 @@
 /// Replaces every unpaired surrogate code unit with U+FFFD and keeps
 /// everything else, including well-formed pairs, unchanged.
 fn repair_utf16(text : String) -> String {
-  let units = text.code_units()
+  let units = text.code_unit_iter().collect()
   let out = StringBuilder(capacity=2 * units.length())
   let mut i = 0
   while i < units.length() {
@@ -94,7 +94,7 @@ impl @quickcheck.Arbitrary for Spiky with fn arbitrary(size, state) {
 ///|
 impl @shrink.Shrink for Spiky with fn shrink(self) {
   // Drop one code unit at a time so a counterexample stays in the alphabet.
-  let units = self.0.code_units()
+  let units = self.0.code_unit_iter().collect()
   let candidates = []
   for i in 0..<units.length() {
     let out = StringBuilder()

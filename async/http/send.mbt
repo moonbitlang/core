@@ -42,7 +42,7 @@ let forbidden_headers : @set.Set[CaseInsensitiveString] = Set([
 
 ///|
 fn sanitize_header_value(s : StringView) -> StringView {
-  for c in s.code_units(); crlf_count = 0 {
+  for c in s.code_unit_iter(); crlf_count = 0 {
     if c is ('\r' | '\n') {
       continue crlf_count + 1
     }
@@ -411,7 +411,7 @@ async fn Sender::send_request(
     Patch => self.write(b"PATCH ")
     Extension(ext) => {
       guard ext.length() > 0 else { raise InvalidMethod(ext) }
-      for c in ext.code_units() {
+      for c in ext.code_unit_iter() {
         guard is_token_char(c) else { raise InvalidMethod(ext) }
       }
       self.write(@utf8.encode(ext))

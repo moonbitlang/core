@@ -339,7 +339,7 @@ pub async fn ClientConnection::request(
     Patch => "PATCH"
     Extension(ext) => {
       guard ext.length() > 0 else { raise InvalidMethod(ext) }
-      for c in ext.code_units() {
+      for c in ext.code_unit_iter() {
         guard is_token_char(c) else { raise InvalidMethod(ext) }
       }
       ext

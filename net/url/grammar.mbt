@@ -80,7 +80,7 @@ fn is_ctl(cu : Int32) -> Bool {
 
 ///|
 fn contains_ctl(s : StringView) -> Bool {
-  for cu in s.code_units() {
+  for cu in s.code_unit_iter() {
     if is_ctl(cu.to_int()) {
       return true
     }
@@ -292,7 +292,7 @@ fn parse_port_opt(s : StringView) -> UInt16? raise Malformed {
     return None
   }
   let mut val = 0
-  for cu in s.code_units() {
+  for cu in s.code_unit_iter() {
     let d = cu.to_int()
     if d < '0' || d > '9' {
       raise InvalidPort

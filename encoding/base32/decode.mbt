@@ -118,7 +118,7 @@ fn decode_scalar(
   let capacity = if ignore_whitespace {
     let mut data_chars = 0
     let mut has_padding = false
-    for code_unit in text.code_units() {
+    for code_unit in text.code_unit_iter() {
       match base32_value(code_unit.to_int(), hex) {
         WHITESPACE => ()
         PADDING => has_padding = true
@@ -163,7 +163,7 @@ fn decode_scalar(
   let mut count = 0
   let mut pad_count = 0
   let mut in_padding = false
-  for code_unit in text.code_units() {
+  for code_unit in text.code_unit_iter() {
     match base32_value(code_unit.to_int(), hex) {
       WHITESPACE =>
         if ignore_whitespace {

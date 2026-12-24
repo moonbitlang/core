@@ -138,6 +138,7 @@ test "code_unit_at" {
 }
 
 ///|
+#warnings("-deprecated")
 test "String::code_units" {
   let units = "A😀B".code_units()
   inspect(units.length(), content="4")
@@ -150,6 +151,24 @@ test "String::code_units" {
     sum += unit.to_int()
   }
   inspect(sum, content="112320")
+}
+
+///|
+test "String::code_unit_iter" {
+  let s = "A😀B"
+  debug_inspect(s.code_unit_iter().collect(), content="[65, 55357, 56832, 66]")
+  let mut sum = 0
+  for unit in s.code_unit_iter() {
+    sum += unit.to_int()
+  }
+  inspect(sum, content="112320")
+  let indexed = []
+  for i, unit in s.code_unit_iter() {
+    indexed.push((i, unit.to_int()))
+  }
+  debug_inspect(indexed, content="[(0, 65), (1, 55357), (2, 56832), (3, 66)]")
+  inspect(s.code_unit_iter().any(u => u == 55357), content="true")
+  debug_inspect("".code_unit_iter().collect(), content="[]")
 }
 
 ///|
