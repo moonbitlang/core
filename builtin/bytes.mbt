@@ -13,6 +13,36 @@
 // limitations under the License.
 
 ///|
+/// Creates a `FixedArray[Byte]` of length `len` whose contents are unspecified.
+///
+/// This avoids filling a buffer that is about to be overwritten. The array
+/// reports `length() == len` immediately, so every byte is observable.
+///
+/// Safety: `len` must be non-negative, and the caller must write every byte
+/// before it is read or the array escapes. The contents may happen to be zero
+/// on some backends; do not rely on it. Prefer `FixedArray::make` when the
+/// initial contents matter.
+///
+/// Example:
+///
+/// ```mbt check
+/// test {
+///   let buf = FixedArray::unsafe_make_uninit_bytes(4)
+///   buf.unsafe_write_uint32_be(0, 0x01020304)
+///   debug_inspect(
+///     buf,
+///     content=(
+///       #|<FixedArray: [0x01, 0x02, 0x03, 0x04]>
+///     ),
+///   )
+/// }
+/// ```
+#unsafe
+pub fn FixedArray::unsafe_make_uninit_bytes(len : Int32) -> FixedArray[Byte] {
+  buffer_to_fixedarray(UninitializedArray::make(len))
+}
+
+///|
 /// Reinterpret the byte sequence as Bytes.
 ///
 /// Notice that this will make the `Bytes` object to be a view of the original

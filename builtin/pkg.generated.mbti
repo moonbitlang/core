@@ -775,6 +775,8 @@ pub fn[T] FixedArray::swap(Self[T], Int32, Int32) -> Unit
 #unsafe
 pub fn[A] FixedArray::unsafe_blit(Self[A], Int32, Self[A], Int32, Int32) -> Unit
 #unsafe
+pub fn FixedArray::unsafe_make_uninit_bytes(Int32) -> Self[Byte]
+#unsafe
 pub fn[T] FixedArray::unsafe_mut_view(Self[T], start~ : Int32, end~ : Int32) -> MutArrayView[T]
 #unsafe
 pub fn[T] FixedArray::unsafe_view(Self[T], start~ : Int32, end~ : Int32) -> ArrayView[T]
