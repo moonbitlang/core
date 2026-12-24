@@ -7,6 +7,7 @@ import {
 #cfg(any(target="native", target="wasm", target="js"))
 import {
   "moonbitlang/core/buffer",
+  "moonbitlang/core/ref",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/async/io",
   "moonbitlang/core/async/tls",
@@ -14,14 +15,17 @@ import {
 
 #cfg(any(target="native", target="wasm"))
 import {
-  "moonbitlang/core/encoding/base64",
   "moonbitlang/core/lexbuf",
   "moonbitlang/core/int",
   "moonbitlang/core/string",
   "moonbitlang/core/set",
+  "moonbitlang/core/sorted_set",
   "moonbitlang/core/cmp",
+  "moonbitlang/core/encoding/base64",
   "moonbitlang/core/async/internal/coroutine",
+  "moonbitlang/core/async/internal/event_loop",
   "moonbitlang/core/async/socket",
+  "moonbitlang/core/async/semaphore",
   "moonbitlang/core/compress/gzip",
 }
 
@@ -73,6 +77,8 @@ options(
     "parser_trailer_wbtest.mbt": [ "native", "wasm" ],
     "poll_read.mbt": [ "native", "wasm" ],
     "poll_read_wbtest.mbt": [ "native", "wasm" ],
+    "pool.mbt": [ "native", "wasm" ],
+    "pool_test.mbt": [ "native", "wasm" ],
     "proxy.mbt": [ "native", "js", "wasm" ],
     "proxy_test.mbt": [ "native", "wasm" ],
     "request.mbt": [ "native", "js", "wasm" ],

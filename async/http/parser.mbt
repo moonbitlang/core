@@ -26,6 +26,7 @@ priv enum BodyKind {
 /// A HTTP reader type that can parse and deliver HTTP request/response
 priv struct Reader {
   mut body : BodyKind
+  mut persistent : Bool
   transport : &@io.BinaryReader
   ctrl : @io.BinaryReaderController
   mut auto_decompress : Bool
@@ -39,6 +40,7 @@ priv struct Reader {
 fn[R : @io.BinaryReader] Reader::new(transport : R) -> Reader {
   {
     body: Empty,
+    persistent: false,
     transport,
     ctrl: BinaryReaderController(),
     auto_decompress: false,
@@ -442,6 +444,14 @@ fn should_not_have_body(request_method : RequestMethod?, code : Int32) -> Bool {
 }
 
 ///|
+fn connection_token(headers : Headers, token : StringView) -> Bool {
+  guard headers.get("Connection") is Some(value) else { return false }
+  value
+  .split(",")
+  .any(part => part.trim(chars=" \t").compare_ignore_ascii_case(token) == 0)
+}
+
+///|
 /// Read the header of a HTTP/1.1 response from a HTTP reader.
 /// This function must be called after the body of the last response is consumed,
 /// otherwise it will abort the program immediately.
@@ -461,8 +471,9 @@ async fn Reader::read_response(
     raise @io.UnexpectedEof
   }
   guard response_line.find(b" ") is Some(protocol_len) else { raise BadMessage }
-  match response_line[:protocol_len] {
-    b"HTTP/1.1" | b"HTTP/1.0" => ()
+  let http11 = match response_line[:protocol_len] {
+    b"HTTP/1.1" => true
+    b"HTTP/1.0" => false
     protocol => raise HttpVersionNotSupported(@utf8.decode(protocol))
   }
   let response_line = response_line[protocol_len + 1:]
@@ -481,12 +492,21 @@ async fn Reader::read_response(
     (ones.to_int() - '0')
   let reason = @utf8.decode(reason)
   let (headers, cookies) = self.read_headers()
+  self.persistent = (http11 || connection_token(headers, "keep-alive")) &&
+    !connection_token(headers, "close") &&
+    code != 101 &&
+    !(request_method is Some(Connect) && code is (200..<300)) &&
+    !(headers.contains("Transfer-Encoding") &&
+    headers.contains("Content-Length"))
   if should_not_have_body(request_method, code) {
     self.body = Empty
     self.trailer = Some({})
   } else {
     // response messages are close-delimited by default
     self.setup_message_body(headers, default=WaitConnectionClose)
+    if self.body is WaitConnectionClose {
+      self.persistent = false
+    }
   }
 
   { code, reason, headers, cookies, }
