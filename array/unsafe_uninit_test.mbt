@@ -47,3 +47,27 @@ test "uninit, reinterpret, and to_unchecked_string with #trust_unsafe" {
     inspect(uninit[:].length(), content="3")
   }
 }
+
+///|
+#warnings("+unsafe_operation")
+test "FixedArray::unsafe_make_uninit_bytes" {
+  for len in [0, 1, 7, 8, 1000] {
+    // Safety: every byte is written before the array is read.
+    let buf = {
+      #trust_unsafe
+      FixedArray::unsafe_make_uninit_bytes(len)
+    }
+    assert_eq(buf.length(), len)
+    for i in 0..<len {
+      buf[i] = (i * 7 + 200).to_byte()
+    }
+    assert_eq(buf, FixedArray::makei(len, i => (i * 7 + 200).to_byte()))
+    // The storage must be a real byte buffer, usable as `Bytes`.
+    // Safety: `buf` is not mutated after being reinterpreted.
+    let bytes = {
+      #trust_unsafe
+      buf.unsafe_reinterpret_as_bytes()
+    }
+    assert_eq(bytes, Bytes::makei(len, i => (i * 7 + 200).to_byte()))
+  }
+}
