@@ -67,8 +67,12 @@ fn decode_scalar(bytes : BytesView) -> String raise Malformed {
 #cfg(not(target="js"))
 fn decode_v128(bytes : BytesView) -> String raise Malformed {
   let length = bytes.length()
-  // SAFETY: each input byte writes two consecutive output bytes. `result` is
-  // dropped on error, so it is only returned once all of it is written.
+  // Keeps `length * 2` below from overflowing. The scalar decoder allocates
+  // one element per input byte, so it has no such limit.
+  guard length <= 0x3FFF_FFFF else { return decode_scalar(bytes) } // Int::MAX / 2
+  // SAFETY: `length * 2` cannot overflow, per the guard above. Each input byte
+  // writes two consecutive output bytes. `result` is dropped on error, so it is
+  // only returned once all of it is written.
   let result = FixedArray::unsafe_make_uninit_bytes(length * 2)
   for rest = bytes, result_offset = 0 {
     match rest {
