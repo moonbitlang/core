@@ -17,6 +17,37 @@
 priv type JsHeaders
 
 ///|
+priv struct ConnectionPool {
+  mut closed : Bool
+}
+
+///|
+fn ConnectionPool::new(
+  _ : Int32,
+  _ : Int32,
+  _ : Int32,
+  _ : Int32,
+) -> ConnectionPool {
+  { closed: false, }
+}
+
+///|
+fn ConnectionPool::close(self : ConnectionPool) -> Unit {
+  self.closed = true
+}
+
+///|
+fn Client::acquire(
+  self : Client,
+  host : String,
+  protocol : Protocol,
+  proxy : Proxy?,
+) -> ClientConnection raise {
+  guard !self.pool.closed else { raise Failure("HTTP client is closed") }
+  ClientConnection::connect(host, protocol~, headers=self.headers, proxy?)
+}
+
+///|
 extern "js" fn JsHeaders::new() -> JsHeaders =
   #| () => new Headers()
 
@@ -367,4 +398,5 @@ let _mute_unused_warning : Unit = {
   ignore(IncorrectBodyLength)
   ignore(InvalidRequestTarget(""))
   ignore({ meth: Get, path: "", headers: {}, })
+  ignore((p : Proxy) => Map([(p.key, 0)]))
 }
