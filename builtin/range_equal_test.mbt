@@ -273,78 +273,72 @@ test "range equality through the public view APIs" {
 
 ///|
 test "quickcheck: StringView == agrees with a char-by-char comparison" {
-  @quickcheck.check(
-    (input : (Array[Byte], UInt32, UInt32, UInt32, UInt32)) => {
-      let (seed, len0, lo0, ro0, pos0) = input
-      let len = (len0 % 80).reinterpret_as_int()
-      let lo = (lo0 % 9).reinterpret_as_int()
-      let ro = (ro0 % 9).reinterpret_as_int()
-      // small alphabet with a surrogate pair so random data collides often
-      let alphabet : ReadOnlyArray[Char] = ['a', 'b', '😀', '中']
-      let body = Array::makei(len, i => {
-        let s = if seed.length() == 0 {
-          0
-        } else {
-          seed[i % seed.length()].to_int()
-        }
-        alphabet[(s + i / 5) % alphabet.length()]
-      })
-      let other = body.copy()
-      // mismatch at `pos` when it is inside the body, none otherwise
-      let pos = (pos0 % (len.reinterpret_as_uint() + 1)).reinterpret_as_int()
-      if pos < len {
-        other[pos] = match other[pos] {
-          'a' => 'b'
-          'b' => 'a'
-          '😀' => '😁'
-          _ => '文'
-        }
+  @quickcheck.check(count=500) <| fn(
+    input : (Array[Byte], UInt32, UInt32, UInt32, UInt32),
+  ) {
+    let (seed, len0, lo0, ro0, pos0) = input
+    let len = (len0 % 80).reinterpret_as_int()
+    let lo = (lo0 % 9).reinterpret_as_int()
+    let ro = (ro0 % 9).reinterpret_as_int()
+    // small alphabet with a surrogate pair so random data collides often
+    let alphabet : ReadOnlyArray[Char] = ['a', 'b', '😀', '中']
+    let body = Array::makei(len, i => {
+      let s = if seed.length() == 0 {
+        0
+      } else {
+        seed[i % seed.length()].to_int()
       }
-      let left = String::make(lo, '.') + String::from_array(body) + "!"
-      let right = String::make(ro, '?') + String::from_array(other)
-      let body_units = left.length() - lo - 1
-      let lview = left[lo:lo + body_units]
-      let rview = right[ro:]
-      let expected = body == other
-      expected == (pos >= len) &&
-      (lview == rview) == expected &&
-      right.has_suffix(lview) == expected &&
-      right[ro:].has_prefix(lview) == expected
-    },
-    count=500,
-  )
+      alphabet[(s + i / 5) % alphabet.length()]
+    })
+    let other = body.copy()
+    // mismatch at `pos` when it is inside the body, none otherwise
+    let pos = (pos0 % (len.reinterpret_as_uint() + 1)).reinterpret_as_int()
+    if pos < len {
+      other[pos] = match other[pos] {
+        'a' => 'b'
+        'b' => 'a'
+        '😀' => '😁'
+        _ => '文'
+      }
+    }
+    let left = String::make(lo, '.') + String::from_array(body) + "!"
+    let right = String::make(ro, '?') + String::from_array(other)
+    let body_units = left.length() - lo - 1
+    let lview = left[lo:lo + body_units]
+    let rview = right[ro:]
+    let expected = body == other
+    expected == (pos >= len) &&
+    (lview == rview) == expected &&
+    right.has_suffix(lview) == expected &&
+    right[ro:].has_prefix(lview) == expected
+  }
 }
 
 ///|
 test "quickcheck: BytesView == agrees with a byte-by-byte comparison" {
-  @quickcheck.check(
-    (input : (Array[Byte], UInt32, UInt32, UInt32, UInt32)) => {
-      let (seed, len0, lo0, ro0, pos0) = input
-      let len = (len0 % 150).reinterpret_as_int()
-      let lo = (lo0 % 17).reinterpret_as_int()
-      let ro = (ro0 % 17).reinterpret_as_int()
-      let body = Array::makei(len, i => {
-        let s = if seed.length() == 0 {
-          b'\x00'
-        } else {
-          seed[i % seed.length()]
-        }
-        s & 0x81
-      })
-      let other = body.copy()
-      let pos = (pos0 % (len.reinterpret_as_uint() + 1)).reinterpret_as_int()
-      if pos < len {
-        other[pos] = other[pos] ^ 0x80
-      }
-      let left = Bytes::from_array(Array::make(lo, b'.') + body + [b'!'])
-      let right = Bytes::from_array(Array::make(ro, b'?') + other)
-      let expected = body == other
-      expected == (pos >= len) &&
-      (left[lo:lo + len] == right[ro:]) == expected &&
-      left[lo:lo + len].equal_to_bytes(Bytes::from_array(other)) == expected
-    },
-    count=500,
-  )
+  @quickcheck.check(count=500) <| fn(
+    input : (Array[Byte], UInt32, UInt32, UInt32, UInt32),
+  ) {
+    let (seed, len0, lo0, ro0, pos0) = input
+    let len = (len0 % 150).reinterpret_as_int()
+    let lo = (lo0 % 17).reinterpret_as_int()
+    let ro = (ro0 % 17).reinterpret_as_int()
+    let body = Array::makei(len, i => {
+      let s = if seed.length() == 0 { b'\x00' } else { seed[i % seed.length()] }
+      s & 0x81
+    })
+    let other = body.copy()
+    let pos = (pos0 % (len.reinterpret_as_uint() + 1)).reinterpret_as_int()
+    if pos < len {
+      other[pos] = other[pos] ^ 0x80
+    }
+    let left = Bytes::from_array(Array::make(lo, b'.') + body + [b'!'])
+    let right = Bytes::from_array(Array::make(ro, b'?') + other)
+    let expected = body == other
+    expected == (pos >= len) &&
+    (left[lo:lo + len] == right[ro:]) == expected &&
+    left[lo:lo + len].equal_to_bytes(Bytes::from_array(other)) == expected
+  }
 }
 
 ///|

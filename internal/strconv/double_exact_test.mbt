@@ -138,19 +138,18 @@ fn @bigint.BigInt::to_uint64_exact(self : @bigint.BigInt) -> UInt64 {
 
 ///|
 test "quickcheck: parse_double is the correctly rounded value" {
-  @quickcheck.check(
-    (input : (Bool, Array[Int32], Int32, Int32)) => {
-      let (neg, raw, len_code, exp_code) = input
-      let exponent = wrap_index(exp_code, 760) - 380
-      let lit = Literal::make(neg, raw, len_code, exponent)
-      match (parsed(lit.plain()), oracle_double(neg, lit.digits, exponent)) {
-        (Some(a), Some(b)) => same_double(a, b)
-        (None, None) => true
-        _ => false
-      }
-    },
-    count=20000,
-  )
+  @quickcheck.check(count=20000) <| fn(
+    input : (Bool, Array[Int32], Int32, Int32),
+  ) {
+    let (neg, raw, len_code, exp_code) = input
+    let exponent = wrap_index(exp_code, 760) - 380
+    let lit = Literal::make(neg, raw, len_code, exponent)
+    match (parsed(lit.plain()), oracle_double(neg, lit.digits, exponent)) {
+      (Some(a), Some(b)) => same_double(a, b)
+      (None, None) => true
+      _ => false
+    }
+  }
 }
 
 ///|
@@ -158,27 +157,21 @@ test "quickcheck: parse_double is the correctly rounded value" {
 /// of a rounding boundary, where a parser that is even slightly imprecise
 /// picks the wrong neighbour.
 test "quickcheck: parse_double rounds correctly at the boundaries" {
-  @quickcheck.check(
-    (input : (UInt64, Int32, Int32)) => {
-      let (raw, exp_code, nudge) = input
-      // Start from an actual double, take its exact decimal expansion, and
-      // step a few units in the last decimal place. Halfway cases between
-      // two doubles land in this neighbourhood.
-      let significand = raw % 9007199254740992UL + 4503599627370496UL
-      let exponent = wrap_index(exp_code, 60) - 30
-      let stepped = significand.reinterpret_as_int64() +
-        (wrap_index(nudge, 11) - 5).to_int64()
-      let digits = stepped.to_string()
-      match
-        (
-          parsed("\{digits}e\{exponent}"),
-          oracle_double(false, digits, exponent),
-        ) {
-        (Some(a), Some(b)) => same_double(a, b)
-        (None, None) => true
-        _ => false
-      }
-    },
-    count=20000,
-  )
+  @quickcheck.check(count=20000) <| fn(input : (UInt64, Int32, Int32)) {
+    let (raw, exp_code, nudge) = input
+    // Start from an actual double, take its exact decimal expansion, and
+    // step a few units in the last decimal place. Halfway cases between
+    // two doubles land in this neighbourhood.
+    let significand = raw % 9007199254740992UL + 4503599627370496UL
+    let exponent = wrap_index(exp_code, 60) - 30
+    let stepped = significand.reinterpret_as_int64() +
+      (wrap_index(nudge, 11) - 5).to_int64()
+    let digits = stepped.to_string()
+    match
+      (parsed("\{digits}e\{exponent}"), oracle_double(false, digits, exponent)) {
+      (Some(a), Some(b)) => same_double(a, b)
+      (None, None) => true
+      _ => false
+    }
+  }
 }

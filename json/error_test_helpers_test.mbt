@@ -33,7 +33,7 @@ fn expect_parse_error(
   msg : String,
   loc~ : SourceLoc,
 ) -> @json.ParseError raise Failure {
-  expect_error(() => @json.parse(input) |> ignore, msg, loc~)
+  expect_error(loc~, () => @json.parse(input) |> ignore, msg)
 }
 
 ///|

@@ -185,7 +185,7 @@ test "fold" {
     ("d", 4),
     ("e", 5),
   ])
-  @test.assert_eq(m.fold((acc, _, v) => acc + v, init=0), 15)
+  @test.assert_eq(m.fold(init=0, (acc, _, v) => acc + v), 15)
 }
 
 ///|
@@ -198,7 +198,7 @@ test "foldl_with_key" {
     ("e", 5),
   ])
   @test.assert_eq(
-    m.fold((acc, k, v) => acc + k + v.to_string(), init=""),
+    m.fold(init="", (acc, k, v) => acc + k + v.to_string()),
     "a1b2c3d4e5",
   )
 }
@@ -213,7 +213,7 @@ test "rev_fold" {
     ("e", 5),
   ])
   @test.assert_eq(
-    m.rev_fold((acc, k, v) => acc + k + v.to_string(), init=""),
+    m.rev_fold(init="", (acc, k, v) => acc + k + v.to_string()),
     "e5d4c3b2a1",
   )
 }

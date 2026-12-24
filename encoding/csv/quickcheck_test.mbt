@@ -55,52 +55,43 @@ fn bytes_to_records(stream : Bytes) -> Array[Array[String]] {
 test "quickcheck: decode(encode(records)) round-trips losslessly with LF" {
   let mut saw_nonempty_first = false
   let mut saw_single_empty = false
-  @quickcheck.check(
-    (stream : Bytes) => {
-      let records = bytes_to_records(stream)
-      for row in records {
-        if row[0].length() > 0 {
-          saw_nonempty_first = true
-        }
-        if row.length() == 1 && row[0].length() == 0 {
-          saw_single_empty = true
-        }
+  @quickcheck.check(count=300) <| fn(stream : Bytes) raise {
+    let records = bytes_to_records(stream)
+    for row in records {
+      if row[0].length() > 0 {
+        saw_nonempty_first = true
       }
-      let encoded = @csv.encode(records)
-      let decoded = @csv.decode(encoded, fields_per_record=Variable)
-      decoded == records
-    },
-    count=300,
-  )
+      if row.length() == 1 && row[0].length() == 0 {
+        saw_single_empty = true
+      }
+    }
+    let encoded = @csv.encode(records)
+    let decoded = @csv.decode(encoded, fields_per_record=Variable)
+    decoded == records
+  }
   @test.assert_eq(saw_nonempty_first, true)
   @test.assert_eq(saw_single_empty, true)
 }
 
 ///|
 test "quickcheck: decode(encode(records)) round-trips losslessly with CRLF" {
-  @quickcheck.check(
-    (stream : Bytes) => {
-      let records = bytes_to_records(stream)
-      let encoded = @csv.encode(records, use_crlf=true)
-      let decoded = @csv.decode(encoded, fields_per_record=Variable)
-      decoded == records
-    },
-    count=300,
-  )
+  @quickcheck.check(count=300) <| fn(stream : Bytes) raise {
+    let records = bytes_to_records(stream)
+    let encoded = @csv.encode(records, use_crlf=true)
+    let decoded = @csv.decode(encoded, fields_per_record=Variable)
+    decoded == records
+  }
 }
 
 ///|
 test "quickcheck: decode(encode(records)) round-trips losslessly with custom delimiters" {
   let delimiters : ReadOnlyArray[Char] = [';', '\t', '|', '£', '€', '😀']
-  @quickcheck.check(
-    (input : (Int32, Bytes)) => {
-      let (idx, stream) = input
-      let delimiter = delimiters[(idx & 0x7FFFFFFF) % delimiters.length()]
-      let records = bytes_to_records(stream)
-      let encoded = @csv.encode(records, delimiter~)
-      let decoded = @csv.decode(encoded, delimiter~, fields_per_record=Variable)
-      decoded == records
-    },
-    count=300,
-  )
+  @quickcheck.check(count=300) <| fn(input : (Int32, Bytes)) raise {
+    let (idx, stream) = input
+    let delimiter = delimiters[(idx & 0x7FFFFFFF) % delimiters.length()]
+    let records = bytes_to_records(stream)
+    let encoded = @csv.encode(records, delimiter~)
+    let decoded = @csv.decode(encoded, delimiter~, fields_per_record=Variable)
+    decoded == records
+  }
 }

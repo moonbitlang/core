@@ -220,21 +220,21 @@ test "replace_by/zero_width_edge_case" {
 ///|
 test "replace_by/limit_basic" {
   let regex = re"[[:digit:]]+"
-  let result = regex.replace_by("a1b22c333", _m => "#", limit=2)
+  let result = regex.replace_by(limit=2, "a1b22c333", _m => "#")
   inspect(result, content="a#b#c333")
 }
 
 ///|
 test "replace_by/limit_zero" {
   let regex = re"[[:digit:]]+"
-  let result = regex.replace_by("a1b22", _m => "#", limit=0)
+  let result = regex.replace_by(limit=0, "a1b22", _m => "#")
   inspect(result, content="a1b22")
 }
 
 ///|
 test "replace_by/limit_with_empty_pattern_and_surrogate_pair" {
   let regex = re""
-  let result = regex.replace_by("a😀b", _m => "x", limit=2)
+  let result = regex.replace_by(limit=2, "a😀b", _m => "x")
   inspect(result, content="xax😀b")
 }
 

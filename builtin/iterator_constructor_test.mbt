@@ -15,17 +15,14 @@
 ///|
 test "Iter constructor defers callbacks and preserves size hints" {
   let mut reads = 0
-  let iter = Iter(
-    () => {
-      reads += 1
-      if reads <= 2 {
-        Some(reads)
-      } else {
-        None
-      }
-    },
-    size_hint=2,
-  )
+  let iter = Iter(size_hint=2) <| () => {
+    reads += 1
+    if reads <= 2 {
+      Some(reads)
+    } else {
+      None
+    }
+  }
   debug_inspect((reads, iter.size_hint()), content="(0, Some(2))")
   debug_inspect(iter.next(), content="Some(1)")
   debug_inspect((reads, iter.size_hint()), content="(1, Some(1))")
@@ -37,7 +34,7 @@ test "Iter constructor defers callbacks and preserves size hints" {
 #warnings("-deprecated")
 test "deprecated Iter constructor retains callbacks and size hints" {
   let source = [1, 2].iter()
-  let iter = Iter::new(() => source.next(), size_hint=2)
+  let iter = Iter::new(size_hint=2, () => source.next())
   debug_inspect(iter.size_hint(), content="Some(2)")
   debug_inspect(iter.to_array(), content="[1, 2]")
 }

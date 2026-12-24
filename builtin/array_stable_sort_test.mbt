@@ -135,12 +135,8 @@ test "stable_sort_by preserves order and elements for varied run shapes" {
 
 ///|
 test "quickcheck: stable_sort_by is sorted, stable, and a permutation" {
-  @quickcheck.check(
-    (xs : Array[Int32]) => {
-      let keys = xs.map(x => x % 11)
-      stable_sort_by_spec(keys, false) && stable_sort_by_spec(keys, true)
-    },
-    count=250,
-    max_size=500,
-  )
+  @quickcheck.check(count=250, max_size=500) <| fn(xs : Array[Int32]) {
+    let keys = xs.map(x => x % 11)
+    stable_sort_by_spec(keys, false) && stable_sort_by_spec(keys, true)
+  }
 }

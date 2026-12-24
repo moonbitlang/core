@@ -110,49 +110,37 @@ impl @shrink.Shrink for Spiky with fn shrink(self) {
 
 ///|
 test "quickcheck: encode matches the reference and round-trips through decode" {
-  @quickcheck.check(
-    (text : String) => {
-      let encoded = @percent.encode(text)
-      encoded == reference_encode(text) &&
-      encoded.iter().all(c => c.to_int() < 0x80) &&
-      @percent.decode(encoded) == repair_utf16(text)
-    },
-    count=200,
-  )
-  @quickcheck.check(
-    (input : Spiky) => {
-      let text = input.0
-      let encoded = @percent.encode(text)
-      encoded == reference_encode(text) &&
-      @percent.decode(encoded) == repair_utf16(text) &&
-      @percent.decode_lossy(encoded) == repair_utf16(text)
-    },
-    count=300,
-  )
+  @quickcheck.check(count=200) <| fn(text : String) raise {
+    let encoded = @percent.encode(text)
+    encoded == reference_encode(text) &&
+    encoded.iter().all(c => c.to_int() < 0x80) &&
+    @percent.decode(encoded) == repair_utf16(text)
+  }
+  @quickcheck.check(count=300) <| fn(input : Spiky) raise {
+    let text = input.0
+    let encoded = @percent.encode(text)
+    encoded == reference_encode(text) &&
+    @percent.decode(encoded) == repair_utf16(text) &&
+    @percent.decode_lossy(encoded) == repair_utf16(text)
+  }
 }
 
 ///|
 test "quickcheck: decode_lossy agrees with decode whenever decode succeeds" {
-  @quickcheck.check(
-    (input : Spiky) => {
-      try @percent.decode(input.0) catch {
-        _ => true
-      } noraise {
-        decoded => @percent.decode_lossy(input.0) == decoded
-      }
-    },
-    count=300,
-  )
+  @quickcheck.check(count=300) <| fn(input : Spiky) {
+    try @percent.decode(input.0) catch {
+      _ => true
+    } noraise {
+      decoded => @percent.decode_lossy(input.0) == decoded
+    }
+  }
 }
 
 ///|
 test "quickcheck: decoding never changes text without escapes" {
-  @quickcheck.check(
-    (input : Spiky) => {
-      let text = input.0
-      text.contains("%") ||
-      (@percent.decode(text) == text && @percent.decode_lossy(text) == text)
-    },
-    count=200,
-  )
+  @quickcheck.check(count=200) <| fn(input : Spiky) raise {
+    let text = input.0
+    text.contains("%") ||
+    (@percent.decode(text) == text && @percent.decode_lossy(text) == text)
+  }
 }

@@ -19,8 +19,8 @@
 async fn lines_of(payload : String, max_line_bytes? : Int32) -> Array[String] {
   let seen = []
   let code = @shell.Cmd(cat_prog.wait(), [], stdin=Text(payload)).each_line(
-    line => seen.push(line),
     max_line_bytes?,
+    line => seen.push(line),
   )
   assert_eq(code, 0)
   seen

@@ -76,55 +76,49 @@ fn[K : Eq + Hash + Show, V] check_invariants(map : VectorMap[K, V]) -> String? {
 
 ///|
 test "invariants hold through a deletion-heavy operation sequence" {
-  @quickcheck.check(
-    (ops : Array[Int32]) => {
-      let mut map : VectorMap[Int32, Int32] = VectorMap::empty()
-      for op in ops {
-        let n = op & 0x7fffffff
-        let key = n / 8 % 24
-        match n % 6 {
-          0 | 1 => map = map.insert(key, n % 7)
-          2 | 3 | 4 => map = map.remove(key)
-          _ => map = map.filter((k, _) => k % 3 != 0)
-        }
-        guard check_invariants(map) is None else { return false }
+  @quickcheck.check(count=300) <| fn(ops : Array[Int32]) {
+    let mut map : VectorMap[Int32, Int32] = VectorMap::empty()
+    for op in ops {
+      let n = op & 0x7fffffff
+      let key = n / 8 % 24
+      match n % 6 {
+        0 | 1 => map = map.insert(key, n % 7)
+        2 | 3 | 4 => map = map.remove(key)
+        _ => map = map.filter((k, _) => k % 3 != 0)
       }
-      true
-    },
-    count=300,
-  )
+      guard check_invariants(map) is None else { return false }
+    }
+    true
+  }
 }
 
 ///|
 test "invariants hold while the spine is churned around the threshold" {
   // Alternating growth and shrinkage across `MIN_COMPACT_LENGTH` is where
   // trimming, the compaction trigger and the index rebuild interact.
-  @quickcheck.check(
-    (raw : Array[Int32]) => {
-      let mut map : VectorMap[Int32, Int32] = VectorMap::empty()
-      let mut next = 0
-      for n in raw {
-        // `abs` would overflow on `Int::min_value`; masking cannot.
-        let count = (n & 0x7fffffff) % 12 + 1
-        // grow
-        for _ in 0..<count {
-          map = map.insert(next, next)
-          next += 1
+  @quickcheck.check(count=200) <| fn(raw : Array[Int32]) {
+    let mut map : VectorMap[Int32, Int32] = VectorMap::empty()
+    let mut next = 0
+    for n in raw {
+      // `abs` would overflow on `Int::min_value`; masking cannot.
+      let count = (n & 0x7fffffff) % 12 + 1
+      // grow
+      for _ in 0..<count {
+        map = map.insert(next, next)
+        next += 1
+        guard check_invariants(map) is None else { return false }
+      }
+      // shrink, oldest first, so the holes open at the front where trimming
+      // cannot reach them
+      for k in (next - count * 2)..<next {
+        if k >= 0 && n % 3 != 0 {
+          map = map.remove(k)
           guard check_invariants(map) is None else { return false }
         }
-        // shrink, oldest first, so the holes open at the front where trimming
-        // cannot reach them
-        for k in (next - count * 2)..<next {
-          if k >= 0 && n % 3 != 0 {
-            map = map.remove(k)
-            guard check_invariants(map) is None else { return false }
-          }
-        }
       }
-      true
-    },
-    count=200,
-  )
+    }
+    true
+  }
 }
 
 ///|

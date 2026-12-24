@@ -140,7 +140,7 @@ test "take_while4" {
 ///|
 test "take_while5" {
   let iter = test_from_array([1, 2, 3, 4, 5, 6])
-  let res = iter.take(4).take_while(x => x >= 5).fold((x, y) => x + y, init=0)
+  let res = iter.take(4).take_while(x => x >= 5).fold(init=0, (x, y) => x + y)
   inspect(res, content="0")
 }
 
@@ -229,7 +229,7 @@ test "map_while5" {
   let res = iter
     .take(4)
     .map_while(x => if x >= 5 { Some(x) } else { None })
-    .fold((x, y) => x + y, init=0)
+    .fold(init=0, (x, y) => x + y)
   inspect(res, content="0")
 }
 
@@ -366,27 +366,24 @@ test "size_hint" {
   )
   debug_inspect([|1, 2, 3|].take_while(x => x < 3).size_hint(), content="None")
   let unknown : Iter[Int32] = Iter(() => None)
-  let known_empty : Iter[Int32] = Iter(() => None, size_hint=0)
+  let known_empty : Iter[Int32] = Iter(size_hint=0, () => None)
   debug_inspect(unknown.size_hint(), content="None")
   debug_inspect(known_empty.size_hint(), content="Some(0)")
   let mut i = 0
-  let too_small = Iter(
-    fn() {
-      if i < 3 {
-        i += 1
-        Some(i)
-      } else {
-        None
-      }
-    },
-    size_hint=1,
-  )
+  let too_small = Iter(size_hint=1) <| fn() {
+    if i < 3 {
+      i += 1
+      Some(i)
+    } else {
+      None
+    }
+  }
   debug_inspect(too_small.collect(), content="[1, 2, 3]")
   debug_inspect(too_small.size_hint(), content="Some(0)")
-  let too_large : Iter[Int32] = Iter(() => None, size_hint=3)
+  let too_large : Iter[Int32] = Iter(size_hint=3, () => None)
   debug_inspect(too_large.next(), content="None")
   debug_inspect(too_large.size_hint(), content="Some(0)")
-  let negative_hint : Iter[Int32] = Iter(() => None, size_hint=-1)
+  let negative_hint : Iter[Int32] = Iter(size_hint=-1, () => None)
   debug_inspect(negative_hint.size_hint(), content="Some(0)")
 }
 
@@ -452,7 +449,7 @@ test "flat_map2" {
 ///|
 test "fold" {
   let iter = test_from_array(['1', '2', '3', '4', '5'])
-  let result = iter.fold((acc, x) => acc + x.to_int(), init=0) / 5
+  let result = iter.fold(init=0, (acc, x) => acc + x.to_int()) / 5
   @test.assert_eq(result, '3')
 }
 

@@ -27,35 +27,29 @@ test "Iter2 supports direct construction, destructuring and pair loops" {
 test "deprecated Iter2 new preserves lazy callbacks and size hints" {
   let pairs = [(1, "one"), (2, "two")].iter()
   let mut reads = 0
-  let legacy = Iter2::new(
-    () => {
-      reads += 1
-      pairs.next()
-    },
-    size_hint=2,
-  )
+  let legacy = Iter2::new(size_hint=2) <| () => {
+    reads += 1
+    pairs.next()
+  }
   debug_inspect((reads, legacy.iter().size_hint()), content="(0, Some(2))")
   debug_inspect(legacy.next(), content="Some((1, \"one\"))")
   debug_inspect((reads, legacy.iter().size_hint()), content="(1, Some(1))")
   debug_inspect(legacy.to_array(), content="[(2, \"two\")]")
   let unknown : Iter2[Int32, Int32] = Iter2::new(() => None)
   debug_inspect(unknown.iter().size_hint(), content="None")
-  let negative : Iter2[Int32, Int32] = Iter2::new(() => None, size_hint=-1)
+  let negative : Iter2[Int32, Int32] = Iter2::new(size_hint=-1, () => None)
   debug_inspect(negative.iter().size_hint(), content="Some(0)")
 }
 
 ///|
 fn implicitly_wrapped_pairs() -> Iter2[Int32, Int32] {
   let mut next = 0
-  Iter(
-    () => {
-      guard next < 2 else { None }
-      let key = next + 5
-      next += 1
-      Some((key, key + 10))
-    },
-    size_hint=2,
-  )
+  Iter(size_hint=2) <| () => {
+    guard next < 2 else { None }
+    let key = next + 5
+    next += 1
+    Some((key, key + 10))
+  }
 }
 
 ///|
@@ -64,7 +58,7 @@ test "expected Iter2 types elide the tuple constructor" {
   debug_inspect(returned.iter().size_hint(), content="Some(2)")
   debug_inspect(returned.to_array(), content="[(5, 15), (6, 16)]")
   let source = [(2, "two"), (3, "three")].iter()
-  let annotated : Iter2[Int32, String] = Iter(() => source.next(), size_hint=2)
+  let annotated : Iter2[Int32, String] = Iter(size_hint=2, () => source.next())
   debug_inspect(annotated.iter().size_hint(), content="Some(2)")
   debug_inspect(annotated.to_array(), content="[(2, \"two\"), (3, \"three\")]")
 }

@@ -179,45 +179,43 @@ test "exhaustive: every pair of ternary words up to length 4" {
 
 ///|
 test "quickcheck: longer inputs agree with the definition" {
-  @quickcheck.check(
-    (input : (Array[Int32], Array[Int32], Int32)) => {
-      let alphabet = 1 + wrap_index(input.2, 5)
-      let a = narrow(input.0, alphabet)
-      let b = narrow(input.1, alphabet)
-      let expected = oracle(a, b)
-      @edit_distance.edit_distance(a, b) == expected &&
-      @edit_distance.edit_distance(b, a) == expected
-    },
-    count=2000,
-  )
+  @quickcheck.check(count=2000) <| fn(
+    input : (Array[Int32], Array[Int32], Int32),
+  ) {
+    let alphabet = 1 + wrap_index(input.2, 5)
+    let a = narrow(input.0, alphabet)
+    let b = narrow(input.1, alphabet)
+    let expected = oracle(a, b)
+    @edit_distance.edit_distance(a, b) == expected &&
+    @edit_distance.edit_distance(b, a) == expected
+  }
 }
 
 ///|
 test "quickcheck: the banded search agrees at every bound" {
-  @quickcheck.check(
-    (input : (Array[Int32], Array[Int32], Int32)) => {
-      let alphabet = 1 + wrap_index(input.2, 5)
-      let a = narrow(input.0, alphabet)
-      let b = narrow(input.1, alphabet)
-      let expected = oracle(a, b)
-      let ceiling = @cmp.maximum(a.length(), b.length()) + 1
-      for bound in -1..<(ceiling + 1) {
-        let want = if bound >= 0 && expected <= bound {
-          Some(expected)
-        } else {
-          None
-        }
-        guard @edit_distance.edit_distance_within(a, b, max_distance=bound) ==
-          want else {
-          return false
-        }
+  @quickcheck.check(count=1000) <| fn(
+    input : (Array[Int32], Array[Int32], Int32),
+  ) {
+    let alphabet = 1 + wrap_index(input.2, 5)
+    let a = narrow(input.0, alphabet)
+    let b = narrow(input.1, alphabet)
+    let expected = oracle(a, b)
+    let ceiling = @cmp.maximum(a.length(), b.length()) + 1
+    for bound in -1..<(ceiling + 1) {
+      let want = if bound >= 0 && expected <= bound {
+        Some(expected)
+      } else {
+        None
       }
-      // a bound far above the distance must still return it exactly
-      @edit_distance.edit_distance_within(a, b, max_distance=@int.MAX_VALUE) ==
-      Some(expected)
-    },
-    count=1000,
-  )
+      guard @edit_distance.edit_distance_within(a, b, max_distance=bound) ==
+        want else {
+        return false
+      }
+    }
+    // a bound far above the distance must still return it exactly
+    @edit_distance.edit_distance_within(a, b, max_distance=@int.MAX_VALUE) ==
+    Some(expected)
+  }
 }
 
 // =====================================================================
@@ -226,51 +224,48 @@ test "quickcheck: the banded search agrees at every bound" {
 
 ///|
 test "quickcheck: identity of indiscernibles, and symmetry" {
-  @quickcheck.check(
-    (input : (Array[Int32], Array[Int32], Int32)) => {
-      let alphabet = 1 + wrap_index(input.2, 4)
-      let a = narrow(input.0, alphabet)
-      let b = narrow(input.1, alphabet)
-      let ab = @edit_distance.edit_distance(a, b)
-      // d(x, x) == 0, and d(a, b) == 0 only when they are equal
-      @edit_distance.edit_distance(a, a) == 0 &&
-      (ab == 0) == (a == b) &&
-      // d(a, b) == d(b, a)
-      ab == @edit_distance.edit_distance(b, a)
-    },
-    count=2000,
-  )
+  @quickcheck.check(count=2000) <| fn(
+    input : (Array[Int32], Array[Int32], Int32),
+  ) {
+    let alphabet = 1 + wrap_index(input.2, 4)
+    let a = narrow(input.0, alphabet)
+    let b = narrow(input.1, alphabet)
+    let ab = @edit_distance.edit_distance(a, b)
+    // d(x, x) == 0, and d(a, b) == 0 only when they are equal
+    @edit_distance.edit_distance(a, a) == 0 &&
+    (ab == 0) == (a == b) &&
+    // d(a, b) == d(b, a)
+    ab == @edit_distance.edit_distance(b, a)
+  }
 }
 
 ///|
 test "quickcheck: the triangle inequality" {
-  @quickcheck.check(
-    (input : (Array[Int32], Array[Int32], Array[Int32], Int32)) => {
-      let alphabet = 1 + wrap_index(input.3, 4)
-      let a = narrow(input.0, alphabet)
-      let b = narrow(input.1, alphabet)
-      let c = narrow(input.2, alphabet)
-      @edit_distance.edit_distance(a, c) <=
-      @edit_distance.edit_distance(a, b) + @edit_distance.edit_distance(b, c)
-    },
-    count=2000,
-  )
+  @quickcheck.check(count=2000) <| fn(
+    input : (Array[Int32], Array[Int32], Array[Int32], Int32),
+  ) {
+    let alphabet = 1 + wrap_index(input.3, 4)
+    let a = narrow(input.0, alphabet)
+    let b = narrow(input.1, alphabet)
+    let c = narrow(input.2, alphabet)
+    @edit_distance.edit_distance(a, c) <=
+    @edit_distance.edit_distance(a, b) + @edit_distance.edit_distance(b, c)
+  }
 }
 
 ///|
 test "quickcheck: bounded below by the length difference, above by the longer length" {
-  @quickcheck.check(
-    (input : (Array[Int32], Array[Int32], Int32)) => {
-      let alphabet = 1 + wrap_index(input.2, 4)
-      let a = narrow(input.0, alphabet)
-      let b = narrow(input.1, alphabet)
-      let d = @edit_distance.edit_distance(a, b)
-      let difference = @cmp.maximum(a.length(), b.length()) -
-        @cmp.minimum(a.length(), b.length())
-      d >= difference && d <= @cmp.maximum(a.length(), b.length())
-    },
-    count=2000,
-  )
+  @quickcheck.check(count=2000) <| fn(
+    input : (Array[Int32], Array[Int32], Int32),
+  ) {
+    let alphabet = 1 + wrap_index(input.2, 4)
+    let a = narrow(input.0, alphabet)
+    let b = narrow(input.1, alphabet)
+    let d = @edit_distance.edit_distance(a, b)
+    let difference = @cmp.maximum(a.length(), b.length()) -
+      @cmp.minimum(a.length(), b.length())
+    d >= difference && d <= @cmp.maximum(a.length(), b.length())
+  }
 }
 
 // =====================================================================
@@ -283,61 +278,54 @@ test "quickcheck: a shared prefix and suffix do not change the distance" {
   // inputs in the same context must leave the answer alone -- and the
   // context is drawn from the same small alphabet, so the trimming loop
   // may well run past the intended boundary if its bound is wrong.
-  @quickcheck.check(
-    (input : (Array[Int32], Array[Int32], Array[Int32], Array[Int32])) => {
-      let a = narrow(input.0, 3)
-      let b = narrow(input.1, 3)
-      let prefix = narrow(input.2, 3)
-      let suffix = narrow(input.3, 3)
-      let bare = @edit_distance.edit_distance(a, b)
-      let wrapped = @edit_distance.edit_distance(
-        prefix + a + suffix,
-        prefix + b + suffix,
-      )
-      bare == wrapped
-    },
-    count=2000,
-  )
+  @quickcheck.check(count=2000) <| fn(
+    input : (Array[Int32], Array[Int32], Array[Int32], Array[Int32]),
+  ) {
+    let a = narrow(input.0, 3)
+    let b = narrow(input.1, 3)
+    let prefix = narrow(input.2, 3)
+    let suffix = narrow(input.3, 3)
+    let bare = @edit_distance.edit_distance(a, b)
+    let wrapped = @edit_distance.edit_distance(
+      prefix + a + suffix,
+      prefix + b + suffix,
+    )
+    bare == wrapped
+  }
 }
 
 ///|
 test "quickcheck: a single edit costs exactly one" {
-  @quickcheck.check(
-    (input : (Array[Int32], Int32)) => {
-      let a = narrow(input.0, 3)
-      if a.is_empty() {
-        return true
-      }
-      let at = wrap_index(input.1, a.length())
-      // deleting one element
-      let deleted = a.copy()
-      deleted.remove(at) |> ignore
-      guard @edit_distance.edit_distance(a, deleted) == 1 else { return false }
-      // inserting one element
-      let inserted = a.copy()
-      inserted.insert(at, 99)
-      guard @edit_distance.edit_distance(a, inserted) == 1 else { return false }
-      // substituting one element
-      let substituted = a.copy()
-      substituted[at] = a[at] + 1
-      @edit_distance.edit_distance(a, substituted) == 1
-    },
-    count=2000,
-  )
+  @quickcheck.check(count=2000) <| fn(input : (Array[Int32], Int32)) {
+    let a = narrow(input.0, 3)
+    if a.is_empty() {
+      return true
+    }
+    let at = wrap_index(input.1, a.length())
+    // deleting one element
+    let deleted = a.copy()
+    deleted.remove(at) |> ignore
+    guard @edit_distance.edit_distance(a, deleted) == 1 else { return false }
+    // inserting one element
+    let inserted = a.copy()
+    inserted.insert(at, 99)
+    guard @edit_distance.edit_distance(a, inserted) == 1 else { return false }
+    // substituting one element
+    let substituted = a.copy()
+    substituted[at] = a[at] + 1
+    @edit_distance.edit_distance(a, substituted) == 1
+  }
 }
 
 ///|
 test "quickcheck: the empty input is at distance length" {
-  @quickcheck.check(
-    (values : Array[Int32]) => {
-      let a = narrow(values, 3)
-      let empty : Array[Int32] = []
-      @edit_distance.edit_distance(a, empty) == a.length() &&
-      @edit_distance.edit_distance(empty, a) == a.length() &&
-      @edit_distance.edit_distance(empty, empty) == 0
-    },
-    count=1000,
-  )
+  @quickcheck.check(count=1000) <| fn(values : Array[Int32]) {
+    let a = narrow(values, 3)
+    let empty : Array[Int32] = []
+    @edit_distance.edit_distance(a, empty) == a.length() &&
+    @edit_distance.edit_distance(empty, a) == a.length() &&
+    @edit_distance.edit_distance(empty, empty) == 0
+  }
 }
 
 // =====================================================================
@@ -348,28 +336,25 @@ test "quickcheck: the empty input is at distance length" {
 test "quickcheck: the string API is the array API over code units" {
   // `edit_distance_str` is documented as UTF-16 code-unit distance,
   // which is exactly what the array API computes over `code_unit_iter()`.
-  @quickcheck.check(
-    (input : (String, String, Int32)) => {
-      let a = input.0
-      let b = input.1
-      let ua = a.code_unit_iter().map(u => u.to_int()).collect()
-      let ub = b.code_unit_iter().map(u => u.to_int()).collect()
-      let expected = oracle(ua, ub)
-      guard @edit_distance.edit_distance_str(a, b) == expected &&
-        @edit_distance.edit_distance_str(b, a) == expected &&
-        @edit_distance.edit_distance(ua, ub) == expected else {
-        return false
-      }
-      let bound = wrap_index(input.2, 8) - 1
-      let want = if bound >= 0 && expected <= bound {
-        Some(expected)
-      } else {
-        None
-      }
-      @edit_distance.edit_distance_str_within(a, b, max_distance=bound) == want
-    },
-    count=2000,
-  )
+  @quickcheck.check(count=2000) <| fn(input : (String, String, Int32)) {
+    let a = input.0
+    let b = input.1
+    let ua = a.code_unit_iter().map(u => u.to_int()).collect()
+    let ub = b.code_unit_iter().map(u => u.to_int()).collect()
+    let expected = oracle(ua, ub)
+    guard @edit_distance.edit_distance_str(a, b) == expected &&
+      @edit_distance.edit_distance_str(b, a) == expected &&
+      @edit_distance.edit_distance(ua, ub) == expected else {
+      return false
+    }
+    let bound = wrap_index(input.2, 8) - 1
+    let want = if bound >= 0 && expected <= bound {
+      Some(expected)
+    } else {
+      None
+    }
+    @edit_distance.edit_distance_str_within(a, b, max_distance=bound) == want
+  }
 }
 
 ///|

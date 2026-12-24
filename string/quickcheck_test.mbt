@@ -151,12 +151,9 @@ fn qc_boundary_string(picks : Array[UInt32]) -> String {
 
 ///|
 test "quickcheck: to_lower/to_upper match the ASCII char-by-char reference" {
-  @quickcheck.check(
-    (s : String) => {
-      s.to_lower() == qc_lower_ref(s) && s.to_upper() == qc_upper_ref(s)
-    },
-    count=500,
-  )
+  @quickcheck.check(count=500) <| fn(s : String) {
+    s.to_lower() == qc_lower_ref(s) && s.to_upper() == qc_upper_ref(s)
+  }
 }
 
 ///|
@@ -164,13 +161,10 @@ test "quickcheck: case conversion on boundary code points" {
   // Dense coverage of chars adjacent to the case ranges, where an
   // off-by-one in the SIMD range check or a signedness slip in the UInt16
   // comparison would flip the result.
-  @quickcheck.check(
-    (picks : Array[UInt32]) => {
-      let s = qc_boundary_string(picks)
-      s.to_lower() == qc_lower_ref(s) && s.to_upper() == qc_upper_ref(s)
-    },
-    count=500,
-  )
+  @quickcheck.check(count=500) <| fn(picks : Array[UInt32]) {
+    let s = qc_boundary_string(picks)
+    s.to_lower() == qc_lower_ref(s) && s.to_upper() == qc_upper_ref(s)
+  }
 }
 
 ///|
@@ -178,69 +172,57 @@ test "quickcheck: case conversion across SIMD block boundaries" {
   // Slide the first uppercase char through positions 0..69 so the scalar
   // prefix (< 24 units), full 8-lane vector blocks, and the scalar tail of
   // the SIMD search are all exercised, with arbitrary content after it.
-  @quickcheck.check(
-    (arg : (UInt32, String)) => {
-      let (n, s) = arg
-      let pad = "x".repeat((n % 70).reinterpret_as_int())
-      let source = "\{pad}A\{s}"
-      source.to_lower() == "\{pad}a\{qc_lower_ref(s)}" &&
-      source.to_lower().length() == source.length()
-    },
-    count=300,
-  )
+  @quickcheck.check(count=300) <| fn(arg : (UInt32, String)) {
+    let (n, s) = arg
+    let pad = "x".repeat((n % 70).reinterpret_as_int())
+    let source = "\{pad}A\{s}"
+    source.to_lower() == "\{pad}a\{qc_lower_ref(s)}" &&
+    source.to_lower().length() == source.length()
+  }
 }
 
 ///|
 test "quickcheck: case conversion laws" {
-  @quickcheck.check(
-    (s : String) => {
-      let lower = s.to_lower()
-      let upper = s.to_upper()
-      // Idempotence.
-      lower.to_lower() == lower &&
-      upper.to_upper() == upper &&
-      // ASCII case mapping is length-preserving.
-      lower.length() == s.length() &&
-      upper.length() == s.length() &&
-      // Composition collapses: lowering first cannot change the uppercased
-      // result and vice versa.
-      lower.to_upper() == upper &&
-      upper.to_lower() == lower &&
-      // The String and StringView implementations are separate fast paths
-      // (SIMD vs scalar vs JS fallback) and must agree.
-      StringView::to_lower(s).to_owned() == lower &&
-      StringView::to_upper(s).to_owned() == upper
-    },
-    count=500,
-  )
+  @quickcheck.check(count=500) <| fn(s : String) {
+    let lower = s.to_lower()
+    let upper = s.to_upper()
+    // Idempotence.
+    lower.to_lower() == lower &&
+    upper.to_upper() == upper &&
+    // ASCII case mapping is length-preserving.
+    lower.length() == s.length() &&
+    upper.length() == s.length() &&
+    // Composition collapses: lowering first cannot change the uppercased
+    // result and vice versa.
+    lower.to_upper() == upper &&
+    upper.to_lower() == lower &&
+    // The String and StringView implementations are separate fast paths
+    // (SIMD vs scalar vs JS fallback) and must agree.
+    StringView::to_lower(s).to_owned() == lower &&
+    StringView::to_upper(s).to_owned() == upper
+  }
 }
 
 ///|
 test "quickcheck: compare agrees with the shortlex code-unit reference" {
-  @quickcheck.check(
-    (arg : (String, String)) => {
-      let (a, b) = arg
-      qc_sign(a.compare(b)) == qc_sign(qc_shortlex_ref(a, b)) &&
-      (a == b) == (a.compare(b) == 0) &&
-      qc_sign(a.compare(b)) == -qc_sign(b.compare(a)) &&
-      a.compare(a) == 0 &&
-      (a + b).compare(a + b) == 0
-    },
-    count=500,
-  )
+  @quickcheck.check(count=500) <| fn(arg : (String, String)) {
+    let (a, b) = arg
+    qc_sign(a.compare(b)) == qc_sign(qc_shortlex_ref(a, b)) &&
+    (a == b) == (a.compare(b) == 0) &&
+    qc_sign(a.compare(b)) == -qc_sign(b.compare(a)) &&
+    a.compare(a) == 0 &&
+    (a + b).compare(a + b) == 0
+  }
 }
 
 ///|
 test "quickcheck: lexical_compare agrees with the lexicographic reference" {
-  @quickcheck.check(
-    (arg : (String, String)) => {
-      let (a, b) = arg
-      qc_sign(a.lexical_compare(b)) == qc_sign(qc_lexical_ref(a, b)) &&
-      (a == b) == (a.lexical_compare(b) == 0) &&
-      qc_sign(a.lexical_compare(b)) == -qc_sign(b.lexical_compare(a))
-    },
-    count=500,
-  )
+  @quickcheck.check(count=500) <| fn(arg : (String, String)) {
+    let (a, b) = arg
+    qc_sign(a.lexical_compare(b)) == qc_sign(qc_lexical_ref(a, b)) &&
+    (a == b) == (a.lexical_compare(b) == 0) &&
+    qc_sign(a.lexical_compare(b)) == -qc_sign(b.lexical_compare(a))
+  }
 }
 
 ///|
@@ -248,45 +230,36 @@ test "quickcheck: comparisons are invariant under a shared prefix" {
   // Prepending a common prefix forces the comparison loops to run through a
   // long equal run before hitting the deciding code unit, which is exactly
   // where the specialized UInt16 operators do their work.
-  @quickcheck.check(
-    (arg : (String, String, String)) => {
-      let (p, a, b) = arg
-      qc_sign((p + a).lexical_compare(p + b)) == qc_sign(a.lexical_compare(b)) &&
-      qc_sign((p + a).compare(p + b)) == qc_sign(a.compare(b))
-    },
-    count=300,
-  )
+  @quickcheck.check(count=300) <| fn(arg : (String, String, String)) {
+    let (p, a, b) = arg
+    qc_sign((p + a).lexical_compare(p + b)) == qc_sign(a.lexical_compare(b)) &&
+    qc_sign((p + a).compare(p + b)) == qc_sign(a.compare(b))
+  }
 }
 
 ///|
 test "quickcheck: comparisons on boundary code points" {
   // Code units near 0x7F/0x80 and around 0xFFFF are where a signed/unsigned
   // mix-up in the UInt16 comparison specialization would show.
-  @quickcheck.check(
-    (arg : (Array[UInt32], Array[UInt32])) => {
-      let a = qc_boundary_string(arg.0)
-      let b = qc_boundary_string(arg.1)
-      qc_sign(a.compare(b)) == qc_sign(qc_shortlex_ref(a, b)) &&
-      qc_sign(a.lexical_compare(b)) == qc_sign(qc_lexical_ref(a, b))
-    },
-    count=500,
-  )
+  @quickcheck.check(count=500) <| fn(arg : (Array[UInt32], Array[UInt32])) {
+    let a = qc_boundary_string(arg.0)
+    let b = qc_boundary_string(arg.1)
+    qc_sign(a.compare(b)) == qc_sign(qc_shortlex_ref(a, b)) &&
+    qc_sign(a.lexical_compare(b)) == qc_sign(qc_lexical_ref(a, b))
+  }
 }
 
 ///|
 test "quickcheck: find and contains agree with a naive scan" {
-  @quickcheck.check(
-    (arg : (String, String, String)) => {
-      let (a, b, c) = arg
-      let s = a + b + c
-      // A guaranteed occurrence: the result must match the naive scan (which
-      // may find an earlier one) and must exist.
-      s.find(b) == qc_naive_find(s, b) &&
-      s.contains(b) &&
-      // A pattern that usually does not occur.
-      a.find(c) == qc_naive_find(a, c) &&
-      a.contains(c) == (qc_naive_find(a, c) is Some(_))
-    },
-    count=300,
-  )
+  @quickcheck.check(count=300) <| fn(arg : (String, String, String)) {
+    let (a, b, c) = arg
+    let s = a + b + c
+    // A guaranteed occurrence: the result must match the naive scan (which
+    // may find an earlier one) and must exist.
+    s.find(b) == qc_naive_find(s, b) &&
+    s.contains(b) &&
+    // A pattern that usually does not occur.
+    a.find(c) == qc_naive_find(a, c) &&
+    a.contains(c) == (qc_naive_find(a, c) is Some(_))
+  }
 }

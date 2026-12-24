@@ -136,29 +136,24 @@ fn adversarial_patterns(n : Int32, r : Int32) -> Array[Array[Int32]] {
 
 ///|
 test "quickcheck: sort matches an insertion-sort oracle on random arrays" {
-  @quickcheck.check(
-    (xs : Array[Int32]) => sort_agrees_with_oracle(xs),
-    count=300,
-    max_size=250,
-  )
+  @quickcheck.check(count=300, max_size=250, (xs : Array[Int32]) => {
+    sort_agrees_with_oracle(xs)
+  })
 }
 
 ///|
 test "quickcheck: sort survives adversarial distributions for hybrid quicksort" {
   // Sizes 0..=199 straddle the insertion-sort cutoff (16) and the
   // median-of-medians threshold (50) of the production quicksort.
-  @quickcheck.check(
-    (input : (Int32, Int32)) => {
-      let (a, b) = input
-      let n = (a & 0x3fffffff) % 200
-      let r = b & 0x3fffffff
-      for pattern in adversarial_patterns(n, r) {
-        guard sort_agrees_with_oracle(pattern) else { return false }
-      }
-      true
-    },
-    count=120,
-  )
+  @quickcheck.check(count=120) <| fn(input : (Int32, Int32)) {
+    let (a, b) = input
+    let n = (a & 0x3fffffff) % 200
+    let r = b & 0x3fffffff
+    for pattern in adversarial_patterns(n, r) {
+      guard sort_agrees_with_oracle(pattern) else { return false }
+    }
+    true
+  }
 }
 
 ///|
@@ -174,53 +169,45 @@ test "sort adversarial distributions at recursion-stressing size" {
 
 ///|
 test "quickcheck: sort_by on a single tuple field is ordered and a permutation" {
-  @quickcheck.check(
-    (xs : Array[Int32]) => {
-      let tagged : Array[(Int32, Int32)] = []
-      for i, x in xs {
-        // A small key space forces ties; the index tag makes every element
-        // distinguishable so the permutation check is exact.
-        tagged.push((x % 8, i))
-      }
-      let sorted = tagged.copy()
-      // The comparator inspects only the first field, so it is a valid total
-      // preorder with many ties -- sort_by is documented unstable, so only
-      // ordering and the multiset are guaranteed.
-      sorted.sort_by((a, b) => a.0.compare(b.0))
-      for i in 1..<sorted.length() {
-        guard sorted[i - 1].0 <= sorted[i].0 else { return false }
-      }
-      pair_oracle(sorted) == pair_oracle(tagged)
-    },
-    count=250,
-    max_size=200,
-  )
+  @quickcheck.check(count=250, max_size=200) <| fn(xs : Array[Int32]) {
+    let tagged : Array[(Int32, Int32)] = []
+    for i, x in xs {
+      // A small key space forces ties; the index tag makes every element
+      // distinguishable so the permutation check is exact.
+      tagged.push((x % 8, i))
+    }
+    let sorted = tagged.copy()
+    // The comparator inspects only the first field, so it is a valid total
+    // preorder with many ties -- sort_by is documented unstable, so only
+    // ordering and the multiset are guaranteed.
+    sorted.sort_by((a, b) => a.0.compare(b.0))
+    for i in 1..<sorted.length() {
+      guard sorted[i - 1].0 <= sorted[i].0 else { return false }
+    }
+    pair_oracle(sorted) == pair_oracle(tagged)
+  }
 }
 
 ///|
 test "quickcheck: sort_by_key is ordered under the key and a permutation" {
-  @quickcheck.check(
-    (xs : Array[Int32]) => {
-      let tagged : Array[(Int32, Int32)] = []
-      for i, x in xs {
-        tagged.push((x % 8, i))
-      }
-      let ascending = tagged.copy()
-      ascending.sort_by_key(p => p.0)
-      for i in 1..<ascending.length() {
-        guard ascending[i - 1].0 <= ascending[i].0 else { return false }
-      }
-      guard pair_oracle(ascending) == pair_oracle(tagged) else { return false }
-      let descending = tagged.copy()
-      descending.sort_by_key(p => -p.0)
-      for i in 1..<descending.length() {
-        guard descending[i - 1].0 >= descending[i].0 else { return false }
-      }
-      pair_oracle(descending) == pair_oracle(tagged)
-    },
-    count=250,
-    max_size=200,
-  )
+  @quickcheck.check(count=250, max_size=200) <| fn(xs : Array[Int32]) {
+    let tagged : Array[(Int32, Int32)] = []
+    for i, x in xs {
+      tagged.push((x % 8, i))
+    }
+    let ascending = tagged.copy()
+    ascending.sort_by_key(p => p.0)
+    for i in 1..<ascending.length() {
+      guard ascending[i - 1].0 <= ascending[i].0 else { return false }
+    }
+    guard pair_oracle(ascending) == pair_oracle(tagged) else { return false }
+    let descending = tagged.copy()
+    descending.sort_by_key(p => -p.0)
+    for i in 1..<descending.length() {
+      guard descending[i - 1].0 >= descending[i].0 else { return false }
+    }
+    pair_oracle(descending) == pair_oracle(tagged)
+  }
 }
 
 ///|
@@ -230,19 +217,15 @@ test "quickcheck: sort_by under an antisymmetry-violating comparator still permu
   // still terminate and preserve the multiset. The two-valued keys create
   // maximally unbalanced partitions, driving the recursion limit to zero and
   // forcing the heap-sort fallback on larger inputs.
-  @quickcheck.check(
-    (xs : Array[Int32]) => {
-      let tagged : Array[(Int32, Int32)] = []
-      for i, x in xs {
-        tagged.push((x % 2, i))
-      }
-      let sorted = tagged.copy()
-      sorted.sort_by((a, b) => if a.0 < b.0 { -1 } else { 1 })
-      pair_oracle(sorted) == pair_oracle(tagged)
-    },
-    count=150,
-    max_size=400,
-  )
+  @quickcheck.check(count=150, max_size=400) <| fn(xs : Array[Int32]) {
+    let tagged : Array[(Int32, Int32)] = []
+    for i, x in xs {
+      tagged.push((x % 2, i))
+    }
+    let sorted = tagged.copy()
+    sorted.sort_by((a, b) => if a.0 < b.0 { -1 } else { 1 })
+    pair_oracle(sorted) == pair_oracle(tagged)
+  }
 }
 
 ///|
@@ -306,14 +289,10 @@ fn stable_sort_spec(keys : Array[Int32]) -> Bool {
 
 ///|
 test "quickcheck: stable_sort is sorted, stable, and a permutation" {
-  @quickcheck.check(
-    (
-      xs : Array[Int32],
-      // A tiny key space maximises ties, which is where stability lives.
-    ) => stable_sort_spec(xs.map(x => x % 5)),
-    count=250,
-    max_size=200,
-  )
+  @quickcheck.check(count=250, max_size=200) <| fn(xs : Array[Int32]) {
+    // A tiny key space maximises ties, which is where stability lives.
+    stable_sort_spec(xs.map(x => x % 5))
+  }
 }
 
 ///|
@@ -322,28 +301,24 @@ test "quickcheck: stable_sort merges run-structured input correctly" {
   // engage when the input decomposes into many presorted runs of uneven
   // lengths. Build exactly that shape: alternating ascending / descending
   // runs whose lengths come from the generated data.
-  @quickcheck.check(
-    (xs : Array[Int32]) => {
-      let keys : Array[Int32] = []
-      let mut up = true
-      for x in xs {
-        let len = 2 + (x & 0x3fffffff) % 30
-        if up {
-          for i in 0..<len {
-            keys.push(i)
-          }
-        } else {
-          for i in 0..<len {
-            keys.push(len - i)
-          }
+  @quickcheck.check(count=100, max_size=120) <| fn(xs : Array[Int32]) {
+    let keys : Array[Int32] = []
+    let mut up = true
+    for x in xs {
+      let len = 2 + (x & 0x3fffffff) % 30
+      if up {
+        for i in 0..<len {
+          keys.push(i)
         }
-        up = !up
+      } else {
+        for i in 0..<len {
+          keys.push(len - i)
+        }
       }
-      stable_sort_spec(keys)
-    },
-    count=100,
-    max_size=120,
-  )
+      up = !up
+    }
+    stable_sort_spec(keys)
+  }
 }
 
 ///|
@@ -360,91 +335,85 @@ fn search_spec(arr : Array[Int32], v : Int32) -> Result[Int32, Int32] {
 
 ///|
 test "quickcheck: binary_search agrees with a linear-scan reference" {
-  @quickcheck.check(
-    (input : (Array[Int32], Int32)) => {
-      let (raw, p) = input
-      // Duplicates are likely in a small value range, so the leftmost-match
-      // guarantee is actually exercised.
-      let arr = insertion_oracle(raw.map(x => x % 32))
-      let fixed = FixedArray::makei(arr.length(), i => arr[i])
-      let probes = arr.copy()
-      probes.push(p % 32)
-      probes.push(-100) // below every element
-      probes.push(100) // above every element
-      for v in probes {
-        let expected = search_spec(arr, v)
-        guard arr.binary_search(v) == expected else { return false }
-        guard arr.binary_search_by(x => x.compare(v)) == expected else {
-          return false
-        }
-        guard fixed.binary_search(v) == expected else { return false }
+  @quickcheck.check(count=250) <| fn(input : (Array[Int32], Int32)) {
+    let (raw, p) = input
+    // Duplicates are likely in a small value range, so the leftmost-match
+    // guarantee is actually exercised.
+    let arr = insertion_oracle(raw.map(x => x % 32))
+    let fixed = FixedArray::makei(arr.length(), i => arr[i])
+    let probes = arr.copy()
+    probes.push(p % 32)
+    probes.push(-100) // below every element
+    probes.push(100) // above every element
+    for v in probes {
+      let expected = search_spec(arr, v)
+      guard arr.binary_search(v) == expected else { return false }
+      guard arr.binary_search_by(x => x.compare(v)) == expected else {
+        return false
       }
-      true
-    },
-    count=250,
-  )
+      guard fixed.binary_search(v) == expected else { return false }
+    }
+    true
+  }
 }
 
 ///|
 test "quickcheck: rev, split_at, chunks and windows reassemble the array" {
-  @quickcheck.check(
-    (input : (Array[Int32], Int32)) => {
-      let (xs, k0) = input
-      let k = k0 & 0x3fffffff
-      let n = xs.length()
-      let reversed = xs.rev()
-      guard reversed.length() == n else { return false }
-      for i in 0..<n {
-        guard reversed[i] == xs[n - 1 - i] else { return false }
+  @quickcheck.check(count=200) <| fn(input : (Array[Int32], Int32)) {
+    let (xs, k0) = input
+    let k = k0 & 0x3fffffff
+    let n = xs.length()
+    let reversed = xs.rev()
+    guard reversed.length() == n else { return false }
+    for i in 0..<n {
+      guard reversed[i] == xs[n - 1 - i] else { return false }
+    }
+    guard reversed.rev() == xs else { return false }
+    let cut = k % (n + 1)
+    let (front, back) = (xs[:cut], xs[cut:])
+    guard front.length() == cut && front.to_owned() + back.to_owned() == xs else {
+      return false
+    }
+    let size = 1 + k % (n + 2)
+    let chunks = xs.chunks(size)
+    let rebuilt : Array[Int32] = []
+    for i, chunk in chunks {
+      let expected_len = if i == chunks.length() - 1 {
+        n - i * size
+      } else {
+        size
       }
-      guard reversed.rev() == xs else { return false }
-      let cut = k % (n + 1)
-      let (front, back) = (xs[:cut], xs[cut:])
-      guard front.length() == cut && front.to_owned() + back.to_owned() == xs else {
-        return false
+      guard chunk.length() == expected_len else { return false }
+      for x in chunk {
+        rebuilt.push(x)
       }
-      let size = 1 + k % (n + 2)
-      let chunks = xs.chunks(size)
-      let rebuilt : Array[Int32] = []
-      for i, chunk in chunks {
-        let expected_len = if i == chunks.length() - 1 {
-          n - i * size
-        } else {
-          size
-        }
-        guard chunk.length() == expected_len else { return false }
-        for x in chunk {
-          rebuilt.push(x)
-        }
+    }
+    guard rebuilt == xs else { return false }
+    let windows = xs.windows(size)
+    let expected_count = if n >= size { n - size + 1 } else { 0 }
+    guard windows.length() == expected_count else { return false }
+    for i, w in windows {
+      guard w.length() == size else { return false }
+      for j in 0..<size {
+        guard w[j] == xs[i + j] else { return false }
       }
-      guard rebuilt == xs else { return false }
-      let windows = xs.windows(size)
-      let expected_count = if n >= size { n - size + 1 } else { 0 }
-      guard windows.length() == expected_count else { return false }
-      for i, w in windows {
-        guard w.length() == size else { return false }
-        for j in 0..<size {
-          guard w[j] == xs[i + j] else { return false }
-        }
+    }
+    let probe = if n == 0 { k0 } else { xs[k % n] }
+    let first = for i in 0..<n {
+      if xs[i] == probe {
+        break Some(i)
       }
-      let probe = if n == 0 { k0 } else { xs[k % n] }
-      let first = for i in 0..<n {
-        if xs[i] == probe {
-          break Some(i)
-        }
-      } nobreak {
-        None
+    } nobreak {
+      None
+    }
+    guard xs.search(probe) == first else { return false }
+    let pairwise = for i in 1..<n {
+      if xs[i - 1] > xs[i] {
+        break false
       }
-      guard xs.search(probe) == first else { return false }
-      let pairwise = for i in 1..<n {
-        if xs[i - 1] > xs[i] {
-          break false
-        }
-      } nobreak {
-        true
-      }
-      xs.is_sorted() == pairwise
-    },
-    count=200,
-  )
+    } nobreak {
+      true
+    }
+    xs.is_sorted() == pairwise
+  }
 }

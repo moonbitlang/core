@@ -475,15 +475,12 @@ pub fn String::to_array(self : String) -> Array[Char] {
 pub fn String::code_unit_iter(self : String) -> Iter[UInt16] {
   let len = self.length()
   let mut index = 0
-  Iter(
-    fn() {
-      guard index < len else { None }
-      let cu = self.unsafe_get(index)
-      index += 1
-      Some(cu)
-    },
-    size_hint=len,
-  )
+  Iter(size_hint=len) <| fn() {
+    guard index < len else { None }
+    let cu = self.unsafe_get(index)
+    index += 1
+    Some(cu)
+  }
 }
 
 ///|

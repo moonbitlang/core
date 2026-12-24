@@ -167,7 +167,7 @@ test "ZIP fast store preserves method metadata limits and pristine records" {
     )
   })
   let out = @buffer.Buffer()
-  let writer = @zip.Writer(bytes => out.write_bytesview(bytes), fast_store=true)
+  let writer = @zip.Writer(fast_store=true, bytes => out.write_bytesview(bytes))
   writer.insert("whole", input)
   writer.begin_entry("chunks")
   for start = 0; start < input.length(); start = start + 97 {

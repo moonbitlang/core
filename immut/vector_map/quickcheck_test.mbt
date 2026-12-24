@@ -191,20 +191,18 @@ fn ops_agree(ops : Array[Int32], remove_bias~ : Bool) -> Bool {
 
 ///|
 test "quickcheck: operation sequences agree with the ordered model" {
-  @quickcheck.check(
-    (ops : Array[Int32]) => ops_agree(ops, remove_bias=false),
-    count=300,
-  )
+  @quickcheck.check(count=300, (ops : Array[Int32]) => {
+    ops_agree(ops, remove_bias=false)
+  })
 }
 
 ///|
 test "quickcheck: deletion-heavy sequences agree too" {
   // Same property, but starting from a full universe and draining it, so the
   // spine spends the run accumulating holes and reclaiming them.
-  @quickcheck.check(
-    (ops : Array[Int32]) => ops_agree(ops, remove_bias=true),
-    count=300,
-  )
+  @quickcheck.check(count=300, (ops : Array[Int32]) => {
+    ops_agree(ops, remove_bias=true)
+  })
 }
 
 ///|
@@ -224,91 +222,81 @@ fn build(
 
 ///|
 test "quickcheck: bulk construction matches repeated insert" {
-  @quickcheck.check(
-    (entries : Array[(Int32, Int32)]) => {
-      let (map, model) = build(entries)
-      guard agrees_with_model(map, model) else { return false }
-      // The array constructor, the iterator constructor and a fold of `insert`
-      // must all land on the same value.
-      let by_add = entries
-        .map(kv => (kv.0 & 31, kv.1 & 7))
-        .fold(init=@vector_map.empty(), (m, kv) => m.insert(kv.0, kv.1))
-      guard map == by_add else { return false }
-      map ==
-      @vector_map.from_iter(entries.iter().map(kv => (kv.0 & 31, kv.1 & 7)))
-    },
-    count=300,
-  )
+  @quickcheck.check(count=300) <| fn(entries : Array[(Int32, Int32)]) {
+    let (map, model) = build(entries)
+    guard agrees_with_model(map, model) else { return false }
+    // The array constructor, the iterator constructor and a fold of `insert`
+    // must all land on the same value.
+    let by_add = entries
+      .map(kv => (kv.0 & 31, kv.1 & 7))
+      .fold(init=@vector_map.empty(), (m, kv) => m.insert(kv.0, kv.1))
+    guard map == by_add else { return false }
+    map ==
+    @vector_map.from_iter(entries.iter().map(kv => (kv.0 & 31, kv.1 & 7)))
+  }
 }
 
 ///|
 test "quickcheck: persistence — an operation never disturbs its receiver" {
-  @quickcheck.check(
-    (input : (Array[(Int32, Int32)], Int32, Int32)) => {
-      let (entries, raw_key, raw_value) = input
-      let (map, model) = build(entries)
-      let key = raw_key & 31
-      let value = raw_value & 7
-      // Derive several new versions, then require the original intact.
-      let _ = map.insert(key, value)
-      let _ = map.remove(key)
-      let _ = map.filter((k, _) => k % 2 == 0)
-      let _ = map.map((_, v) => v + 1)
-      let _ = map.update(key, _ => Some(value))
-      agrees_with_model(map, model)
-    },
-    count=200,
-  )
+  @quickcheck.check(count=200) <| fn(
+    input : (Array[(Int32, Int32)], Int32, Int32),
+  ) {
+    let (entries, raw_key, raw_value) = input
+    let (map, model) = build(entries)
+    let key = raw_key & 31
+    let value = raw_value & 7
+    // Derive several new versions, then require the original intact.
+    let _ = map.insert(key, value)
+    let _ = map.remove(key)
+    let _ = map.filter((k, _) => k % 2 == 0)
+    let _ = map.map((_, v) => v + 1)
+    let _ = map.update(key, _ => Some(value))
+    agrees_with_model(map, model)
+  }
 }
 
 ///|
 test "quickcheck: equality is exactly same-entries-same-order" {
-  @quickcheck.check(
-    (input : (Array[(Int32, Int32)], Int32)) => {
-      let (entries, raw_shift) = input
-      let (map, model) = build(entries)
-      guard map == @vector_map.from_iter(model.iter()) else { return false }
-      // A rotation of a map with at least two distinct positions changes the
-      // order, so it must compare unequal.
-      let n = model.length()
-      guard n >= 2 else { return true }
-      // `abs` would overflow on `Int::min_value`; masking cannot.
-      let shift = (raw_shift & 0x7fffffff) % (n - 1) + 1
-      let rotated = Array::makei(n, i => model[(i + shift) % n])
-      let rotated_map = @vector_map.from_iter(rotated.iter())
-      // Same entries either way…
-      guard rotated_map.length() == map.length() else { return false }
-      for kv in model {
-        guard rotated_map.get(kv.0) == Some(kv.1) else { return false }
-      }
-      guard map != rotated_map else { return false }
-      // Perturbing a single value, leaving keys and order alone, must also be
-      // enough to make them unequal.
-      let (k0, v0) = model[0]
-      guard map != map.insert(k0, v0 + 1) else { return false }
-      // A proper prefix must compare unequal from BOTH sides — a length check
-      // that only caught the short side on the right would leave `Eq`
-      // asymmetric, and comparing entry by entry would not notice.
-      let prefix = @vector_map.from_iter(model.iter().take(n - 1))
-      map != prefix && prefix != map
-    },
-    count=300,
-  )
+  @quickcheck.check(count=300) <| fn(input : (Array[(Int32, Int32)], Int32)) {
+    let (entries, raw_shift) = input
+    let (map, model) = build(entries)
+    guard map == @vector_map.from_iter(model.iter()) else { return false }
+    // A rotation of a map with at least two distinct positions changes the
+    // order, so it must compare unequal.
+    let n = model.length()
+    guard n >= 2 else { return true }
+    // `abs` would overflow on `Int::min_value`; masking cannot.
+    let shift = (raw_shift & 0x7fffffff) % (n - 1) + 1
+    let rotated = Array::makei(n, i => model[(i + shift) % n])
+    let rotated_map = @vector_map.from_iter(rotated.iter())
+    // Same entries either way…
+    guard rotated_map.length() == map.length() else { return false }
+    for kv in model {
+      guard rotated_map.get(kv.0) == Some(kv.1) else { return false }
+    }
+    guard map != rotated_map else { return false }
+    // Perturbing a single value, leaving keys and order alone, must also be
+    // enough to make them unequal.
+    let (k0, v0) = model[0]
+    guard map != map.insert(k0, v0 + 1) else { return false }
+    // A proper prefix must compare unequal from BOTH sides — a length check
+    // that only caught the short side on the right would leave `Eq`
+    // asymmetric, and comparing entry by entry would not notice.
+    let prefix = @vector_map.from_iter(model.iter().take(n - 1))
+    map != prefix && prefix != map
+  }
 }
 
 ///|
 test "quickcheck: json survives a round trip, order included" {
-  @quickcheck.check(
-    (entries : Array[(Int32, Int32)]) => {
-      let (map, _) = build(entries)
-      let decoded : @vector_map.VectorMap[Int32, Int32]? = Some(
-        @json.from_json(Json(map)),
-      ) catch {
-        _ => None
-      }
-      guard decoded is Some(back) else { return false }
-      back == map && back.to_array() == map.to_array()
-    },
-    count=200,
-  )
+  @quickcheck.check(count=200) <| fn(entries : Array[(Int32, Int32)]) {
+    let (map, _) = build(entries)
+    let decoded : @vector_map.VectorMap[Int32, Int32]? = Some(
+      @json.from_json(Json(map)),
+    ) catch {
+      _ => None
+    }
+    guard decoded is Some(back) else { return false }
+    back == map && back.to_array() == map.to_array()
+  }
 }

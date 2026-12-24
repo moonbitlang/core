@@ -466,237 +466,208 @@ fn to_text(a : Array[Int32]) -> String {
 
 ///|
 test "quickcheck: myers scripts are well-formed and replay old into new" {
-  @quickcheck.check(
-    (input : (Array[Int32], Array[(Int32, Int32, Int32)])) => {
-      let old = confine(input.0, 3)
-      let new = mutate(old, input.1, 3)
-      let forward = @diff.Diff(old~, new~)
-      let backward = @diff.Diff(old=new, new=old)
-      script_ok(old, new, forward.edits()) &&
-      script_ok(new, old, backward.edits())
-    },
-    count=QC_COUNT,
-    max_size=QC_MAX_SIZE,
-  )
+  @quickcheck.check(count=QC_COUNT, max_size=QC_MAX_SIZE) <| fn(
+    input : (Array[Int32], Array[(Int32, Int32, Int32)]),
+  ) {
+    let old = confine(input.0, 3)
+    let new = mutate(old, input.1, 3)
+    let forward = @diff.Diff(old~, new~)
+    let backward = @diff.Diff(old=new, new=old)
+    script_ok(old, new, forward.edits()) &&
+    script_ok(new, old, backward.edits())
+  }
 }
 
 ///|
 test "quickcheck: patience scripts are well-formed and replay old into new" {
-  @quickcheck.check(
-    (input : (Array[Int32], Array[(Int32, Int32, Int32)])) => {
-      let old = confine(input.0, 3)
-      let new = mutate(old, input.1, 3)
-      let forward = @diff.Diff(old~, new~, algorithm=Patience)
-      let backward = @diff.Diff(old=new, new=old, algorithm=Patience)
-      script_ok(old, new, forward.edits()) &&
-      script_ok(new, old, backward.edits())
-    },
-    count=QC_COUNT,
-    max_size=QC_MAX_SIZE,
-  )
+  @quickcheck.check(count=QC_COUNT, max_size=QC_MAX_SIZE) <| fn(
+    input : (Array[Int32], Array[(Int32, Int32, Int32)]),
+  ) {
+    let old = confine(input.0, 3)
+    let new = mutate(old, input.1, 3)
+    let forward = @diff.Diff(old~, new~, algorithm=Patience)
+    let backward = @diff.Diff(old=new, new=old, algorithm=Patience)
+    script_ok(old, new, forward.edits()) &&
+    script_ok(new, old, backward.edits())
+  }
 }
 
 ///|
 test "quickcheck: tiny cutoffs force heuristics but stay sound" {
-  @quickcheck.check(
-    (input : (Array[Int32], Array[(Int32, Int32, Int32)], Int32)) => {
-      let old = confine(input.0, 3)
-      let new = mutate(old, input.1, 3)
-      let cutoff = input.2 & 3 // 0 relies on heuristics immediately
-      script_ok(old, new, @diff.Diff(old~, new~, cutoff~).edits()) &&
-      script_ok(
-        old,
-        new,
-        @diff.Diff(old~, new~, cutoff~, algorithm=Patience).edits(),
-      )
-    },
-    count=QC_COUNT,
-    max_size=QC_MAX_SIZE,
-  )
+  @quickcheck.check(count=QC_COUNT, max_size=QC_MAX_SIZE) <| fn(
+    input : (Array[Int32], Array[(Int32, Int32, Int32)], Int32),
+  ) {
+    let old = confine(input.0, 3)
+    let new = mutate(old, input.1, 3)
+    let cutoff = input.2 & 3 // 0 relies on heuristics immediately
+    script_ok(old, new, @diff.Diff(old~, new~, cutoff~).edits()) &&
+    script_ok(
+      old,
+      new,
+      @diff.Diff(old~, new~, cutoff~, algorithm=Patience).edits(),
+    )
+  }
 }
 
 ///|
 test "quickcheck: repetitive two-symbol inputs stress the diagonal bookkeeping" {
-  @quickcheck.check(
-    (input : (Array[Int32], Array[(Int32, Int32, Int32)])) => {
-      let old = confine(input.0, 1)
-      let new = mutate(old, input.1, 1)
-      script_ok(old, new, @diff.Diff(old~, new~).edits()) &&
-      script_ok(old, new, @diff.Diff(old~, new~, algorithm=Patience).edits())
-    },
-    count=QC_COUNT,
-    max_size=QC_LONG_MAX_SIZE,
-  )
+  @quickcheck.check(count=QC_COUNT, max_size=QC_LONG_MAX_SIZE) <| fn(
+    input : (Array[Int32], Array[(Int32, Int32, Int32)]),
+  ) {
+    let old = confine(input.0, 1)
+    let new = mutate(old, input.1, 1)
+    script_ok(old, new, @diff.Diff(old~, new~).edits()) &&
+    script_ok(old, new, @diff.Diff(old~, new~, algorithm=Patience).edits())
+  }
 }
 
 ///|
 test "quickcheck: degenerate pairs produce canonical scripts" {
-  @quickcheck.check(
-    (input : (Array[Int32], Array[Int32])) => {
-      let a = confine(input.0, 3)
-      let b = confine(input.1, 3)
-      let empty : Array[Int32] = []
-      let same = @diff.Diff(old=a, new=a)
-      guard script_ok(a, a, same.edits()) && same.edits() is ([] | [Equal(..)]) else {
-        return false
-      }
-      let del = @diff.Diff(old=a, new=empty)
-      guard script_ok(a, empty, del.edits()) &&
-        del.edits() is ([] | [Delete(..)]) else {
-        return false
-      }
-      let ins = @diff.Diff(old=empty, new=a)
-      guard script_ok(empty, a, ins.edits()) &&
-        ins.edits() is ([] | [Insert(..)]) else {
-        return false
-      }
-      // a prefix pair and a suffix pair
-      let ab = a.copy()
-      ab.append(b)
-      script_ok(a, ab, @diff.Diff(old=a, new=ab).edits()) &&
-      script_ok(ab, b, @diff.Diff(old=ab, new=b).edits())
-    },
-    count=QC_COUNT,
-    max_size=QC_MAX_SIZE,
-  )
+  @quickcheck.check(count=QC_COUNT, max_size=QC_MAX_SIZE) <| fn(
+    input : (Array[Int32], Array[Int32]),
+  ) {
+    let a = confine(input.0, 3)
+    let b = confine(input.1, 3)
+    let empty : Array[Int32] = []
+    let same = @diff.Diff(old=a, new=a)
+    guard script_ok(a, a, same.edits()) && same.edits() is ([] | [Equal(..)]) else {
+      return false
+    }
+    let del = @diff.Diff(old=a, new=empty)
+    guard script_ok(a, empty, del.edits()) && del.edits() is ([] | [Delete(..)]) else {
+      return false
+    }
+    let ins = @diff.Diff(old=empty, new=a)
+    guard script_ok(empty, a, ins.edits()) && ins.edits() is ([] | [Insert(..)]) else {
+      return false
+    }
+    // a prefix pair and a suffix pair
+    let ab = a.copy()
+    ab.append(b)
+    script_ok(a, ab, @diff.Diff(old=a, new=ab).edits()) &&
+    script_ok(ab, b, @diff.Diff(old=ab, new=b).edits())
+  }
 }
 
 ///|
 test "quickcheck: minimal myers cost brackets the levenshtein distance" {
-  @quickcheck.check(
-    (input : (Array[Int32], Array[(Int32, Int32, Int32)])) => {
-      let old = confine(input.0, 3)
-      let new = mutate(old, input.1, 3)
-      // The default cutoff is at least 4096, far above any distance these
-      // inputs can reach, so the Myers script is minimal for its metric: a
-      // replacement costs 2 here and 1 in Levenshtein, hence the bracket.
-      let cost = indel_cost(@diff.Diff(old~, new~).edits())
-      let lev = @diff.edit_distance(old, new)
-      lev <= cost && cost <= 2 * lev && (cost == 0) == (old == new)
-    },
-    count=QC_COUNT,
-    max_size=QC_MAX_SIZE,
-  )
+  @quickcheck.check(count=QC_COUNT, max_size=QC_MAX_SIZE) <| fn(
+    input : (Array[Int32], Array[(Int32, Int32, Int32)]),
+  ) {
+    let old = confine(input.0, 3)
+    let new = mutate(old, input.1, 3)
+    // The default cutoff is at least 4096, far above any distance these
+    // inputs can reach, so the Myers script is minimal for its metric: a
+    // replacement costs 2 here and 1 in Levenshtein, hence the bracket.
+    let cost = indel_cost(@diff.Diff(old~, new~).edits())
+    let lev = @diff.edit_distance(old, new)
+    lev <= cost && cost <= 2 * lev && (cost == 0) == (old == new)
+  }
 }
 
 ///|
 test "quickcheck: levenshtein scripts replay and cost exactly the distance" {
-  @quickcheck.check(
-    (input : (Array[Int32], Array[(Int32, Int32, Int32)])) => {
-      let old = confine(input.0, 3)
-      let new = mutate(old, input.1, 3)
-      let edits = @diff.levenshtein_edits(old~, new~)
-      lev_ok(old, new, edits) &&
-      lev_cost(edits) == @diff.edit_distance(old, new)
-    },
-    count=QC_COUNT,
-    max_size=QC_MAX_SIZE,
-  )
+  @quickcheck.check(count=QC_COUNT, max_size=QC_MAX_SIZE) <| fn(
+    input : (Array[Int32], Array[(Int32, Int32, Int32)]),
+  ) {
+    let old = confine(input.0, 3)
+    let new = mutate(old, input.1, 3)
+    let edits = @diff.levenshtein_edits(old~, new~)
+    lev_ok(old, new, edits) && lev_cost(edits) == @diff.edit_distance(old, new)
+  }
 }
 
 ///|
 test "quickcheck: levenshtein degenerate scripts match their contract" {
-  @quickcheck.check(
-    (a : Array[Int32]) => {
-      let a = confine(a, 3)
-      let empty : Array[Int32] = []
-      @diff.levenshtein_edits(old=a, new=a) is ([] | [Equal(..)]) &&
-      @diff.levenshtein_edits(old=a, new=empty) is ([] | [Delete(..)]) &&
-      @diff.levenshtein_edits(old=empty, new=a) is ([] | [Insert(..)])
-    },
-    count=QC_COUNT,
-    max_size=QC_MAX_SIZE,
-  )
+  @quickcheck.check(count=QC_COUNT, max_size=QC_MAX_SIZE) <| fn(
+    a : Array[Int32],
+  ) {
+    let a = confine(a, 3)
+    let empty : Array[Int32] = []
+    @diff.levenshtein_edits(old=a, new=a) is ([] | [Equal(..)]) &&
+    @diff.levenshtein_edits(old=a, new=empty) is ([] | [Delete(..)]) &&
+    @diff.levenshtein_edits(old=empty, new=a) is ([] | [Insert(..)])
+  }
 }
 
 ///|
 test "quickcheck: edit distance is a metric on correlated triples" {
-  @quickcheck.check(
-    (
-      input : (
-        Array[Int32],
-        Array[(Int32, Int32, Int32)],
-        Array[(Int32, Int32, Int32)],
-      ),
-    ) => {
-      let a = confine(input.0, 3)
-      let b = mutate(a, input.1, 3)
-      let c = mutate(b, input.2, 3)
-      let dab = @diff.edit_distance(a, b)
-      let low = (a.length() - b.length()).abs()
-      let high = a.length().max(b.length())
-      dab == @diff.edit_distance(b, a) &&
-      (dab == 0) == (a == b) &&
-      low <= dab &&
-      dab <= high &&
-      @diff.edit_distance(a, c) <= dab + @diff.edit_distance(b, c)
-    },
-    count=QC_COUNT,
-    max_size=QC_MAX_SIZE,
-  )
+  @quickcheck.check(count=QC_COUNT, max_size=QC_MAX_SIZE) <| fn(
+    input : (
+      Array[Int32],
+      Array[(Int32, Int32, Int32)],
+      Array[(Int32, Int32, Int32)],
+    ),
+  ) {
+    let a = confine(input.0, 3)
+    let b = mutate(a, input.1, 3)
+    let c = mutate(b, input.2, 3)
+    let dab = @diff.edit_distance(a, b)
+    let low = (a.length() - b.length()).abs()
+    let high = a.length().max(b.length())
+    dab == @diff.edit_distance(b, a) &&
+    (dab == 0) == (a == b) &&
+    low <= dab &&
+    dab <= high &&
+    @diff.edit_distance(a, c) <= dab + @diff.edit_distance(b, c)
+  }
 }
 
 ///|
 test "quickcheck: banded distance agrees with the full distance" {
-  @quickcheck.check(
-    (input : (Array[Int32], Array[(Int32, Int32, Int32)], Int32)) => {
-      let a = confine(input.0, 3)
-      let b = mutate(a, input.1, 3)
-      let d = @diff.edit_distance(a, b)
-      let max = input.2 & 15
-      let expected = if d <= max { Some(d) } else { None }
-      @diff.edit_distance_within(a, b, max_distance=max) == expected &&
-      @diff.edit_distance_within(a, b, max_distance=d) == Some(d) &&
-      (d == 0 || @diff.edit_distance_within(a, b, max_distance=d - 1) is None)
-    },
-    count=QC_COUNT,
-    max_size=QC_MAX_SIZE,
-  )
+  @quickcheck.check(count=QC_COUNT, max_size=QC_MAX_SIZE) <| fn(
+    input : (Array[Int32], Array[(Int32, Int32, Int32)], Int32),
+  ) {
+    let a = confine(input.0, 3)
+    let b = mutate(a, input.1, 3)
+    let d = @diff.edit_distance(a, b)
+    let max = input.2 & 15
+    let expected = if d <= max { Some(d) } else { None }
+    @diff.edit_distance_within(a, b, max_distance=max) == expected &&
+    @diff.edit_distance_within(a, b, max_distance=d) == Some(d) &&
+    (d == 0 || @diff.edit_distance_within(a, b, max_distance=d - 1) is None)
+  }
 }
 
 ///|
 test "quickcheck: string distance matches the generic distance on ascii" {
-  @quickcheck.check(
-    (input : (Array[Int32], Array[(Int32, Int32, Int32)], Int32)) => {
-      let a = confine(input.0, 3)
-      let b = mutate(a, input.1, 3)
-      let sa = to_text(a)
-      let sb = to_text(b)
-      let d = @diff.edit_distance(a, b)
-      let max = input.2 & 15
-      let expected = if d <= max { Some(d) } else { None }
-      @diff.edit_distance_str(sa, sb) == d &&
-      @diff.edit_distance_str_within(sa, sb, max_distance=max) == expected
-    },
-    count=QC_COUNT,
-    max_size=QC_MAX_SIZE,
-  )
+  @quickcheck.check(count=QC_COUNT, max_size=QC_MAX_SIZE) <| fn(
+    input : (Array[Int32], Array[(Int32, Int32, Int32)], Int32),
+  ) {
+    let a = confine(input.0, 3)
+    let b = mutate(a, input.1, 3)
+    let sa = to_text(a)
+    let sb = to_text(b)
+    let d = @diff.edit_distance(a, b)
+    let max = input.2 & 15
+    let expected = if d <= max { Some(d) } else { None }
+    @diff.edit_distance_str(sa, sb) == d &&
+    @diff.edit_distance_str_within(sa, sb, max_distance=max) == expected
+  }
 }
 
 ///|
 test "quickcheck: grouped hunks apply as a patch and keep every change" {
-  @quickcheck.check(
-    (input : (Array[Int32], Array[(Int32, Int32, Int32)], Int32)) => {
-      let old = confine(input.0, 3)
-      let new = mutate(old, input.1, 3)
-      let context = input.2 & 3 // includes context=0
-      let algorithm : @diff.DiffAlgorithm = if (input.2 & 4) == 0 {
-        Myers
-      } else {
-        Patience
+  @quickcheck.check(count=QC_COUNT, max_size=QC_MAX_SIZE) <| fn(
+    input : (Array[Int32], Array[(Int32, Int32, Int32)], Int32),
+  ) {
+    let old = confine(input.0, 3)
+    let new = mutate(old, input.1, 3)
+    let context = input.2 & 3 // includes context=0
+    let algorithm : @diff.DiffAlgorithm = if (input.2 & 4) == 0 {
+      Myers
+    } else {
+      Patience
+    }
+    let d = @diff.Diff(old~, new~, algorithm~)
+    let hunks = d.group(context~)
+    hunks_ok(old, new, hunks) &&
+    ({
+      let hunk_changes : Array[@diff.Edit] = []
+      for h in hunks {
+        hunk_changes.append(changes(h.edits()))
       }
-      let d = @diff.Diff(old~, new~, algorithm~)
-      let hunks = d.group(context~)
-      hunks_ok(old, new, hunks) &&
-      ({
-        let hunk_changes : Array[@diff.Edit] = []
-        for h in hunks {
-          hunk_changes.append(changes(h.edits()))
-        }
-        hunk_changes == changes(d.edits())
-      })
-    },
-    count=QC_COUNT,
-    max_size=QC_MAX_SIZE,
-  )
+      hunk_changes == changes(d.edits())
+    })
+  }
 }

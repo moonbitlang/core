@@ -431,146 +431,129 @@ impl @shrink.Shrink for FuzzUrlCandidate
 
 ///|
 test "property: encode_query produces valid form chars and round-trips" {
-  @quickcheck.check(
-    (pairs : Array[(SpikyQueryText, SpikyQueryText)]) => {
-      let clean : Array[(String, String)] = []
-      for p in pairs {
-        clean.push((repair_utf16(p.0.0), repair_utf16(p.1.0)))
-      }
-      let encoded = @url.encode_query(clean)
-      if !is_valid_encoded_query(encoded) {
-        return false
-      }
-      let decoded = @url.decode_query(encoded) catch { _ => return false }
-      decoded == clean
-    },
-    count=300,
-  )
+  @quickcheck.check(count=300) <| fn(
+    pairs : Array[(SpikyQueryText, SpikyQueryText)],
+  ) {
+    let clean : Array[(String, String)] = []
+    for p in pairs {
+      clean.push((repair_utf16(p.0.0), repair_utf16(p.1.0)))
+    }
+    let encoded = @url.encode_query(clean)
+    if !is_valid_encoded_query(encoded) {
+      return false
+    }
+    let decoded = @url.decode_query(encoded) catch { _ => return false }
+    decoded == clean
+  }
 }
 
 ///|
 test "property: every Url round-trips through parse, to_string, and redacted" {
-  @quickcheck.check(
-    (g : GenUrl) => {
-      let u = g.0
-      let reparsed = @url.parse(u.to_string()) catch { _ => return false }
-      let redacted = @url.parse(u.redacted()) catch { _ => return false }
-      reparsed == u &&
-      reparsed.hash() == u.hash() &&
-      redacted.to_string() == u.redacted()
-    },
-    count=400,
-  )
+  @quickcheck.check(count=400) <| fn(g : GenUrl) {
+    let u = g.0
+    let reparsed = @url.parse(u.to_string()) catch { _ => return false }
+    let redacted = @url.parse(u.redacted()) catch { _ => return false }
+    reparsed == u &&
+    reparsed.hash() == u.hash() &&
+    redacted.to_string() == u.redacted()
+  }
 }
 
 ///|
 test "property: resolve_reference algebraic and RFC 3986 invariants" {
-  @quickcheck.check(
-    (pair : (GenAbsUrl, GenUrl)) => {
-      let (base_wrap, ref_wrap) = pair
-      let base = base_wrap.0
-      let reference = ref_wrap.0
-      let resolved = base.resolve_reference(reference)
-      // 1. Always round-trips through parse.
-      let reparsed = @url.parse(resolved.to_string()) catch {
-        _ => return false
-      }
-      if reparsed != resolved {
+  @quickcheck.check(count=400) <| fn(pair : (GenAbsUrl, GenUrl)) {
+    let (base_wrap, ref_wrap) = pair
+    let base = base_wrap.0
+    let reference = ref_wrap.0
+    let resolved = base.resolve_reference(reference)
+    // 1. Always round-trips through parse.
+    let reparsed = @url.parse(resolved.to_string()) catch { _ => return false }
+    if reparsed != resolved {
+      return false
+    }
+    // 2. Fragment always equals reference's fragment (RFC 3986 §5.2.2).
+    if resolved.fragment != reference.fragment {
+      return false
+    }
+    // 3. Resolving empty reference gives base without its fragment.
+    let empty = try! @url.Url()
+    let base_no_frag = try! @url.Url(
+      scheme?=base.scheme,
+      userinfo?=base.userinfo,
+      host?=base.host,
+      port?=base.port,
+      path=base.path,
+      query?=base.query,
+    )
+    if base.resolve_reference(empty) != base_no_frag {
+      return false
+    }
+    // 4. Absolute reference ignores base completely.
+    if reference.scheme is Some(_) {
+      let other_base = try! @url.parse("https://other.invalid/x/y")
+      if resolved != other_base.resolve_reference(reference) {
         return false
       }
-      // 2. Fragment always equals reference's fragment (RFC 3986 §5.2.2).
-      if resolved.fragment != reference.fragment {
+    }
+    // 5. Idempotence: once dot-segments have been normalized (any reference
+    //    with scheme, host, or non-empty path), resolving again is unchanged;
+    //    and for any reference (even "" on a non-normalized base), applying
+    //    resolve_reference twice reaches a fixed point.
+    let again = base.resolve_reference(resolved)
+    if reference.scheme is Some(_) ||
+      reference.host is Some(_) ||
+      reference.path.length() > 0 {
+      if again != resolved {
         return false
       }
-      // 3. Resolving empty reference gives base without its fragment.
-      let empty = try! @url.Url()
-      let base_no_frag = try! @url.Url(
-        scheme?=base.scheme,
-        userinfo?=base.userinfo,
-        host?=base.host,
-        port?=base.port,
-        path=base.path,
-        query?=base.query,
-      )
-      if base.resolve_reference(empty) != base_no_frag {
+    } else if base.resolve_reference(again) != again {
+      return false
+    }
+    // 6. When target has authority and reference was non-empty, dot segments
+    //    were removed.
+    if resolved.host is Some(_) && reference.path.length() > 0 {
+      if has_dot_segment(resolved.path) {
         return false
       }
-      // 4. Absolute reference ignores base completely.
-      if reference.scheme is Some(_) {
-        let other_base = try! @url.parse("https://other.invalid/x/y")
-        if resolved != other_base.resolve_reference(reference) {
-          return false
-        }
-      }
-      // 5. Idempotence: once dot-segments have been normalized (any reference
-      //    with scheme, host, or non-empty path), resolving again is unchanged;
-      //    and for any reference (even "" on a non-normalized base), applying
-      //    resolve_reference twice reaches a fixed point.
-      let again = base.resolve_reference(resolved)
-      if reference.scheme is Some(_) ||
-        reference.host is Some(_) ||
-        reference.path.length() > 0 {
-        if again != resolved {
-          return false
-        }
-      } else if base.resolve_reference(again) != again {
-        return false
-      }
-      // 6. When target has authority and reference was non-empty, dot segments
-      //    were removed.
-      if resolved.host is Some(_) && reference.path.length() > 0 {
-        if has_dot_segment(resolved.path) {
-          return false
-        }
-      }
-      true
-    },
-    count=400,
-  )
+    }
+    true
+  }
 }
 
 ///|
 test "property: structural parse fuzzing hits valid URLs and round-trips" {
   let mut valid_count = 0
-  @quickcheck.check(
-    (input : FuzzUrlCandidate) => {
-      try @url.parse(input.0) catch {
-        _ => true
-      } noraise {
-        u => {
-          valid_count += 1
-          let reparsed = @url.parse(u.to_string()) catch { _ => return false }
-          reparsed == u && reparsed.hash() == u.hash()
-        }
+  @quickcheck.check(count=500) <| fn(input : FuzzUrlCandidate) {
+    try @url.parse(input.0) catch {
+      _ => true
+    } noraise {
+      u => {
+        valid_count += 1
+        let reparsed = @url.parse(u.to_string()) catch { _ => return false }
+        reparsed == u && reparsed.hash() == u.hash()
       }
-    },
-    count=500,
-  )
+    }
+  }
   assert_true(valid_count > 50)
 }
 
 ///|
 test "property: decode_query fuzzing never panics and re-encodes cleanly" {
-  @quickcheck.check(
-    (input : SpikyQueryText) => {
-      try @url.decode_query(input.0) catch {
-        _ => true
-      } noraise {
-        pairs => {
-          let reencoded = @url.encode_query(pairs)
-          let redecoded = @url.decode_query(reencoded) catch {
-            _ => return false
-          }
-          let repaired : Array[(String, String)] = []
-          for p in pairs {
-            repaired.push((repair_utf16(p.0), repair_utf16(p.1)))
-          }
-          redecoded == repaired
+  @quickcheck.check(count=400) <| fn(input : SpikyQueryText) {
+    try @url.decode_query(input.0) catch {
+      _ => true
+    } noraise {
+      pairs => {
+        let reencoded = @url.encode_query(pairs)
+        let redecoded = @url.decode_query(reencoded) catch { _ => return false }
+        let repaired : Array[(String, String)] = []
+        for p in pairs {
+          repaired.push((repair_utf16(p.0), repair_utf16(p.1)))
         }
+        redecoded == repaired
       }
-    },
-    count=400,
-  )
+    }
+  }
 }
 
 ///|
@@ -646,55 +629,52 @@ impl @quickcheck.Shrink for DotPath with fn shrink(_) {
 
 ///|
 test "property: resolve_reference matches RFC 3986 merge + remove_dot_segments oracle" {
-  @quickcheck.check(
-    (pair : (Bool, DotPath, DotPath)) => {
-      let (has_host, base_dp, ref_dp) = pair
-      let base_path = if has_host {
-        if base_dp.0.is_empty() {
-          ""
-        } else {
-          "/" + base_dp.0
+  @quickcheck.check(count=500) <| fn(pair : (Bool, DotPath, DotPath)) {
+    let (has_host, base_dp, ref_dp) = pair
+    let base_path = if has_host {
+      if base_dp.0.is_empty() {
+        ""
+      } else {
+        "/" + base_dp.0
+      }
+    } else if base_dp.0.has_prefix("//") {
+      "a/" + base_dp.0
+    } else {
+      base_dp.0
+    }
+    let ref_path = if ref_dp.0.has_prefix("//") {
+      "x/" + ref_dp.0
+    } else {
+      ref_dp.0
+    }
+    let base = try! @url.Url(
+      scheme="http",
+      host?=if has_host { Some("a") } else { None },
+      path=base_path,
+    )
+    let reference = try! @url.Url(path=ref_path)
+    let resolved = base.resolve_reference(reference)
+    let raw_expected = if ref_path.is_empty() {
+      base_path
+    } else if ref_path.has_prefix("/") {
+      oracle_remove_dot_segments(ref_path)
+    } else {
+      let merged = if has_host && base_path.is_empty() {
+        "/" + ref_path
+      } else {
+        match base_path.rev_find_code_unit('/') {
+          Some(idx) =>
+            base_path.unsafe_view(start=0, end=idx + 1).to_owned() + ref_path
+          None => ref_path
         }
-      } else if base_dp.0.has_prefix("//") {
-        "a/" + base_dp.0
-      } else {
-        base_dp.0
       }
-      let ref_path = if ref_dp.0.has_prefix("//") {
-        "x/" + ref_dp.0
-      } else {
-        ref_dp.0
-      }
-      let base = try! @url.Url(
-        scheme="http",
-        host?=if has_host { Some("a") } else { None },
-        path=base_path,
-      )
-      let reference = try! @url.Url(path=ref_path)
-      let resolved = base.resolve_reference(reference)
-      let raw_expected = if ref_path.is_empty() {
-        base_path
-      } else if ref_path.has_prefix("/") {
-        oracle_remove_dot_segments(ref_path)
-      } else {
-        let merged = if has_host && base_path.is_empty() {
-          "/" + ref_path
-        } else {
-          match base_path.rev_find_code_unit('/') {
-            Some(idx) =>
-              base_path.unsafe_view(start=0, end=idx + 1).to_owned() + ref_path
-            None => ref_path
-          }
-        }
-        oracle_remove_dot_segments(merged)
-      }
-      let expected = if !has_host && raw_expected.has_prefix("//") {
-        "/." + raw_expected
-      } else {
-        raw_expected
-      }
-      resolved.path == expected
-    },
-    count=500,
-  )
+      oracle_remove_dot_segments(merged)
+    }
+    let expected = if !has_host && raw_expected.has_prefix("//") {
+      "/." + raw_expected
+    } else {
+      raw_expected
+    }
+    resolved.path == expected
+  }
 }

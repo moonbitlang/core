@@ -126,31 +126,30 @@ fn Literal::fractional(self : Literal, k : Int32) -> String {
 ///|
 /// Every spelling of the same exact decimal must parse to the same double.
 test "quickcheck: parse_double is independent of the spelling" {
-  @quickcheck.check(
-    (input : (Bool, Array[Int32], Int32, Int32, Int32, Int32)) => {
-      let (neg, raw, len_code, exp_code, p, k) = input
-      // Exponents span the whole interesting range: subnormal, normal, and
-      // both saturating ends.
-      let exponent = wrap_index(exp_code, 700) - 350
-      let lit = Literal::make(neg, raw, len_code, exponent)
-      let reference = parsed(lit.plain())
-      [
-        lit.pointed(p),
-        lit.padded(k),
-        lit.leading(k),
-        lit.fractional(k),
-        lit.padded(k + 17),
-        lit.pointed(p + 1),
-      ].all(spelling => {
-        match (parsed(spelling), reference) {
-          (Some(a), Some(b)) => same_double(a, b)
-          (None, None) => true
-          _ => false
-        }
-      })
-    },
-    count=20000,
-  )
+  @quickcheck.check(count=20000) <| fn(
+    input : (Bool, Array[Int32], Int32, Int32, Int32, Int32),
+  ) {
+    let (neg, raw, len_code, exp_code, p, k) = input
+    // Exponents span the whole interesting range: subnormal, normal, and
+    // both saturating ends.
+    let exponent = wrap_index(exp_code, 700) - 350
+    let lit = Literal::make(neg, raw, len_code, exponent)
+    let reference = parsed(lit.plain())
+    [
+      lit.pointed(p),
+      lit.padded(k),
+      lit.leading(k),
+      lit.fractional(k),
+      lit.padded(k + 17),
+      lit.pointed(p + 1),
+    ].all(spelling => {
+      match (parsed(spelling), reference) {
+        (Some(a), Some(b)) => same_double(a, b)
+        (None, None) => true
+        _ => false
+      }
+    })
+  }
 }
 
 ///|
@@ -158,65 +157,56 @@ test "quickcheck: parse_double is independent of the spelling" {
 /// power of ten is too, one rounding gives the correctly rounded result. So
 /// on that subset the parser must agree with plain double arithmetic.
 test "quickcheck: parse_double is exact on the Clinger subset" {
-  @quickcheck.check(
-    (input : (Int64, Int32)) => {
-      let (raw, exp_code) = input
-      // |mantissa| <= 2^53 and |exponent| <= 22 keep both operands exact.
-      let mantissa = raw % 9007199254740993L
-      let exponent = wrap_index(exp_code, 45) - 22
-      let text = "\{mantissa}e\{exponent}"
-      // Built by repeated multiplication rather than `pow`: every power of
-      // ten up to 10^22 is exactly representable, so this is exact.
-      let mut power = 1.0
-      for _ in 0..<exponent.abs() {
-        power = power * 10.0
-      }
-      let expected = if exponent >= 0 {
-        mantissa.to_double() * power
-      } else {
-        mantissa.to_double() / power
-      }
-      parsed(text) is Some(v) && same_double(v, expected)
-    },
-    count=20000,
-  )
+  @quickcheck.check(count=20000) <| fn(input : (Int64, Int32)) {
+    let (raw, exp_code) = input
+    // |mantissa| <= 2^53 and |exponent| <= 22 keep both operands exact.
+    let mantissa = raw % 9007199254740993L
+    let exponent = wrap_index(exp_code, 45) - 22
+    let text = "\{mantissa}e\{exponent}"
+    // Built by repeated multiplication rather than `pow`: every power of
+    // ten up to 10^22 is exactly representable, so this is exact.
+    let mut power = 1.0
+    for _ in 0..<exponent.abs() {
+      power = power * 10.0
+    }
+    let expected = if exponent >= 0 {
+      mantissa.to_double() * power
+    } else {
+      mantissa.to_double() / power
+    }
+    parsed(text) is Some(v) && same_double(v, expected)
+  }
 }
 
 ///|
 /// Parsing is monotone: at a fixed exponent, a larger mantissa cannot parse
 /// to a smaller double.
 test "quickcheck: parse_double is monotone in the mantissa" {
-  @quickcheck.check(
-    (input : (UInt64, UInt64, Int32)) => {
-      let (a, b, exp_code) = input
-      let lo = if a <= b { a } else { b }
-      let hi = if a <= b { b } else { a }
-      let exponent = wrap_index(exp_code, 700) - 350
-      match (parsed("\{lo}e\{exponent}"), parsed("\{hi}e\{exponent}")) {
-        (Some(x), Some(y)) => x <= y
-        // Overflow is reported as an error rather than an infinity, so the
-        // larger mantissa may drop out where the smaller one does not.
-        // The reverse would mean the order was inverted.
-        (Some(_), None) => true
-        (None, None) => true
-        (None, Some(_)) => false
-      }
-    },
-    count=20000,
-  )
+  @quickcheck.check(count=20000) <| fn(input : (UInt64, UInt64, Int32)) {
+    let (a, b, exp_code) = input
+    let lo = if a <= b { a } else { b }
+    let hi = if a <= b { b } else { a }
+    let exponent = wrap_index(exp_code, 700) - 350
+    match (parsed("\{lo}e\{exponent}"), parsed("\{hi}e\{exponent}")) {
+      (Some(x), Some(y)) => x <= y
+      // Overflow is reported as an error rather than an infinity, so the
+      // larger mantissa may drop out where the smaller one does not.
+      // The reverse would mean the order was inverted.
+      (Some(_), None) => true
+      (None, None) => true
+      (None, Some(_)) => false
+    }
+  }
 }
 
 ///|
 /// `Double::to_string` produces a decimal that reads back as the same
 /// double — the round-trip the shortest-representation printer promises.
 test "quickcheck: to_string round-trips through parse_double" {
-  @quickcheck.check(
-    (d : Double) => {
-      if d.is_nan() || d.is_inf() {
-        return true
-      }
-      parsed(d.to_string()) is Some(back) && same_double(back, d)
-    },
-    count=20000,
-  )
+  @quickcheck.check(count=20000) <| fn(d : Double) {
+    if d.is_nan() || d.is_inf() {
+      return true
+    }
+    parsed(d.to_string()) is Some(back) && same_double(back, d)
+  }
 }

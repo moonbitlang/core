@@ -66,16 +66,13 @@ fn model_pop(model : Array[Int32]) -> Int32? {
 /// until empty yields exactly the input in descending order (this is a
 /// max-heap), ending with an empty queue.
 test "quickcheck: draining from_array yields descending sorted order" {
-  @quickcheck.check(
-    (xs : Array[Int32]) => {
-      let queue = @priority_queue.from_array(xs)
-      drain(queue) == descending_sorted(xs) &&
-      queue.length() == xs.length() && // the original queue is untouched
-      queue.pop().map(q => q.length()) ==
-      (if xs.is_empty() { None } else { Some(xs.length() - 1) })
-    },
-    count=300,
-  )
+  @quickcheck.check(count=300) <| fn(xs : Array[Int32]) {
+    let queue = @priority_queue.from_array(xs)
+    drain(queue) == descending_sorted(xs) &&
+    queue.length() == xs.length() && // the original queue is untouched
+    queue.pop().map(q => q.length()) ==
+    (if xs.is_empty() { None } else { Some(xs.length() - 1) })
+  }
 }
 
 ///|
@@ -83,13 +80,10 @@ test "quickcheck: draining from_array yields descending sorted order" {
 /// with equal keys. Duplicates stress tie-handling in `change_and_down` and
 /// `push`'s high/low routing.
 test "quickcheck: draining with heavy duplication stays sorted" {
-  @quickcheck.check(
-    (xs : Array[Int32]) => {
-      let dups = xs.map(x => x % 8)
-      drain(@priority_queue.from_array(dups)) == descending_sorted(dups)
-    },
-    count=300,
-  )
+  @quickcheck.check(count=300) <| fn(xs : Array[Int32]) {
+    let dups = xs.map(x => x % 8)
+    drain(@priority_queue.from_array(dups)) == descending_sorted(dups)
+  }
 }
 
 ///|
@@ -100,42 +94,39 @@ test "quickcheck: draining with heavy duplication stays sorted" {
 /// in-place mutation of shared nodes by a later push/pop would corrupt an
 /// earlier snapshot and be caught here.
 test "quickcheck: old versions survive later operations" {
-  @quickcheck.check(
-    (ops : Array[(Int32, Int32)]) => {
-      let mut queue : @priority_queue.PriorityQueue[Int32] = PriorityQueue([])
-      let model : Array[Int32] = []
-      let snapshots : Array[
-        (@priority_queue.PriorityQueue[Int32], Array[Int32]),
-      ] = [(queue, [])]
-      for i, op in ops {
-        // A small value space deliberately creates shared equal keys.
-        let value = op.0 % 8
-        if op.1 % 3 == 0 {
-          match queue.pop() {
-            Some(rest) => {
-              queue = rest
-              model_pop(model) |> ignore
-            }
-            None => if !model.is_empty() { return false }
+  @quickcheck.check(count=200) <| fn(ops : Array[(Int32, Int32)]) {
+    let mut queue : @priority_queue.PriorityQueue[Int32] = PriorityQueue([])
+    let model : Array[Int32] = []
+    let snapshots : Array[(@priority_queue.PriorityQueue[Int32], Array[Int32])] = [
+      (queue, []),
+    ]
+    for i, op in ops {
+      // A small value space deliberately creates shared equal keys.
+      let value = op.0 % 8
+      if op.1 % 3 == 0 {
+        match queue.pop() {
+          Some(rest) => {
+            queue = rest
+            model_pop(model) |> ignore
           }
-        } else {
-          queue = queue.push(value)
-          model.push(value)
+          None => if !model.is_empty() { return false }
         }
-        if i % 4 == 0 {
-          snapshots.push((queue, model.copy()))
-        }
+      } else {
+        queue = queue.push(value)
+        model.push(value)
       }
-      snapshots.push((queue, model.copy()))
-      for snap in snapshots {
-        if drain(snap.0) != descending_sorted(snap.1) {
-          return false
-        }
+      if i % 4 == 0 {
+        snapshots.push((queue, model.copy()))
       }
-      true
-    },
-    count=200,
-  )
+    }
+    snapshots.push((queue, model.copy()))
+    for snap in snapshots {
+      if drain(snap.0) != descending_sorted(snap.1) {
+        return false
+      }
+    }
+    true
+  }
 }
 
 ///|
@@ -143,56 +134,50 @@ test "quickcheck: old versions survive later operations" {
 /// shapes that build-then-drain never produces. After every operation, peek,
 /// pop results, length and emptiness must agree with a plain-array model.
 test "quickcheck: interleaved push/pop agrees with an array model" {
-  @quickcheck.check(
-    (ops : Array[(Int32, Int32)]) => {
-      let mut queue : @priority_queue.PriorityQueue[Int32] = PriorityQueue([])
-      let model : Array[Int32] = []
-      for op in ops {
-        let value = op.0 % 8
-        if op.1 % 3 == 0 {
-          let expected = model_pop(model)
-          let popped = queue.peek()
-          match queue.pop() {
-            Some(rest) => {
-              if popped != expected {
-                return false
-              }
-              queue = rest
+  @quickcheck.check(count=300) <| fn(ops : Array[(Int32, Int32)]) {
+    let mut queue : @priority_queue.PriorityQueue[Int32] = PriorityQueue([])
+    let model : Array[Int32] = []
+    for op in ops {
+      let value = op.0 % 8
+      if op.1 % 3 == 0 {
+        let expected = model_pop(model)
+        let popped = queue.peek()
+        match queue.pop() {
+          Some(rest) => {
+            if popped != expected {
+              return false
             }
-            None => if expected is Some(_) { return false }
+            queue = rest
           }
-        } else {
-          queue = queue.push(value)
-          model.push(value)
+          None => if expected is Some(_) { return false }
         }
-        if queue.peek() != model_peek(model) ||
-          queue.length() != model.length() ||
-          queue.is_empty() != model.is_empty() {
-          return false
-        }
+      } else {
+        queue = queue.push(value)
+        model.push(value)
       }
-      true
-    },
-    count=300,
-  )
+      if queue.peek() != model_peek(model) ||
+        queue.length() != model.length() ||
+        queue.is_empty() != model.is_empty() {
+        return false
+      }
+    }
+    true
+  }
 }
 
 ///|
 /// to_array and iter report the queue contents in descending priority order
 /// without consuming the queue, and peek is exactly the head of that view.
 test "quickcheck: to_array/iter are descending views and peek is their head" {
-  @quickcheck.check(
-    (xs : Array[Int32]) => {
-      let queue = @priority_queue.from_iter(xs.iter())
-      let expected = descending_sorted(xs)
-      let head = if expected.is_empty() { None } else { Some(expected[0]) }
-      queue.to_array() == expected &&
-      queue.iter().to_array() == expected &&
-      queue.peek() == head &&
-      queue.length() == xs.length()
-    },
-    count=200,
-  )
+  @quickcheck.check(count=200) <| fn(xs : Array[Int32]) {
+    let queue = @priority_queue.from_iter(xs.iter())
+    let expected = descending_sorted(xs)
+    let head = if expected.is_empty() { None } else { Some(expected[0]) }
+    queue.to_array() == expected &&
+    queue.iter().to_array() == expected &&
+    queue.peek() == head &&
+    queue.length() == xs.length()
+  }
 }
 
 ///|
@@ -201,26 +186,23 @@ test "quickcheck: to_array/iter are descending views and peek is their head" {
 /// were built: bulk heapify, pushes in ascending order, or pushes in
 /// descending order. Equal queues must also hash identically.
 test "quickcheck: equal multisets built in different orders are equal" {
-  @quickcheck.check(
-    (xs : Array[Int32]) => {
-      let dups = xs.map(x => x % 8)
-      let built = @priority_queue.from_array(dups)
-      let ascending = dups.copy()
-      ascending.sort()
-      let mut fwd : @priority_queue.PriorityQueue[Int32] = PriorityQueue([])
-      for x in ascending {
-        fwd = fwd.push(x)
-      }
-      let mut rev : @priority_queue.PriorityQueue[Int32] = PriorityQueue([])
-      for x in descending_sorted(dups) {
-        rev = rev.push(x)
-      }
-      built == fwd &&
-      fwd == rev &&
-      built.compare(rev) == 0 &&
-      built == @priority_queue.from_iter(dups.iter()) &&
-      built.hash() == fwd.hash()
-    },
-    count=200,
-  )
+  @quickcheck.check(count=200) <| fn(xs : Array[Int32]) {
+    let dups = xs.map(x => x % 8)
+    let built = @priority_queue.from_array(dups)
+    let ascending = dups.copy()
+    ascending.sort()
+    let mut fwd : @priority_queue.PriorityQueue[Int32] = PriorityQueue([])
+    for x in ascending {
+      fwd = fwd.push(x)
+    }
+    let mut rev : @priority_queue.PriorityQueue[Int32] = PriorityQueue([])
+    for x in descending_sorted(dups) {
+      rev = rev.push(x)
+    }
+    built == fwd &&
+    fwd == rev &&
+    built.compare(rev) == 0 &&
+    built == @priority_queue.from_iter(dups.iter()) &&
+    built.hash() == fwd.hash()
+  }
 }
