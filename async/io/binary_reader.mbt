@@ -345,7 +345,9 @@ pub async fn[R : BinaryReader] read_all_binary(
     raise LengthLimitExceeded
   }
   let total_size = prefix_len + full_len + offset
-  let result = FixedArray::make(total_size, b'0')
+  // Safety: `total_size` is non-negative, and the copies below write exactly
+  // `total_size` bytes before `result` is read or returned.
+  let result = FixedArray::unsafe_make_uninit_bytes(total_size)
   for
     prefix in prefix_list
     dst_offset = 0
