@@ -18,6 +18,9 @@ test "use stdio native/wasm" {
   let _ = stdin.fd()
   let _ = stdout.fd()
   let _ = stderr.fd()
+  let _ = stdin.kind()
+  let _ = stdout.kind()
+  let _ = stderr.kind()
 }
 
 ///|
@@ -37,6 +40,24 @@ test "use stdio wasm-gc/js" {
   )
   debug_inspect(
     @test.expect_error(() => stderr.fd()),
+    content=(
+      #|Failure("`@stdio.stdout` and `@stdio.stderr` are not supported on wasm-gc/js backend")
+    ),
+  )
+  debug_inspect(
+    @test.expect_error(() => stdin.kind()),
+    content=(
+      #|Failure("`@stdio.stdin` is not supported on wasm-gc/js backend")
+    ),
+  )
+  debug_inspect(
+    @test.expect_error(() => stdout.kind()),
+    content=(
+      #|Failure("`@stdio.stdout` and `@stdio.stderr` are not supported on wasm-gc/js backend")
+    ),
+  )
+  debug_inspect(
+    @test.expect_error(() => stderr.kind()),
     content=(
       #|Failure("`@stdio.stdout` and `@stdio.stderr` are not supported on wasm-gc/js backend")
     ),

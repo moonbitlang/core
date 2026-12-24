@@ -29,6 +29,10 @@ pub(all) enum FileKind {
 }
 
 ///|
+pub extend FileKind with Eq::{equal}
+
+///|
 // currently we cannot re-export constructors,
 // so we have to use a hack to make the `FileKind` type available to users.
+#cfg(any(target="native", target="wasm"))
 fn FileKind::from_fd_util_file_kind(k : @fd_util.FileKind) -> FileKind = "%identity"

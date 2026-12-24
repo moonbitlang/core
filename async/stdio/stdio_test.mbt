@@ -24,6 +24,12 @@ let concurrent_stdio_write : @async.Lazy[String] = Lazy(() => {
 
 ///|
 #cfg(any(target="native", target="wasm"))
+let stdio_kind : @async.Lazy[String] = Lazy(() => {
+  @test_util.build_test_program("stdio_kind")
+})
+
+///|
+#cfg(any(target="native", target="wasm"))
 async test "redirect_file" {
   let cat = cat.wait()
   let out_file = "_build/stdio_file_test"
@@ -150,4 +156,46 @@ async test "concurrent stdio write" {
     result.stderr_text().iter().filter(c => c is 'b').count(),
     content="100",
   )
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+async test "stdio kind" {
+  let prog = stdio_kind.wait()
+  let result = @process.run(
+    prog,
+    [],
+    stdin=FromFile("moon.mod"),
+    stdout=Collect,
+    stderr=Discard,
+  )
+  inspect(result.exit_code, content="0")
+  inspect(
+    result.stdout_text().trim(),
+    content="stdin=Regular stdout=Pipe stderr=CharDevice",
+  )
+  let out_file = "_build/stdio_kind_out"
+  let result = @process.run(
+    prog,
+    [],
+    stdin=Empty,
+    stdout=ToFile(out_file),
+    stderr=DuplicateStdout,
+  )
+  inspect(result.exit_code, content="0")
+  inspect(
+    @fs.read_text(out_file).trim(),
+    content="stdin=CharDevice stdout=Regular stderr=Regular",
+  )
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+test "stdio kind sync" {
+  let stdin_kind : @fs.FileKind = @stdio.stdin.kind()
+  let stdout_kind : @fs.FileKind = @stdio.stdout.kind()
+  let stderr_kind : @fs.FileKind = @stdio.stderr.kind()
+  assert_false(stdin_kind is Unknown)
+  assert_false(stdout_kind is Unknown)
+  assert_false(stderr_kind is Unknown)
 }

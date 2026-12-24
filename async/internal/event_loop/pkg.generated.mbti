@@ -101,6 +101,8 @@ pub let stderr : Result[IoHandle, Error]
 
 pub let stdin : Result[IoHandle, Error]
 
+pub fn stdio_kind(IoHandle, context~ : String) -> @fd_util.FileKind raise
+
 pub let stdout : Result[IoHandle, Error]
 
 pub async fn symlink(StringView, StringView, force_symlink~ : Bool, context~ : String) -> Unit

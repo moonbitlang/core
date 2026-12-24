@@ -23,6 +23,21 @@ pub struct Input {
 }
 
 ///|
+fn file_kind_from_fd_util(kind : @fd_util.FileKind) -> @fs.FileKind {
+  match kind {
+    Unknown => Unknown
+    Regular => Regular
+    Directory => Directory
+    SymLink => SymLink
+    Socket => Socket
+    Pipe => Pipe
+    BlockDevice => BlockDevice
+    CharDevice => CharDevice
+    Console => Console
+  }
+}
+
+///|
 /// Return the file descriptor of an input channel.
 ///
 /// If the initialization of the input channel failed,
@@ -31,6 +46,20 @@ pub struct Input {
 /// So `.fd()` can be used as a way to tell if `stdin` is valid.
 pub fn Input::fd(self : Input) -> @types.Fd raise {
   self.io.unwrap_or_error().fd()
+}
+
+///|
+/// Return the file kind of an input channel.
+///
+/// If the initialization of the input channel failed,
+/// for example when `stdin` does not exist (Windows) or is not a valid fd (Unix-like),
+/// this method will fail with error.
+pub fn Input::kind(self : Input) -> @fs.FileKind raise {
+  @event_loop.stdio_kind(
+    self.io.unwrap_or_error(),
+    context="@stdio.Input::kind()",
+  )
+  |> file_kind_from_fd_util
 }
 
 ///|
@@ -104,6 +133,20 @@ pub struct Output {
 /// So `.fd()` can be used as a way to tell if `stdout`/`stderr` is valid.
 pub fn Output::fd(self : Output) -> @types.Fd raise {
   self.io.unwrap_or_error().fd()
+}
+
+///|
+/// Return the file kind of an output channel.
+///
+/// If the initialization of the output channel failed,
+/// for example when `stdout` does not exist (Windows) or is not a valid fd (Unix-like),
+/// this method will fail with error.
+pub fn Output::kind(self : Output) -> @fs.FileKind raise {
+  @event_loop.stdio_kind(
+    self.io.unwrap_or_error(),
+    context="@stdio.Output::kind()",
+  )
+  |> file_kind_from_fd_util
 }
 
 ///|
