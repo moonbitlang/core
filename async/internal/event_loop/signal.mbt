@@ -28,12 +28,8 @@ pub let all_signals : ReadOnlyArray[Int32] = ReadOnlyArray::makei(
 )
 
 ///|
-#cfg(all(target="native", not(platform="windows")))
-const SIGWINCH : Int32 = 28
-
-///|
-#cfg(any(target="wasm", platform="windows"))
-const SIGWINCH : Int32 = -1
+/// `SIGWINCH` on Unix, `-1` on Windows (which has no `SIGWINCH`).
+let sigwinch : Int32 = if platform is Windows { -1 } else { 28 }
 
 ///|
 /// Return the first OS signal code that triggered global cancellation in the
@@ -81,21 +77,19 @@ let global_signal_handler_initialized : @ref.Ref[Bool] = Ref(false)
 /// Can be invoked after the event loop started or invoked multiple times.
 pub fn set_global_cancellation_signals(signals : ReadOnlyArray[Int32]) -> Unit {
   global_signal_handler_initialized.val = true
-  let signals = ReadOnlyArray::from_array([..signals, SIGWINCH])
+  // `SIGWINCH` is recorded in `resize_state` instead of cancelling the
+  // program. The wasm host delivers it only to guests that list it.
+  let signals = if sigwinch >= 0 {
+    ReadOnlyArray::from_array([..signals, sigwinch])
+  } else {
+    signals
+  }
   set_global_cancellation_signals_ffi(
     all_signals,
     all_signals.length(),
     signals,
     signals.length(),
   )
-}
-
-///|
-/// There is no `@tty` on wasm, so no signal is a resize
-#cfg(target="wasm")
-fn notify_resize(signal : Int32) -> Bool {
-  ignore(signal)
-  false
 }
 
 ///|

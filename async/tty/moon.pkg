@@ -9,6 +9,10 @@ import {
   "moonbitlang/core/async/internal/fd_util",
   "moonbitlang/core/async/io",
   "moonbitlang/core/async/os_error",
+}
+
+#cfg(target="native")
+import {
   "moonbitlang/core/async/internal/c_buffer",
 }
 
@@ -24,4 +28,14 @@ import {
   "moonbitlang/core/async/internal/test_util",
 } for "test"
 
-supported_targets = "-all+native"
+#cfg(target="wasm")
+import {
+  "moonbitlang/core/env",
+  "moonbitlang/core/async/fs",
+} for "test"
+
+supported_targets = "-all+native+wasm"
+
+options(
+  targets: { "ffi.native.mbt": [ "native" ], "ffi.wasm.mbt": [ "wasm" ] },
+)

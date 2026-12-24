@@ -72,7 +72,7 @@ let resize_state : @ref.Ref[Resize?] = {
 /// Record `signal` in `resize_state` if it is `SIGWINCH`.
 /// Return whether it was.
 fn notify_resize(signal : Int32) -> Bool {
-  guard signal == SIGWINCH else { return false }
+  guard sigwinch >= 0 && signal == sigwinch else { return false }
   if resize_state.val is Some(resize_state) {
     resize_state.notify()
   }

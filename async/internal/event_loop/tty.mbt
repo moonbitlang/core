@@ -14,16 +14,17 @@
 
 ///|
 /// The reading side of a terminal opened by `@tty`.
-#cfg(platform="windows")
+#cfg(any(target="wasm", platform="windows"))
 struct Tty {
-  /// a console input handle
+  /// non-blocking and registered to the event bus on Unix,
+  /// a console input handle on Windows
   input : IoHandle
   console_buffer : WindowsConsoleBuffer
 }
 
 ///|
 /// The reading side of a terminal opened by `@tty`.
-#cfg(not(platform="windows"))
+#cfg(all(target="native", not(platform="windows")))
 struct Tty {
   /// non-blocking and registered to the event bus
   input : IoHandle
@@ -31,14 +32,14 @@ struct Tty {
 
 ///|
 /// Wrap the terminal input opened by `@tty`.
-#cfg(platform="windows")
+#cfg(any(target="wasm", platform="windows"))
 pub fn Tty::new(input~ : IoHandle) -> Tty {
   { input, console_buffer: WindowsConsoleBuffer(Console), }
 }
 
 ///|
 /// Wrap the terminal input opened by `@tty`.
-#cfg(not(platform="windows"))
+#cfg(all(target="native", not(platform="windows")))
 pub fn Tty::new(input~ : IoHandle) -> Tty {
   { input, }
 }
@@ -60,9 +61,10 @@ pub fn Tty::input_fd(self : Tty) -> @fd_util.Fd {
 /// Return `-1` for a resize, which may be reported after later input.
 /// With `block_resize`, like a blocked signal, a resize does not end the wait
 /// and stays pending until a read without `block_resize`.
-/// `raw` is whether line input is off: then input is read as console input
-/// records, the only source of resizes.
-#cfg(platform="windows")
+/// `raw` is whether line input is off. On Unix the kernel already applies it
+/// to reads; on Windows input is then read as console input records,
+/// the only source of resizes.
+#cfg(target="wasm")
 pub async fn Tty::read(
   self : Tty,
   buf : FixedArray[Byte],
@@ -73,6 +75,66 @@ pub async fn Tty::read(
   context~ : String,
 ) -> Int32 {
   @coroutine.check_cancellation()
+  if platform is Windows {
+    self.read_windows(buf, offset~, len~, raw~, block_resize~, context~)
+  } else {
+    self.read_unix(buf, offset~, len~, block_resize~, context~)
+  }
+}
+
+///|
+/// Wait for input or a resize, then read input.
+/// Return `-1` for a resize, which may be reported after later input.
+/// With `block_resize`, like a blocked signal, a resize does not end the wait
+/// and stays pending until a read without `block_resize`.
+/// `raw` is whether line input is off: then input is read as console input
+/// records, the only source of resizes.
+#cfg(all(target="native", platform="windows"))
+pub async fn Tty::read(
+  self : Tty,
+  buf : FixedArray[Byte],
+  offset~ : Int32,
+  len~ : Int32,
+  raw~ : Bool,
+  block_resize~ : Bool,
+  context~ : String,
+) -> Int32 {
+  @coroutine.check_cancellation()
+  self.read_windows(buf, offset~, len~, raw~, block_resize~, context~)
+}
+
+///|
+/// Wait for input or a resize, then read input.
+/// Return `-1` for a resize, which may be reported after later input.
+/// With `block_resize`, like a blocked signal, a resize does not end the wait
+/// and stays pending until a read without `block_resize`.
+/// `raw` is whether line input is off; the kernel already applies it to reads.
+#cfg(all(target="native", not(platform="windows")))
+pub async fn Tty::read(
+  self : Tty,
+  buf : FixedArray[Byte],
+  offset~ : Int32,
+  len~ : Int32,
+  raw~ : Bool,
+  block_resize~ : Bool,
+  context~ : String,
+) -> Int32 {
+  ignore(raw)
+  @coroutine.check_cancellation()
+  self.read_unix(buf, offset~, len~, block_resize~, context~)
+}
+
+///|
+#cfg(any(target="wasm", platform="windows"))
+async fn Tty::read_windows(
+  self : Tty,
+  buf : FixedArray[Byte],
+  offset~ : Int32,
+  len~ : Int32,
+  raw~ : Bool,
+  block_resize~ : Bool,
+  context~ : String,
+) -> Int32 {
   let resize = resize_state.val.unwrap()
   let console = self.console_buffer
   if console.pending_len > 0 {
@@ -97,23 +159,15 @@ pub async fn Tty::read(
 }
 
 ///|
-/// Wait for input or a resize, then read input.
-/// Return `-1` for a resize, which may be reported after later input.
-/// With `block_resize`, like a blocked signal, a resize does not end the wait
-/// and stays pending until a read without `block_resize`.
-/// `raw` is whether line input is off; the kernel already applies it to reads.
 #cfg(not(platform="windows"))
-pub async fn Tty::read(
+async fn Tty::read_unix(
   self : Tty,
   buf : FixedArray[Byte],
   offset~ : Int32,
   len~ : Int32,
-  raw~ : Bool,
   block_resize~ : Bool,
   context~ : String,
 ) -> Int32 {
-  ignore(raw)
-  @coroutine.check_cancellation()
   let resize = resize_state.val.unwrap()
   for ;; {
     if !block_resize && resize.pending {
@@ -143,11 +197,11 @@ pub async fn Tty::read(
 
 ///|
 /// `sizeof(INPUT_RECORD)` (20 bytes) in `UInt16` code units of the job buffer
-#cfg(platform="windows")
+#cfg(any(target="wasm", platform="windows"))
 const INPUT_RECORD_UNITS : Int32 = 10
 
 ///|
-#cfg(platform="windows")
+#cfg(any(target="wasm", platform="windows"))
 async fn Tty::read_console_input(
   self : Tty,
   buf : FixedArray[Byte],
@@ -193,7 +247,7 @@ async fn Tty::read_console_input(
 }
 
 ///|
-#cfg(platform="windows")
+#cfg(any(target="wasm", platform="windows"))
 priv struct ReadConsoleInputJob(Job)
 
 ///|
@@ -215,6 +269,47 @@ extern "C" fn ReadConsoleInputJob::new(
 #cfg(platform="windows")
 #borrow(job)
 extern "C" fn ReadConsoleInputJob::resized(job : ReadConsoleInputJob) -> Bool = "moonbit_rt_read_console_input_job_get_resized"
+
+///|
+/// `len` is in UTF-16 code units. The result is copied back with
+/// `thread_pool/get_read_console_result`. The job waits for console input
+/// records and owns the event that cancels the wait.
+#cfg(target="wasm")
+#unsafe_skip_stub_check
+#borrow(input)
+fn JobHandle::read_console_input(input : @fd_util.Fd, len : Int32) -> JobHandle = "moonbitlang/async" "thread_pool/make_read_console_input_job"
+
+///|
+/// As in native, `len` is the capacity of `buf` in code units. The host keeps
+/// the records itself, but reads only as many as `buf[:len]` could hold.
+/// Failure to create the cancellation event surfaces as a failed Job, so
+/// `error` is never set.
+#cfg(target="wasm")
+fn ReadConsoleInputJob::new(
+  input : @fd_util.Fd,
+  buf : FixedArray[UInt16],
+  len : Int32,
+  error : @ref.Ref[Int32],
+) -> ReadConsoleInputJob {
+  ignore(error)
+  ReadConsoleInputJob(
+    Job(JobHandle::read_console_input(input, len), copy_output=job => {
+      job.get_read_console_result(buf, 0, len)
+    }),
+  )
+}
+
+///|
+#cfg(target="wasm")
+#unsafe_skip_stub_check
+fn JobHandle::read_console_input_resized(self : JobHandle) -> Bool = "moonbitlang/async" "thread_pool/read_console_input_job_get_resized"
+
+///|
+/// Whether a resize was read along with the returned input
+#cfg(target="wasm")
+fn ReadConsoleInputJob::resized(self : ReadConsoleInputJob) -> Bool {
+  self.0.handle.read_console_input_resized()
+}
 
 ///|
 /// Consume a resize already observed by the event loop, without reading input.
