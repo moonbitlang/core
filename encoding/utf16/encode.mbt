@@ -22,7 +22,9 @@ pub fn encode(
   endianness~ : Endian = Little,
 ) -> Bytes {
   let bom_length = if bom { 2 } else { 0 }
-  let arr = FixedArray::make(str.length() * 2 + bom_length, b'\x00')
+  // SAFETY: the BOM fills the first `bom_length` bytes, and either branch then
+  // writes two bytes for each of the `str.length()` code units.
+  let arr = FixedArray::unsafe_make_uninit_bytes(str.length() * 2 + bom_length)
   if endianness is Little {
     if bom {
       arr[0] = 0xFF

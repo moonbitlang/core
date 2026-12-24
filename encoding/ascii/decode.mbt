@@ -67,7 +67,9 @@ fn decode_scalar(bytes : BytesView) -> String raise Malformed {
 #cfg(not(target="js"))
 fn decode_v128(bytes : BytesView) -> String raise Malformed {
   let length = bytes.length()
-  let result = FixedArray::make(length * 2, b'\x00')
+  // SAFETY: each input byte writes two consecutive output bytes. `result` is
+  // dropped on error, so it is only returned once all of it is written.
+  let result = FixedArray::unsafe_make_uninit_bytes(length * 2)
   for rest = bytes, result_offset = 0 {
     match rest {
       [v128le(block), .. tail] => {
