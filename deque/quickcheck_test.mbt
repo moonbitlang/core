@@ -134,140 +134,128 @@ test "quickcheck: mutation sequences agree with an array model" {
 
 ///|
 test "quickcheck: reads and iteration survive ring-buffer wraparound" {
-  @quickcheck.check(
-    (input : (Array[Int32], Int32)) => {
-      let (xs, r) = input
-      guard !xs.is_empty() else { return true }
-      let len = xs.length()
-      // rot in 1..<len makes the contents wrap; rot == len lands head back
-      // on slot 0, which must behave identically.
-      let rot = 1 + (r & 0x3fffffff) % len
-      let dq = wrapped_deque(xs, capacity=len, rot~)
-      guard agrees_with_model(dq, xs) else { return false }
-      guard dq.iter().to_array() == xs &&
-        dq.rev_iter().to_array() == xs.rev() &&
-        dq.rev().to_array() == xs.rev() &&
-        @deque.from_iter(xs.iter()).to_array() == xs else {
-        return false
-      }
-      guard dq.get(-1) == None && dq.get(len) == None else { return false }
-      let mut ok = true
-      dq.eachi((i, x) => if xs[i] != x { ok = false })
-      dq.rev_eachi((i, x) => if xs[len - 1 - i] != x { ok = false })
-      guard ok else { return false }
-      let (front, back) = dq.as_views()
-      front.to_owned() + back.to_owned() == xs
-    },
-    count=200,
-  )
+  @quickcheck.check(count=200) <| fn(input : (Array[Int32], Int32)) {
+    let (xs, r) = input
+    guard !xs.is_empty() else { return true }
+    let len = xs.length()
+    // rot in 1..<len makes the contents wrap; rot == len lands head back
+    // on slot 0, which must behave identically.
+    let rot = 1 + (r & 0x3fffffff) % len
+    let dq = wrapped_deque(xs, capacity=len, rot~)
+    guard agrees_with_model(dq, xs) else { return false }
+    guard dq.iter().to_array() == xs &&
+      dq.rev_iter().to_array() == xs.rev() &&
+      dq.rev().to_array() == xs.rev() &&
+      @deque.from_iter(xs.iter()).to_array() == xs else {
+      return false
+    }
+    guard dq.get(-1) == None && dq.get(len) == None else { return false }
+    let mut ok = true
+    dq.eachi((i, x) => if xs[i] != x { ok = false })
+    dq.rev_eachi((i, x) => if xs[len - 1 - i] != x { ok = false })
+    guard ok else { return false }
+    let (front, back) = dq.as_views()
+    front.to_owned() + back.to_owned() == xs
+  }
 }
 
 ///|
 test "quickcheck: capacity changes preserve wrapped contents" {
-  @quickcheck.check(
-    (input : (Array[Int32], Int32)) => {
-      let (xs, r) = input
-      guard !xs.is_empty() else { return true }
-      let len = xs.length()
-      let rot = 1 + (r & 0x3fffffff) % len
-      // reserve_capacity must linearize a wrapped deque without corruption.
-      let grown = wrapped_deque(xs, capacity=len, rot~)
-      grown.reserve_capacity(2 * len + 3)
-      guard grown.capacity() >= 2 * len + 3 && grown.to_array() == xs else {
-        return false
-      }
-      // shrink_to_fit on a deque that wraps inside spare capacity.
-      let spare = wrapped_deque(
-        xs,
-        capacity=2 * len,
-        rot=len + 1 + (r & 0x3fffffff) % len,
-      )
-      guard spare.to_array() == xs else { return false }
-      spare.shrink_to_fit()
-      guard spare.capacity() == len && spare.to_array() == xs else {
-        return false
-      }
-      // Organic growth: pushing past capacity while wrapped must relocate
-      // both views in order.
-      let dq = wrapped_deque(xs, capacity=len, rot~)
-      for x in xs {
-        dq.push_back(x)
-      }
-      dq.to_array() == xs + xs && dq.copy().to_array() == xs + xs
-    },
-    count=200,
-  )
+  @quickcheck.check(count=200) <| fn(input : (Array[Int32], Int32)) {
+    let (xs, r) = input
+    guard !xs.is_empty() else { return true }
+    let len = xs.length()
+    let rot = 1 + (r & 0x3fffffff) % len
+    // reserve_capacity must linearize a wrapped deque without corruption.
+    let grown = wrapped_deque(xs, capacity=len, rot~)
+    grown.reserve_capacity(2 * len + 3)
+    guard grown.capacity() >= 2 * len + 3 && grown.to_array() == xs else {
+      return false
+    }
+    // shrink_to_fit on a deque that wraps inside spare capacity.
+    let spare = wrapped_deque(
+      xs,
+      capacity=2 * len,
+      rot=len + 1 + (r & 0x3fffffff) % len,
+    )
+    guard spare.to_array() == xs else { return false }
+    spare.shrink_to_fit()
+    guard spare.capacity() == len && spare.to_array() == xs else {
+      return false
+    }
+    // Organic growth: pushing past capacity while wrapped must relocate
+    // both views in order.
+    let dq = wrapped_deque(xs, capacity=len, rot~)
+    for x in xs {
+      dq.push_back(x)
+    }
+    dq.to_array() == xs + xs && dq.copy().to_array() == xs + xs
+  }
 }
 
 ///|
 test "quickcheck: bulk operations on a wrapped deque match array semantics" {
-  @quickcheck.check(
-    (input : (Array[Int32], Int32)) => {
-      let (xs, r) = input
-      guard !xs.is_empty() else { return true }
-      let len = xs.length()
-      let rot = 1 + (r & 0x3fffffff) % len
-      let dq = wrapped_deque(xs, capacity=len, rot~)
-      guard dq.map(x => x * 2 + 1).to_array() == xs.map(x => x * 2 + 1) &&
-        dq.mapi((i, x) => i + x).to_array() == xs.mapi((i, x) => i + x) &&
-        dq.filter(x => x % 3 == 0).to_array() == xs.filter(x => x % 3 == 0) else {
+  @quickcheck.check(count=200) <| fn(input : (Array[Int32], Int32)) {
+    let (xs, r) = input
+    guard !xs.is_empty() else { return true }
+    let len = xs.length()
+    let rot = 1 + (r & 0x3fffffff) % len
+    let dq = wrapped_deque(xs, capacity=len, rot~)
+    guard dq.map(x => x * 2 + 1).to_array() == xs.map(x => x * 2 + 1) &&
+      dq.mapi((i, x) => i + x).to_array() == xs.mapi((i, x) => i + x) &&
+      dq.filter(x => x % 3 == 0).to_array() == xs.filter(x => x % 3 == 0) else {
+      return false
+    }
+    for x in xs {
+      if dq.search(x) != xs.search(x) || !dq.contains(x) {
         return false
       }
-      for x in xs {
-        if dq.search(x) != xs.search(x) || !dq.contains(x) {
-          return false
-        }
-      }
-      // A probe value that is usually absent.
-      guard dq.search(r) == xs.search(r) && dq.contains(r) == xs.contains(r) else {
-        return false
-      }
-      let retained = wrapped_deque(xs, capacity=len, rot~)
-      retained.retain(x => x % 3 != 0)
-      guard retained.to_array() == xs.filter(x => x % 3 != 0) else {
-        return false
-      }
-      let reversed = wrapped_deque(xs, capacity=len, rot~)
-      reversed.rev_in_place()
-      guard reversed.to_array() == xs.rev() else { return false }
-      // append reads a wrapped source and writes into a wrapped target,
-      // leaving the source untouched.
-      let a = wrapped_deque(xs, capacity=len, rot~)
-      let b = wrapped_deque(xs.rev(), capacity=len, rot~)
-      a.append(b)
-      a.to_array() == xs + xs.rev() && b.to_array() == xs.rev()
-    },
-    count=200,
-  )
+    }
+    // A probe value that is usually absent.
+    guard dq.search(r) == xs.search(r) && dq.contains(r) == xs.contains(r) else {
+      return false
+    }
+    let retained = wrapped_deque(xs, capacity=len, rot~)
+    retained.retain(x => x % 3 != 0)
+    guard retained.to_array() == xs.filter(x => x % 3 != 0) else {
+      return false
+    }
+    let reversed = wrapped_deque(xs, capacity=len, rot~)
+    reversed.rev_in_place()
+    guard reversed.to_array() == xs.rev() else { return false }
+    // append reads a wrapped source and writes into a wrapped target,
+    // leaving the source untouched.
+    let a = wrapped_deque(xs, capacity=len, rot~)
+    let b = wrapped_deque(xs.rev(), capacity=len, rot~)
+    a.append(b)
+    a.to_array() == xs + xs.rev() && b.to_array() == xs.rev()
+  }
 }
 
 ///|
 test "quickcheck: binary_search on a sorted wrapped deque" {
-  @quickcheck.check(
-    (input : (Array[Int32], Int32)) => {
-      let (xs, r) = input
-      guard !xs.is_empty() else { return true }
-      let sorted = xs.copy()
-      sorted.sort()
-      let len = sorted.length()
-      let rot = 1 + (r & 0x3fffffff) % len
-      let dq = wrapped_deque(sorted, capacity=len, rot~)
-      for x in xs {
-        match dq.binary_search(x) {
-          Ok(i) => if i < 0 || i >= len || dq[i] != x { return false }
-          Err(_) => return false
-        }
+  @quickcheck.check(count=200) <| fn(input : (Array[Int32], Int32)) {
+    let (xs, r) = input
+    guard !xs.is_empty() else { return true }
+    let sorted = xs.copy()
+    sorted.sort()
+    let len = sorted.length()
+    let rot = 1 + (r & 0x3fffffff) % len
+    let dq = wrapped_deque(sorted, capacity=len, rot~)
+    for x in xs {
+      match dq.binary_search(x) {
+        Ok(i) => if i < 0 || i >= len || dq[i] != x { return false }
+        Err(_) => return false
       }
-      // A probe that may be absent must report a correct insertion point.
-      match dq.binary_search(r) {
-        Ok(i) => i >= 0 && i < len && dq[i] == r
-        Err(i) =>
-          i >= 0 &&
-          i <= len &&
-          (i == 0 || dq[i - 1] < r) &&
-          (i == len || dq[i] > r)
-      }
-    },
-    count=200,
-  )
+    }
+    // A probe that may be absent must report a correct insertion point.
+    match dq.binary_search(r) {
+      Ok(i) => i >= 0 && i < len && dq[i] == r
+      Err(i) =>
+        i >= 0 &&
+        i <= len &&
+        (i == 0 || dq[i - 1] < r) &&
+        (i == len || dq[i] > r)
+    }
+  }
 }

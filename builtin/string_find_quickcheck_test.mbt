@@ -31,65 +31,60 @@ fn bools_to_ab(bits : Array[Bool]) -> String {
 
 ///|
 test "quickcheck: find and rev_find agree with naive references" {
-  @quickcheck.check(
-    (input : (Array[Bool], Array[Bool])) => {
-      let (text_bits, needle_bits) = input
-      let text = bools_to_ab(text_bits)
-      // clamp the needle into the multi-unit regime the two-anchor search
-      // handles; single-unit and empty needles take separate code paths
-      guard needle_bits.length() >= 2 else { return true }
-      let needle = bools_to_ab(needle_bits)
-      text.find(needle) == naive_find(text, needle) &&
-      text.rev_find(needle) == naive_rev_find(text, needle)
-    },
-    count=200,
-  )
+  @quickcheck.check(count=200) <| fn(input : (Array[Bool], Array[Bool])) {
+    let (text_bits, needle_bits) = input
+    let text = bools_to_ab(text_bits)
+    // clamp the needle into the multi-unit regime the two-anchor search
+    // handles; single-unit and empty needles take separate code paths
+    guard needle_bits.length() >= 2 else { return true }
+    let needle = bools_to_ab(needle_bits)
+    text.find(needle) == naive_find(text, needle) &&
+    text.rev_find(needle) == naive_rev_find(text, needle)
+  }
 }
 
 ///|
 test "quickcheck: fallback-forcing inputs agree with naive references" {
-  @quickcheck.check(
-    (input : (UInt32, UInt32, UInt32, Array[Bool])) => {
-      let (p0, q0, flip0, mix) = input
-      // needle 'a'*p + 'b' + 'a'*q: anchors are 'a'/'a' (or 'a'/'b' when
-      // q == 0), interior mostly 'a' — the adversarial family
-      let p = (p0 % 14).reinterpret_as_int() + 1
-      let q = (q0 % 15).reinterpret_as_int()
-      let needle = String::make(p, 'a') + "b" + String::make(q, 'a')
-      let m = needle.length()
-      guard m >= 3 else { return true }
-      // corrupted block: one interior char flipped, anchors intact, so a
-      // block-start candidate passes the anchor test and fails verification
-      let flip = 1 +
-        (flip0 % (m - 2).reinterpret_as_uint()).reinterpret_as_int()
-      let sb = StringBuilder(capacity=m)
-      for i in 0..<m {
-        let c = needle.unsafe_get(i)
-        if i == flip {
-          sb.write_char(if c == 'a' { 'b' } else { 'a' })
-        } else {
-          sb.write_char(if c == 'a' { 'a' } else { 'b' })
-        }
+  @quickcheck.check(count=25) <| fn(
+    input : (UInt32, UInt32, UInt32, Array[Bool]),
+  ) {
+    let (p0, q0, flip0, mix) = input
+    // needle 'a'*p + 'b' + 'a'*q: anchors are 'a'/'a' (or 'a'/'b' when
+    // q == 0), interior mostly 'a' — the adversarial family
+    let p = (p0 % 14).reinterpret_as_int() + 1
+    let q = (q0 % 15).reinterpret_as_int()
+    let needle = String::make(p, 'a') + "b" + String::make(q, 'a')
+    let m = needle.length()
+    guard m >= 3 else { return true }
+    // corrupted block: one interior char flipped, anchors intact, so a
+    // block-start candidate passes the anchor test and fails verification
+    let flip = 1 + (flip0 % (m - 2).reinterpret_as_uint()).reinterpret_as_int()
+    let sb = StringBuilder(capacity=m)
+    for i in 0..<m {
+      let c = needle.unsafe_get(i)
+      if i == flip {
+        sb.write_char(if c == 'a' { 'b' } else { 'a' })
+      } else {
+        sb.write_char(if c == 'a' { 'a' } else { 'b' })
       }
-      let corrupted = sb.to_string()
-      guard corrupted != needle else { return true }
-      // 70 corrupted blocks on each side exhaust the budget in both
-      // directions before any mixture hit; the mixture randomizes genuine
-      // occurrences and further decoys in the middle
-      let buf = StringBuilder(capacity=(mix.length() + 140) * m)
-      for _ in 0..<70 {
-        buf.write_string(corrupted)
-      }
-      for hit in mix {
-        buf.write_string(if hit { needle } else { corrupted })
-      }
-      for _ in 0..<70 {
-        buf.write_string(corrupted)
-      }
-      let text = buf.to_string()
-      text.find(needle) == naive_find(text, needle) &&
-      text.rev_find(needle) == naive_rev_find(text, needle)
-    },
-    count=25,
-  )
+    }
+    let corrupted = sb.to_string()
+    guard corrupted != needle else { return true }
+    // 70 corrupted blocks on each side exhaust the budget in both
+    // directions before any mixture hit; the mixture randomizes genuine
+    // occurrences and further decoys in the middle
+    let buf = StringBuilder(capacity=(mix.length() + 140) * m)
+    for _ in 0..<70 {
+      buf.write_string(corrupted)
+    }
+    for hit in mix {
+      buf.write_string(if hit { needle } else { corrupted })
+    }
+    for _ in 0..<70 {
+      buf.write_string(corrupted)
+    }
+    let text = buf.to_string()
+    text.find(needle) == naive_find(text, needle) &&
+    text.rev_find(needle) == naive_rev_find(text, needle)
+  }
 }

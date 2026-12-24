@@ -33,5 +33,5 @@ fn expect_parse_error(
   msg : String,
   loc~ : SourceLoc,
 ) -> ParseError raise Failure {
-  expect_error(() => parse(input) |> ignore, msg, loc~)
+  expect_error(loc~, () => parse(input) |> ignore, msg)
 }

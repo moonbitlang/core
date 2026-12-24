@@ -389,14 +389,11 @@ pub fn BytesView::iter(self : BytesView) -> Iter[Byte] {
 pub fn BytesView::rev_iter(self : BytesView) -> Iter[Byte] {
   let len = self.length()
   let mut i = len
-  Iter(
-    fn() {
-      guard i > 0 else { None }
-      i -= 1
-      Some(self.unsafe_get(i))
-    },
-    size_hint=len,
-  )
+  Iter(size_hint=len) <| fn() {
+    guard i > 0 else { None }
+    i -= 1
+    Some(self.unsafe_get(i))
+  }
 }
 
 ///|

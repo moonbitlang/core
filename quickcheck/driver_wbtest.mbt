@@ -65,7 +65,6 @@ test "failure report includes aggregate statistics" {
 test "failed cases do not run the observer" {
   let observed = []
   let _ = report(
-    (_ : Int32) => false,
     observe=_ => {
       observed.push(())
       []
@@ -73,6 +72,7 @@ test "failed cases do not run the observer" {
     count=1,
     max_size=0,
     max_shrinks=0,
+    (_ : Int32) => false,
   )
   assert_true(observed.is_empty())
 }

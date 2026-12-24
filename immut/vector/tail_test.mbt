@@ -63,8 +63,8 @@ test "tail fold rev_fold and map stay consistent" {
   let doubled = values.map(x => x * 2)
   assert_true(doubled[0] == 0)
   assert_true(doubled[39] == 78)
-  assert_true(values.fold((acc, x) => acc + x, init=0) == 780)
-  assert_true(values.rev_fold((acc, x) => acc + x, init=0) == 780)
+  assert_true(values.fold(init=0, (acc, x) => acc + x) == 780)
+  assert_true(values.rev_fold(init=0, (acc, x) => acc + x) == 780)
 }
 
 ///|

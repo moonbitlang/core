@@ -44,19 +44,16 @@ fn eisel_lemire_is_exact(
 ///|
 /// Whatever the fast path accepts must match the exact conversion.
 test "quickcheck: accepted Eisel-Lemire values are correctly rounded" {
-  @quickcheck.check(
-    (input : (UInt64, Int32, Int32, Bool)) => {
-      let (raw, shift_code, exp_code, negative) = input
-      // The shift spreads mantissas across every magnitude, including the
-      // small values a uniform UInt64 almost never produces.
-      let mantissa = raw >> wrap_index(shift_code, 64)
-      // Exponents overshoot the table range (-348..=347) on both sides so
-      // the bounds check is exercised alongside the conversion.
-      let exponent = wrap_index(exp_code, 723) - 361
-      eisel_lemire_is_exact(mantissa, exponent, negative)
-    },
-    count=20000,
-  )
+  @quickcheck.check(count=20000) <| fn(input : (UInt64, Int32, Int32, Bool)) {
+    let (raw, shift_code, exp_code, negative) = input
+    // The shift spreads mantissas across every magnitude, including the
+    // small values a uniform UInt64 almost never produces.
+    let mantissa = raw >> wrap_index(shift_code, 64)
+    // Exponents overshoot the table range (-348..=347) on both sides so
+    // the bounds check is exercised alongside the conversion.
+    let exponent = wrap_index(exp_code, 723) - 361
+    eisel_lemire_is_exact(mantissa, exponent, negative)
+  }
 }
 
 ///|
@@ -64,16 +61,13 @@ test "quickcheck: accepted Eisel-Lemire values are correctly rounded" {
 /// carries into the next exponent and halfway cases cluster; the ambiguity
 /// rejection has to fire exactly there.
 test "quickcheck: Eisel-Lemire stays exact near binade boundaries" {
-  @quickcheck.check(
-    (input : (Int32, Int32, Int32, Bool)) => {
-      let (bit_code, delta_code, exp_code, negative) = input
-      let base = 1UL << wrap_index(bit_code, 64)
-      let delta = (wrap_index(delta_code, 9) - 4).to_int64()
-      // Wrapping addition is fine: any UInt64 is a valid mantissa.
-      let mantissa = base + delta.reinterpret_as_uint64()
-      let exponent = wrap_index(exp_code, 723) - 361
-      eisel_lemire_is_exact(mantissa, exponent, negative)
-    },
-    count=20000,
-  )
+  @quickcheck.check(count=20000) <| fn(input : (Int32, Int32, Int32, Bool)) {
+    let (bit_code, delta_code, exp_code, negative) = input
+    let base = 1UL << wrap_index(bit_code, 64)
+    let delta = (wrap_index(delta_code, 9) - 4).to_int64()
+    // Wrapping addition is fine: any UInt64 is a valid mantissa.
+    let mantissa = base + delta.reinterpret_as_uint64()
+    let exponent = wrap_index(exp_code, 723) - 361
+    eisel_lemire_is_exact(mantissa, exponent, negative)
+  }
 }

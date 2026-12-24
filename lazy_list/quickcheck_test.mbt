@@ -255,33 +255,27 @@ test "quickcheck: a pipeline of combinators agrees with the Array model" {
 
 ///|
 test "quickcheck: the queries agree with the model" {
-  @quickcheck.check(
-    (source : Array[Int32]) => {
-      let xs = @lazy_list.from_iter(source.iter())
-      xs.is_empty() == source.is_empty() &&
-      xs.head() == source.get(0) &&
-      (match xs.tail() {
-        None => source.is_empty()
-        Some(rest) => rest.to_array() == source[1:].to_owned()
-      }) &&
-      xs.fold(init=0, (acc, x) => acc * 3 + x) ==
-      source.fold(init=0, (acc, x) => acc * 3 + x) &&
-      xs.iter().to_array() == source
-    },
-    count=1000,
-  )
+  @quickcheck.check(count=1000) <| fn(source : Array[Int32]) {
+    let xs = @lazy_list.from_iter(source.iter())
+    xs.is_empty() == source.is_empty() &&
+    xs.head() == source.get(0) &&
+    (match xs.tail() {
+      None => source.is_empty()
+      Some(rest) => rest.to_array() == source[1:].to_owned()
+    }) &&
+    xs.fold(init=0, (acc, x) => acc * 3 + x) ==
+    source.fold(init=0, (acc, x) => acc * 3 + x) &&
+    xs.iter().to_array() == source
+  }
 }
 
 ///|
 test "quickcheck: each visits every element in order, exactly once" {
-  @quickcheck.check(
-    (source : Array[Int32]) => {
-      let seen = []
-      @lazy_list.from_iter(source.iter()).each(x => seen.push(x))
-      seen == source
-    },
-    count=500,
-  )
+  @quickcheck.check(count=500) <| fn(source : Array[Int32]) {
+    let seen = []
+    @lazy_list.from_iter(source.iter()).each(x => seen.push(x))
+    seen == source
+  }
 }
 
 // =====================================================================
@@ -290,24 +284,21 @@ test "quickcheck: each visits every element in order, exactly once" {
 
 ///|
 test "quickcheck: functor and monad laws" {
-  @quickcheck.check(
-    (input : (Array[Int32], Int32, Int32)) => {
-      let (source, j, k) = input
-      let xs = () => @lazy_list.from_iter(source.iter())
-      let f = (x : Int32) => x + j
-      let g = (x : Int32) => x * k
-      // map id == id, and map is composition-preserving
-      xs().map(x => x).to_array() == source &&
-      xs().map(f).map(g).to_array() == xs().map(x => g(f(x))).to_array() &&
-      // flat_map with a singleton is map (the monad's right identity
-      // composed with map)
-      xs().flat_map(x => @lazy_list.from_iter([|f(x)|])).to_array() ==
-      xs().map(f).to_array() &&
-      // ...and with the empty list it annihilates
-      xs().flat_map(_ => @lazy_list.empty()).to_array() == ([] : Array[Int32])
-    },
-    count=1000,
-  )
+  @quickcheck.check(count=1000) <| fn(input : (Array[Int32], Int32, Int32)) {
+    let (source, j, k) = input
+    let xs = () => @lazy_list.from_iter(source.iter())
+    let f = (x : Int32) => x + j
+    let g = (x : Int32) => x * k
+    // map id == id, and map is composition-preserving
+    xs().map(x => x).to_array() == source &&
+    xs().map(f).map(g).to_array() == xs().map(x => g(f(x))).to_array() &&
+    // flat_map with a singleton is map (the monad's right identity
+    // composed with map)
+    xs().flat_map(x => @lazy_list.from_iter([|f(x)|])).to_array() ==
+    xs().map(f).to_array() &&
+    // ...and with the empty list it annihilates
+    xs().flat_map(_ => @lazy_list.empty()).to_array() == ([] : Array[Int32])
+  }
 }
 
 ///|
@@ -339,54 +330,45 @@ test "quickcheck: concat is a monoid, and splits at take/drop" {
 
 ///|
 test "quickcheck: take_while and drop_while partition at the same point" {
-  @quickcheck.check(
-    (input : (Array[Int32], Int32)) => {
-      let (source, k) = input
-      let xs = () => @lazy_list.from_iter(source.iter())
-      let pred = (x : Int32) => x < k
-      let front = xs().take_while(pred).to_array()
-      let back = xs().drop_while(pred).to_array()
-      front + back == source &&
-      // the split is exactly at the first failure
-      front.all(pred) &&
-      (back.is_empty() || !pred(back[0]))
-    },
-    count=1000,
-  )
+  @quickcheck.check(count=1000) <| fn(input : (Array[Int32], Int32)) {
+    let (source, k) = input
+    let xs = () => @lazy_list.from_iter(source.iter())
+    let pred = (x : Int32) => x < k
+    let front = xs().take_while(pred).to_array()
+    let back = xs().drop_while(pred).to_array()
+    front + back == source &&
+    // the split is exactly at the first failure
+    front.all(pred) &&
+    (back.is_empty() || !pred(back[0]))
+  }
 }
 
 ///|
 test "quickcheck: filter is idempotent and commutes with itself" {
-  @quickcheck.check(
-    (input : (Array[Int32], Int32, Int32)) => {
-      let (source, j, k) = input
-      let xs = () => @lazy_list.from_iter(source.iter())
-      let p = (x : Int32) => wrap_index(x, 2 + wrap_index(j, 5)) == 0
-      let q = (x : Int32) => wrap_index(x, 2 + wrap_index(k, 7)) == 1
-      xs().filter(p).filter(p).to_array() == xs().filter(p).to_array() &&
-      xs().filter(p).filter(q).to_array() == xs().filter(q).filter(p).to_array() &&
-      xs().filter(p).filter(q).to_array() ==
-      xs().filter(x => p(x) && q(x)).to_array()
-    },
-    count=1000,
-  )
+  @quickcheck.check(count=1000) <| fn(input : (Array[Int32], Int32, Int32)) {
+    let (source, j, k) = input
+    let xs = () => @lazy_list.from_iter(source.iter())
+    let p = (x : Int32) => wrap_index(x, 2 + wrap_index(j, 5)) == 0
+    let q = (x : Int32) => wrap_index(x, 2 + wrap_index(k, 7)) == 1
+    xs().filter(p).filter(p).to_array() == xs().filter(p).to_array() &&
+    xs().filter(p).filter(q).to_array() == xs().filter(q).filter(p).to_array() &&
+    xs().filter(p).filter(q).to_array() ==
+    xs().filter(x => p(x) && q(x)).to_array()
+  }
 }
 
 ///|
 test "quickcheck: zip stops at the shorter side and preserves both projections" {
-  @quickcheck.check(
-    (input : (Array[Int32], Array[Int32])) => {
-      let (a, b) = input
-      let zipped = @lazy_list.from_iter(a.iter())
-        .zip(@lazy_list.from_iter(b.iter()))
-        .to_array()
-      let n = @cmp.minimum(a.length(), b.length())
-      zipped.length() == n &&
-      zipped.map(pair => pair.0) == a[0:n].to_owned() &&
-      zipped.map(pair => pair.1) == b[0:n].to_owned()
-    },
-    count=1000,
-  )
+  @quickcheck.check(count=1000) <| fn(input : (Array[Int32], Array[Int32])) {
+    let (a, b) = input
+    let zipped = @lazy_list.from_iter(a.iter())
+      .zip(@lazy_list.from_iter(b.iter()))
+      .to_array()
+    let n = @cmp.minimum(a.length(), b.length())
+    zipped.length() == n &&
+    zipped.map(pair => pair.0) == a[0:n].to_owned() &&
+    zipped.map(pair => pair.1) == b[0:n].to_owned()
+  }
 }
 
 // =====================================================================
@@ -398,59 +380,47 @@ test "quickcheck: take forces the prefix and never looks ahead" {
   // The load-bearing property of the whole structure. `take(n)` on an
   // infinite list must terminate, which it can only do by leaving the
   // n-th cell's tail unforced — so the count is `n - 1`, not `n`.
-  @quickcheck.check(
-    (value : Int32) => {
-      let n = wrap_index(value, 40)
-      let forced = Ref(0)
-      let taken = nats(forced).take(n).to_array()
-      let expected = Array::makei(n, i => i)
-      taken == expected && forced.val == (if n <= 0 { 0 } else { n - 1 })
-    },
-    count=200,
-  )
+  @quickcheck.check(count=200) <| fn(value : Int32) {
+    let n = wrap_index(value, 40)
+    let forced = Ref(0)
+    let taken = nats(forced).take(n).to_array()
+    let expected = Array::makei(n, i => i)
+    taken == expected && forced.val == (if n <= 0 { 0 } else { n - 1 })
+  }
 }
 
 ///|
 test "quickcheck: drop forces exactly n cells" {
-  @quickcheck.check(
-    (value : Int32) => {
-      let n = wrap_index(value, 40)
-      let forced = Ref(0)
-      let rest = nats(forced).drop(n)
-      forced.val == n && rest.head() == Some(n) && forced.val == n
-    },
-    count=200,
-  )
+  @quickcheck.check(count=200) <| fn(value : Int32) {
+    let n = wrap_index(value, 40)
+    let forced = Ref(0)
+    let rest = nats(forced).drop(n)
+    forced.val == n && rest.head() == Some(n) && forced.val == n
+  }
 }
 
 ///|
 test "quickcheck: take_while stops at the first failure and no further" {
-  @quickcheck.check(
-    (value : Int32) => {
-      let n = wrap_index(value, 40)
-      let forced = Ref(0)
-      let taken = nats(forced).take_while(x => x < n).to_array()
-      // Reaching the failing cell `n` costs `n` thunks; nothing past it
-      // is touched.
-      taken == Array::makei(n, i => i) && forced.val == n
-    },
-    count=200,
-  )
+  @quickcheck.check(count=200) <| fn(value : Int32) {
+    let n = wrap_index(value, 40)
+    let forced = Ref(0)
+    let taken = nats(forced).take_while(x => x < n).to_array()
+    // Reaching the failing cell `n` costs `n` thunks; nothing past it
+    // is touched.
+    taken == Array::makei(n, i => i) && forced.val == n
+  }
 }
 
 ///|
 test "quickcheck: filter forces only up to the next match" {
-  @quickcheck.check(
-    (value : Int32) => {
-      let m = 1 + wrap_index(value, 30)
-      let forced = Ref(0)
-      // The first element satisfying `x % m == m - 1` is `m - 1`, so
-      // the scan must walk exactly that far and stop.
-      let matched = nats(forced).filter(x => wrap_index(x, m) == m - 1).take(1)
-      forced.val == m - 1 && matched.to_array() == [m - 1]
-    },
-    count=200,
-  )
+  @quickcheck.check(count=200) <| fn(value : Int32) {
+    let m = 1 + wrap_index(value, 30)
+    let forced = Ref(0)
+    // The first element satisfying `x % m == m - 1` is `m - 1`, so
+    // the scan must walk exactly that far and stop.
+    let matched = nats(forced).filter(x => wrap_index(x, m) == m - 1).take(1)
+    forced.val == m - 1 && matched.to_array() == [m - 1]
+  }
 }
 
 ///|
@@ -479,79 +449,70 @@ test "queries and map force nothing on their own" {
 
 ///|
 test "quickcheck: map applies its function once per cell reached" {
-  @quickcheck.check(
-    (value : Int32) => {
-      let n = 1 + wrap_index(value, 30)
-      let forced = Ref(0)
-      let applied = Ref(0)
-      let taken = nats(forced)
-        .map(x => {
-          applied.val += 1
-          x * 2
-        })
-        .take(n)
-        .to_array()
-      taken == Array::makei(n, i => i * 2) &&
-      applied.val == n &&
-      forced.val == n - 1
-    },
-    count=200,
-  )
+  @quickcheck.check(count=200) <| fn(value : Int32) {
+    let n = 1 + wrap_index(value, 30)
+    let forced = Ref(0)
+    let applied = Ref(0)
+    let taken = nats(forced)
+      .map(x => {
+        applied.val += 1
+        x * 2
+      })
+      .take(n)
+      .to_array()
+    taken == Array::makei(n, i => i * 2) &&
+    applied.val == n &&
+    forced.val == n - 1
+  }
 }
 
 ///|
 test "quickcheck: tails are memoized, so re-traversal is free" {
-  @quickcheck.check(
-    (value : Int32) => {
-      let length = wrap_index(value, 30)
-      let forced = Ref(0)
-      let xs = finite(length, forced)
-      let first = xs.to_array()
-      let after_first = forced.val
-      // Every subsequent walk must run no thunk at all.
-      let second = xs.to_array()
-      let third = xs.map(x => x).to_array()
-      first == Array::makei(length, i => i) &&
-      second == first &&
-      third == first &&
-      after_first == length &&
-      forced.val == after_first
-    },
-    count=200,
-  )
+  @quickcheck.check(count=200) <| fn(value : Int32) {
+    let length = wrap_index(value, 30)
+    let forced = Ref(0)
+    let xs = finite(length, forced)
+    let first = xs.to_array()
+    let after_first = forced.val
+    // Every subsequent walk must run no thunk at all.
+    let second = xs.to_array()
+    let third = xs.map(x => x).to_array()
+    first == Array::makei(length, i => i) &&
+    second == first &&
+    third == first &&
+    after_first == length &&
+    forced.val == after_first
+  }
 }
 
 ///|
 test "quickcheck: concat leaves its right-hand side untouched" {
-  @quickcheck.check(
-    (input : (Int32, Int32)) => {
-      let length = wrap_index(input.0, 20)
-      let prefix = wrap_index(input.1, 20)
-      let left_forced = Ref(0)
-      let right_forced = Ref(0)
-      let joined = finite(length, left_forced).concat(nats(right_forced))
-      let taken = joined.take(prefix).to_array()
-      // both sides count up from 0, so the boundary is visible in the
-      // elements as well as in the counters
-      let expected = Array::makei(prefix, i => {
-        if i < length {
-          i
-        } else {
-          i - length
-        }
-      })
-      if prefix <= length {
-        // consuming a prefix that fits inside the left side must not
-        // force the right side at all
-        taken == expected && right_forced.val == 0
+  @quickcheck.check(count=400) <| fn(input : (Int32, Int32)) {
+    let length = wrap_index(input.0, 20)
+    let prefix = wrap_index(input.1, 20)
+    let left_forced = Ref(0)
+    let right_forced = Ref(0)
+    let joined = finite(length, left_forced).concat(nats(right_forced))
+    let taken = joined.take(prefix).to_array()
+    // both sides count up from 0, so the boundary is visible in the
+    // elements as well as in the counters
+    let expected = Array::makei(prefix, i => {
+      if i < length {
+        i
       } else {
-        // past the boundary, only the overshoot is forced — and one
-        // cell less than that, since `take` never looks ahead
-        taken == expected && right_forced.val == prefix - length - 1
+        i - length
       }
-    },
-    count=400,
-  )
+    })
+    if prefix <= length {
+      // consuming a prefix that fits inside the left side must not
+      // force the right side at all
+      taken == expected && right_forced.val == 0
+    } else {
+      // past the boundary, only the overshoot is forced — and one
+      // cell less than that, since `take` never looks ahead
+      taken == expected && right_forced.val == prefix - length - 1
+    }
+  }
 }
 
 ///|
@@ -559,19 +520,16 @@ test "quickcheck: zip is left-biased" {
   // Documented asymmetry: the left tail is forced before the right, so
   // a left side that ends first leaves the right untouched, while a
   // right side that ends first costs one extra left cell.
-  @quickcheck.check(
-    (value : Int32) => {
-      let n = 1 + wrap_index(value, 20)
-      let left_forced = Ref(0)
-      let right_forced = Ref(0)
-      let zipped = finite(n, left_forced).zip(nats(right_forced)).to_array()
-      zipped.length() == n &&
-      // the left ran out, so the right was never pulled past the pairs
-      // it supplied
-      right_forced.val == n - 1
-    },
-    count=200,
-  )
+  @quickcheck.check(count=200) <| fn(value : Int32) {
+    let n = 1 + wrap_index(value, 20)
+    let left_forced = Ref(0)
+    let right_forced = Ref(0)
+    let zipped = finite(n, left_forced).zip(nats(right_forced)).to_array()
+    zipped.length() == n &&
+    // the left ran out, so the right was never pulled past the pairs
+    // it supplied
+    right_forced.val == n - 1
+  }
 }
 
 ///|
@@ -579,21 +537,18 @@ test "quickcheck: flat_map skips runs of empty inner lists without recursing" {
   // The iterative empty-skip is what keeps a long run of empty
   // mappings off the stack; a recursive implementation would overflow
   // well before the end of this list.
-  @quickcheck.check(
-    (value : Int32) => {
-      let threshold = 1 + wrap_index(value, 2000)
-      let source = @lazy_list.from_iter(Array::makei(20000, i => i).iter())
-      let mapped = source.flat_map(x => {
-        if x < threshold {
-          @lazy_list.empty()
-        } else {
-          @lazy_list.from_iter([|x|])
-        }
-      })
-      mapped.head() == Some(threshold)
-    },
-    count=50,
-  )
+  @quickcheck.check(count=50) <| fn(value : Int32) {
+    let threshold = 1 + wrap_index(value, 2000)
+    let source = @lazy_list.from_iter(Array::makei(20000, i => i).iter())
+    let mapped = source.flat_map(x => {
+      if x < threshold {
+        @lazy_list.empty()
+      } else {
+        @lazy_list.from_iter([|x|])
+      }
+    })
+    mapped.head() == Some(threshold)
+  }
 }
 
 ///|
@@ -643,19 +598,16 @@ fn shaped_concat(depth : Int32, seed : Int32) -> @lazy_list.LazyList[Int32] {
 
 ///|
 test "quickcheck: a chain of concats forces at generated nesting shapes" {
-  @quickcheck.check(
-    (seed : Int32) => {
-      let depth = 20000
-      let xs = shaped_concat(depth, seed)
-      // Reaching the second element is what walks the whole nesting: it
-      // is the first tail force, so it is the one that has to see
-      // through every pending append at once.
-      xs.take(2).to_array() == [0, 1] &&
-      // ...and the rest of the traversal has to come out in order.
-      xs.to_array() == Array::makei(depth, i => i)
-    },
-    count=20,
-  )
+  @quickcheck.check(count=20) <| fn(seed : Int32) {
+    let depth = 20000
+    let xs = shaped_concat(depth, seed)
+    // Reaching the second element is what walks the whole nesting: it
+    // is the first tail force, so it is the one that has to see
+    // through every pending append at once.
+    xs.take(2).to_array() == [0, 1] &&
+    // ...and the rest of the traversal has to come out in order.
+    xs.to_array() == Array::makei(depth, i => i)
+  }
 }
 
 ///|
@@ -666,22 +618,19 @@ test "quickcheck: appending while consuming keeps the order" {
   // implementation overflows outright. What is asserted here is the
   // order; the quadratic variant still produces it, and shows up only
   // as runtime.
-  @quickcheck.check(
-    (value : Int32) => {
-      let steps = 20000
-      let start = wrap_index(value, 100)
-      let mut cur = @lazy_list.from_iter(Array::makei(steps + 1, i => i).iter())
-      let seen = []
-      for i in 0..<steps {
-        cur = cur.concat(@lazy_list.from_iter([|start + i|]))
-        seen.push(cur.head().unwrap())
-        cur = cur.tail().unwrap()
-      }
-      seen == Array::makei(steps, i => i) &&
-      cur.to_array() == [steps] + Array::makei(steps, i => start + i)
-    },
-    count=5,
-  )
+  @quickcheck.check(count=5) <| fn(value : Int32) {
+    let steps = 20000
+    let start = wrap_index(value, 100)
+    let mut cur = @lazy_list.from_iter(Array::makei(steps + 1, i => i).iter())
+    let seen = []
+    for i in 0..<steps {
+      cur = cur.concat(@lazy_list.from_iter([|start + i|]))
+      seen.push(cur.head().unwrap())
+      cur = cur.tail().unwrap()
+    }
+    seen == Array::makei(steps, i => i) &&
+    cur.to_array() == [steps] + Array::makei(steps, i => start + i)
+  }
 }
 
 // =====================================================================
@@ -694,26 +643,20 @@ test "quickcheck: the lazy combinators stay total on an infinite list" {
   // input must do so without diverging. Anything that over-forces by
   // even one cell hangs here rather than failing, which is exactly why
   // the counts above are pinned exactly.
-  @quickcheck.check(
-    (value : Int32) => {
-      let n = wrap_index(value, 25)
-      let counter = Ref(0)
-      let expected = Array::makei(n, i => i)
-      nats(counter).take(n).to_array() == expected &&
-      nats(counter).drop(n).take(1).to_array() == [n] &&
-      nats(counter).take_while(x => x < n).to_array() == expected &&
-      nats(counter).map(x => x).take(n).to_array() == expected &&
-      nats(counter).filter(x => x >= n).take(1).to_array() == [n] &&
-      nats(counter).zip(nats(counter)).take(n).to_array() ==
-      expected.map(i => (i, i)) &&
-      nats(counter).concat(nats(counter)).take(n).to_array() == expected &&
-      nats(counter)
-      .flat_map(x => @lazy_list.from_iter([|x|]))
-      .take(n)
-      .to_array() ==
-      expected &&
-      nats(counter).iter().take(n).to_array() == expected
-    },
-    count=100,
-  )
+  @quickcheck.check(count=100) <| fn(value : Int32) {
+    let n = wrap_index(value, 25)
+    let counter = Ref(0)
+    let expected = Array::makei(n, i => i)
+    nats(counter).take(n).to_array() == expected &&
+    nats(counter).drop(n).take(1).to_array() == [n] &&
+    nats(counter).take_while(x => x < n).to_array() == expected &&
+    nats(counter).map(x => x).take(n).to_array() == expected &&
+    nats(counter).filter(x => x >= n).take(1).to_array() == [n] &&
+    nats(counter).zip(nats(counter)).take(n).to_array() ==
+    expected.map(i => (i, i)) &&
+    nats(counter).concat(nats(counter)).take(n).to_array() == expected &&
+    nats(counter).flat_map(x => @lazy_list.from_iter([|x|])).take(n).to_array() ==
+    expected &&
+    nats(counter).iter().take(n).to_array() == expected
+  }
 }

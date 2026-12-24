@@ -534,28 +534,28 @@ test "panic array_repeat negative" {
 ///|
 test "array_fold" {
   let arr = [1, 2, 3]
-  let sum = arr.fold((acc, x) => acc + x, init=0)
+  let sum = arr.fold(init=0, (acc, x) => acc + x)
   @test.assert_eq(sum, 6)
 }
 
 ///|
 test "array_rev_fold" {
   let arr = [1, 2, 3]
-  let sum = arr.rev_fold((acc, x) => acc + x, init=0)
+  let sum = arr.rev_fold(init=0, (acc, x) => acc + x)
   @test.assert_eq(sum, 6)
 }
 
 ///|
 test "array_foldi" {
   let arr = [1, 2, 3]
-  let sum = arr.foldi((i, acc, x) => acc + i + x, init=0)
+  let sum = arr.foldi(init=0, (i, acc, x) => acc + i + x)
   @test.assert_eq(sum, 9)
 }
 
 ///|
 test "array_rev_foldi" {
   let arr = [1, 2, 3]
-  let sum = arr.rev_foldi((i, acc, x) => acc + i + x, init=0)
+  let sum = arr.rev_foldi(init=0, (i, acc, x) => acc + i + x)
   @test.assert_eq(sum, 9)
 }
 

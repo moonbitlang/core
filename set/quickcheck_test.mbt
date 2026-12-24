@@ -70,141 +70,129 @@ fn agrees_with_model(set : @set.Set[Int32], model : Array[Int32]) -> Bool {
 
 ///|
 test "quickcheck: insert/remove sequences agree with an ordered array model" {
-  @quickcheck.check(
-    (ops : Array[(Int32, Int32)]) => {
-      let set : @set.Set[Int32] = Set([])
-      let model : Array[Int32] = []
-      for op in ops {
-        // A small key space deliberately re-adds present keys and removes
-        // absent ones; a third of the ops are removals so keys churn through
-        // the linked list repeatedly.
-        let key = op.0 % 31
-        if op.1 % 3 == 0 {
-          if set.remove_and_check(key) != model.contains(key) {
-            return false
-          }
-          model_remove(model, key)
-        } else {
-          if set.insert_and_check(key) != !model.contains(key) {
-            return false
-          }
-          model_add(model, key)
-        }
-        if !agrees_with_model(set, model) {
+  @quickcheck.check(count=200) <| fn(ops : Array[(Int32, Int32)]) {
+    let set : @set.Set[Int32] = Set([])
+    let model : Array[Int32] = []
+    for op in ops {
+      // A small key space deliberately re-adds present keys and removes
+      // absent ones; a third of the ops are removals so keys churn through
+      // the linked list repeatedly.
+      let key = op.0 % 31
+      if op.1 % 3 == 0 {
+        if set.remove_and_check(key) != model.contains(key) {
           return false
         }
+        model_remove(model, key)
+      } else {
+        if set.insert_and_check(key) != !model.contains(key) {
+          return false
+        }
+        model_add(model, key)
       }
-      true
-    },
-    count=200,
-  )
+      if !agrees_with_model(set, model) {
+        return false
+      }
+    }
+    true
+  }
 }
 
 ///|
 test "quickcheck: unlinking head, tail, and middle keeps the chain intact" {
-  @quickcheck.check(
-    (xs : Array[Int32]) => {
-      let model = first_occurrences(xs.map(x => x % 31))
-      let set = @set.Set(model)
-      guard set.to_array() == model else { return false }
-      while model.length() > 0 {
-        // Rotate through removing the first, last, and middle element of the
-        // current order, then re-add it (must land at the end) and remove it
-        // again so the set shrinks by one element per round.
-        let idx = match model.length() % 3 {
-          0 => 0
-          1 => model.length() - 1
-          _ => model.length() / 2
-        }
-        let key = model[idx]
-        set.remove(key)
-        model.remove(idx) |> ignore
-        if set.to_array() != model {
-          return false
-        }
-        set.insert(key)
-        model.push(key)
-        if set.to_array() != model {
-          return false
-        }
-        set.remove(key)
-        model.pop() |> ignore
+  @quickcheck.check(count=200) <| fn(xs : Array[Int32]) {
+    let model = first_occurrences(xs.map(x => x % 31))
+    let set = @set.Set(model)
+    guard set.to_array() == model else { return false }
+    while model.length() > 0 {
+      // Rotate through removing the first, last, and middle element of the
+      // current order, then re-add it (must land at the end) and remove it
+      // again so the set shrinks by one element per round.
+      let idx = match model.length() % 3 {
+        0 => 0
+        1 => model.length() - 1
+        _ => model.length() / 2
       }
-      set.is_empty() && set.to_array() == []
-    },
-    count=200,
-  )
+      let key = model[idx]
+      set.remove(key)
+      model.remove(idx) |> ignore
+      if set.to_array() != model {
+        return false
+      }
+      set.insert(key)
+      model.push(key)
+      if set.to_array() != model {
+        return false
+      }
+      set.remove(key)
+      model.pop() |> ignore
+    }
+    set.is_empty() && set.to_array() == []
+  }
 }
 
 ///|
 test "quickcheck: construction keeps first-occurrence order and iterators agree" {
-  @quickcheck.check(
-    (xs : Array[Int32]) => {
-      let keys = xs.map(x => x % 31)
-      let expected = first_occurrences(keys)
-      let set = @set.Set(keys)
-      let via_each : Array[Int32] = []
-      set.each(k => via_each.push(k))
-      let via_eachi : Array[Int32] = []
-      let mut indices_ok = true
-      set.eachi((i, k) => {
-        if i != via_eachi.length() {
-          indices_ok = false
-        }
-        via_eachi.push(k)
-      })
-      set.length() == expected.length() &&
-      set.to_array() == expected &&
-      set.iter().to_array() == expected &&
-      via_each == expected &&
-      via_eachi == expected &&
-      indices_ok &&
-      @set.from_iter(keys.iter()).to_array() == expected &&
-      set.copy().to_array() == expected &&
-      set == Set(expected)
-    },
-    count=300,
-  )
+  @quickcheck.check(count=300) <| fn(xs : Array[Int32]) {
+    let keys = xs.map(x => x % 31)
+    let expected = first_occurrences(keys)
+    let set = @set.Set(keys)
+    let via_each : Array[Int32] = []
+    set.each(k => via_each.push(k))
+    let via_eachi : Array[Int32] = []
+    let mut indices_ok = true
+    set.eachi((i, k) => {
+      if i != via_eachi.length() {
+        indices_ok = false
+      }
+      via_eachi.push(k)
+    })
+    set.length() == expected.length() &&
+    set.to_array() == expected &&
+    set.iter().to_array() == expected &&
+    via_each == expected &&
+    via_eachi == expected &&
+    indices_ok &&
+    @set.from_iter(keys.iter()).to_array() == expected &&
+    set.copy().to_array() == expected &&
+    set == Set(expected)
+  }
 }
 
 ///|
 test "quickcheck: set algebra matches array references, order included" {
-  @quickcheck.check(
-    (input : (Array[Int32], Array[Int32])) => {
-      let (xs, ys) = input
-      let a_keys = first_occurrences(xs.map(x => x % 31))
-      let b_keys = first_occurrences(ys.map(x => x % 31))
-      let a = @set.Set(a_keys)
-      let b = @set.Set(b_keys)
-      // union: elements of `a` in order, then novel elements of `b` in order.
-      let union_ref = a_keys.copy()
-      for k in b_keys {
-        if !union_ref.contains(k) {
-          union_ref.push(k)
-        }
+  @quickcheck.check(count=200) <| fn(input : (Array[Int32], Array[Int32])) {
+    let (xs, ys) = input
+    let a_keys = first_occurrences(xs.map(x => x % 31))
+    let b_keys = first_occurrences(ys.map(x => x % 31))
+    let a = @set.Set(a_keys)
+    let b = @set.Set(b_keys)
+    // union: elements of `a` in order, then novel elements of `b` in order.
+    let union_ref = a_keys.copy()
+    for k in b_keys {
+      if !union_ref.contains(k) {
+        union_ref.push(k)
       }
-      // intersection/difference: elements of `a` in order, filtered.
-      let inter_ref = a_keys.filter(k => b_keys.contains(k))
-      let diff_ref = a_keys.filter(k => !b_keys.contains(k))
-      // symmetric difference: `a`-only elements, then `b`-only elements.
-      let sym_ref = [..diff_ref, ..b_keys.filter(k => !a_keys.contains(k))]
-      a.union(b).to_array() == union_ref &&
-      a.intersection(b).to_array() == inter_ref &&
-      a.difference(b).to_array() == diff_ref &&
-      a.symmetric_difference(b).to_array() == sym_ref &&
-      (a | b).to_array() == union_ref &&
-      (a & b).to_array() == inter_ref &&
-      (a - b).to_array() == diff_ref &&
-      (a ^ b).to_array() == sym_ref &&
-      a.is_disjoint(b) == inter_ref.is_empty() &&
-      a.is_subset(b) == diff_ref.is_empty() &&
-      a.is_superset(b) == b_keys.iter().all(k => a_keys.contains(k)) &&
-      // The operands must be undisturbed by the operations above.
-      a.to_array() == a_keys &&
-      b.to_array() == b_keys
-    },
-    count=200,
-  )
+    }
+    // intersection/difference: elements of `a` in order, filtered.
+    let inter_ref = a_keys.filter(k => b_keys.contains(k))
+    let diff_ref = a_keys.filter(k => !b_keys.contains(k))
+    // symmetric difference: `a`-only elements, then `b`-only elements.
+    let sym_ref = [..diff_ref, ..b_keys.filter(k => !a_keys.contains(k))]
+    a.union(b).to_array() == union_ref &&
+    a.intersection(b).to_array() == inter_ref &&
+    a.difference(b).to_array() == diff_ref &&
+    a.symmetric_difference(b).to_array() == sym_ref &&
+    (a | b).to_array() == union_ref &&
+    (a & b).to_array() == inter_ref &&
+    (a - b).to_array() == diff_ref &&
+    (a ^ b).to_array() == sym_ref &&
+    a.is_disjoint(b) == inter_ref.is_empty() &&
+    a.is_subset(b) == diff_ref.is_empty() &&
+    a.is_superset(b) == b_keys.iter().all(k => a_keys.contains(k)) &&
+    // The operands must be undisturbed by the operations above.
+    a.to_array() == a_keys &&
+    b.to_array() == b_keys
+  }
 }
 
 ///|

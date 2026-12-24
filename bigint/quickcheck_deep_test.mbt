@@ -159,59 +159,54 @@ test "multiplication closed forms with maximal carry chains" {
 test "quickcheck: distributivity across mixed size classes" {
   // sizes span 1 limb to 120 limbs so that schoolbook, single-limb, and
   // Karatsuba paths all participate in the same identity
-  @quickcheck.check(
-    (input : (Int32, Int32, Int32, Int32)) => {
-      let (s, i, j, k) = input
-      let szs : Array[Int32] = [1, 2, 49, 50, 51, 120]
-      let sa = szs[(i & 0x7fffffff) % szs.length()]
-      let sb = szs[(j & 0x7fffffff) % szs.length()]
-      let sc = szs[(k & 0x7fffffff) % szs.length()]
-      let seed = seed_u64(s) * UInt64(0x9E3779B9)
-      let a = mag_of_limbs(seed + UInt64(1), sa)
-      let b = mag_of_limbs(seed + UInt64(2), sb)
-      let c = mag_of_limbs(seed + UInt64(3), sc)
-      a * (b + c) == a * b + a * c &&
-      a + b - b == a &&
-      a * b / b == a &&
-      (a * b % b).is_zero()
-    },
-    count=60,
-  )
+  @quickcheck.check(count=60) <| fn(input : (Int32, Int32, Int32, Int32)) {
+    let (s, i, j, k) = input
+    let szs : Array[Int32] = [1, 2, 49, 50, 51, 120]
+    let sa = szs[(i & 0x7fffffff) % szs.length()]
+    let sb = szs[(j & 0x7fffffff) % szs.length()]
+    let sc = szs[(k & 0x7fffffff) % szs.length()]
+    let seed = seed_u64(s) * UInt64(0x9E3779B9)
+    let a = mag_of_limbs(seed + UInt64(1), sa)
+    let b = mag_of_limbs(seed + UInt64(2), sb)
+    let c = mag_of_limbs(seed + UInt64(3), sc)
+    a * (b + c) == a * b + a * c &&
+    a + b - b == a &&
+    a * b / b == a &&
+    (a * b % b).is_zero()
+  }
 }
 
 ///|
 test "quickcheck: truncated division law across mixed size classes" {
-  @quickcheck.check(
-    (input : (Int32, Int32, Int32, Bool, Bool)) => {
-      let (s, i, j, na, nb) = input
-      // `mag_of_limbs` counts 32-bit chunks. Extending through 256 chunks
-      // crosses the native/wasm recursive-division threshold at 128 chunks.
-      let la = 1 + (i & 255)
-      let lb = 1 + (j & 255)
-      let seed = seed_u64(s) * UInt64(0xDEADBEEF) + UInt64(12345)
-      let a0 = mag_of_limbs(seed, la)
-      let b0 = mag_of_limbs(seed + UInt64(424242), lb)
-      let a = if na { -a0 } else { a0 }
-      let b = if nb { -b0 } else { b0 }
-      let (q, r) = a.div_rem(b)
-      guard q == a / b && r == a % b else { return false }
-      guard q * b + r == a else { return false }
-      let abs_r = if r < BigInt(0) { -r } else { r }
-      let abs_b = if b < BigInt(0) { -b } else { b }
-      guard abs_r < abs_b else { return false }
-      // truncated convention: remainder takes the dividend's sign,
-      // quotient rounds toward zero
-      guard r.is_zero() || (r < BigInt(0)) == (a < BigInt(0)) else {
-        return false
-      }
-      guard q.is_zero() ||
-        (q < BigInt(0)) == ((a < BigInt(0)) != (b < BigInt(0))) else {
-        return false
-      }
-      true
-    },
-    count=120,
-  )
+  @quickcheck.check(count=120) <| fn(
+    input : (Int32, Int32, Int32, Bool, Bool),
+  ) {
+    let (s, i, j, na, nb) = input
+    // `mag_of_limbs` counts 32-bit chunks. Extending through 256 chunks
+    // crosses the native/wasm recursive-division threshold at 128 chunks.
+    let la = 1 + (i & 255)
+    let lb = 1 + (j & 255)
+    let seed = seed_u64(s) * UInt64(0xDEADBEEF) + UInt64(12345)
+    let a0 = mag_of_limbs(seed, la)
+    let b0 = mag_of_limbs(seed + UInt64(424242), lb)
+    let a = if na { -a0 } else { a0 }
+    let b = if nb { -b0 } else { b0 }
+    let (q, r) = a.div_rem(b)
+    guard q == a / b && r == a % b else { return false }
+    guard q * b + r == a else { return false }
+    let abs_r = if r < BigInt(0) { -r } else { r }
+    let abs_b = if b < BigInt(0) { -b } else { b }
+    guard abs_r < abs_b else { return false }
+    // truncated convention: remainder takes the dividend's sign,
+    // quotient rounds toward zero
+    guard r.is_zero() || (r < BigInt(0)) == (a < BigInt(0)) else {
+      return false
+    }
+    guard q.is_zero() || (q < BigInt(0)) == ((a < BigInt(0)) != (b < BigInt(0))) else {
+      return false
+    }
+    true
+  }
 }
 
 ///|

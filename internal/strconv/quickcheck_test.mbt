@@ -296,98 +296,80 @@ fn render(magnitude : UInt64, base : Int32, flags : Int32) -> String {
 
 ///|
 test "quickcheck: signed numerals at the type boundaries" {
-  @quickcheck.check(
-    (input : (UInt64, Int32, Int32, Int32)) => {
-      let (raw, choice, base_code, flags) = input
-      let base = bases[wrap_index(base_code, bases.length())]
-      let render_base = if base is (2..<=36) { base } else { 10 }
-      let text = render(pick_magnitude(raw, choice), render_base, flags)
-      actual_int64(text, base) == oracle_int64(text, base) &&
-      actual_int(text, base) ==
-      (match oracle_int64(text, base) {
-        Some(v) if v >= -2147483648L && v <= 2147483647L => Some(v.to_int())
-        _ => None
-      })
-    },
-    count=20000,
-  )
+  @quickcheck.check(count=20000) <| fn(input : (UInt64, Int32, Int32, Int32)) {
+    let (raw, choice, base_code, flags) = input
+    let base = bases[wrap_index(base_code, bases.length())]
+    let render_base = if base is (2..<=36) { base } else { 10 }
+    let text = render(pick_magnitude(raw, choice), render_base, flags)
+    actual_int64(text, base) == oracle_int64(text, base) &&
+    actual_int(text, base) ==
+    (match oracle_int64(text, base) {
+      Some(v) if v >= -2147483648L && v <= 2147483647L => Some(v.to_int())
+      _ => None
+    })
+  }
 }
 
 ///|
 test "quickcheck: unsigned numerals at the type boundaries" {
-  @quickcheck.check(
-    (input : (UInt64, Int32, Int32, Int32)) => {
-      let (raw, choice, base_code, flags) = input
-      let base = bases[wrap_index(base_code, bases.length())]
-      let render_base = if base is (2..<=36) { base } else { 10 }
-      let text = render(pick_magnitude(raw, choice), render_base, flags)
-      actual_uint64(text, base) == oracle_uint64(text, base) &&
-      actual_uint(text, base) ==
-      (match oracle_uint64(text, base) {
-        Some(v) if v <= 0xffffffffUL => Some(v.to_uint())
-        _ => None
-      })
-    },
-    count=20000,
-  )
+  @quickcheck.check(count=20000) <| fn(input : (UInt64, Int32, Int32, Int32)) {
+    let (raw, choice, base_code, flags) = input
+    let base = bases[wrap_index(base_code, bases.length())]
+    let render_base = if base is (2..<=36) { base } else { 10 }
+    let text = render(pick_magnitude(raw, choice), render_base, flags)
+    actual_uint64(text, base) == oracle_uint64(text, base) &&
+    actual_uint(text, base) ==
+    (match oracle_uint64(text, base) {
+      Some(v) if v <= 0xffffffffUL => Some(v.to_uint())
+      _ => None
+    })
+  }
 }
 
 ///|
 test "quickcheck: parse_int64 agrees with the grammar" {
-  @quickcheck.check(
-    (input : (Int32, Array[Int32])) => {
-      let (base_code, codes) = input
-      let base = bases[wrap_index(base_code, bases.length())]
-      let text = make_text(codes)
-      actual_int64(text, base) == oracle_int64(text, base)
-    },
-    count=20000,
-  )
+  @quickcheck.check(count=20000) <| fn(input : (Int32, Array[Int32])) {
+    let (base_code, codes) = input
+    let base = bases[wrap_index(base_code, bases.length())]
+    let text = make_text(codes)
+    actual_int64(text, base) == oracle_int64(text, base)
+  }
 }
 
 ///|
 test "quickcheck: parse_uint64 agrees with the grammar" {
-  @quickcheck.check(
-    (input : (Int32, Array[Int32])) => {
-      let (base_code, codes) = input
-      let base = bases[wrap_index(base_code, bases.length())]
-      let text = make_text(codes)
-      actual_uint64(text, base) == oracle_uint64(text, base)
-    },
-    count=20000,
-  )
+  @quickcheck.check(count=20000) <| fn(input : (Int32, Array[Int32])) {
+    let (base_code, codes) = input
+    let base = bases[wrap_index(base_code, bases.length())]
+    let text = make_text(codes)
+    actual_uint64(text, base) == oracle_uint64(text, base)
+  }
 }
 
 ///|
 test "quickcheck: parse_int is parse_int64 narrowed to 32 bits" {
-  @quickcheck.check(
-    (input : (Int32, Array[Int32])) => {
-      let (base_code, codes) = input
-      let base = bases[wrap_index(base_code, bases.length())]
-      let text = make_text(codes)
-      let expected = match oracle_int64(text, base) {
-        Some(v) if v >= -2147483648L && v <= 2147483647L => Some(v.to_int())
-        _ => None
-      }
-      actual_int(text, base) == expected
-    },
-    count=20000,
-  )
+  @quickcheck.check(count=20000) <| fn(input : (Int32, Array[Int32])) {
+    let (base_code, codes) = input
+    let base = bases[wrap_index(base_code, bases.length())]
+    let text = make_text(codes)
+    let expected = match oracle_int64(text, base) {
+      Some(v) if v >= -2147483648L && v <= 2147483647L => Some(v.to_int())
+      _ => None
+    }
+    actual_int(text, base) == expected
+  }
 }
 
 ///|
 test "quickcheck: parse_uint is parse_uint64 narrowed to 32 bits" {
-  @quickcheck.check(
-    (input : (Int32, Array[Int32])) => {
-      let (base_code, codes) = input
-      let base = bases[wrap_index(base_code, bases.length())]
-      let text = make_text(codes)
-      let expected = match oracle_uint64(text, base) {
-        Some(v) if v <= 0xffffffffUL => Some(v.to_uint())
-        _ => None
-      }
-      actual_uint(text, base) == expected
-    },
-    count=20000,
-  )
+  @quickcheck.check(count=20000) <| fn(input : (Int32, Array[Int32])) {
+    let (base_code, codes) = input
+    let base = bases[wrap_index(base_code, bases.length())]
+    let text = make_text(codes)
+    let expected = match oracle_uint64(text, base) {
+      Some(v) if v <= 0xffffffffUL => Some(v.to_uint())
+      _ => None
+    }
+    actual_uint(text, base) == expected
+  }
 }

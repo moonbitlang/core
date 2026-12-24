@@ -349,17 +349,17 @@ test "add concat" {
 test "fold" {
   let e = @vector.empty()
   let v = @vector.from_array([1, 2, 3, 4, 5])
-  inspect(e.fold((a, b) => a + b, init=0), content="0")
-  inspect(v.fold((a, b) => a + b, init=0), content="15")
+  inspect(e.fold(init=0, (a, b) => a + b), content="0")
+  inspect(v.fold(init=0, (a, b) => a + b), content="15")
 }
 
 ///|
 test "rev_fold" {
   let e = @vector.empty()
-  inspect(e.rev_fold((a, b) => a + b, init=0), content="0")
+  inspect(e.rev_fold(init=0, (a, b) => a + b), content="0")
   let v = @vector.from_array([1, 2, 3, 4, 5])
-  inspect(e.fold((a, b) => a + b, init=0), content="0")
-  inspect(v.rev_fold((a, b) => a + b, init=0), content="15")
+  inspect(e.fold(init=0, (a, b) => a + b), content="0")
+  inspect(v.rev_fold(init=0, (a, b) => a + b), content="15")
 }
 
 ///|

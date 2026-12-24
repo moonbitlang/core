@@ -129,28 +129,22 @@ impl @quickcheck.Shrink for Compressible with fn shrink(self) {
 /// Property: the optimal (zopfli-style) and content-splitting parsers both
 /// round-trip structured compressible input.
 test "property: optimal and split parsers round-trip" {
-  @quickcheck.check(
-    (input : Compressible) => {
-      let data = input.0
-      if @flate.inflate_prefix(
-          @flate.deflate_all(data, strategy=Optimal(iterations=4)),
-        ).data !=
-        data {
-        return false
-      }
-      if @flate.inflate_prefix(
-          @flate.deflate_all(data, strategy=Split(level=6)),
-        ).data !=
-        data {
-        return false
-      }
-      true
-    },
-    count=40,
-    max_size=2000,
-    max_shrinks=200,
-    seed=0xA11CE002,
-  )
+  @quickcheck.check(count=40, max_size=2000, max_shrinks=200, seed=0xA11CE002) <| fn(
+    input : Compressible,
+  ) raise {
+    let data = input.0
+    if @flate.inflate_prefix(
+        @flate.deflate_all(data, strategy=Optimal(iterations=4)),
+      ).data !=
+      data {
+      return false
+    }
+    if @flate.inflate_prefix(@flate.deflate_all(data, strategy=Split(level=6))).data !=
+      data {
+      return false
+    }
+    true
+  }
 }
 
 ///|
@@ -158,23 +152,19 @@ test "property: optimal and split parsers round-trip" {
 /// growing past the 258-byte match cap, the 16 KiB block size, and the 32 KiB
 /// sliding-window limit.
 test "property: compressible data round-trips across boundaries" {
-  @quickcheck.check(
-    (data : Compressible) => {
-      let source = data.0
-      let levels = [0, 1, 6, 9]
-      for level in levels {
-        if @flate.inflate_prefix(
-            @flate.deflate_all(source, strategy=Standard(level~)),
-          ).data !=
-          source {
-          return false
-        }
+  @quickcheck.check(count=40, max_size=40000, max_shrinks=200, seed=0xA11CE003) <| fn(
+    data : Compressible,
+  ) raise {
+    let source = data.0
+    let levels = [0, 1, 6, 9]
+    for level in levels {
+      if @flate.inflate_prefix(
+          @flate.deflate_all(source, strategy=Standard(level~)),
+        ).data !=
+        source {
+        return false
       }
-      true
-    },
-    count=40,
-    max_size=40000,
-    max_shrinks=200,
-    seed=0xA11CE003,
-  )
+    }
+    true
+  }
 }

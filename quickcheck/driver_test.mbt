@@ -96,7 +96,7 @@ priv suberror QcError {
 
 ///|
 test "report returns a structured passing report" {
-  let report = @quickcheck.report((x : Int32) => x == x, count=2, seed=7)
+  let report = @quickcheck.report(count=2, seed=7, (x : Int32) => x == x)
   debug_inspect(report, content="Passed(tests=2)")
 }
 
@@ -149,13 +149,9 @@ test "discarded cases do not contribute observations" {
 
 ///|
 test "report returns a structured falsification" {
-  let report = @quickcheck.report(
-    (_ : Int32) => false,
-    count=1,
-    max_size=0,
-    max_shrinks=0,
-    seed=7,
-  )
+  let report = @quickcheck.report(count=1, max_size=0, max_shrinks=0, seed=7, (
+    _ : Int32,
+  ) => false)
   debug_inspect(
     report,
     content=(
@@ -172,13 +168,9 @@ test "report returns a structured falsification" {
 
 ///|
 test "report returns a structured raised error" {
-  let report = @quickcheck.report(
-    (_ : Int32) => raise InitialRaised,
-    count=1,
-    max_size=0,
-    max_shrinks=0,
-    seed=7,
-  )
+  let report = @quickcheck.report(count=1, max_size=0, max_shrinks=0, seed=7, (
+    _ : Int32,
+  ) => raise InitialRaised)
   debug_inspect(
     report,
     content=(
@@ -196,20 +188,16 @@ test "report returns a structured raised error" {
 
 ///|
 test "check accepts a passing boolean property" {
-  @quickcheck.check((x : Int32) => x == x, count=5, seed=0)
+  @quickcheck.check(count=5, seed=0, (x : Int32) => x == x)
 }
 
 ///|
 test "check runs the requested count with increasing sizes" {
   let seen = []
-  @quickcheck.check(
-    (input : SizedProbe) => {
-      seen.push(input.0)
-      true
-    },
-    count=5,
-    max_size=20,
-  )
+  @quickcheck.check(count=5, max_size=20) <| fn(input : SizedProbe) {
+    seen.push(input.0)
+    true
+  }
   debug_inspect(
     seen,
     content=(
@@ -220,12 +208,9 @@ test "check runs the requested count with increasing sizes" {
 
 ///|
 test "discard ratio controls the give-up budget" {
-  let report = @quickcheck.report(
-    (_ : Int32) => true,
-    filter=_ => false,
-    count=4,
-    discard_ratio=2,
-  )
+  let report = @quickcheck.report(filter=_ => false, count=4, discard_ratio=2, (
+    _ : Int32,
+  ) => true)
   debug_inspect(
     report,
     content=(
@@ -237,44 +222,35 @@ test "discard ratio controls the give-up budget" {
 ///|
 test "check size progression does not overflow" {
   let seen = []
-  @quickcheck.check(
-    (input : SizedProbe) => {
-      seen.push(input.0)
-      true
-    },
-    count=3,
-    max_size=2147483647,
-    seed=0,
-  )
+  @quickcheck.check(count=3, max_size=2147483647, seed=0) <| fn(
+    input : SizedProbe,
+  ) {
+    seen.push(input.0)
+    true
+  }
   debug_inspect(seen, content="[0, 1073741823, 2147483647]")
 }
 
 ///|
 test "check accepts zero count without running any tests" {
-  @quickcheck.check((_ : Unit) => false, count=0U)
+  @quickcheck.check(count=0U, (_ : Unit) => false)
 }
 
 ///|
 test "check clamps maximum size to the Arbitrary Int range" {
   let seen = []
-  @quickcheck.check(
-    (input : SizedProbe) => {
-      seen.push(input.0)
-      true
-    },
-    count=2,
-    max_size=4294967295U,
-  )
+  @quickcheck.check(count=2, max_size=4294967295U) <| fn(input : SizedProbe) {
+    seen.push(input.0)
+    true
+  }
   debug_inspect(seen, content="[0, 2147483647]")
 }
 
 ///|
 test "report greedily shrinks a falsified property" {
-  let report = @quickcheck.report(
-    (input : ShrinkInput) => input.0 < 3,
-    count=1,
-    max_shrinks=100,
-  )
+  let report = @quickcheck.report(count=1, max_shrinks=100, (
+    input : ShrinkInput,
+  ) => input.0 < 3)
   debug_inspect(
     report,
     content=(
@@ -291,11 +267,9 @@ test "report greedily shrinks a falsified property" {
 
 ///|
 test "report bounds a repeating shrink stream by attempts" {
-  let report = @quickcheck.report(
-    (_ : RepeatingInput) => false,
-    count=1,
-    max_shrinks=10,
-  )
+  let report = @quickcheck.report(count=1, max_shrinks=10, (_ : RepeatingInput) => {
+    false
+  })
   debug_inspect(
     report,
     content=(
@@ -312,17 +286,15 @@ test "report bounds a repeating shrink stream by attempts" {
 
 ///|
 test "report counts rejected shrink candidates toward the limit" {
-  let report = @quickcheck.report(
-    (input : DriftInput) => {
-      let DriftInput(value) = input
-      if value == 9 {
-        raise InitialRaised
-      }
-      value != 10 && value != 8
-    },
-    count=1,
-    max_shrinks=1,
-  )
+  let report = @quickcheck.report(count=1, max_shrinks=1) <| fn(
+    input : DriftInput,
+  ) raise {
+    let DriftInput(value) = input
+    if value == 9 {
+      raise InitialRaised
+    }
+    value != 10 && value != 8
+  }
   debug_inspect(
     report,
     content=(
@@ -361,14 +333,12 @@ test "report skips a discarded shrink subtree" {
 
 ///|
 test "report keeps falsification separate from raised errors" {
-  let report = @quickcheck.report(
-    (input : DriftInput) => {
-      guard input.0 != 9 else { raise InitialRaised }
-      input.0 != 10 && input.0 != 8
-    },
-    count=1,
-    max_shrinks=10,
-  )
+  let report = @quickcheck.report(count=1, max_shrinks=10) <| fn(
+    input : DriftInput,
+  ) raise {
+    guard input.0 != 9 else { raise InitialRaised }
+    input.0 != 10 && input.0 != 8
+  }
   debug_inspect(
     report,
     content=(
@@ -385,18 +355,16 @@ test "report keeps falsification separate from raised errors" {
 
 ///|
 test "report keeps raised errors separate from falsification" {
-  let report = @quickcheck.report(
-    (input : DriftInput) => {
-      match input.0 {
-        10 => raise InitialRaised
-        9 => false
-        8 => raise ShrunkRaised
-        _ => true
-      }
-    },
-    count=1,
-    max_shrinks=10,
-  )
+  let report = @quickcheck.report(count=1, max_shrinks=10) <| fn(
+    input : DriftInput,
+  ) raise {
+    match input.0 {
+      10 => raise InitialRaised
+      9 => false
+      8 => raise ShrunkRaised
+      _ => true
+    }
+  }
   debug_inspect(
     report,
     content=(
@@ -415,14 +383,10 @@ test "report keeps raised errors separate from falsification" {
 ///|
 test "report stops at the first failing case" {
   let mut calls = 0
-  let result = @quickcheck.report(
-    (_ : Int32) => {
-      calls = calls + 1
-      calls < 4
-    },
-    count=10,
-    max_shrinks=0,
-  )
+  let result = @quickcheck.report(count=10, max_shrinks=0) <| fn(_ : Int32) {
+    calls = calls + 1
+    calls < 4
+  }
   debug_inspect(
     result,
     content=(
@@ -440,27 +404,23 @@ test "report stops at the first failing case" {
 
 ///|
 test "report returns Failure as a raised property" {
-  let result = @quickcheck.report(
-    (_ : Int32) => fail("property boom"),
-    count=1,
-    max_shrinks=0,
-  )
+  let result = @quickcheck.report(count=1, max_shrinks=0, (_ : Int32) => {
+    fail("property boom")
+  })
   inspect(@debug.to_string(result).contains("property boom"), content="true")
 }
 
 ///|
 test "report accepts InspectError while shrinking Raised" {
-  let report = @quickcheck.report(
-    (input : DriftInput) => {
-      match input.0 {
-        10 => raise InitialRaised
-        9 => raise InspectError("shrink sentinel")
-        _ => true
-      }
-    },
-    count=1,
-    max_shrinks=10,
-  )
+  let report = @quickcheck.report(count=1, max_shrinks=10) <| fn(
+    input : DriftInput,
+  ) raise {
+    match input.0 {
+      10 => raise InitialRaised
+      9 => raise InspectError("shrink sentinel")
+      _ => true
+    }
+  }
   debug_inspect(
     report,
     content=(
@@ -479,10 +439,10 @@ test "report accepts InspectError while shrinking Raised" {
 ///|
 test "classes-only summary omits the empty labels field" {
   let report = @quickcheck.report(
-    (_ : Int32) => true,
     observe=_ => [@quickcheck.classify(true, "observed")],
     count=3,
     max_size=2,
+    (_ : Int32) => true,
   )
   debug_inspect(
     report,
@@ -495,11 +455,11 @@ test "classes-only summary omits the empty labels field" {
 ///|
 test "context renders the shrunk counterexample" {
   let report = @quickcheck.report(
-    (x : Int32) => x < 3,
     counterexample_context=x => "rendered input <\{x}>",
     count=100,
     max_shrinks=100,
     seed=7,
+    (x : Int32) => x < 3,
   )
   debug_inspect(
     report,
@@ -519,11 +479,11 @@ test "context renders the shrunk counterexample" {
 ///|
 test "context is attached to raised failures too" {
   let report = @quickcheck.report(
-    (x : Int32) => if x >= 3 { fail("boom") } else { true },
     counterexample_context=x => "rendered input <\{x}>",
     count=100,
     max_shrinks=100,
     seed=7,
+    (x : Int32) => if x >= 3 { fail("boom") } else { true },
   )
   debug_inspect(
     report,
@@ -531,7 +491,7 @@ test "context is attached to raised failures too" {
       #|Raised(
       #|  counterexample=3,
       #|  context="rendered input <3>",
-      #|  error=Failure("quickcheck/driver_test.mbt:522:32-522:44@moonbitlang/core FAILED: boom"),
+      #|  error=Failure("quickcheck/driver_test.mbt:486:32-486:44@moonbitlang/core FAILED: boom"),
       #|  tests=1,
       #|  size=0,
       #|  shrinks=29,

@@ -117,7 +117,7 @@ test "iter" {
     ),
   )
   inspect(
-    dv.iter().take(4).filter(x => x % 2 == 0).fold((a, x) => a + x, init=0),
+    dv.iter().take(4).filter(x => x % 2 == 0).fold(init=0, (a, x) => a + x),
     content="6",
   )
 }

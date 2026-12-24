@@ -301,9 +301,9 @@ fn build_bytes(chunks : Array[(Int32, Int32)]) -> Bytes {
 ///|
 test "quickcheck: decode and decode_lossy match the code-unit oracle" {
   @quickcheck.check(
-    (chunks : Array[(Int32, Int32)]) => check(build_bytes(chunks)),
     counterexample_context=chunks => hex(build_bytes(chunks)),
     count=2000,
+    (chunks : Array[(Int32, Int32)]) => check(build_bytes(chunks)),
   )
 }
 
@@ -312,16 +312,15 @@ test "quickcheck: decoding does not depend on the view's offset" {
   // Two paddings, so the pre-scan's sixteen-byte blocks land on both
   // parities of the code-unit grid.
   @quickcheck.check(
-    (chunks : Array[(Int32, Int32)]) => {
-      let payload = build_bytes(chunks)
-      check_at_offset(payload, 0) &&
-      check_at_offset(payload, 1) &&
-      check_at_offset(payload, 2) &&
-      check_at_offset(payload, 15)
-    },
     counterexample_context=chunks => hex(build_bytes(chunks)),
     count=1000,
-  )
+  ) <| fn(chunks : Array[(Int32, Int32)]) {
+    let payload = build_bytes(chunks)
+    check_at_offset(payload, 0) &&
+    check_at_offset(payload, 1) &&
+    check_at_offset(payload, 2) &&
+    check_at_offset(payload, 15)
+  }
 }
 
 ///|
@@ -412,69 +411,64 @@ test "surrogate-free runs of every length take the fast path correctly" {
 
 ///|
 test "quickcheck: encode then decode is the identity, in both byte orders" {
-  @quickcheck.check(
-    (text : String) => {
-      let little = @utf16.encode(text)
-      let big = @utf16.encode(text, endianness=Big)
-      // the two orders are byte-swapped images of each other
-      big.length() == little.length() &&
-      little.length() == text.length() * 2 &&
-      (for i in 0..<(little.length() / 2) {
-        if little[i * 2] != big[i * 2 + 1] || little[i * 2 + 1] != big[i * 2] {
-          break false
-        }
-      } nobreak {
-        true
-      }) &&
-      @utf16.decode(little) == text &&
-      @utf16.decode(big, endianness=Big) == text &&
-      @utf16.decode_lossy(little) == text &&
-      @utf16.decode_lossy(big, endianness=Big) == text
-    },
-    count=1000,
-  )
+  @quickcheck.check(count=1000) <| fn(text : String) raise {
+    let little = @utf16.encode(text)
+    let big = @utf16.encode(text, endianness=Big)
+    // the two orders are byte-swapped images of each other
+    big.length() == little.length() &&
+    little.length() == text.length() * 2 &&
+    (for i in 0..<(little.length() / 2) {
+      if little[i * 2] != big[i * 2 + 1] || little[i * 2 + 1] != big[i * 2] {
+        break false
+      }
+    } nobreak {
+      true
+    }) &&
+    @utf16.decode(little) == text &&
+    @utf16.decode(big, endianness=Big) == text &&
+    @utf16.decode_lossy(little) == text &&
+    @utf16.decode_lossy(big, endianness=Big) == text
+  }
 }
 
 ///|
 test "quickcheck: decode then encode is the identity on accepted bytes" {
   @quickcheck.check(
-    (chunks : Array[(Int32, Int32)]) => {
-      let bytes = build_bytes(chunks)
-      for big_endian in ([false, true] : Array[_]) {
-        let endianness : @utf16.Endian = if big_endian { Big } else { Little }
-        match decode_outcome(bytes, endianness) {
-          Decoded(text) =>
-            if @utf16.encode(text, endianness~) != bytes {
-              return false
-            }
-          Rejected => ()
-        }
-      }
-      true
-    },
     counterexample_context=chunks => hex(build_bytes(chunks)),
     count=1000,
-  )
+  ) <| fn(chunks : Array[(Int32, Int32)]) {
+    let bytes = build_bytes(chunks)
+    for big_endian in ([false, true] : Array[_]) {
+      let endianness : @utf16.Endian = if big_endian { Big } else { Little }
+      match decode_outcome(bytes, endianness) {
+        Decoded(text) =>
+          if @utf16.encode(text, endianness~) != bytes {
+            return false
+          }
+        Rejected => ()
+      }
+    }
+    true
+  }
 }
 
 ///|
 test "quickcheck: decode_lossy output is always well-formed" {
   @quickcheck.check(
-    (chunks : Array[(Int32, Int32)]) => {
-      let bytes = build_bytes(chunks)
-      for big_endian in ([false, true] : Array[_]) {
-        let endianness : @utf16.Endian = if big_endian { Big } else { Little }
-        let text = @utf16.decode_lossy(bytes, endianness~)
-        // whatever came out must survive a strict round-trip
-        if @utf16.decode(@utf16.encode(text, endianness~), endianness~) != text {
-          return false
-        }
-      }
-      true
-    },
     counterexample_context=chunks => hex(build_bytes(chunks)),
     count=1000,
-  )
+  ) <| fn(chunks : Array[(Int32, Int32)]) raise {
+    let bytes = build_bytes(chunks)
+    for big_endian in ([false, true] : Array[_]) {
+      let endianness : @utf16.Endian = if big_endian { Big } else { Little }
+      let text = @utf16.decode_lossy(bytes, endianness~)
+      // whatever came out must survive a strict round-trip
+      if @utf16.decode(@utf16.encode(text, endianness~), endianness~) != text {
+        return false
+      }
+    }
+    true
+  }
 }
 
 // =====================================================================
@@ -483,31 +477,28 @@ test "quickcheck: decode_lossy output is always well-formed" {
 
 ///|
 test "quickcheck: bom emission and ignore_bom are inverse" {
-  @quickcheck.check(
-    (text : String) => {
-      for big_endian in ([false, true] : Array[_]) {
-        let endianness : @utf16.Endian = if big_endian { Big } else { Little }
-        let plain = @utf16.encode(text, endianness~)
-        let marked = @utf16.encode(text, bom=true, endianness~)
-        let mark = if big_endian { b"\xFE\xFF" } else { b"\xFF\xFE" }
-        if marked != mark + plain {
-          return false
-        }
-        if @utf16.decode(marked, ignore_bom=true, endianness~) != text {
-          return false
-        }
-        if @utf16.decode_lossy(marked, ignore_bom=true, endianness~) != text {
-          return false
-        }
-        // the default keeps it as U+FEFF
-        if @utf16.decode(marked, endianness~) != "\u{FEFF}" + text {
-          return false
-        }
+  @quickcheck.check(count=1000) <| fn(text : String) raise {
+    for big_endian in ([false, true] : Array[_]) {
+      let endianness : @utf16.Endian = if big_endian { Big } else { Little }
+      let plain = @utf16.encode(text, endianness~)
+      let marked = @utf16.encode(text, bom=true, endianness~)
+      let mark = if big_endian { b"\xFE\xFF" } else { b"\xFF\xFE" }
+      if marked != mark + plain {
+        return false
       }
-      true
-    },
-    count=1000,
-  )
+      if @utf16.decode(marked, ignore_bom=true, endianness~) != text {
+        return false
+      }
+      if @utf16.decode_lossy(marked, ignore_bom=true, endianness~) != text {
+        return false
+      }
+      // the default keeps it as U+FEFF
+      if @utf16.decode(marked, endianness~) != "\u{FEFF}" + text {
+        return false
+      }
+    }
+    true
+  }
 }
 
 ///|

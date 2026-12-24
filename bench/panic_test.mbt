@@ -14,15 +14,15 @@
 
 ///|
 test "panic single_bench rejects zero samples" {
-  ignore(@bench.single_bench(() => (), count=0))
+  ignore(@bench.single_bench(count=0, () => ()))
 }
 
 ///|
 test "panic single_bench rejects counts outside Int range" {
-  ignore(@bench.single_bench(() => (), count=0x80000001U))
+  ignore(@bench.single_bench(count=0x80000001U, () => ()))
 }
 
 ///|
 test "panic bench rejects counts outside Int range" {
-  @bench.Bench().bench(() => (), count=0xFFFFFFFFU)
+  @bench.Bench().bench(count=0xFFFFFFFFU, () => ())
 }

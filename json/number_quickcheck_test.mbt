@@ -32,39 +32,36 @@ fn number_value_bits(text : String) -> UInt64? {
 
 ///|
 test "quickcheck: json number value is independent of its spelling" {
-  @quickcheck.check(
-    (input : (UInt64, Int32, Int32, Bool)) => {
-      let (raw, shift_code, exp_code, negative) = input
-      // The shift spreads mantissas across every magnitude; exponents
-      // overshoot the double range on both sides so the overflow and
-      // underflow fallbacks are exercised too.
-      let mantissa = raw >> wrap_index(shift_code, 64)
-      let exponent = wrap_index(exp_code, 723) - 361
-      let sign = if negative { "-" } else { "" }
-      let digits = mantissa.to_string()
-      let plain = "\{sign}\{digits}e\{exponent}"
-      // Fraction zeros leave the value unchanged but push the significant
-      // digit count past 19, forcing the exact fallback.
-      let padded = "\{sign}\{digits}.\{String::make(21, '0')}e\{exponent}"
-      // The decimal point moved behind the first digit, with the exponent
-      // compensating — the same value split differently between mantissa
-      // and exponent by the scanner.
-      let len = digits.length()
-      let pointed = if len == 1 {
-        "\{sign}\{digits}.0e\{exponent}"
-      } else {
-        "\{sign}\{digits[0:1]}.\{digits[1:len]}e\{exponent + len - 1}"
-      }
-      match
-        (
-          number_value_bits(plain),
-          number_value_bits(padded),
-          number_value_bits(pointed),
-        ) {
-        (Some(a), Some(b), Some(c)) => a == b && b == c
-        _ => false
-      }
-    },
-    count=10000,
-  )
+  @quickcheck.check(count=10000) <| fn(input : (UInt64, Int32, Int32, Bool)) {
+    let (raw, shift_code, exp_code, negative) = input
+    // The shift spreads mantissas across every magnitude; exponents
+    // overshoot the double range on both sides so the overflow and
+    // underflow fallbacks are exercised too.
+    let mantissa = raw >> wrap_index(shift_code, 64)
+    let exponent = wrap_index(exp_code, 723) - 361
+    let sign = if negative { "-" } else { "" }
+    let digits = mantissa.to_string()
+    let plain = "\{sign}\{digits}e\{exponent}"
+    // Fraction zeros leave the value unchanged but push the significant
+    // digit count past 19, forcing the exact fallback.
+    let padded = "\{sign}\{digits}.\{String::make(21, '0')}e\{exponent}"
+    // The decimal point moved behind the first digit, with the exponent
+    // compensating — the same value split differently between mantissa
+    // and exponent by the scanner.
+    let len = digits.length()
+    let pointed = if len == 1 {
+      "\{sign}\{digits}.0e\{exponent}"
+    } else {
+      "\{sign}\{digits[0:1]}.\{digits[1:len]}e\{exponent + len - 1}"
+    }
+    match
+      (
+        number_value_bits(plain),
+        number_value_bits(padded),
+        number_value_bits(pointed),
+      ) {
+      (Some(a), Some(b), Some(c)) => a == b && b == c
+      _ => false
+    }
+  }
 }

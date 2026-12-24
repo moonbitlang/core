@@ -206,176 +206,152 @@ let unbounded : BigInt = 1N << 200
 
 ///|
 test "quickcheck: Int matches the exact-arithmetic model" {
-  @quickcheck.check(
-    (input : (Int32, Int32, Int32, Bool)) => {
-      let (a, b, c, inclusive) = input
-      let min = -2147483648N
-      let max = 2147483647N
-      let (from, to, step) = build_case(min, max, a, b, c)
-      @range.iter(
-        start=from.to_int(),
-        end=to.to_int(),
-        step=step.to_int(),
-        inclusive~,
-      )
-      .take(CAP)
-      .to_array()
-      .map(BigInt::from_int) ==
-      model(from, to, step, inclusive, min, max)
-    },
-    count=2000,
-  )
+  @quickcheck.check(count=2000) <| fn(input : (Int32, Int32, Int32, Bool)) {
+    let (a, b, c, inclusive) = input
+    let min = -2147483648N
+    let max = 2147483647N
+    let (from, to, step) = build_case(min, max, a, b, c)
+    @range.iter(
+      start=from.to_int(),
+      end=to.to_int(),
+      step=step.to_int(),
+      inclusive~,
+    )
+    .take(CAP)
+    .to_array()
+    .map(BigInt::from_int) ==
+    model(from, to, step, inclusive, min, max)
+  }
 }
 
 ///|
 test "quickcheck: Int64 matches the exact-arithmetic model" {
-  @quickcheck.check(
-    (input : (Int32, Int32, Int32, Bool)) => {
-      let (a, b, c, inclusive) = input
-      let (from, to, step) = build_case(i64_min, i64_max, a, b, c)
-      @range.iter(
-        start=from.to_int64(),
-        end=to.to_int64(),
-        step=step.to_int64(),
-        inclusive~,
-      )
-      .take(CAP)
-      .to_array()
-      .map(BigInt::from_int64) ==
-      model(from, to, step, inclusive, i64_min, i64_max)
-    },
-    count=2000,
-  )
+  @quickcheck.check(count=2000) <| fn(input : (Int32, Int32, Int32, Bool)) {
+    let (a, b, c, inclusive) = input
+    let (from, to, step) = build_case(i64_min, i64_max, a, b, c)
+    @range.iter(
+      start=from.to_int64(),
+      end=to.to_int64(),
+      step=step.to_int64(),
+      inclusive~,
+    )
+    .take(CAP)
+    .to_array()
+    .map(BigInt::from_int64) ==
+    model(from, to, step, inclusive, i64_min, i64_max)
+  }
 }
 
 ///|
 test "quickcheck: UInt matches the exact-arithmetic model" {
-  @quickcheck.check(
-    (input : (Int32, Int32, Int32, Bool)) => {
-      let (a, b, c, inclusive) = input
-      let min = 0N
-      let max = 4294967295N
-      let (from, to, step) = build_case(min, max, a, b, c)
-      @range.iter(
-        start=from.to_uint(),
-        end=to.to_uint(),
-        step=step.to_uint(),
-        inclusive~,
-      )
-      .take(CAP)
-      .to_array()
-      .map(BigInt::from_uint) ==
-      model(from, to, step, inclusive, min, max)
-    },
-    count=2000,
-  )
+  @quickcheck.check(count=2000) <| fn(input : (Int32, Int32, Int32, Bool)) {
+    let (a, b, c, inclusive) = input
+    let min = 0N
+    let max = 4294967295N
+    let (from, to, step) = build_case(min, max, a, b, c)
+    @range.iter(
+      start=from.to_uint(),
+      end=to.to_uint(),
+      step=step.to_uint(),
+      inclusive~,
+    )
+    .take(CAP)
+    .to_array()
+    .map(BigInt::from_uint) ==
+    model(from, to, step, inclusive, min, max)
+  }
 }
 
 ///|
 test "quickcheck: UInt64 matches the exact-arithmetic model" {
-  @quickcheck.check(
-    (input : (Int32, Int32, Int32, Bool)) => {
-      let (a, b, c, inclusive) = input
-      let min = 0N
-      let max = 18446744073709551615N
-      let (from, to, step) = build_case(min, max, a, b, c)
-      @range.iter(
-        start=from.to_uint64(),
-        end=to.to_uint64(),
-        step=step.to_uint64(),
-        inclusive~,
-      )
-      .take(CAP)
-      .to_array()
-      .map(BigInt::from_uint64) ==
-      model(from, to, step, inclusive, min, max)
-    },
-    count=2000,
-  )
+  @quickcheck.check(count=2000) <| fn(input : (Int32, Int32, Int32, Bool)) {
+    let (a, b, c, inclusive) = input
+    let min = 0N
+    let max = 18446744073709551615N
+    let (from, to, step) = build_case(min, max, a, b, c)
+    @range.iter(
+      start=from.to_uint64(),
+      end=to.to_uint64(),
+      step=step.to_uint64(),
+      inclusive~,
+    )
+    .take(CAP)
+    .to_array()
+    .map(BigInt::from_uint64) ==
+    model(from, to, step, inclusive, min, max)
+  }
 }
 
 ///|
 test "quickcheck: Int16 matches the exact-arithmetic model" {
-  @quickcheck.check(
-    (input : (Int32, Int32, Int32, Bool)) => {
-      let (a, b, c, inclusive) = input
-      let min = -32768N
-      let max = 32767N
-      let (from, to, step) = build_case(min, max, a, b, c)
-      @range.iter(
-        start=Int16::from_int(from.to_int()),
-        end=Int16::from_int(to.to_int()),
-        step=Int16::from_int(step.to_int()),
-        inclusive~,
-      )
-      .take(CAP)
-      .to_array()
-      .map(v => BigInt::from_int(v.to_int())) ==
-      model(from, to, step, inclusive, min, max)
-    },
-    count=2000,
-  )
+  @quickcheck.check(count=2000) <| fn(input : (Int32, Int32, Int32, Bool)) {
+    let (a, b, c, inclusive) = input
+    let min = -32768N
+    let max = 32767N
+    let (from, to, step) = build_case(min, max, a, b, c)
+    @range.iter(
+      start=Int16::from_int(from.to_int()),
+      end=Int16::from_int(to.to_int()),
+      step=Int16::from_int(step.to_int()),
+      inclusive~,
+    )
+    .take(CAP)
+    .to_array()
+    .map(v => BigInt::from_int(v.to_int())) ==
+    model(from, to, step, inclusive, min, max)
+  }
 }
 
 ///|
 test "quickcheck: UInt16 matches the exact-arithmetic model" {
-  @quickcheck.check(
-    (input : (Int32, Int32, Int32, Bool)) => {
-      let (a, b, c, inclusive) = input
-      let min = 0N
-      let max = 65535N
-      let (from, to, step) = build_case(min, max, a, b, c)
-      @range.iter(
-        start=from.to_int().to_uint16(),
-        end=to.to_int().to_uint16(),
-        step=step.to_int().to_uint16(),
-        inclusive~,
-      )
-      .take(CAP)
-      .to_array()
-      .map(v => BigInt::from_int(v.to_int())) ==
-      model(from, to, step, inclusive, min, max)
-    },
-    count=2000,
-  )
+  @quickcheck.check(count=2000) <| fn(input : (Int32, Int32, Int32, Bool)) {
+    let (a, b, c, inclusive) = input
+    let min = 0N
+    let max = 65535N
+    let (from, to, step) = build_case(min, max, a, b, c)
+    @range.iter(
+      start=from.to_int().to_uint16(),
+      end=to.to_int().to_uint16(),
+      step=step.to_int().to_uint16(),
+      inclusive~,
+    )
+    .take(CAP)
+    .to_array()
+    .map(v => BigInt::from_int(v.to_int())) ==
+    model(from, to, step, inclusive, min, max)
+  }
 }
 
 ///|
 test "quickcheck: Byte matches the exact-arithmetic model" {
-  @quickcheck.check(
-    (input : (Int32, Int32, Int32, Bool)) => {
-      let (a, b, c, inclusive) = input
-      let min = 0N
-      let max = 255N
-      let (from, to, step) = build_case(min, max, a, b, c)
-      @range.iter(
-        start=from.to_int().to_byte(),
-        end=to.to_int().to_byte(),
-        step=step.to_int().to_byte(),
-        inclusive~,
-      )
-      .take(CAP)
-      .to_array()
-      .map(v => BigInt::from_int(v.to_int())) ==
-      model(from, to, step, inclusive, min, max)
-    },
-    count=2000,
-  )
+  @quickcheck.check(count=2000) <| fn(input : (Int32, Int32, Int32, Bool)) {
+    let (a, b, c, inclusive) = input
+    let min = 0N
+    let max = 255N
+    let (from, to, step) = build_case(min, max, a, b, c)
+    @range.iter(
+      start=from.to_int().to_byte(),
+      end=to.to_int().to_byte(),
+      step=step.to_int().to_byte(),
+      inclusive~,
+    )
+    .take(CAP)
+    .to_array()
+    .map(v => BigInt::from_int(v.to_int())) ==
+    model(from, to, step, inclusive, min, max)
+  }
 }
 
 ///|
 test "quickcheck: BigInt matches the exact-arithmetic model" {
   // `BigInt` has no range to overflow, so the oracle's stop condition
   // must never fire: the sequence is decided purely by `to`.
-  @quickcheck.check(
-    (input : (Int32, Int32, Int32, Bool)) => {
-      let (a, b, c, inclusive) = input
-      let (from, to, step) = build_case(i64_min, i64_max, a, b, c)
-      @range.iter(start=from, end=to, step~, inclusive~).take(CAP).to_array() ==
-      model(from, to, step, inclusive, -unbounded, unbounded)
-    },
-    count=2000,
-  )
+  @quickcheck.check(count=2000) <| fn(input : (Int32, Int32, Int32, Bool)) {
+    let (a, b, c, inclusive) = input
+    let (from, to, step) = build_case(i64_min, i64_max, a, b, c)
+    @range.iter(start=from, end=to, step~, inclusive~).take(CAP).to_array() ==
+    model(from, to, step, inclusive, -unbounded, unbounded)
+  }
 }
 
 // =====================================================================
@@ -388,81 +364,73 @@ test "quickcheck: the general shape of an Int enumeration" {
   // are an arithmetic progression, strictly monotonic in the step's
   // direction, each strictly on the correct side of `to` (or equal to
   // it exactly once, at the end, when inclusive).
-  @quickcheck.check(
-    (input : (Int32, Int32, Int32, Bool)) => {
-      let (a, b, c, inclusive) = input
-      let min = -2147483648N
-      let max = 2147483647N
-      let (from, to, step) = build_case(min, max, a, b, c)
-      let values = @range.iter(
-          start=from.to_int(),
-          end=to.to_int(),
-          step=step.to_int(),
-          inclusive~,
-        )
-        .take(CAP)
-        .to_array()
-        .map(BigInt::from_int)
-      if values.is_empty() {
-        return true
+  @quickcheck.check(count=2000) <| fn(input : (Int32, Int32, Int32, Bool)) {
+    let (a, b, c, inclusive) = input
+    let min = -2147483648N
+    let max = 2147483647N
+    let (from, to, step) = build_case(min, max, a, b, c)
+    let values = @range.iter(
+        start=from.to_int(),
+        end=to.to_int(),
+        step=step.to_int(),
+        inclusive~,
+      )
+      .take(CAP)
+      .to_array()
+      .map(BigInt::from_int)
+    if values.is_empty() {
+      return true
+    }
+    // it starts at `from`
+    guard values[0] == from else { return false }
+    for i in 0..<values.length() {
+      // it is an arithmetic progression with common difference `step`
+      guard values[i] == from + step * BigInt::from_int(i) else { return false }
+      // every value is on the correct side of `to`; `to` itself may
+      // appear only when the range is inclusive
+      let past_end = if step > 0N {
+        values[i] > to
+      } else if step < 0N {
+        values[i] < to
+      } else {
+        false
       }
-      // it starts at `from`
-      guard values[0] == from else { return false }
-      for i in 0..<values.length() {
-        // it is an arithmetic progression with common difference `step`
-        guard values[i] == from + step * BigInt::from_int(i) else {
-          return false
-        }
-        // every value is on the correct side of `to`; `to` itself may
-        // appear only when the range is inclusive
-        let past_end = if step > 0N {
-          values[i] > to
-        } else if step < 0N {
-          values[i] < to
-        } else {
-          false
-        }
-        guard !past_end else { return false }
-        guard values[i] != to || inclusive else { return false }
-      }
-      true
-    },
-    count=2000,
-  )
+      guard !past_end else { return false }
+      guard values[i] != to || inclusive else { return false }
+    }
+    true
+  }
 }
 
 ///|
 test "quickcheck: an inclusive range is the exclusive one plus at most its endpoint" {
-  @quickcheck.check(
-    (input : (Int32, Int32, Int32)) => {
-      let (a, b, c) = input
-      let min = -2147483648N
-      let max = 2147483647N
-      let (from, to, step) = build_case(min, max, a, b, c)
-      let run = (inclusive : Bool) => {
-        @range.iter(
-          start=from.to_int(),
-          end=to.to_int(),
-          step=step.to_int(),
-          inclusive~,
-        )
-        .take(CAP)
-        .to_array()
-      }
-      let exclusive = run(false)
-      let inclusive = run(true)
-      // The inclusive run is the exclusive one, possibly with `to`
-      // appended -- it can never differ anywhere else.
-      if inclusive == exclusive {
-        true
-      } else {
-        inclusive.length() == exclusive.length() + 1 &&
-        inclusive[0:exclusive.length()].to_owned() == exclusive &&
-        BigInt::from_int(inclusive[exclusive.length()]) == to
-      }
-    },
-    count=2000,
-  )
+  @quickcheck.check(count=2000) <| fn(input : (Int32, Int32, Int32)) {
+    let (a, b, c) = input
+    let min = -2147483648N
+    let max = 2147483647N
+    let (from, to, step) = build_case(min, max, a, b, c)
+    let run = (inclusive : Bool) => {
+      @range.iter(
+        start=from.to_int(),
+        end=to.to_int(),
+        step=step.to_int(),
+        inclusive~,
+      )
+      .take(CAP)
+      .to_array()
+    }
+    let exclusive = run(false)
+    let inclusive = run(true)
+    // The inclusive run is the exclusive one, possibly with `to`
+    // appended -- it can never differ anywhere else.
+    if inclusive == exclusive {
+      true
+    } else {
+      inclusive.length() == exclusive.length() + 1 &&
+      inclusive[0:exclusive.length()].to_owned() == exclusive &&
+      BigInt::from_int(inclusive[exclusive.length()]) == to
+    }
+  }
 }
 
 ///|
@@ -470,22 +438,19 @@ test "quickcheck: reversing the step reverses the enumeration" {
   // Walking `from -> to` and then walking back from the last value with
   // the negated step must retrace exactly the same values. This ties
   // the ascending and descending branches together without the oracle.
-  @quickcheck.check(
-    (input : (Int32, Int32)) => {
-      let start = wrap_index(input.0, 200) - 100
-      let step = 1 + wrap_index(input.1, 9)
-      let count = wrap_index(input.0 / 200, 30)
-      let stop = start + step * count
-      let up = @range.iter(start~, end=stop, step~).to_array()
-      if up.is_empty() {
-        return true
-      }
-      let last = up[up.length() - 1]
-      let down = @range.iter(start=last, end=start, step=-step, inclusive=true).to_array()
-      down.rev() == up
-    },
-    count=1000,
-  )
+  @quickcheck.check(count=1000) <| fn(input : (Int32, Int32)) {
+    let start = wrap_index(input.0, 200) - 100
+    let step = 1 + wrap_index(input.1, 9)
+    let count = wrap_index(input.0 / 200, 30)
+    let stop = start + step * count
+    let up = @range.iter(start~, end=stop, step~).to_array()
+    if up.is_empty() {
+      return true
+    }
+    let last = up[up.length() - 1]
+    let down = @range.iter(start=last, end=start, step=-step, inclusive=true).to_array()
+    down.rev() == up
+  }
 }
 
 // =====================================================================
@@ -499,46 +464,43 @@ test "quickcheck: reversing the step reverses the enumeration" {
 /// on the correct side of `to`, and -- the property that keeps a
 /// sub-precision step from silently spinning forever -- terminating.
 test "quickcheck: Double enumerations are monotonic, bounded, and finite" {
-  @quickcheck.check(
-    (input : (Int32, Int32, Int32, Bool)) => {
-      let (a, b, c, inclusive) = input
-      let from = (wrap_index(a, 400) - 200).to_double() / 8.0
-      let to = (wrap_index(b, 400) - 200).to_double() / 8.0
-      let step = (wrap_index(c, 21) - 10).to_double() / 4.0
-      let values = @range.iter(start=from, end=to, step~, inclusive~)
-        .take(CAP)
-        .to_array()
-      if values.is_empty() {
-        return true
-      }
-      guard values[0] == from else { return false }
-      // strictly monotonic in the step's direction, and never past `to`
-      for i in 0..<values.length() {
-        if i > 0 {
-          guard (if step > 0.0 {
-            values[i] > values[i - 1]
-          } else {
-            values[i] < values[i - 1]
-          }) else {
-            return false
-          }
-        }
-        let past_end = if step > 0.0 {
-          values[i] > to
-        } else if step < 0.0 {
-          values[i] < to
+  @quickcheck.check(count=2000) <| fn(input : (Int32, Int32, Int32, Bool)) {
+    let (a, b, c, inclusive) = input
+    let from = (wrap_index(a, 400) - 200).to_double() / 8.0
+    let to = (wrap_index(b, 400) - 200).to_double() / 8.0
+    let step = (wrap_index(c, 21) - 10).to_double() / 4.0
+    let values = @range.iter(start=from, end=to, step~, inclusive~)
+      .take(CAP)
+      .to_array()
+    if values.is_empty() {
+      return true
+    }
+    guard values[0] == from else { return false }
+    // strictly monotonic in the step's direction, and never past `to`
+    for i in 0..<values.length() {
+      if i > 0 {
+        guard (if step > 0.0 {
+          values[i] > values[i - 1]
         } else {
-          false
+          values[i] < values[i - 1]
+        }) else {
+          return false
         }
-        guard !past_end else { return false }
-        guard values[i] != to || inclusive else { return false }
       }
-      // a zero step yields at most the single inclusive endpoint
-      guard step != 0.0 || values.length() == 1 else { return false }
-      true
-    },
-    count=2000,
-  )
+      let past_end = if step > 0.0 {
+        values[i] > to
+      } else if step < 0.0 {
+        values[i] < to
+      } else {
+        false
+      }
+      guard !past_end else { return false }
+      guard values[i] != to || inclusive else { return false }
+    }
+    // a zero step yields at most the single inclusive endpoint
+    guard step != 0.0 || values.length() == 1 else { return false }
+    true
+  }
 }
 
 ///|
@@ -546,27 +508,24 @@ test "quickcheck: Float agrees with Double on exactly representable values" {
   // Eighths of small integers are exact in both widths, so the two
   // impls must enumerate the same values -- any divergence is a bug in
   // one of the two `Step` instances rather than a rounding artefact.
-  @quickcheck.check(
-    (input : (Int32, Int32, Int32, Bool)) => {
-      let (a, b, c, inclusive) = input
-      let from = (wrap_index(a, 400) - 200).to_double() / 8.0
-      let to = (wrap_index(b, 400) - 200).to_double() / 8.0
-      let step = (wrap_index(c, 21) - 10).to_double() / 4.0
-      let wide = @range.iter(start=from, end=to, step~, inclusive~)
-        .take(CAP)
-        .to_array()
-      let narrow = @range.iter(
-          start=Float::from_double(from),
-          end=Float::from_double(to),
-          step=Float::from_double(step),
-          inclusive~,
-        )
-        .take(CAP)
-        .to_array()
-      narrow.map(Float::to_double) == wide
-    },
-    count=2000,
-  )
+  @quickcheck.check(count=2000) <| fn(input : (Int32, Int32, Int32, Bool)) {
+    let (a, b, c, inclusive) = input
+    let from = (wrap_index(a, 400) - 200).to_double() / 8.0
+    let to = (wrap_index(b, 400) - 200).to_double() / 8.0
+    let step = (wrap_index(c, 21) - 10).to_double() / 4.0
+    let wide = @range.iter(start=from, end=to, step~, inclusive~)
+      .take(CAP)
+      .to_array()
+    let narrow = @range.iter(
+        start=Float::from_double(from),
+        end=Float::from_double(to),
+        step=Float::from_double(step),
+        inclusive~,
+      )
+      .take(CAP)
+      .to_array()
+    narrow.map(Float::to_double) == wide
+  }
 }
 
 ///|
@@ -660,55 +619,45 @@ fn double_reference(
 test "quickcheck: Double element k is exactly from + k * step" {
   // Tenths are not exactly representable, so repeated addition would
   // drift away from this reference; the direct formula must not.
-  @quickcheck.check(
-    (input : (Int32, Int32, Int32, Bool)) => {
-      let (a, b, c, inclusive) = input
-      let from = (wrap_index(a, 2001) - 1000).to_double() / 10.0
-      let to = (wrap_index(b, 2001) - 1000).to_double() / 10.0
-      let step = (wrap_index(c, 40) - 20).to_double() / 10.0
-      guard step != 0.0 else { return true }
-      @range.iter(start=from, end=to, step~, inclusive~).to_array() ==
-      double_reference(from, to, step, inclusive)
-    },
-    count=1000,
-  )
+  @quickcheck.check(count=1000) <| fn(input : (Int32, Int32, Int32, Bool)) {
+    let (a, b, c, inclusive) = input
+    let from = (wrap_index(a, 2001) - 1000).to_double() / 10.0
+    let to = (wrap_index(b, 2001) - 1000).to_double() / 10.0
+    let step = (wrap_index(c, 40) - 20).to_double() / 10.0
+    guard step != 0.0 else { return true }
+    @range.iter(start=from, end=to, step~, inclusive~).to_array() ==
+    double_reference(from, to, step, inclusive)
+  }
 }
 
 ///|
 test "quickcheck: Float element k is from + k * step rounded from Double" {
-  @quickcheck.check(
-    (input : (Int32, Int32, Int32, Bool)) => {
-      let (a, b, c, inclusive) = input
-      let from = Float::from_double(
-        (wrap_index(a, 2001) - 1000).to_double() / 10.0,
-      )
-      let to = Float::from_double(
-        (wrap_index(b, 2001) - 1000).to_double() / 10.0,
-      )
-      let step = Float::from_double((wrap_index(c, 40) - 20).to_double() / 10.0)
-      guard step != 0.0 else { return true }
-      let expected = []
-      for k = 0; ; k = k + 1 {
-        let v = if k == 0 {
-          from
-        } else {
-          Float::from_double(
-            from.to_double() + k.to_double() * step.to_double(),
-          )
-        }
-        if (step > 0.0 && v < to) || (step < 0.0 && v > to) {
-          expected.push(v)
-        } else {
-          if inclusive && v == to {
-            expected.push(v)
-          }
-          break
-        }
+  @quickcheck.check(count=1000) <| fn(input : (Int32, Int32, Int32, Bool)) {
+    let (a, b, c, inclusive) = input
+    let from = Float::from_double(
+      (wrap_index(a, 2001) - 1000).to_double() / 10.0,
+    )
+    let to = Float::from_double((wrap_index(b, 2001) - 1000).to_double() / 10.0)
+    let step = Float::from_double((wrap_index(c, 40) - 20).to_double() / 10.0)
+    guard step != 0.0 else { return true }
+    let expected = []
+    for k = 0; ; k = k + 1 {
+      let v = if k == 0 {
+        from
+      } else {
+        Float::from_double(from.to_double() + k.to_double() * step.to_double())
       }
-      @range.iter(start=from, end=to, step~, inclusive~).to_array() == expected
-    },
-    count=1000,
-  )
+      if (step > 0.0 && v < to) || (step < 0.0 && v > to) {
+        expected.push(v)
+      } else {
+        if inclusive && v == to {
+          expected.push(v)
+        }
+        break
+      }
+    }
+    @range.iter(start=from, end=to, step~, inclusive~).to_array() == expected
+  }
 }
 
 ///|
@@ -717,27 +666,24 @@ test "quickcheck: Double near overflow agrees with the range scaled down by 2^64
   // whose `k * step` overflows must yield exactly the elements of the same
   // range scaled down (where nothing overflows), scaled back up.
   let scale = 5.421010862427522e-20 // 2^-64
-  @quickcheck.check(
-    (input : (Int32, Int32, Int32, Bool)) => {
-      let (a, b, c, inclusive) = input
-      let from = (wrap_index(a, 3401) - 1700).to_double() * 1.0e305
-      let to = (wrap_index(b, 3401) - 1700).to_double() * 1.0e305
-      let magnitude = (wrap_index(c, 1700) + 1).to_double() * 1.0e305
-      let step = if c % 2 == 0 { magnitude } else { -magnitude }
-      let big = @range.iter(start=from, end=to, step~, inclusive~)
-        .take(CAP)
-        .to_array()
-      let small = @range.iter(
-          start=from * scale,
-          end=to * scale,
-          step=step * scale,
-          inclusive~,
-        )
-        .take(CAP)
-        .map(x => x / scale)
-        .to_array()
-      big == small
-    },
-    count=2000,
-  )
+  @quickcheck.check(count=2000) <| fn(input : (Int32, Int32, Int32, Bool)) {
+    let (a, b, c, inclusive) = input
+    let from = (wrap_index(a, 3401) - 1700).to_double() * 1.0e305
+    let to = (wrap_index(b, 3401) - 1700).to_double() * 1.0e305
+    let magnitude = (wrap_index(c, 1700) + 1).to_double() * 1.0e305
+    let step = if c % 2 == 0 { magnitude } else { -magnitude }
+    let big = @range.iter(start=from, end=to, step~, inclusive~)
+      .take(CAP)
+      .to_array()
+    let small = @range.iter(
+        start=from * scale,
+        end=to * scale,
+        step=step * scale,
+        inclusive~,
+      )
+      .take(CAP)
+      .map(x => x / scale)
+      .to_array()
+    big == small
+  }
 }

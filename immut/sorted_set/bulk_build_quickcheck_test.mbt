@@ -145,60 +145,54 @@ fn bulk_set_shapes(raw : ArrayView[Int32]) -> Array[(String, Array[BElem])] {
 
 ///|
 test "quickcheck: bulk set build agrees with the model on every input shape" {
-  @quickcheck.check(
-    (raw : Array[Int32]) => {
-      for shape in bulk_set_shapes(raw) {
-        let (_, values) = shape
-        // Both entry points keep the first equal element.
-        let model = bulk_set_model(values)
-        if !bulk_set_agrees(@sorted_set.SortedSet(values).to_array(), model) {
-          return false
-        }
-        if !bulk_set_agrees(
-            @sorted_set.from_iter(values.iter()).to_array(),
-            model,
-          ) {
-          return false
-        }
+  @quickcheck.check(count=200) <| fn(raw : Array[Int32]) {
+    for shape in bulk_set_shapes(raw) {
+      let (_, values) = shape
+      // Both entry points keep the first equal element.
+      let model = bulk_set_model(values)
+      if !bulk_set_agrees(@sorted_set.SortedSet(values).to_array(), model) {
+        return false
       }
-      true
-    },
-    count=200,
-  )
+      if !bulk_set_agrees(
+          @sorted_set.from_iter(values.iter()).to_array(),
+          model,
+        ) {
+        return false
+      }
+    }
+    true
+  }
 }
 
 ///|
 test "quickcheck: bulk set build matches inserting one at a time" {
-  @quickcheck.check(
-    (raw : Array[Int32]) => {
-      for shape in bulk_set_shapes(raw) {
-        let (_, values) = shape
-        let built = @sorted_set.SortedSet(values)
-        // Same size as folding `insert`, and every element reachable through the
-        // tree rather than merely present in `to_array`.
-        let empty : @sorted_set.SortedSet[BElem] = @sorted_set.empty()
-        let folded = for value in values; s = empty {
-          continue s.insert(value)
-        } nobreak {
-          s
-        }
-        if built.length() != folded.length() {
+  @quickcheck.check(count=200) <| fn(raw : Array[Int32]) {
+    for shape in bulk_set_shapes(raw) {
+      let (_, values) = shape
+      let built = @sorted_set.SortedSet(values)
+      // Same size as folding `insert`, and every element reachable through the
+      // tree rather than merely present in `to_array`.
+      let empty : @sorted_set.SortedSet[BElem] = @sorted_set.empty()
+      let folded = for value in values; s = empty {
+        continue s.insert(value)
+      } nobreak {
+        s
+      }
+      if built.length() != folded.length() {
+        return false
+      }
+      for value in values {
+        if !built.contains(value) || !folded.contains(value) {
           return false
         }
-        for value in values {
-          if !built.contains(value) || !folded.contains(value) {
-            return false
-          }
-        }
-        let ids = built.to_array()
-        for i in 1..<ids.length() {
-          if ids[i - 1].id >= ids[i].id {
-            return false
-          }
+      }
+      let ids = built.to_array()
+      for i in 1..<ids.length() {
+        if ids[i - 1].id >= ids[i].id {
+          return false
         }
       }
-      true
-    },
-    count=200,
-  )
+    }
+    true
+  }
 }

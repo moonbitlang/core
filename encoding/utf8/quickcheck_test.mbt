@@ -318,13 +318,12 @@ fn check_lossy(bytes : Bytes) -> Bool {
 ///|
 test "quickcheck: decode and decode_lossy match the Table 3-7 oracle" {
   @quickcheck.check(
-    (chunks : Array[(Int32, Int32)]) => {
-      let bytes = build_bytes(chunks)
-      check_strict(bytes) && check_lossy(bytes)
-    },
     counterexample_context=chunks => hex(build_bytes(chunks)),
     count=2000,
-  )
+  ) <| fn(chunks : Array[(Int32, Int32)]) {
+    let bytes = build_bytes(chunks)
+    check_strict(bytes) && check_lossy(bytes)
+  }
 }
 
 ///|
@@ -374,10 +373,9 @@ test "every three- and four-byte string over the boundary alphabet matches the o
 
 ///|
 test "quickcheck: encode then decode is the identity on strings" {
-  @quickcheck.check(
-    (text : String) => @utf8.decode(@utf8.encode(text)) == text,
-    count=1000,
-  )
+  @quickcheck.check(count=1000, (text : String) => {
+    @utf8.decode(@utf8.encode(text)) == text
+  })
 }
 
 ///|
@@ -387,16 +385,15 @@ test "quickcheck: decode then encode is the identity on accepted bytes" {
   // this round-trip pins — a decoder that accepted an overlong form
   // would re-encode it to different (shorter) bytes and fail here.
   @quickcheck.check(
-    (chunks : Array[(Int32, Int32)]) => {
-      let bytes = build_bytes(chunks)
-      match decode_outcome(bytes) {
-        Decoded(text) => @utf8.encode(text) == bytes
-        Rejected => true
-      }
-    },
     counterexample_context=chunks => hex(build_bytes(chunks)),
     count=1000,
-  )
+  ) <| fn(chunks : Array[(Int32, Int32)]) {
+    let bytes = build_bytes(chunks)
+    match decode_outcome(bytes) {
+      Decoded(text) => @utf8.encode(text) == bytes
+      Rejected => true
+    }
+  }
 }
 
 ///|
@@ -405,28 +402,26 @@ test "quickcheck: decode_lossy output is always well-formed" {
   // round-trip — a lossy decoder that emitted an unpaired surrogate
   // would break here.
   @quickcheck.check(
-    (chunks : Array[(Int32, Int32)]) => {
-      let text = @utf8.decode_lossy(build_bytes(chunks))
-      @utf8.decode(@utf8.encode(text)) == text
-    },
     counterexample_context=chunks => hex(build_bytes(chunks)),
     count=1000,
-  )
+  ) <| fn(chunks : Array[(Int32, Int32)]) raise {
+    let text = @utf8.decode_lossy(build_bytes(chunks))
+    @utf8.decode(@utf8.encode(text)) == text
+  }
 }
 
 ///|
 test "quickcheck: decode_lossy agrees with decode whenever decode succeeds" {
   @quickcheck.check(
-    (chunks : Array[(Int32, Int32)]) => {
-      let bytes = build_bytes(chunks)
-      match decode_outcome(bytes) {
-        Decoded(text) => @utf8.decode_lossy(bytes) == text
-        Rejected => true
-      }
-    },
     counterexample_context=chunks => hex(build_bytes(chunks)),
     count=1000,
-  )
+  ) <| fn(chunks : Array[(Int32, Int32)]) {
+    let bytes = build_bytes(chunks)
+    match decode_outcome(bytes) {
+      Decoded(text) => @utf8.decode_lossy(bytes) == text
+      Rejected => true
+    }
+  }
 }
 
 ///|
@@ -472,15 +467,12 @@ test "quickcheck: encoding is a homomorphism from concatenation" {
   // Decoding has no state that crosses a scalar boundary, so splitting
   // a string anywhere and encoding the halves separately must give the
   // same bytes — and the concatenation must decode back to the whole.
-  @quickcheck.check(
-    (input : (String, String)) => {
-      let (a, b) = input
-      let joined = a + b
-      let bytes = @utf8.encode(a) + @utf8.encode(b)
-      @utf8.encode(joined) == bytes && @utf8.decode(bytes) == joined
-    },
-    count=1000,
-  )
+  @quickcheck.check(count=1000) <| fn(input : (String, String)) raise {
+    let (a, b) = input
+    let joined = a + b
+    let bytes = @utf8.encode(a) + @utf8.encode(b)
+    @utf8.encode(joined) == bytes && @utf8.decode(bytes) == joined
+  }
 }
 
 // =====================================================================
@@ -489,21 +481,18 @@ test "quickcheck: encoding is a homomorphism from concatenation" {
 
 ///|
 test "quickcheck: bom emission and ignore_bom are inverse" {
-  @quickcheck.check(
-    (text : String) => {
-      let plain = @utf8.encode(text)
-      let marked = @utf8.encode(text, bom=true)
-      // `bom=true` prepends exactly the three-byte BOM
-      marked == b"\xEF\xBB\xBF" + plain &&
-      // `ignore_bom=true` strips it back off, and only ever one
-      @utf8.decode(marked, ignore_bom=true) == text &&
-      @utf8.decode_lossy(marked, ignore_bom=true) == text &&
-      // ...while the default preserves it as U+FEFF
-      @utf8.decode(marked) == "\u{FEFF}" + text &&
-      @utf8.decode_lossy(marked) == "\u{FEFF}" + text
-    },
-    count=1000,
-  )
+  @quickcheck.check(count=1000) <| fn(text : String) raise {
+    let plain = @utf8.encode(text)
+    let marked = @utf8.encode(text, bom=true)
+    // `bom=true` prepends exactly the three-byte BOM
+    marked == b"\xEF\xBB\xBF" + plain &&
+    // `ignore_bom=true` strips it back off, and only ever one
+    @utf8.decode(marked, ignore_bom=true) == text &&
+    @utf8.decode_lossy(marked, ignore_bom=true) == text &&
+    // ...while the default preserves it as U+FEFF
+    @utf8.decode(marked) == "\u{FEFF}" + text &&
+    @utf8.decode_lossy(marked) == "\u{FEFF}" + text
+  }
 }
 
 ///|
@@ -535,39 +524,33 @@ test "quickcheck: every proper prefix of a sequence is rejected" {
   // Chopping the last byte off a well-formed string must fail, and the
   // lossy decoder must replace that whole truncated remainder with one
   // U+FFFD.
-  @quickcheck.check(
-    (input : (Int32, Int32)) => {
-      let (index, _) = input
-      let scalar = edge_scalars[wrap_index(index, edge_scalars.length())]
-      let tail = []
-      push_scalar(tail, scalar)
-      if tail.length() == 1 {
-        return true // ASCII has no proper prefix to truncate
-      }
-      let prefix = @utf8.encode("abc")
-      for drop in 1..<tail.length() {
-        let bytes = prefix +
-          Bytes::from_array(tail[0:tail.length() - drop].to_owned())
-        guard decode_outcome(bytes) is Rejected else { return false }
-        guard @utf8.decode_lossy(bytes) == "abc\u{FFFD}" else { return false }
-      }
-      true
-    },
-    count=200,
-  )
+  @quickcheck.check(count=200) <| fn(input : (Int32, Int32)) {
+    let (index, _) = input
+    let scalar = edge_scalars[wrap_index(index, edge_scalars.length())]
+    let tail = []
+    push_scalar(tail, scalar)
+    if tail.length() == 1 {
+      return true // ASCII has no proper prefix to truncate
+    }
+    let prefix = @utf8.encode("abc")
+    for drop in 1..<tail.length() {
+      let bytes = prefix +
+        Bytes::from_array(tail[0:tail.length() - drop].to_owned())
+      guard decode_outcome(bytes) is Rejected else { return false }
+      guard @utf8.decode_lossy(bytes) == "abc\u{FFFD}" else { return false }
+    }
+    true
+  }
 }
 
 ///|
 test "quickcheck: a well-formed string decodes the same from any split point" {
   // `decode` is applied to a `BytesView`; decoding a view must not
   // depend on the view's offset within its backing store.
-  @quickcheck.check(
-    (input : (String, Int32)) => {
-      let bytes = @utf8.encode(input.0)
-      let padded = b"\xFF\xFE\xFD" + bytes + b"\xFF"
-      let view = padded[3:padded.length() - 1]
-      @utf8.decode(view) == input.0 && @utf8.decode_lossy(view) == input.0
-    },
-    count=500,
-  )
+  @quickcheck.check(count=500) <| fn(input : (String, Int32)) raise {
+    let bytes = @utf8.encode(input.0)
+    let padded = b"\xFF\xFE\xFD" + bytes + b"\xFF"
+    let view = padded[3:padded.length() - 1]
+    @utf8.decode(view) == input.0 && @utf8.decode_lossy(view) == input.0
+  }
 }

@@ -14,15 +14,11 @@
 
 ///|
 test "bench single_bench minimal" {
-  let summary = @bench.single_bench(
-    () => {
-      let mut x = 0
-      x += 1
-      ignore(x)
-    },
-    name="noop",
-    count=1,
-  )
+  let summary = @bench.single_bench(name="noop", count=1) <| () => {
+    let mut x = 0
+    x += 1
+    ignore(x)
+  }
   let json = ToJson::to_json(summary).stringify()
   inspect(json.contains("\"runs\""), content="true")
 }
@@ -30,8 +26,8 @@ test "bench single_bench minimal" {
 ///|
 test "bench buffer writes with multiple samples" {
   let bench = @bench.Bench()
-  bench.bench(() => ignore(1 + 1), name="first", count=1)
-  bench.bench(() => ignore(2 + 2), name="second", count=1)
+  bench.bench(name="first", count=1, () => ignore(1 + 1))
+  bench.bench(name="second", count=1, () => ignore(2 + 2))
   inspect(bench.dump_summaries().contains(","), content="true")
 }
 

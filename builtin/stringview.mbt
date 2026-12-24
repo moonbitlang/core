@@ -125,15 +125,12 @@ pub fn StringView::code_unit_iter(self : StringView) -> Iter[UInt16] {
   let start = self.start()
   let end = self.end()
   let mut index = start
-  Iter(
-    fn() {
-      guard index < end else { None }
-      let cu = str.unsafe_get(index)
-      index += 1
-      Some(cu)
-    },
-    size_hint=end - start,
-  )
+  Iter(size_hint=end - start) <| fn() {
+    guard index < end else { None }
+    let cu = str.unsafe_get(index)
+    index += 1
+    Some(cu)
+  }
 }
 
 ///|

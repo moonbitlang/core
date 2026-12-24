@@ -30,88 +30,76 @@ fn reference_encode(bytes : Bytes) -> String {
 
 ///|
 test "quickcheck: decode is the inverse of encode" {
-  @quickcheck.check(
-    (bytes : Bytes) => {
-      let text = @hex.encode(bytes)
-      text == reference_encode(bytes) &&
-      text.length() == 2 * bytes.length() &&
-      @hex.decode(text) == bytes
-    },
-    count=200,
-  )
+  @quickcheck.check(count=200) <| fn(bytes : Bytes) raise {
+    let text = @hex.encode(bytes)
+    text == reference_encode(bytes) &&
+    text.length() == 2 * bytes.length() &&
+    @hex.decode(text) == bytes
+  }
 }
 
 ///|
 test "quickcheck: decode accepts any case mixture and round-trips" {
-  @quickcheck.check(
-    (input : (Bytes, Array[Bool])) => {
-      let (bytes, flips) = input
-      let lower = @hex.encode(bytes)
-      let sb = StringBuilder(capacity=lower.length())
-      for i in 0..<lower.length() {
-        let c = lower.unsafe_get(i).to_char().unwrap()
-        let flip = flips.length() > 0 && flips[i % flips.length()]
-        sb.write_char(
-          if flip && c >= 'a' && c <= 'f' {
-            (c.to_int() - 32).unsafe_to_char()
-          } else {
-            c
-          },
-        )
-      }
-      @hex.decode(sb.to_string()) == bytes
-    },
-    count=200,
-  )
+  @quickcheck.check(count=200) <| fn(input : (Bytes, Array[Bool])) raise {
+    let (bytes, flips) = input
+    let lower = @hex.encode(bytes)
+    let sb = StringBuilder(capacity=lower.length())
+    for i in 0..<lower.length() {
+      let c = lower.unsafe_get(i).to_char().unwrap()
+      let flip = flips.length() > 0 && flips[i % flips.length()]
+      sb.write_char(
+        if flip && c >= 'a' && c <= 'f' {
+          (c.to_int() - 32).unsafe_to_char()
+        } else {
+          c
+        },
+      )
+    }
+    @hex.decode(sb.to_string()) == bytes
+  }
 }
 
 ///|
 test "quickcheck: corrupting any position makes decode raise" {
-  @quickcheck.check(
-    (input : (Bytes, UInt32, UInt32)) => {
-      let (bytes, pos0, char0) = input
-      guard bytes.length() > 0 else { return true }
-      let text = @hex.encode(bytes)
-      let pos = (pos0 % text.length().reinterpret_as_uint()).reinterpret_as_int()
-      // any code unit outside the three hex ranges, spanning ASCII and
-      // non-ASCII space
-      let bad_pool : ReadOnlyArray[Char] = [
-        'g', 'z', 'G', '/', ':', '@', '`', '\u{80}', '中', ' ',
-      ]
-      let bad = bad_pool[(char0 % bad_pool.length().reinterpret_as_uint()).reinterpret_as_int()]
-      let sb = StringBuilder(capacity=text.length())
-      for i in 0..<text.length() {
-        sb.write_char(
-          if i == pos {
-            bad
-          } else {
-            text.unsafe_get(i).to_char().unwrap()
-          },
-        )
-      }
-      try {
-        let _ = @hex.decode(sb.to_string())
-        false
-      } catch {
-        _ => true
-      }
-    },
-    count=200,
-  )
+  @quickcheck.check(count=200) <| fn(input : (Bytes, UInt32, UInt32)) {
+    let (bytes, pos0, char0) = input
+    guard bytes.length() > 0 else { return true }
+    let text = @hex.encode(bytes)
+    let pos = (pos0 % text.length().reinterpret_as_uint()).reinterpret_as_int()
+    // any code unit outside the three hex ranges, spanning ASCII and
+    // non-ASCII space
+    let bad_pool : ReadOnlyArray[Char] = [
+      'g', 'z', 'G', '/', ':', '@', '`', '\u{80}', '中', ' ',
+    ]
+    let bad = bad_pool[(char0 % bad_pool.length().reinterpret_as_uint()).reinterpret_as_int()]
+    let sb = StringBuilder(capacity=text.length())
+    for i in 0..<text.length() {
+      sb.write_char(
+        if i == pos {
+          bad
+        } else {
+          text.unsafe_get(i).to_char().unwrap()
+        },
+      )
+    }
+    try {
+      let _ = @hex.decode(sb.to_string())
+      false
+    } catch {
+      _ => true
+    }
+  }
 }
 
 ///|
 test "quickcheck: odd-length inputs always raise" {
-  @quickcheck.check(
-    (bytes : Bytes) => {
-      let text = @hex.encode(bytes) + "a"
-      try {
-        let _ = @hex.decode(text)
-        false
-      } catch {
-        _ => true
-      }
-    },
-    count=100,
-  )
+  @quickcheck.check(count=100) <| fn(bytes : Bytes) {
+    let text = @hex.encode(bytes) + "a"
+    try {
+      let _ = @hex.decode(text)
+      false
+    } catch {
+      _ => true
+    }
+  }
 }

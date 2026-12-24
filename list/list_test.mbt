@@ -285,8 +285,8 @@ test "rev" {
 test "fold" {
   let ls = @list.List([1, 2, 3, 4, 5])
   let el : @list.List[Int32] = List([])
-  debug_inspect(el.fold((acc, x) => acc + x, init=0), content="0")
-  debug_inspect(ls.fold((acc, x) => acc + x, init=0), content="15")
+  debug_inspect(el.fold(init=0, (acc, x) => acc + x), content="0")
+  debug_inspect(ls.fold(init=0, (acc, x) => acc + x), content="15")
 }
 
 ///|
@@ -294,13 +294,13 @@ test "rev_fold" {
   let ls = @list.List(["1", "2", "3", "4", "5"])
   let el : @list.List[String] = List([])
   debug_inspect(
-    ls.rev().fold((acc, x) => x + acc, init=""),
+    ls.rev().fold(init="", (acc, x) => x + acc),
     content=(
       #|"12345"
     ),
   )
   debug_inspect(
-    el.rev().fold((acc, x) => x + acc, init="init"),
+    el.rev().fold(init="init", (acc, x) => x + acc),
     content=(
       #|"init"
     ),
@@ -330,8 +330,8 @@ test "fold and foldi visit the accumulator exactly once per step" {
 test "foldi" {
   let ls = @list.List([1, 2, 3, 4, 5])
   let el : @list.List[Int32] = List([])
-  debug_inspect(ls.foldi((i, acc, x) => acc + i * x, init=0), content="40")
-  debug_inspect(el.foldi((i, acc, x) => acc + i * x, init=0), content="0")
+  debug_inspect(ls.foldi(init=0, (i, acc, x) => acc + i * x), content="40")
+  debug_inspect(el.foldi(init=0, (i, acc, x) => acc + i * x), content="0")
 }
 
 ///|
@@ -339,10 +339,10 @@ test "rev_foldi" {
   let ls = @list.List([1, 2, 3, 4, 5])
   let el : @list.List[Int32] = List([])
   debug_inspect(
-    ls.rev().foldi((i, acc, x) => x * i + acc, init=0),
+    ls.rev().foldi(init=0, (i, acc, x) => x * i + acc),
     content="20",
   )
-  debug_inspect(el.rev().foldi((i, acc, x) => x * i + acc, init=0), content="0")
+  debug_inspect(el.rev().foldi(init=0, (i, acc, x) => x * i + acc), content="0")
 }
 
 ///|
@@ -577,9 +577,9 @@ test "drop_while" {
 
 ///|
 test "scan_left" {
-  let el = @list.List([]).scan_left((acc, x) => acc + x, init=0)
-  let ls = @list.List([1, 2, 3, 4, 5]).scan_left((acc, x) => acc + x, init=0)
-  let ls2 = @list.List([1, 2, 3, 4]).scan_left((acc, x) => acc - x, init=100)
+  let el = @list.List([]).scan_left(init=0, (acc, x) => acc + x)
+  let ls = @list.List([1, 2, 3, 4, 5]).scan_left(init=0, (acc, x) => acc + x)
+  let ls2 = @list.List([1, 2, 3, 4]).scan_left(init=100, (acc, x) => acc - x)
   debug_inspect(el, content="<List: [0]>")
   debug_inspect(ls, content="<List: [0, 1, 3, 6, 10, 15]>")
   debug_inspect(ls2, content="<List: [100, 99, 97, 94, 90]>")
@@ -590,13 +590,10 @@ test "scan_left calls f once per element" {
   // Verify that scan_left evaluates f exactly once per element,
   // not twice (which was the previous bug)
   let mut call_count = 0
-  let result = @list.List([1, 2, 3]).scan_left(
-    (acc, x) => {
-      call_count += 1
-      acc + x
-    },
-    init=0,
-  )
+  let result = @list.List([1, 2, 3]).scan_left(init=0) <| fn(acc, x) {
+    call_count += 1
+    acc + x
+  }
   debug_inspect(result, content="<List: [0, 1, 3, 6]>")
   // Should be called exactly 3 times (once per element), not 6
   assert_eq(call_count, 3)
@@ -604,9 +601,9 @@ test "scan_left calls f once per element" {
 
 ///|
 test "scan_right" {
-  let el = @list.List([]).scan_right((acc, x) => x + acc, init=0)
-  let ls = @list.List([1, 2, 3, 4]).scan_right((acc, x) => x + acc, init=0)
-  let ls2 = @list.List([1, 2, 3, 4]).scan_right((acc, x) => x - acc, init=100)
+  let el = @list.List([]).scan_right(init=0, (acc, x) => x + acc)
+  let ls = @list.List([1, 2, 3, 4]).scan_right(init=0, (acc, x) => x + acc)
+  let ls2 = @list.List([1, 2, 3, 4]).scan_right(init=100, (acc, x) => x - acc)
   debug_inspect(el, content="<List: [0]>")
   debug_inspect(ls, content="<List: [10, 9, 7, 4, 0]>")
   debug_inspect(ls2, content="<List: [98, -97, 99, -96, 100]>")
@@ -788,7 +785,7 @@ test "default" {
 test "iter_map_fold" {
   let ls = @list.List([1, 2, 3, 4, 5])
   debug_inspect(
-    ls.iter().map(x => x + 1).fold((a, b) => a + b, init=0),
+    ls.iter().map(x => x + 1).fold(init=0, (a, b) => a + b),
     content="20",
   )
 }
@@ -1010,12 +1007,12 @@ test "scan_right complex operations" {
   let l1 = @list.List([1, 2, 3, 4])
 
   // Calculate running product from right to left
-  let products = l1.scan_right((acc, x) => x * acc, init=1)
+  let products = l1.scan_right(init=1, (acc, x) => x * acc)
   debug_inspect(products, content="<List: [24, 24, 12, 4, 1]>")
 
   // Test with string concatenation
   let l2 = @list.List(["a", "b", "c"])
-  let concat = l2.scan_right((acc, x) => x + acc, init="")
+  let concat = l2.scan_right(init="", (acc, x) => x + acc)
   debug_inspect(
     concat,
     content=(
@@ -1025,7 +1022,7 @@ test "scan_right complex operations" {
 
   // Test with more complex function
   let l3 = @list.List([10, 5, 8, 2])
-  let result = l3.scan_right((acc, x) => if x > acc { x } else { acc }, init=0)
+  let result = l3.scan_right(init=0, (acc, x) => if x > acc { x } else { acc })
   debug_inspect(result, content="<List: [10, 8, 8, 2, 0]>")
 }
 
@@ -1088,22 +1085,25 @@ test "advanced folding operations" {
   let l = @list.List([1, 2, 3, 4, 5])
 
   // Test fold for sum of squares
-  let result = l.fold((acc, x) => acc + x * x, init=0)
+  let result = l.fold(init=0, (acc, x) => acc + x * x)
   debug_inspect(result, content="55")
 
   // Test fold with more complex operations
   let texts = @list.List(["hello", "world", "moonbit"])
-  let counts = texts.fold((acc, s) => acc + s.length(), init=0)
+  let counts = texts.fold(init=0, (acc, s) => acc + s.length())
   debug_inspect(counts, content="17")
 
   // Test with multiple fold operations
   let list = @list.List([10, 20, 30, 40, 50])
-  let sum = list.fold((acc, x) => acc + x, init=0)
-  let max = list.fold(
-    (acc, x) => if x > acc { x } else { acc },
-    init=list.head().unwrap(),
-  )
-  let product = list.fold((acc, x) => acc * x, init=1)
+  let sum = list.fold(init=0, (acc, x) => acc + x)
+  let max = list.fold(init=list.head().unwrap(), (acc, x) => {
+    if x > acc {
+      x
+    } else {
+      acc
+    }
+  })
+  let product = list.fold(init=1, (acc, x) => acc * x)
   debug_inspect(sum, content="150")
   debug_inspect(max, content="50")
   debug_inspect(product, content="12000000")
@@ -1233,7 +1233,7 @@ test "complex list recursion safety" {
   assert_true(large.last() == Some(9999))
 
   // Test operations that traverse the entire list
-  let sum = large.fold((acc, x) => acc + x, init=0)
+  let sum = large.fold(init=0, (acc, x) => acc + x)
   debug_inspect(sum, content="49995000") // Sum of numbers 0 to 9999
 
   // Test filter on large list
