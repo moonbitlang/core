@@ -92,7 +92,7 @@ fn TaskGroup::spawn_coroutine(
     }
   }
 
-  let coro = @coroutine.spawn(worker, loc~)
+  let coro = @coroutine.spawn(loc~, worker)
   self.children.insert(coro)
   if !(self.state is Running) {
     coro.cancel()
@@ -140,7 +140,7 @@ pub fn TaskGroup::spawn_bg(
   allow_failure~ : Bool = false,
   loc~ : SourceLoc,
 ) -> Unit {
-  ignore(self.spawn_coroutine(f, no_wait~, allow_failure~, loc~))
+  ignore(self.spawn_coroutine(no_wait~, allow_failure~, loc~, f))
 }
 
 ///|
@@ -186,12 +186,9 @@ pub fn[X] TaskGroup::spawn(
   loc~ : SourceLoc,
 ) -> Task[X] {
   let value = @ref.Ref(None)
-  let coro = self.spawn_coroutine(
-    () => value.val = Some(f()),
-    no_wait~,
-    allow_failure~,
-    loc~,
-  )
+  let coro = self.spawn_coroutine(no_wait~, allow_failure~, loc~) <| () => {
+    value.val = Some(f())
+  }
   { value, coro, }
 }
 
@@ -350,7 +347,7 @@ pub fn TaskGroup::spawn_loop(
             err is BreakFromSpawnLoop || (fatal_error is Some(f) && f(err))
           }
           for ;; {
-            moonbitlang_async_retry(strategy, f, max_retry?, fatal_error~)
+            moonbitlang_async_retry(strategy, max_retry?, fatal_error~, f)
           }
         }
       }

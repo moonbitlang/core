@@ -701,25 +701,22 @@ pub fn[T] ArrayView::suffixes(
 ) -> Iter[ArrayView[T]] {
   let len = self.length()
   let mut i = 0
-  Iter(
-    fn() -> ArrayView[T]? {
-      if i < len {
-        let suffix = self[i:]
-        i += 1
-        Some(suffix)
-      } else if i == len {
-        i += 1
-        if include_empty {
-          Some(self[len:])
-        } else {
-          None
-        }
+  Iter(size_hint=if include_empty { len + 1 } else { len }) <| () => {
+    if i < len {
+      let suffix = self[i:]
+      i += 1
+      Some(suffix)
+    } else if i == len {
+      i += 1
+      if include_empty {
+        Some(self[len:])
       } else {
         None
       }
-    },
-    size_hint=if include_empty { len + 1 } else { len },
-  )
+    } else {
+      None
+    }
+  }
 }
 
 ///|
@@ -884,15 +881,12 @@ pub fn[A, B] ArrayView::zip_iter2(
 ) -> Iter2[A, B] {
   let length = Int32::min(self.length(), other.length())
   let mut i = 0
-  Iter(
-    () => {
-      guard i < length else { None }
-      let elem = (self.unsafe_get(i), other.unsafe_get(i))
-      i += 1
-      Some(elem)
-    },
-    size_hint=length,
-  )
+  Iter(size_hint=length) <| () => {
+    guard i < length else { None }
+    let elem = (self.unsafe_get(i), other.unsafe_get(i))
+    i += 1
+    Some(elem)
+  }
 }
 
 ///|
@@ -954,15 +948,12 @@ pub fn[T1, T2] ArrayView::unzip(
 pub fn[X] ArrayView::iter(self : ArrayView[X]) -> Iter[X] {
   let mut i = 0
   let len = self.length()
-  Iter(
-    fn() {
-      guard i < len else { None }
-      let elem = self.unsafe_get(i)
-      i += 1
-      Some(elem)
-    },
-    size_hint=len,
-  )
+  Iter(size_hint=len) <| fn() {
+    guard i < len else { None }
+    let elem = self.unsafe_get(i)
+    i += 1
+    Some(elem)
+  }
 }
 
 ///|
@@ -986,14 +977,11 @@ pub fn[X] ArrayView::iter(self : ArrayView[X]) -> Iter[X] {
 pub fn[X] ArrayView::rev_iter(self : ArrayView[X]) -> Iter[X] {
   let len = self.length()
   let mut i = len
-  Iter(
-    fn() {
-      guard i > 0 else { None }
-      i -= 1
-      Some(self.unsafe_get(i))
-    },
-    size_hint=len,
-  )
+  Iter(size_hint=len) <| fn() {
+    guard i > 0 else { None }
+    i -= 1
+    Some(self.unsafe_get(i))
+  }
 }
 
 ///|
@@ -1021,15 +1009,12 @@ pub fn[X] ArrayView::rev_iter(self : ArrayView[X]) -> Iter[X] {
 pub fn[X] ArrayView::iter2(self : ArrayView[X]) -> Iter2[Int32, X] {
   let mut i = 0
   let len = self.length()
-  Iter(
-    fn() {
-      guard i < len else { None }
-      let result = Some((i, self.unsafe_get(i)))
-      i += 1
-      result
-    },
-    size_hint=len,
-  )
+  Iter(size_hint=len) <| fn() {
+    guard i < len else { None }
+    let result = Some((i, self.unsafe_get(i)))
+    i += 1
+    result
+  }
 }
 
 ///|

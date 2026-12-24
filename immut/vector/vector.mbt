@@ -527,60 +527,57 @@ pub fn[A] Vector::iter(self : Vector[A]) -> Iter[A] {
   let parents = []
   let mut tail_index = 0
   let tail_len = self.tail.length()
-  Iter(
-    fn() {
-      if leaf_index < leaf_len {
-        let elem = curr_leaf.unsafe_get(leaf_index)
-        leaf_index += 1
-        return Some(elem)
-      }
-      let tree_result = if in_tree {
-        for tree = curr_tree {
-          match tree {
-            Node(children, _) as t if curr_index < children.length() => {
-              let child = children.unsafe_get(curr_index)
-              parents.push((t, curr_index + 1))
-              curr_tree = child
-              curr_index = 0
-              continue child
-            }
-            Leaf(elems) if curr_index < elems.length() => {
-              let len = elems.length()
-              let elem = elems.unsafe_get(curr_index)
-              curr_leaf = elems
-              leaf_len = len
-              leaf_index = curr_index + 1
-              curr_index = len
-              break Some(elem)
-            }
-            _ if parents.pop() is Some((parent_tree, parent_index)) => {
-              curr_tree = parent_tree
-              curr_index = parent_index
-              continue parent_tree
-            }
-            _ => {
-              in_tree = false
-              break None
-            }
+  Iter(size_hint=self.size) <| fn() {
+    if leaf_index < leaf_len {
+      let elem = curr_leaf.unsafe_get(leaf_index)
+      leaf_index += 1
+      return Some(elem)
+    }
+    let tree_result = if in_tree {
+      for tree = curr_tree {
+        match tree {
+          Node(children, _) as t if curr_index < children.length() => {
+            let child = children.unsafe_get(curr_index)
+            parents.push((t, curr_index + 1))
+            curr_tree = child
+            curr_index = 0
+            continue child
+          }
+          Leaf(elems) if curr_index < elems.length() => {
+            let len = elems.length()
+            let elem = elems.unsafe_get(curr_index)
+            curr_leaf = elems
+            leaf_len = len
+            leaf_index = curr_index + 1
+            curr_index = len
+            break Some(elem)
+          }
+          _ if parents.pop() is Some((parent_tree, parent_index)) => {
+            curr_tree = parent_tree
+            curr_index = parent_index
+            continue parent_tree
+          }
+          _ => {
+            in_tree = false
+            break None
           }
         }
-      } else {
-        None
       }
-      match tree_result {
-        Some(_) => tree_result
-        None =>
-          if tail_index < tail_len {
-            let elem = self.tail.unsafe_get(tail_index)
-            tail_index += 1
-            Some(elem)
-          } else {
-            None
-          }
-      }
-    },
-    size_hint=self.size,
-  )
+    } else {
+      None
+    }
+    match tree_result {
+      Some(_) => tree_result
+      None =>
+        if tail_index < tail_len {
+          let elem = self.tail.unsafe_get(tail_index)
+          tail_index += 1
+          Some(elem)
+        } else {
+          None
+        }
+    }
+  }
 }
 
 ///|
@@ -640,7 +637,7 @@ pub fn[A, B] Vector::fold(
   f : (B, A) -> B raise?,
 ) -> B raise? {
   let acc = self.tree.fold(init, f)
-  self.tail.fold(f, init=acc)
+  self.tail.fold(init=acc, f)
 }
 
 ///|
@@ -659,7 +656,7 @@ pub fn[A, B] Vector::rev_fold(
   init~ : B,
   f : (B, A) -> B raise?,
 ) -> B raise? {
-  let acc = self.tail.rev_fold(f, init~)
+  let acc = self.tail.rev_fold(init~, f)
   self.tree.rev_fold(acc, f)
 }
 

@@ -362,15 +362,12 @@ pub fn BytesView::clamped_view(
 pub fn BytesView::iter(self : BytesView) -> Iter[Byte] {
   let mut i = 0
   let len = self.length()
-  Iter(
-    fn() {
-      guard i < len else { None }
-      let result = self.unsafe_get(i)
-      i += 1
-      Some(result)
-    },
-    size_hint=len,
-  )
+  Iter(size_hint=len) <| fn() {
+    guard i < len else { None }
+    let result = self.unsafe_get(i)
+    i += 1
+    Some(result)
+  }
 }
 
 ///|
@@ -424,15 +421,12 @@ pub fn BytesView::rev_iter(self : BytesView) -> Iter[Byte] {
 pub fn BytesView::iter2(self : BytesView) -> Iter2[Int32, Byte] {
   let mut i = 0
   let len = self.length()
-  Iter(
-    fn() {
-      guard i < len else { None }
-      let result = (i, self.unsafe_get(i))
-      i += 1
-      Some(result)
-    },
-    size_hint=len,
-  )
+  Iter(size_hint=len) <| fn() {
+    guard i < len else { None }
+    let result = (i, self.unsafe_get(i))
+    i += 1
+    Some(result)
+  }
 }
 
 ///|

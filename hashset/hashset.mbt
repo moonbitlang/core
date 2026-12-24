@@ -416,20 +416,17 @@ pub fn[K] HashSet::clear(self : HashSet[K]) -> Unit {
 pub fn[K] HashSet::iter(self : HashSet[K]) -> Iter[K] {
   let mut i = 0
   let len = self.entries.length()
-  Iter(
-    fn() {
-      while i < len {
-        let entry = self.entries.unsafe_get(i)
-        i += 1
-        if entry is Some({ key, .. }) {
-          return Some(key)
-        }
-      } nobreak {
-        None
+  Iter(size_hint=self.size) <| fn() {
+    while i < len {
+      let entry = self.entries.unsafe_get(i)
+      i += 1
+      if entry is Some({ key, .. }) {
+        return Some(key)
       }
-    },
-    size_hint=self.size,
-  )
+    } nobreak {
+      None
+    }
+  }
 }
 
 ///|

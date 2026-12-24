@@ -84,7 +84,7 @@ pub async fn[X] with_timeout(
   error~ : Error = TimeoutError,
   loc~ : SourceLoc,
 ) -> X {
-  match with_timeout_opt(time, f, loc~) {
+  match with_timeout_opt(time, loc~, f) {
     Some(result) => result
     None => raise error
   }

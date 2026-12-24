@@ -570,15 +570,12 @@ pub fn[K] Set::iter(self : Set[K]) -> Iter[K] {
   let mut curr_entry = self.head
   let len = self.size
   let mut remaining = len
-  Iter(
-    fn() {
-      guard remaining > 0 && curr_entry is Some({ key, next, .. }) else { None }
-      curr_entry = next
-      remaining -= 1
-      Some(key)
-    },
-    size_hint=len,
-  )
+  Iter(size_hint=len) <| fn() {
+    guard remaining > 0 && curr_entry is Some({ key, next, .. }) else { None }
+    curr_entry = next
+    remaining -= 1
+    Some(key)
+  }
 }
 
 ///|

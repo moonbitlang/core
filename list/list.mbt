@@ -1457,7 +1457,7 @@ pub fn[A, B] List::scan_right(
   f : (B, A) -> B raise?,
   init~ : B,
 ) -> List[B] raise? {
-  self.rev().scan_left(f, init~).reverse_in_place()
+  self.rev().scan_left(init~, f).reverse_in_place()
 }
 
 ///|

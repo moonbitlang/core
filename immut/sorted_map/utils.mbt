@@ -514,28 +514,25 @@ fn[K, V] sorted_map_from_sorted_entries(
 pub fn[K, V] SortedMap::iter(self : SortedMap[K, V]) -> Iter[(K, V)] {
   let mut curr_node = self
   let parents = []
-  Iter(
-    fn() {
-      for x = curr_node {
-        match x {
-          Tree(k, value~, Empty, r, ..) => {
-            curr_node = r
-            break Some((k, value))
-          }
-          Tree(k, value~, l, r, ..) => {
-            parents.push((k, value, r))
-            continue l
-          }
-          Empty if parents.pop() is Some((k, v, r)) => {
-            curr_node = r
-            break Some((k, v))
-          }
-          Empty => break None
+  Iter(size_hint=self.length()) <| fn() {
+    for x = curr_node {
+      match x {
+        Tree(k, value~, Empty, r, ..) => {
+          curr_node = r
+          break Some((k, value))
         }
+        Tree(k, value~, l, r, ..) => {
+          parents.push((k, value, r))
+          continue l
+        }
+        Empty if parents.pop() is Some((k, v, r)) => {
+          curr_node = r
+          break Some((k, v))
+        }
+        Empty => break None
       }
-    },
-    size_hint=self.length(),
-  )
+    }
+  }
 }
 
 ///|
@@ -672,28 +669,25 @@ pub fn[K, V] SortedMap::values(self : SortedMap[K, V]) -> Iter[V] {
 pub fn[K, V] SortedMap::rev_keys(self : SortedMap[K, V]) -> Iter[K] {
   let mut curr_node = self
   let parents = []
-  Iter(
-    fn() {
-      for x = curr_node {
-        match x {
-          Tree(k, l, Empty, ..) => {
-            curr_node = l
-            break Some(k)
-          }
-          Tree(k, l, r, ..) => {
-            parents.push((k, l))
-            continue r
-          }
-          Empty if parents.pop() is Some((k, l)) => {
-            curr_node = l
-            break Some(k)
-          }
-          Empty => break None
+  Iter(size_hint=self.length()) <| fn() {
+    for x = curr_node {
+      match x {
+        Tree(k, l, Empty, ..) => {
+          curr_node = l
+          break Some(k)
         }
+        Tree(k, l, r, ..) => {
+          parents.push((k, l))
+          continue r
+        }
+        Empty if parents.pop() is Some((k, l)) => {
+          curr_node = l
+          break Some(k)
+        }
+        Empty => break None
       }
-    },
-    size_hint=self.length(),
-  )
+    }
+  }
 }
 
 ///|
@@ -709,26 +703,23 @@ pub fn[K, V] SortedMap::rev_keys(self : SortedMap[K, V]) -> Iter[K] {
 pub fn[K, V] SortedMap::rev_values(self : SortedMap[K, V]) -> Iter[V] {
   let mut curr_node = self
   let parents = []
-  Iter(
-    fn() {
-      for x = curr_node {
-        match x {
-          Tree(_k, value~, l, Empty, ..) => {
-            curr_node = l
-            break Some(value)
-          }
-          Tree(_k, value~, l, r, ..) => {
-            parents.push((value, l))
-            continue r
-          }
-          Empty if parents.pop() is Some((v, l)) => {
-            curr_node = l
-            break Some(v)
-          }
-          Empty => break None
+  Iter(size_hint=self.length()) <| fn() {
+    for x = curr_node {
+      match x {
+        Tree(_k, value~, l, Empty, ..) => {
+          curr_node = l
+          break Some(value)
         }
+        Tree(_k, value~, l, r, ..) => {
+          parents.push((value, l))
+          continue r
+        }
+        Empty if parents.pop() is Some((v, l)) => {
+          curr_node = l
+          break Some(v)
+        }
+        Empty => break None
       }
-    },
-    size_hint=self.length(),
-  )
+    }
+  }
 }

@@ -2995,15 +2995,12 @@ pub fn[A, B] Array::zip_iter2(self : Array[A], other : Array[B]) -> Iter2[A, B] 
     other.length()
   }
   let mut i = 0
-  Iter(
-    () => {
-      guard i < length else { None }
-      let elem = (self[i], other[i])
-      i += 1
-      Some(elem)
-    },
-    size_hint=length,
-  )
+  Iter(size_hint=length) <| () => {
+    guard i < length else { None }
+    let elem = (self[i], other[i])
+    i += 1
+    Some(elem)
+  }
 }
 
 ///|
