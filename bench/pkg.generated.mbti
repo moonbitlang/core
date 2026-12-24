@@ -20,7 +20,6 @@ pub fn single_bench(name? : String, () -> Unit, count? : UInt32) -> Summary
 type Bench
 #alias(new, deprecated)
 #as_free_fn(new, deprecated)
-#as_free_fn
 pub fn Bench::Bench() -> Self
 pub fn Bench::bench(Self, name? : String, () -> Unit, count? : UInt32) -> Unit
 pub fn Bench::dump_summaries(Self) -> String
