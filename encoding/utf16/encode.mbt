@@ -22,8 +22,12 @@ pub fn encode(
   endianness~ : Endian = Little,
 ) -> Bytes {
   let bom_length = if bom { 2 } else { 0 }
-  // SAFETY: the BOM fills the first `bom_length` bytes, and either branch then
-  // writes two bytes for each of the `str.length()` code units.
+  guard str.length() <= (0x7FFF_FFFF - bom_length) / 2 else {
+    abort("encoded length exceeds the maximum Bytes length")
+  }
+  // SAFETY: the size cannot overflow, per the guard above. The BOM fills the
+  // first `bom_length` bytes, and either branch then writes two bytes for each
+  // of the `str.length()` code units.
   let arr = FixedArray::unsafe_make_uninit_bytes(str.length() * 2 + bom_length)
   if endianness is Little {
     if bom {
