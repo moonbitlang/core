@@ -31,6 +31,9 @@
 /// and a zero return value should always indicate EOF.
 /// `raw_read_impl` should return as soon as possible after at least one byte of data is read.
 /// It must not raise `UnexpectedEof` to indicate its own EOF; return zero instead.
+/// The initial contents of `buf` are unspecified and may be leftover memory, not zeros.
+/// `raw_read_impl` must not read bytes it has not written,
+/// and must not report more bytes than it actually wrote.
 /// Any error raised by `raw_read_impl`, including errors propagated from an
 /// inner reader, is wrapped in `TransportError` by the `BinaryReader` layer.
 pub(open) trait BinaryReaderImpl {
@@ -314,7 +317,9 @@ pub async fn[R : BinaryReader] read_all_binary(
     max_chunk_size
   }
   let buffer_list : Array[FixedArray[Byte]] = []
-  let mut buffer = FixedArray::make(chunk_size, b'\x00')
+  // Safety: chunk sizes are positive, and only the bytes that the reader reports
+  // as written are copied out of a chunk.
+  let mut buffer = FixedArray::unsafe_make_uninit_bytes(chunk_size)
   let mut offset = 0
   let mut full_len = 0
   while reader.read_into(buffer.mut_view(start=offset)) is n && n > 0 {
@@ -330,7 +335,7 @@ pub async fn[R : BinaryReader] read_all_binary(
       } else {
         buffer.length() * 2
       }
-      buffer = FixedArray::make(next, b'\x00')
+      buffer = FixedArray::unsafe_make_uninit_bytes(next)
       offset = 0
     }
   }

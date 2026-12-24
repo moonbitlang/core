@@ -108,3 +108,19 @@ async test "reader API distinguishes EOF from an inner UnexpectedEof" {
     ),
   )
 }
+
+///|
+async test "growing the reader buffer preserves buffered bytes" {
+  let data = Bytes::makei(20000, i => (i % 251).to_byte())
+  let reader = MemoryReader() <| writer => {
+    writer.write(data[:10])
+    writer.write(data[10:])
+  }
+  defer reader.close()
+  inspect(BinaryReader::peek_exactly(reader, 10) == data[:10], content="true")
+  // Move the start of the buffered data, then force several reallocations.
+  BinaryReader::drop_exactly(reader, 3)
+  for len in [100, 5000, 19997] {
+    assert_true(BinaryReader::peek_exactly(reader, len) == data[3:3 + len])
+  }
+}

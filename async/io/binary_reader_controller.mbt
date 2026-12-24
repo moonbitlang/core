@@ -94,7 +94,9 @@ fn BinaryReaderController::enlarge_to(
   } else {
     required_capacity - padding + SEGMENT_SIZE
   }
-  let new_buf = FixedArray::make(target_len, b'0')
+  // Safety: only `buf_len` bytes from `buf_start` are exposed as buffered data,
+  // and those are either copied here or reported as written by the reader.
+  let new_buf = FixedArray::unsafe_make_uninit_bytes(target_len)
   self.buf.blit_to(
     new_buf,
     src_offset=self.buf_start,
