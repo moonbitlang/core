@@ -100,14 +100,11 @@ pub fn Bench::dump_summaries(self : Bench) -> String {
 ///|
 #skip("slow benchmarking test")
 test "bench - single_bench basic functionality" {
-  let bench_result = single_bench(
-    () => {
-      // Simple operation
-      let x = 1 + 1
-      ignore(x)
-    },
-    count=2,
-  )
+  let bench_result = single_bench(count=2) <| () => {
+    // Simple operation
+    let x = 1 + 1
+    ignore(x)
+  }
 
   // Check that summary fields are properly populated
   inspect(bench_result.runs, content="2")
@@ -120,14 +117,11 @@ test "bench - single_bench basic functionality" {
 #skip("slow benchmarking test")
 test "bench - Summary struct properties" {
   // Create a very simple bench and extract the summary
-  let bench_result = single_bench(
-    () => {
-      // Simple operation
-      let x = 1
-      ignore(x)
-    },
-    count=5,
-  )
+  let bench_result = single_bench(count=5) <| () => {
+    // Simple operation
+    let x = 1
+    ignore(x)
+  }
 
   // Test that all the properties are accessible
   inspect(bench_result.mean >= 0, content="true")
@@ -156,28 +150,22 @@ test "bench - T struct and bench method" {
   inspect(bench_obj.summaries.is_empty(), content="true")
 
   // Run a benchmark
-  bench_obj.bench(
-    () => {
-      // Simple operation
-      let x = 20 * 20
-      ignore(x)
-    },
-    count=2,
-  )
+  bench_obj.bench(count=2) <| () => {
+    // Simple operation
+    let x = 20 * 20
+    ignore(x)
+  }
 
   // After running, the buffer should not be empty and there should be one summary
   inspect(bench_obj.buffer.is_empty(), content="false")
   inspect(bench_obj.summaries.length(), content="1")
 
   // Run another benchmark to ensure we can add multiple
-  bench_obj.bench(
-    () => {
-      // Another operation
-      let y = 30 * 30
-      ignore(y)
-    },
-    count=2,
-  )
+  bench_obj.bench(count=2) <| () => {
+    // Another operation
+    let y = 30 * 30
+    ignore(y)
+  }
 
   // Should now have two summaries
   inspect(bench_obj.summaries.length(), content="2")

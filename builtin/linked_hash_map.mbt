@@ -821,17 +821,14 @@ pub fn[K, V] Map::iter(self : Map[K, V]) -> Iter[(K, V)] {
   let mut curr_entry = self.head
   let len = self.size
   let mut remaining = len
-  Iter(
-    fn() {
-      guard remaining > 0 && curr_entry is Some({ key, value, next, .. }) else {
-        None
-      }
-      curr_entry = next
-      remaining -= 1
-      Some((key, value))
-    },
-    size_hint=len,
-  )
+  Iter(size_hint=len) <| fn() {
+    guard remaining > 0 && curr_entry is Some({ key, value, next, .. }) else {
+      None
+    }
+    curr_entry = next
+    remaining -= 1
+    Some((key, value))
+  }
 }
 
 ///|
@@ -855,15 +852,12 @@ pub fn[K, V] Map::keys(self : Map[K, V]) -> Iter[K] {
   let mut curr_entry = self.head
   let len = self.size
   let mut remaining = len
-  Iter(
-    fn() {
-      guard remaining > 0 && curr_entry is Some({ key, next, .. }) else { None }
-      curr_entry = next
-      remaining -= 1
-      Some(key)
-    },
-    size_hint=len,
-  )
+  Iter(size_hint=len) <| fn() {
+    guard remaining > 0 && curr_entry is Some({ key, next, .. }) else { None }
+    curr_entry = next
+    remaining -= 1
+    Some(key)
+  }
 }
 
 ///|
@@ -876,17 +870,12 @@ pub fn[K, V] Map::values(self : Map[K, V]) -> Iter[V] {
   let mut curr_entry = self.head
   let len = self.size
   let mut remaining = len
-  Iter(
-    fn() {
-      guard remaining > 0 && curr_entry is Some({ value, next, .. }) else {
-        None
-      }
-      curr_entry = next
-      remaining -= 1
-      Some(value)
-    },
-    size_hint=len,
-  )
+  Iter(size_hint=len) <| fn() {
+    guard remaining > 0 && curr_entry is Some({ value, next, .. }) else { None }
+    curr_entry = next
+    remaining -= 1
+    Some(value)
+  }
 }
 
 ///|

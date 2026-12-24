@@ -624,28 +624,25 @@ pub fn[V] SortedSet::to_array(self : SortedSet[V]) -> Array[V] {
 pub fn[V] SortedSet::iter(self : SortedSet[V]) -> Iter[V] {
   let mut curr_node = self.root
   let parents = []
-  Iter(
-    fn() {
-      for x = curr_node {
-        match x {
-          Some({ left: None, value, right, height: _, }) => {
-            curr_node = right
-            break Some(value)
-          }
-          Some({ left, value, right, height: _, }) => {
-            parents.push((value, right))
-            continue left
-          }
-          None if parents.pop() is Some((value, right)) => {
-            curr_node = right
-            break Some(value)
-          }
-          None => break None
+  Iter(size_hint=self.size) <| fn() {
+    for x = curr_node {
+      match x {
+        Some({ left: None, value, right, height: _, }) => {
+          curr_node = right
+          break Some(value)
         }
+        Some({ left, value, right, height: _, }) => {
+          parents.push((value, right))
+          continue left
+        }
+        None if parents.pop() is Some((value, right)) => {
+          curr_node = right
+          break Some(value)
+        }
+        None => break None
       }
-    },
-    size_hint=self.size,
-  )
+    }
+  }
 }
 
 ///|

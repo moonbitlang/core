@@ -219,34 +219,31 @@ pub fn[K, V] SortedMap::rev_values(self : SortedMap[K, V]) -> Iter[V] {
 fn[K, V] rev_nodes(map : SortedMap[K, V]) -> Iter[Node[K, V]] {
   let stack : Array[Node[K, V]] = []
   let mut next_node = map.root
-  Iter(
-    fn() {
-      for x = next_node {
-        match x {
-          Some(node) =>
-            if node.right is None {
+  Iter(size_hint=map.size) <| fn() {
+    for x = next_node {
+      match x {
+        Some(node) =>
+          if node.right is None {
+            next_node = node.left
+            break Some(node)
+          } else {
+            stack.push(node)
+            continue node.right
+          }
+        None =>
+          match stack.pop() {
+            Some(node) => {
               next_node = node.left
               break Some(node)
-            } else {
-              stack.push(node)
-              continue node.right
             }
-          None =>
-            match stack.pop() {
-              Some(node) => {
-                next_node = node.left
-                break Some(node)
-              }
-              None => {
-                next_node = None
-                break None
-              }
+            None => {
+              next_node = None
+              break None
             }
-        }
+          }
       }
-    },
-    size_hint=map.size,
-  )
+    }
+  }
 }
 
 ///|

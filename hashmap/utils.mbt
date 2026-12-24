@@ -65,20 +65,17 @@ pub fn[K, V] HashMap::clear(self : HashMap[K, V]) -> Unit {
 pub fn[K, V] HashMap::iter(self : HashMap[K, V]) -> Iter[(K, V)] {
   let mut i = 0
   let len = self.entries.length()
-  Iter(
-    fn() {
-      while i < len {
-        let entry = self.entries.unsafe_get(i)
-        i += 1
-        if entry is Some({ key, value, .. }) {
-          return Some((key, value))
-        }
-      } nobreak {
-        None
+  Iter(size_hint=self.size) <| fn() {
+    while i < len {
+      let entry = self.entries.unsafe_get(i)
+      i += 1
+      if entry is Some({ key, value, .. }) {
+        return Some((key, value))
       }
-    },
-    size_hint=self.size,
-  )
+    } nobreak {
+      None
+    }
+  }
 }
 
 ///|
@@ -317,20 +314,17 @@ pub fn[K, V] HashMap::eachi(
 /// ```
 pub fn[K, V] HashMap::keys(self : HashMap[K, V]) -> Iter[K] {
   let mut i = 0
-  Iter(
-    () => {
-      while i < self.entries.length() {
-        let entry = self.entries[i]
-        i += 1
-        if entry is Some({ key, .. }) {
-          break Some(key)
-        }
-      } nobreak {
-        None
+  Iter(size_hint=self.size) <| () => {
+    while i < self.entries.length() {
+      let entry = self.entries[i]
+      i += 1
+      if entry is Some({ key, .. }) {
+        break Some(key)
       }
-    },
-    size_hint=self.size,
-  )
+    } nobreak {
+      None
+    }
+  }
 }
 
 ///|
@@ -361,20 +355,17 @@ pub fn[K, V] HashMap::keys(self : HashMap[K, V]) -> Iter[K] {
 /// ```
 pub fn[K, V] HashMap::values(self : HashMap[K, V]) -> Iter[V] {
   let mut i = 0
-  Iter(
-    () => {
-      while i < self.entries.length() {
-        let entry = self.entries[i]
-        i += 1
-        if entry is Some({ value, .. }) {
-          break Some(value)
-        }
-      } nobreak {
-        None
+  Iter(size_hint=self.size) <| () => {
+    while i < self.entries.length() {
+      let entry = self.entries[i]
+      i += 1
+      if entry is Some({ value, .. }) {
+        break Some(value)
       }
-    },
-    size_hint=self.size,
-  )
+    } nobreak {
+      None
+    }
+  }
 }
 
 ///|

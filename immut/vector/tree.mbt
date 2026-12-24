@@ -385,8 +385,8 @@ fn[A, B] Tree::fold(
 ) -> B raise? {
   match self {
     Empty => acc
-    Leaf(l) => l.fold(f, init=acc)
-    Node(n, _) => n.fold((acc, t) => t.fold(acc, f), init=acc)
+    Leaf(l) => l.fold(init=acc, f)
+    Node(n, _) => n.fold(init=acc, (acc, t) => t.fold(acc, f))
   }
 }
 
@@ -399,8 +399,8 @@ fn[A, B] Tree::rev_fold(
 ) -> B raise? {
   match self {
     Empty => acc
-    Leaf(l) => l.rev_fold(f, init=acc)
-    Node(n, _) => n.rev_fold((acc, t) => t.rev_fold(acc, f), init=acc)
+    Leaf(l) => l.rev_fold(init=acc, f)
+    Node(n, _) => n.rev_fold(init=acc, (acc, t) => t.rev_fold(acc, f))
   }
 }
 

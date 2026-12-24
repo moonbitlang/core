@@ -255,7 +255,7 @@ pub fn[X] Iter::Iter(f : () -> X?, size_hint? : Int32) -> Iter[X] {
 ///
 /// Returns an empty iterator of type `Iter[X]`.
 pub fn[X] Iter::empty() -> Iter[X] {
-  Iter(() => None, size_hint=0)
+  Iter(size_hint=0, () => None)
 }
 
 ///|
@@ -276,17 +276,14 @@ pub fn[X] Iter::empty() -> Iter[X] {
 /// Returns an iterator of type `Iter[X]` that contains the single element `elem`.
 pub fn[X] Iter::singleton(elem : X) -> Iter[X] {
   let mut consumed = false
-  Iter(
-    fn() {
-      if consumed {
-        None
-      } else {
-        consumed = true
-        Some(elem)
-      }
-    },
-    size_hint=1,
-  )
+  Iter(size_hint=1) <| fn() {
+    if consumed {
+      None
+    } else {
+      consumed = true
+      Some(elem)
+    }
+  }
 }
 
 ///|

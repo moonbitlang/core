@@ -794,15 +794,12 @@ pub fn BytesView::to_array(self : BytesView) -> Array[Byte] {
 pub fn Bytes::iter(self : Bytes) -> Iter[Byte] {
   let mut i = 0
   let len = self.length()
-  Iter(
-    fn() {
-      guard i < len else { None }
-      let c = self.unsafe_get(i)
-      i += 1
-      Some(c)
-    },
-    size_hint=len,
-  )
+  Iter(size_hint=len) <| fn() {
+    guard i < len else { None }
+    let c = self.unsafe_get(i)
+    i += 1
+    Some(c)
+  }
 }
 
 ///|
@@ -828,15 +825,12 @@ pub fn Bytes::iter(self : Bytes) -> Iter[Byte] {
 pub fn Bytes::iter2(self : Bytes) -> Iter2[Int32, Byte] {
   let mut i = 0
   let len = self.length()
-  Iter(
-    fn() {
-      guard i < len else { None }
-      let result = (i, self.unsafe_get(i))
-      i += 1
-      Some(result)
-    },
-    size_hint=len,
-  )
+  Iter(size_hint=len) <| fn() {
+    guard i < len else { None }
+    let result = (i, self.unsafe_get(i))
+    i += 1
+    Some(result)
+  }
 }
 
 ///|

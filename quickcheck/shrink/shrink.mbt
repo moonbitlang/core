@@ -73,21 +73,18 @@ pub impl Shrink for @bigint.BigInt with fn shrink(x) {
   let negative = x < zero
   let mut shift = bit_length - 1
   let mut emit_zero = true
-  Iter(
-    () => {
-      if shift > 0 {
-        let delta = magnitude >> shift
-        shift -= 1
-        Some(if negative { x + delta } else { x - delta })
-      } else if emit_zero {
-        emit_zero = false
-        Some(zero)
-      } else {
-        None
-      }
-    },
-    size_hint=bit_length,
-  )
+  Iter(size_hint=bit_length) <| () => {
+    if shift > 0 {
+      let delta = magnitude >> shift
+      shift -= 1
+      Some(if negative { x + delta } else { x - delta })
+    } else if emit_zero {
+      emit_zero = false
+      Some(zero)
+    } else {
+      None
+    }
+  }
 }
 
 ///|

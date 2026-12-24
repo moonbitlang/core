@@ -32,15 +32,12 @@ fn[T] deferred(f : () -> Iter[T]) -> Iter[T] {
 fn[T] removes_array(k : Int32, n : Int32, xs : Array[T]) -> Iter[Array[T]] {
   guard k <= n else { [||] }
   let mut start = 0
-  Iter(
-    fn() {
-      guard start + k <= n else { None }
-      let candidate = [..xs[:start], ..xs[start + k:]]
-      start += k
-      Some(candidate)
-    },
-    size_hint=(n - k) / k + 1,
-  )
+  Iter(size_hint=(n - k) / k + 1) <| fn() {
+    guard start + k <= n else { None }
+    let candidate = [..xs[:start], ..xs[start + k:]]
+    start += k
+    Some(candidate)
+  }
 }
 
 ///|
@@ -55,15 +52,12 @@ fn[T] removes_list(
 ) -> Iter[@list.List[T]] {
   guard k <= n else { [||] }
   let mut start = (n - k) / k * k
-  Iter(
-    fn() {
-      guard start >= 0 else { None }
-      let candidate = xs.take(start).concat(xs.drop(start + k))
-      start -= k
-      Some(candidate)
-    },
-    size_hint=(n - k) / k + 1,
-  )
+  Iter(size_hint=(n - k) / k + 1) <| fn() {
+    guard start >= 0 else { None }
+    let candidate = xs.take(start).concat(xs.drop(start + k))
+    start -= k
+    Some(candidate)
+  }
 }
 
 ///|
