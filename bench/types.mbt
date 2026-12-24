@@ -42,7 +42,6 @@ struct Bench {
 /// }
 /// ```
 #alias(new, deprecated="Use `Bench()` instead")
-#as_free_fn
 #as_free_fn(new, deprecated="Use `Bench()` instead")
 pub fn Bench::Bench() -> Bench {
   let buffer = StringBuilder()

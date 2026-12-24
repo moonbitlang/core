@@ -49,7 +49,6 @@ pub fn[T : Show] same_object(T, T, loc~ : SourceLoc) -> Unit raise
 type Test
 #alias(new, deprecated)
 #as_free_fn(new, deprecated)
-#as_free_fn
 pub fn Test::Test(String) -> Self
 pub fn Test::name(Self) -> String
 #callsite(autofill(args_loc, loc))
