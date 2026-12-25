@@ -33,3 +33,16 @@ test "panic reentrant force through a suspended concat aborts" {
   slot.push(both)
   ignore(both.tail())
 }
+
+///|
+test "panic reentrant iter.next on the same tail aborts" {
+  let slot : Array[Iter[Int32]] = []
+  let xs = @lazy_list.lazy_cons(1, () => {
+    ignore(slot[0].next())
+    @lazy_list.empty()
+  })
+  let it = xs.iter()
+  slot.push(it)
+  ignore(it.next())
+  ignore(it.next())
+}
