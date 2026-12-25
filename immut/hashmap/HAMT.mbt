@@ -1003,20 +1003,6 @@ pub fn[K : Eq + Hash, V] HashMap::from_iter(
 }
 
 ///|
-#deprecated("Use @debug.Debug instead of Show for debugging purposes. See https://github.com/moonbitlang/core/blob/main/debug/README.mbt.md")
-pub impl[K : Show, V : Show] Show for HashMap[K, V]
-
-///|
-#warnings("-deprecated")
-pub impl[K : Show, V : Show] Show for HashMap[K, V] with fn output(self, logger) {
-  logger.write_iter(
-    self.iter(),
-    prefix="@immut/hashmap.from_array([",
-    suffix="])",
-  )
-}
-
-///|
 /// Creates a hash map from an array of key-value pairs.
 #as_free_fn(deprecated="Use @immut/hashmap.HashMap([...]) instead")
 #alias(of, deprecated="Use @immut/hashmap.HashMap([...]) instead")

@@ -984,17 +984,6 @@ pub impl[T] Default for ReadOnlyArray[T] with fn default() {
 }
 
 ///|
-#deprecated("Use Debug instead of Show for debugging purposes. See https://github.com/moonbitlang/core/blob/main/debug/README.mbt.md")
-pub impl[T : Show] Show for ReadOnlyArray[T]
-
-///|
-/// Show implementation for ReadOnlyArray.
-#warnings("-deprecated")
-pub impl[T : Show] Show for ReadOnlyArray[T] with fn output(self, logger) {
-  Show::output(self.unsafe_reinterpret_to_fixed_array(), logger)
-}
-
-///|
 pub impl[T : Eq] Eq for ReadOnlyArray[T] with fn equal(self, other) {
   self
   .unsafe_reinterpret_to_fixed_array()

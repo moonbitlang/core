@@ -13,20 +13,6 @@
 // limitations under the License.
 
 ///|
-#warnings("-deprecated")
-test "to_string with empty FixedArray" {
-  let emptyArray : FixedArray[Int32] = ([] : FixedArray[_])
-  @test.assert_eq(emptyArray.to_string(), "[]")
-}
-
-///|
-#warnings("-deprecated")
-test "to_string with non-empty FixedArray" {
-  let array : FixedArray[Int32] = [1, 2, 3]
-  @test.assert_eq(array.to_string(), "[1, 2, 3]")
-}
-
-///|
 test "compare" {
   let arr1 : FixedArray[Int32] = [1, 2, 3]
   let arr2 : FixedArray[Int32] = [1, 2, 4]

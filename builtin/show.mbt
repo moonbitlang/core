@@ -368,21 +368,3 @@ pub impl[T : Show, E : Show] Show for Result[T, E] with fn output(self, logger) 
         $|Err(\{e})
   }
 }
-
-///|
-#deprecated("Use Debug instead of Show for debugging purposes. See https://github.com/moonbitlang/core/blob/main/debug/README.mbt.md")
-pub impl[X : Show] Show for FixedArray[X]
-
-///|
-pub impl[X : Show] Show for FixedArray[X] with fn output(self, logger) {
-  logger.write_iter(self.iter())
-}
-
-///|
-#deprecated("Use Debug instead of Show for debugging purposes. See https://github.com/moonbitlang/core/blob/main/debug/README.mbt.md")
-pub impl[X : Show] Show for Array[X]
-
-///|
-pub impl[X : Show] Show for Array[X] with fn output(self, logger) {
-  logger.write_iter(self.iter())
-}

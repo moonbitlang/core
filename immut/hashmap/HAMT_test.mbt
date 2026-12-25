@@ -226,18 +226,6 @@ test "HAMT::from_iter duplicate keeps last value" {
 }
 
 ///|
-#warnings("-deprecated")
-test "HAMT::to_string" {
-  let map = @hashmap.empty()
-    .insert(1, 1)
-    .insert(3, 3)
-    .insert(0x0f_ff_ff_ff, 0x0f_ff_ff_ff)
-    .insert(42, 42)
-  let array = map.to_array()
-  assert_eq(map.to_string(), "@immut/hashmap.from_array(\{array})")
-}
-
-///|
 test "HAMT::from_array" {
   let map = @hashmap.HashMap([(1, "1"), (2, "2"), (42, "42")])
   debug_inspect((1, map.get(1)), content="(1, Some(\"1\"))")
