@@ -26,6 +26,15 @@ fn[A] height(t : SortedSet[A]) -> Int32 {
 }
 
 ///|
+/// Check the mathematical size bound independently of the Int32 comparisons.
+fn sizes_balanced(left : Int32, right : Int32) -> Bool {
+  let l = left.to_int64()
+  let r = right.to_int64()
+  let delta = DELTA.to_int64()
+  l + r < 2 || (l <= delta * r && r <= delta * l)
+}
+
+///|
 /// Whether every node caches the right `size` and satisfies the size-balance
 /// condition that `balance` checks: its subtrees hold fewer than 2 elements
 /// in total, or neither holds more than `DELTA` times as many as the other.
@@ -36,7 +45,7 @@ fn[A] is_balanced(t : SortedSet[A]) -> Bool {
       let ln = left.length()
       let rn = right.length()
       size == ln + rn + 1 &&
-      (ln + rn < 2 || (ln <= DELTA * rn && rn <= DELTA * ln)) &&
+      sizes_balanced(ln, rn) &&
       is_balanced(left) &&
       is_balanced(right)
     }
@@ -64,7 +73,7 @@ fn[A] unbalanced_nodes(t : SortedSet[A]) -> Array[(Int32, Int32)] {
     guard t is Node(left~, right~, ..) else { return }
     let ln = left.length()
     let rn = right.length()
-    if ln + rn >= 2 && (ln > DELTA * rn || rn > DELTA * ln) {
+    if !sizes_balanced(ln, rn) {
       acc.push((ln, rn))
     }
     go(left)
@@ -83,6 +92,29 @@ fn[A : Show] shape(t : SortedSet[A]) -> String {
     Node(left~, value~, right~, ..) =>
       "(\{shape(left)} \{value} \{shape(right)})"
   }
+}
+
+///|
+test "balance and join compare large subtree sizes without overflow" {
+  // Sharing both children gives exact sizes using only one node per level.
+  // These operations only inspect the shape, so all values can be Unit.
+  let mut small : SortedSet[Unit] = Empty
+  for _ in 0..<29 {
+    small = create(small, (), small)
+  }
+  let large = create(small, (), small)
+  for t in [balance(small, (), large), join(small, (), large)] {
+    guard t is Node(left~, right~, ..) else { fail("expected a node") }
+    @test.assert_eq(left.length(), small.length())
+    @test.assert_eq(right.length(), large.length())
+  }
+  // A single rotation is needed even though twice the outer size (2^30)
+  // cannot be represented by Int32.
+  let outer = large.add_max_value(())
+  let heavy = create(outer, (), small.remove_min())
+  let rotated = balance(heavy, (), small)
+  guard rotated is Node(left~, ..) else { fail("expected a node") }
+  inspect(left.length(), content="1073741824")
 }
 
 ///|

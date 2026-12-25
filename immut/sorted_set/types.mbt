@@ -18,7 +18,7 @@
 
 ///|
 /// ImmutableSets are represented by size balanced binary trees: in every subtree
-/// of more than two elements, neither child's size exceeds 5 times the other's.
+/// of more than two elements, neither child's size exceeds 3 times the other's.
 /// Subtrees of one or two elements are exempt, so a two-element set may have
 /// children of size 1 and 0.
 enum SortedSet[A] {
