@@ -241,29 +241,48 @@ fn[R : @io.BinaryReader, W : @io.BinaryWriter] Tls::from_pair(
 ///|
 async fn Tls::connect(self : Tls) -> Unit {
   let controller = @io.BinaryReaderImpl::get_controller(self.transport.reader)
-  let write_buf = self.transport.write_buf
+  let out_buf = FixedArray::make(BUFFER_SIZE + WRITE_BUF_PREFIX_SIZE, b'\x00')
   for ;; {
     let read_buf = controller.buffered()
     let ret = self.conn.connect(
       in_buffer=controller.raw_buffer(),
       in_buffer_offset=read_buf.start_offset(),
       in_buffer_len=read_buf.length(),
-      out_buffer=write_buf.buf,
-      out_buffer_offset=write_buf.start + write_buf.len,
-      out_buffer_len=write_buf.buf.length() - write_buf.start - write_buf.len,
+      out_buffer=out_buf,
+      out_buffer_offset=WRITE_BUF_PREFIX_SIZE,
+      out_buffer_len=BUFFER_SIZE,
     )
     controller.drop(self.conn.bytes_read())
-    write_buf.len += self.conn.bytes_to_write()
+    let bytes_to_write = self.conn.bytes_to_write()
     match ret {
       Completed => {
-        self.transport.flush_write()
+        if bytes_to_write > 0 {
+          self.transport.flush_raw(
+            out_buf,
+            offset=WRITE_BUF_PREFIX_SIZE,
+            len=bytes_to_write,
+          )
+        }
         break
       }
       WantRead => {
-        self.transport.flush_write()
+        if bytes_to_write > 0 {
+          self.transport.flush_raw(
+            out_buf,
+            offset=WRITE_BUF_PREFIX_SIZE,
+            len=bytes_to_write,
+          )
+        }
         self.transport.read_more()
       }
-      WantWrite => self.transport.flush_write()
+      WantWrite =>
+        if bytes_to_write > 0 {
+          self.transport.flush_raw(
+            out_buf,
+            offset=WRITE_BUF_PREFIX_SIZE,
+            len=bytes_to_write,
+          )
+        }
       Eof => raise @io.UnexpectedEof
       Error => raise TlsError(self.conn.take_error_message())
       ReNegotiation => panic()
@@ -274,29 +293,48 @@ async fn Tls::connect(self : Tls) -> Unit {
 ///|
 async fn Tls::accept(self : Tls) -> Unit {
   let controller = @io.BinaryReaderImpl::get_controller(self.transport.reader)
-  let write_buf = self.transport.write_buf
+  let out_buf = FixedArray::make(BUFFER_SIZE + WRITE_BUF_PREFIX_SIZE, b'\x00')
   for ;; {
     let read_buf = controller.buffered()
     let ret = self.conn.accept(
       in_buffer=controller.raw_buffer(),
       in_buffer_offset=read_buf.start_offset(),
       in_buffer_len=read_buf.length(),
-      out_buffer=write_buf.buf,
-      out_buffer_offset=write_buf.start + write_buf.len,
-      out_buffer_len=write_buf.buf.length() - write_buf.start - write_buf.len,
+      out_buffer=out_buf,
+      out_buffer_offset=WRITE_BUF_PREFIX_SIZE,
+      out_buffer_len=BUFFER_SIZE,
     )
     controller.drop(self.conn.bytes_read())
-    write_buf.len += self.conn.bytes_to_write()
+    let bytes_to_write = self.conn.bytes_to_write()
     match ret {
       Completed => {
-        self.transport.flush_write()
+        if bytes_to_write > 0 {
+          self.transport.flush_raw(
+            out_buf,
+            offset=WRITE_BUF_PREFIX_SIZE,
+            len=bytes_to_write,
+          )
+        }
         break
       }
       WantRead => {
-        self.transport.flush_write()
+        if bytes_to_write > 0 {
+          self.transport.flush_raw(
+            out_buf,
+            offset=WRITE_BUF_PREFIX_SIZE,
+            len=bytes_to_write,
+          )
+        }
         self.transport.read_more()
       }
-      WantWrite => self.transport.flush_write()
+      WantWrite =>
+        if bytes_to_write > 0 {
+          self.transport.flush_raw(
+            out_buf,
+            offset=WRITE_BUF_PREFIX_SIZE,
+            len=bytes_to_write,
+          )
+        }
       Eof => raise @io.UnexpectedEof
       Error => raise TlsError(self.conn.take_error_message())
       ReNegotiation => panic()
@@ -354,17 +392,15 @@ impl @io.BinaryReaderImpl for Tls with fn raw_read_impl(
   max_len~,
 ) {
   let controller = @io.BinaryReaderImpl::get_controller(self.transport.reader)
-  let write_buf = self.transport.write_buf
+  let out_buf = FixedArray::make(BUFFER_SIZE + WRITE_BUF_PREFIX_SIZE, b'\x00')
   while controller.buffered() is read_buf &&
         self.conn.read_plain(
           in_buffer=controller.raw_buffer(),
           in_buffer_offset=read_buf.start_offset(),
           in_buffer_len=read_buf.length(),
-          out_buffer=write_buf.buf,
-          out_buffer_offset=write_buf.start + write_buf.len,
-          out_buffer_len=write_buf.buf.length() -
-            write_buf.start -
-            write_buf.len,
+          out_buffer=out_buf,
+          out_buffer_offset=WRITE_BUF_PREFIX_SIZE,
+          out_buffer_len=BUFFER_SIZE,
           plain_buffer=buf,
           plain_buffer_offset=offset,
           plain_buffer_len=max_len,
@@ -373,9 +409,12 @@ impl @io.BinaryReaderImpl for Tls with fn raw_read_impl(
     let bytes_read = self.conn.bytes_read()
     controller.drop(bytes_read)
     let bytes_to_write = self.conn.bytes_to_write()
-    write_buf.len += bytes_to_write
     if bytes_to_write > 0 {
-      self.transport.flush_write()
+      self.transport.flush_raw(
+        out_buf,
+        offset=WRITE_BUF_PREFIX_SIZE,
+        len=bytes_to_write,
+      )
     }
     match n {
       n if n > 0 => return n
@@ -432,6 +471,7 @@ impl @io.BinaryWriterImpl for Tls with fn raw_write_impl(
   offset~,
   len~,
 ) {
+  self.transport.check_write()
   self.transport.flush_write()
   let controller = @io.BinaryReaderImpl::get_controller(self.transport.reader)
   let write_buf = self.transport.write_buf
@@ -531,6 +571,9 @@ pub async fn Tls::shutdown(self : Tls) -> Unit {
     Closed => return
     Error(err) => raise err
   }
+  if self.transport.write_error is Some(err) {
+    raise err
+  }
   self.transport.flush_write()
   match self.conn.shutdown() {
     0 => ()
@@ -607,4 +650,8 @@ pub fn Tls::server_endpoint_channel_binding(self : Tls) -> Bytes raise {
 let _unused : Unit = {
   ignore((tls : Tls) => tls.is_client)
   ignore((transport : Transport) => transport.flush_write())
+  ignore((transport : Transport) => {
+    transport.write_seq += 1
+    transport.flush_write_since(0)
+  })
 }

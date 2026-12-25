@@ -10,6 +10,7 @@ import {
   "moonbitlang/core/async/io",
   "moonbitlang/core/async/semaphore",
   "moonbitlang/core/async/internal/c_buffer",
+  "moonbitlang/core/async/internal/coroutine",
   "moonbitlang/core/async/internal/io_buffer",
   "moonbitlang/core/internal/os_string",
   "moonbitlang/core/async/fs",
@@ -34,6 +35,7 @@ import {
 import {
   "moonbitlang/core/test",
   "moonbitlang/core/async",
+  "moonbitlang/core/async/internal/env_util",
   "moonbitlang/core/async/internal/pipe",
   "moonbitlang/core/async/socket",
   "moonbitlang/core/encoding/utf8",
@@ -44,6 +46,7 @@ options(
     "certificate_wbtest.mbt": [ "native", "wasm" ],
     "channel_binding_wbtest.mbt": [ "native", "wasm" ],
     "openssl.mbt": [ "native" ],
+    "regression_wbtest.mbt": [ "native", "wasm" ],
     "server_for_wbtest.mbt": [ "native", "wasm" ],
     "schannel.mbt": [ "native" ],
     "shutdown_wbtest.mbt": [ "native", "wasm" ],
