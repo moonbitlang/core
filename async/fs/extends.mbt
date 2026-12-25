@@ -13,9 +13,6 @@
 // limitations under the License.
 
 ///|
-pub extend FileKind with Eq::{equal}
-
-///|
 pub extend FsEvent with Eq::{equal}
 
 ///|

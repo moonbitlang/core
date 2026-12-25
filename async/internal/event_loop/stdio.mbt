@@ -118,6 +118,20 @@ fn setup_stdio(id : Int32, context~ : String) -> IoHandle raise {
 }
 
 ///|
+/// Get the file kind of a stdio handle.
+/// If the event loop is not running, query the kind synchronously.
+pub fn stdio_kind(
+  handle : IoHandle,
+  context~ : String,
+) -> @fd_util.FileKind raise {
+  if curr_loop.val is Some(_) {
+    handle.kind
+  } else {
+    kind_of_fd_sync(handle.fd, context~)
+  }
+}
+
+///|
 /// The standard input channel.
 /// On Windows stdio channels may be absent, in this case `stdin` would be `Err`.
 pub let stdin : Result[IoHandle, Error] = try
