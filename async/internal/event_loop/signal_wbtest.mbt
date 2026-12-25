@@ -21,8 +21,8 @@ test "killed_by_signal keeps first signal" {
       @debug.debug_inspect(killed_by_signal(), content="None")
       @async.pause()
       guard! curr_loop.val is Some(evloop)
-      if SIGWINCH >= 0 {
-        evloop.handle_completed_job(SIGWINCH | (1 << 31))
+      if sigwinch >= 0 {
+        evloop.handle_completed_job(sigwinch | (1 << 31))
         @debug.debug_inspect(killed_by_signal(), content="None")
       }
       let first_sig = 2

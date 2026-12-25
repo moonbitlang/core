@@ -52,3 +52,31 @@ pub async fn build_test_program(name : String) -> String {
   }
   "\{cwd}/_build/test_programs/native/debug/build/\{name}/\{name}.exe"
 }
+
+///|
+/// Build test utility in `async/test_programs` for the `wasm` target, and return
+/// the path of the `.wasm` module.
+#cfg(any(target="native", target="wasm"))
+pub async fn build_wasm_test_program(name : String) -> String {
+  guard! @env.current_dir() is Some(cwd)
+  let bundle = @process.run("moon", stdout=Collect, stderr=DuplicateStdout, [
+    "bundle", "--target", "wasm",
+  ])
+  guard bundle.exit_code is 0 else {
+    fail("failed to bundle core for wasm test program: \{bundle.stdout_text()}")
+  }
+  let proc = @process.run(
+    "moon",
+    [
+      "-C", "async/test_programs/", "build", name, "--target", "wasm", "--debug",
+      "--target-dir", "../../_build/test_programs",
+    ],
+    stdout=Collect,
+    stderr=DuplicateStdout,
+    extra_env={ "MOON_CORE_OVERRIDE": cwd },
+  )
+  guard proc.exit_code is 0 else {
+    fail("failed to build wasm test program `\{name}`: \{proc.stdout_text()}")
+  }
+  "\{cwd}/_build/test_programs/wasm/debug/build/\{name}/\{name}.wasm"
+}

@@ -106,15 +106,89 @@ static WCHAR *make_environment(moonbit_bytes_t *env) {
   return block;
 }
 
+// Build a Windows command line from UTF-8 arguments using CommandLineToArgvW
+// quoting rules.
+static WCHAR *make_command_line(moonbit_bytes_t *args) {
+  int argc = Moonbit_array_length(args);
+  if (argc <= 1)
+    return NULL;
+  size_t cap = 64, len = 0;
+  WCHAR *buf = malloc(cap * sizeof(WCHAR));
+  if (!buf) {
+    SetLastError(ERROR_NOT_ENOUGH_MEMORY);
+    return NULL;
+  }
+#define APPEND_CHAR(ch)                                                        \
+  do {                                                                         \
+    if (len + 2 >= cap) {                                                      \
+      cap *= 2;                                                                \
+      WCHAR *next = realloc(buf, cap * sizeof(WCHAR));                         \
+      if (!next) {                                                             \
+        free(buf);                                                             \
+        SetLastError(ERROR_NOT_ENOUGH_MEMORY);                                 \
+        return NULL;                                                           \
+      }                                                                        \
+      buf = next;                                                              \
+    }                                                                          \
+    buf[len++] = (ch);                                                         \
+  } while (0)
+  for (int i = 0; i < argc; i++) {
+    if (i > 0)
+      APPEND_CHAR(L' ');
+    int n = to_utf16(args[i], NULL, 0);
+    if (!n) {
+      free(buf);
+      return NULL;
+    }
+    WCHAR *arg = malloc((size_t)n * sizeof(WCHAR));
+    if (!arg) {
+      free(buf);
+      SetLastError(ERROR_NOT_ENOUGH_MEMORY);
+      return NULL;
+    }
+    if (!to_utf16(args[i], arg, n)) {
+      free(arg);
+      free(buf);
+      return NULL;
+    }
+    APPEND_CHAR(L'"');
+    int backslashes = 0;
+    for (int j = 0; j < n - 1; j++) {
+      if (arg[j] == L'\\') {
+        backslashes++;
+      } else if (arg[j] == L'"') {
+        for (int k = 0; k < backslashes * 2 + 1; k++)
+          APPEND_CHAR(L'\\');
+        APPEND_CHAR(L'"');
+        backslashes = 0;
+      } else {
+        for (int k = 0; k < backslashes; k++)
+          APPEND_CHAR(L'\\');
+        APPEND_CHAR(arg[j]);
+        backslashes = 0;
+      }
+    }
+    for (int k = 0; k < backslashes * 2; k++)
+      APPEND_CHAR(L'\\');
+    APPEND_CHAR(L'"');
+    free(arg);
+  }
+#undef APPEND_CHAR
+  buf[len] = L'\0';
+  return buf;
+}
+
 MOONBIT_FFI_EXPORT
-struct pty *moonbitlang_async_pty_spawn(moonbit_bytes_t path, moonbit_bytes_t *env,
-                                        int32_t rows, int32_t cols) {
+struct pty *moonbitlang_async_pty_spawn(moonbit_bytes_t path,
+                                        moonbit_bytes_t *args,
+                                        moonbit_bytes_t *env, int32_t rows,
+                                        int32_t cols) {
   struct pty *pty = allocate_pty();
   HANDLE input_read = NULL, output_write = NULL;
   PROCESS_INFORMATION child = {0};
   STARTUPINFOEXW startup = {0};
   int attributes_initialized = 0;
-  WCHAR *application = NULL, *environment = NULL;
+  WCHAR *application = NULL, *command_line = NULL, *environment = NULL;
   int n = to_utf16(path, NULL, 0);
   if (!n)
     goto fail;
@@ -125,6 +199,11 @@ struct pty *moonbitlang_async_pty_spawn(moonbit_bytes_t path, moonbit_bytes_t *e
   }
   if (!to_utf16(path, application, n) || !(environment = make_environment(env)))
     goto fail;
+  if (Moonbit_array_length(args) > 1) {
+    command_line = make_command_line(args);
+    if (!command_line)
+      goto fail;
+  }
 
   // If the test process dies, the child must die as well.
   pty->job = CreateJobObjectW(NULL, NULL);
@@ -171,8 +250,7 @@ struct pty *moonbitlang_async_pty_spawn(moonbit_bytes_t path, moonbit_bytes_t *e
   // in the child's own pseudo console.
   if (!SetConsoleCtrlHandler(NULL, FALSE))
     goto fail;
-  // No command line: the child takes its parameters from the environment.
-  if (!CreateProcessW(application, NULL, NULL, NULL, FALSE,
+  if (!CreateProcessW(application, command_line, NULL, NULL, FALSE,
         EXTENDED_STARTUPINFO_PRESENT | CREATE_SUSPENDED |
           CREATE_UNICODE_ENVIRONMENT,
         environment, NULL, &startup.StartupInfo, &child))
@@ -203,6 +281,7 @@ cleanup:
     DeleteProcThreadAttributeList(startup.lpAttributeList);
   free(startup.lpAttributeList);
   free(application);
+  free(command_line);
   free(environment);
   if (child.hThread) CloseHandle(child.hThread);
   return pty;
@@ -255,15 +334,26 @@ static void child_failed(int exec_status) {
 }
 
 MOONBIT_FFI_EXPORT
-struct pty *moonbitlang_async_pty_spawn(moonbit_bytes_t path, moonbit_bytes_t *env,
-                                        int32_t rows, int32_t cols) {
+struct pty *moonbitlang_async_pty_spawn(moonbit_bytes_t path,
+                                        moonbit_bytes_t *args,
+                                        moonbit_bytes_t *env, int32_t rows,
+                                        int32_t cols) {
   struct pty *pty = allocate_pty();
   // The child writes its errno here if it fails before or at exec. Both ends
   // are FD_CLOEXEC, so a successful exec shows up as EOF.
   int exec_status[2] = {-1, -1};
   pid_t child = -1;
   // Prepared before fork: the child only makes async-signal-safe calls.
-  char *argv[] = {(char *)path, NULL};
+  int argc = Moonbit_array_length(args);
+  char **argv = calloc((size_t)argc + 1, sizeof(char *));
+  if (!argv) {
+    fputs("pty: out of memory\n", stderr);
+    exit(1);
+  }
+  for (int i = 0; i < argc; i++)
+    argv[i] = (char *)args[i];
+  if (argc == 0)
+    argv[0] = (char *)path;
   int env_count = Moonbit_array_length(env);
   char **envp = calloc((size_t)env_count + 1, sizeof(char *));
   if (!envp) {
@@ -307,7 +397,7 @@ struct pty *moonbitlang_async_pty_spawn(moonbit_bytes_t path, moonbit_bytes_t *e
         child_failed(exec_status[1]);
     }
     // Everything else, the slave included, is closed by FD_CLOEXEC.
-    execve(argv[0], argv, envp);
+    execve((const char *)path, argv, envp);
     child_failed(exec_status[1]);
   }
   close(exec_status[1]);
@@ -320,6 +410,7 @@ struct pty *moonbitlang_async_pty_spawn(moonbit_bytes_t path, moonbit_bytes_t *e
     goto fail;
   }
   close(exec_status[0]);
+  free(argv);
   free(envp);
   pty->pid = (int32_t)child;
   return pty;
@@ -336,6 +427,7 @@ fail:
   if (pty->input >= 0) close(pty->input);
   if (pty->output >= 0) close(pty->output);
   pty->slave = -1;
+  free(argv);
   free(envp);
   return pty;
 }

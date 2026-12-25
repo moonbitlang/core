@@ -28,13 +28,21 @@ priv struct Pty {
 }
 
 ///|
-/// Run `path` on a fresh pseudo terminal of 24 x 80.
-async fn spawn(path : StringView) -> Pty {
+/// Run `path` with `args` on a fresh pseudo terminal of 24 x 80.
+async fn spawn(path : StringView, args : ArrayView[String]) -> Pty {
+  let argv = FixedArray::makei(args.length() + 1, i => {
+    if i == 0 {
+      @utf8.encode(path)
+    } else {
+      @utf8.encode(args[i - 1])
+    }
+  })
   let env = @env.get_env_vars()
     .to_array()
     .map(entry => @utf8.encode("\{entry.0}=\{entry.1}"))
   let handle = Handle::spawn(
     @utf8.encode(path),
+    argv,
     FixedArray::from_array(env),
     24,
     80,
@@ -104,9 +112,10 @@ async fn Pty::write(self : Pty, bytes : BytesView) -> Unit {
 priv type Handle
 
 ///|
-#borrow(path, env)
+#borrow(path, argv, env)
 extern "C" fn Handle::spawn(
   path : Bytes,
+  argv : FixedArray[Bytes],
   env : FixedArray[Bytes],
   rows : Int32,
   cols : Int32,

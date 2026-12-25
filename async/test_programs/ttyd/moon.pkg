@@ -10,7 +10,7 @@ import {
   "moonbitlang/core/async/tty",
 }
 
-supported_targets = "-all+native"
+supported_targets = "-all+native+wasm"
 
 pkgtype(kind: "executable")
 

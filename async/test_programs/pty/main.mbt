@@ -24,8 +24,10 @@
 ///   `resize`, and `exit <code>` once it exits, with the code `wait_pid`
 ///   reports. An error is reported there instead.
 async fn main {
-  guard @env.args() is [_, path] else { fail("usage: pty <path>") }
-  let pty = spawn(path)
+  guard @env.args() is [_, path, .. args] else {
+    fail("usage: pty <path> [args...]")
+  }
+  let pty = spawn(path, args)
   defer pty.close()
   @stdio.stderr.write(b"ok\n")
   @async.with_task_group(group => {

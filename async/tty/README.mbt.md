@@ -1,6 +1,6 @@
 # Terminal (`@moonbitlang/core/async/tty`)
 
-Use `@tty` on native targets to read and write the controlling terminal's VT
+Use `@tty` on native and Wasm targets to read and write the controlling terminal's VT
 byte stream and handle window resizes. On Windows, resize events require raw
 mode and cooked reads do not support cancellation.
 

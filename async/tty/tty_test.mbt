@@ -13,11 +13,54 @@
 // limitations under the License.
 
 ///|
+#cfg(target="native")
+async fn build_ttyd_command() -> Array[String] {
+  [@test_util.build_test_program("ttyd")]
+}
+
+///|
+#cfg(target="wasm")
+async fn find_moonrun() -> String {
+  if @env.get_env_var("MOONRUN_OVERRIDE") is Some(path) && !path.is_empty() {
+    return path
+  }
+  let (exe, sep, path_sep) = if @async.platform is Windows {
+    ("moonrun.exe", "\\", ";")
+  } else {
+    ("moonrun", "/", ":")
+  }
+  if @env.get_env_var("MOON_HOME") is Some(home) && !home.is_empty() {
+    let candidate = "\{home}\{sep}bin\{sep}\{exe}"
+    if @fs.exists(candidate) {
+      return candidate
+    }
+  }
+  if @env.get_env_var("PATH") is Some(path_env) {
+    for dir in path_env.split(path_sep) {
+      if dir.is_empty() {
+        continue
+      }
+      let candidate = "\{dir}\{sep}\{exe}"
+      if @fs.exists(candidate) {
+        return candidate
+      }
+    }
+  }
+  fail("could not locate moonrun; set MOONRUN_OVERRIDE or add moonrun to PATH")
+}
+
+///|
+#cfg(target="wasm")
+async fn build_ttyd_command() -> Array[String] {
+  [find_moonrun(), @test_util.build_wasm_test_program("ttyd")]
+}
+
+///|
 /// `pty` and `ttyd` from `async/test_programs`: each test runs `ttyd` on its
 /// own controlling terminal, created by `pty`.
-let programs : @async.Lazy[(String, String)] = Lazy() <| () => {
+let programs : @async.Lazy[(String, Array[String])] = Lazy() <| () => {
   let pty = @test_util.build_test_program("pty")
-  (pty, @test_util.build_test_program("ttyd"))
+  (pty, build_ttyd_command())
 }
 
 ///|
@@ -245,7 +288,7 @@ async fn Ttyd::expect_output_text(self : Ttyd, expected : String) -> Unit {
 
 ///|
 async fn with_ttyd(f : async (Ttyd) -> Unit, exit_with~ : Int32 = 0) -> Unit {
-  let (pty_path, ttyd_path) = programs.wait()
+  let (pty_path, ttyd_cmd) = programs.wait()
   @async.with_timeout(10000, () => {
     let server = @socket.TcpServer(@socket.Addr::parse("127.0.0.1:0"))
     defer server.close()
@@ -255,7 +298,7 @@ async fn with_ttyd(f : async (Ttyd) -> Unit, exit_with~ : Int32 = 0) -> Unit {
       let process = @process.spawn(
         group,
         pty_path,
-        [ttyd_path],
+        ttyd_cmd,
         extra_env={ "TTYD_PORT": server.local_addr().port.to_string() },
         stdin=FeedFromParent,
         stdout=Collect,
@@ -376,8 +419,10 @@ async test "resize stays pending until the next wait" {
 }
 
 ///|
-#cfg(not(platform="windows"))
 async test "cooked mode handles EOF" {
+  if @async.platform is Windows {
+    return
+  }
   with_ttyd() <| ttyd => {
     ttyd.send_input(b"\x04")
     guard ttyd.read() is None else {
@@ -449,8 +494,10 @@ async test "raw mode does not echo back" {
 }
 
 ///|
-#cfg(not(platform="windows"))
 async test "@io.Writer writes bytes as is under raw mode" {
+  if @async.platform is Windows {
+    return
+  }
   with_ttyd() <| ttyd => {
     ttyd.enter_raw_mode()
     let text = b"hello,\nworld!"
@@ -510,6 +557,30 @@ async test "raw mode delivers a character across small reads" {
 }
 
 ///|
+/// Queued ASCII and multibyte input must stay within the reader's small output
+/// buffer budget (e.g. `max_len=1`, `2`, `3`) without overflowing the Windows
+/// console UTF-8 decoder's pending buffer.
+async test "raw mode delivers queued ASCII and multibyte input across small reads" {
+  with_ttyd() <| ttyd => {
+    ttyd.enter_raw_mode()
+    let text = b"abcdefghij\xc3\xa9\xe4\xb8\xad\xf0\x9f\x98\x80klmnop"
+    for max_len in [1, 2, 3] {
+      ttyd.send_input(text)
+      @async.sleep(50)
+      let collected = @buffer.Buffer()
+      while collected.length() < text.length() {
+        guard ttyd.read(max_len~) is Some(chunk) else {
+          fail("unexpected EOF while reading with max_len=\{max_len}")
+        }
+        assert_true(chunk.length() > 0 && chunk.length() <= max_len)
+        collected.write_bytesview(chunk)
+      }
+      assert_eq(collected.to_bytes(), text)
+    }
+  }
+}
+
+///|
 async test "cancelling a parked read keeps the terminal usable" {
   with_ttyd() <| ttyd => {
     ttyd.enter_raw_mode()
@@ -525,8 +596,10 @@ async test "cancelling a parked read keeps the terminal usable" {
 /// TODO: skipped on Windows, where cancelling the cooked console read reports
 /// end of input instead of a timeout. Cooked reads use the generic console
 /// read, not `@tty`'s own code.
-#cfg(not(platform="windows"))
 async test "a cooked read can be cancelled" {
+  if @async.platform is Windows {
+    return
+  }
   with_ttyd() <| ttyd => {
     ttyd.send_input(b"partial")
     expect_read_to_timeout(ttyd, timeout=100)
@@ -534,8 +607,10 @@ async test "a cooked read can be cancelled" {
 }
 
 ///|
-#cfg(platform="windows")
 async test "writer displays UTF-8 text through ConPTY" {
+  if !(@async.platform is Windows) {
+    return
+  }
   with_ttyd() <| ttyd => {
     ttyd.enter_raw_mode()
     ttyd.drain_output()
@@ -545,8 +620,10 @@ async test "writer displays UTF-8 text through ConPTY" {
 }
 
 ///|
-#cfg(platform="windows")
 async test "cooked console preserves Ctrl-Z as input" {
+  if !(@async.platform is Windows) {
+    return
+  }
   with_ttyd() <| ttyd => {
     // ReadConsoleW does not apply the CRT's Ctrl-Z-to-EOF translation.
     ttyd.send_input(b"\x1a\r")
@@ -604,8 +681,10 @@ async test "direct read_until completes before reporting resize" {
 }
 
 ///|
-#cfg(not(platform="windows"))
 async test "exact reads raise io UnexpectedEof" {
+  if @async.platform is Windows {
+    return
+  }
   with_ttyd() <| ttyd => {
     ttyd.send_input(b"\x04")
     json_inspect(ttyd.call("expect_unexpected_eof", params={}), content={
@@ -702,8 +781,10 @@ async test "wait_resize cancellation retains peeked input" {
 }
 
 ///|
-#cfg(not(platform="windows"))
 async test "wait_resize retains cooked EOF until read and accepts later input" {
+  if @async.platform is Windows {
+    return
+  }
   with_ttyd() <| ttyd => {
     ttyd.send_input(b"\x04")
     for _ in 0..<2 {
