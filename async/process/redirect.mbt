@@ -204,6 +204,26 @@ let null_device : String = match @event_loop.platform {
 }
 
 ///|
+fn make_pipe_handles(
+  read_end_is_async~ : Bool,
+  write_end_is_async~ : Bool,
+  context~ : String,
+) -> (@event_loop.IoHandle, @event_loop.IoHandle) raise {
+  let (r, w) = @fd_util.pipe(read_end_is_async~, write_end_is_async~, context~)
+  let r = {
+    errdefer (@fd_util.close(w, kind=Pipe, context~) catch { _ => () })
+    @event_loop.IoHandle::from_fd(r, kind=Pipe, is_async=read_end_is_async)
+  }
+  errdefer r.close()
+  let w = @event_loop.IoHandle::from_fd(
+    w,
+    kind=Pipe,
+    is_async=write_end_is_async,
+  )
+  (r, w)
+}
+
+///|
 async fn ProcessInput::init_stdin(
   input : ProcessInput,
   context~ : String,
@@ -212,13 +232,11 @@ async fn ProcessInput::init_stdin(
     Inherit => (None, no_input)
     Stdin => (@event_loop.stdin.to_option(), no_input)
     FeedFromParent => {
-      let (r, w) = @fd_util.pipe(
+      let (r, w) = make_pipe_handles(
         read_end_is_async=false,
         write_end_is_async=true,
         context~,
       )
-      let r = @event_loop.IoHandle::from_fd(r, kind=Pipe, is_async=false)
-      let w = @event_loop.IoHandle::from_fd(w, kind=Pipe)
       (Some(r), WriteToProcess(Some(w)))
     }
     Empty => {
@@ -313,13 +331,11 @@ async fn ProcessOutput::init_stdout(
     Stdout => (no_output, @event_loop.stdout.to_option())
     Stderr => (no_output, @event_loop.stderr.to_option())
     Collect => {
-      let (r, w) = @fd_util.pipe(
+      let (r, w) = make_pipe_handles(
         read_end_is_async=true,
         write_end_is_async=false,
         context~,
       )
-      let r = @event_loop.IoHandle::from_fd(r, kind=Pipe)
-      let w = @event_loop.IoHandle::from_fd(w, kind=Pipe, is_async=false)
       (ReadFromProcess(Some(r)), Some(w))
     }
     Discard => {
@@ -373,7 +389,13 @@ async fn ProcessOutput::init_stderr(
   context~ : String,
 ) -> (ReadFromProcess, @event_loop.IoHandle?) {
   match output {
-    DuplicateStdout => (no_output, stdout)
+    DuplicateStdout => {
+      let handle = match stdout {
+        Some(_) => stdout
+        None => @event_loop.stdout.to_option()
+      }
+      (no_output, handle)
+    }
     Inherit
     | Stdout
     | Stderr
@@ -460,13 +482,11 @@ pub fn SharedProcessOutput::close(self : SharedProcessOutput) -> Unit {
 /// last child, and close `reader` after reading is complete.
 pub fn read_from_process() -> (ReadFromProcess, SharedProcessOutput) raise {
   let context = "@process.read_from_process()"
-  let (r, w) = @fd_util.pipe(
+  let (r, w) = make_pipe_handles(
     read_end_is_async=true,
     write_end_is_async=false,
     context~,
   )
-  let r = @event_loop.IoHandle::from_fd(r, kind=Pipe)
-  let w = @event_loop.IoHandle::from_fd(w, kind=Pipe, is_async=false)
   (ReadFromProcess(Some(r)), { rc: 1, io: w, })
 }
 
@@ -484,13 +504,11 @@ pub fn read_from_process() -> (ReadFromProcess, SharedProcessOutput) raise {
 /// end-of-file.
 pub fn write_to_process() -> (SharedProcessInput, WriteToProcess) raise {
   let context = "@process.write_to_process()"
-  let (r, w) = @fd_util.pipe(
+  let (r, w) = make_pipe_handles(
     read_end_is_async=false,
     write_end_is_async=true,
     context~,
   )
-  let r = @event_loop.IoHandle::from_fd(r, kind=Pipe, is_async=false)
-  let w = @event_loop.IoHandle::from_fd(w, kind=Pipe)
   ({ rc: 1, io: r, }, WriteToProcess(Some(w)))
 }
 
@@ -506,13 +524,11 @@ pub fn write_to_process() -> (SharedProcessInput, WriteToProcess) raise {
 /// abandoned.
 pub fn pipe_between_process() -> (SharedProcessInput, SharedProcessOutput) raise {
   let context = "@process.pipe_between_process()"
-  let (r, w) = @fd_util.pipe(
+  let (r, w) = make_pipe_handles(
     read_end_is_async=false,
     write_end_is_async=false,
     context~,
   )
-  let r = @event_loop.IoHandle::from_fd(r, kind=Pipe, is_async=false)
-  let w = @event_loop.IoHandle::from_fd(w, kind=Pipe, is_async=false)
   ({ rc: 1, io: r, }, { rc: 1, io: w, })
 }
 
