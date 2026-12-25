@@ -80,9 +80,10 @@ fn setup_stdio(id : Int32, context~ : String) -> IoHandle raise {
     // In this case, avoid problem caused by duplicated handle value
     return handle
   }
+  let kind = kind_of_fd_sync(fd, context~)
   let handle = {
     fd,
-    kind: Unknown,
+    kind,
     // Stdio channels may be shared between many different processes,
     // and some (argubly misbehaving ones) of them may
     // change the blocking/non-blocking status of stdio channels.
@@ -100,20 +101,10 @@ fn setup_stdio(id : Int32, context~ : String) -> IoHandle raise {
     read_offset: -1,
     write: Idle,
     write_offset: -1,
-    console_state: dummy_console_buffer,
+    console_state: WindowsConsoleBuffer(kind),
   }
   stdio_handles[fd] = handle
-  register_hook(
-    init=() => {
-      guard! curr_loop.val is Some(evloop)
-      guard! evloop.fds.get(fd) is None
-      let kind = kind_of_fd_sync(fd, context~)
-      handle.kind = kind
-      handle.console_state = WindowsConsoleBuffer(kind)
-      evloop.fds[fd] = handle
-    },
-    exit=() => handle.detach_from_event_loop(),
-  )
+  register_hook(exit=() => handle.detach_from_event_loop())
   handle
 }
 
