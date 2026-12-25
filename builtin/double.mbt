@@ -48,6 +48,56 @@ pub fn Double::Double(self : Double) -> Double = "%identity"
 pub fn Double::abs(self : Double) -> Double = "%f64.abs"
 
 ///|
+/// Returns the min of `self` and `other`, as IEEE 754-2019 `minimum`
+/// defines it:
+///
+/// * If either argument is NaN, the result is a quiet NaN.
+/// * `-0.0` is less than `0.0`, whatever the order of the arguments.
+///
+/// This is what JavaScript's `Math.min`, Java's `Math.min` and
+/// WebAssembly's `f64.min` compute. To skip NaN arguments instead, test for
+/// them first: `if x.is_nan() { acc } else { acc.min(x) }`.
+///
+/// Example:
+///
+/// ```mbt check
+/// test {
+///   inspect(2.0.min(1.0), content="1")
+///   inspect(1.0.min(@double.not_a_number), content="NaN")
+///   inspect(@double.not_a_number.min(@double.neg_infinity), content="NaN")
+///   // `-0.0` prints as `0`; dividing by it shows the sign.
+///   inspect(1.0 / (-0.0).min(0.0), content="-Infinity")
+///   inspect(1.0 / 0.0.min(-0.0), content="-Infinity")
+/// }
+/// ```
+pub fn Double::min(self : Double, other : Double) -> Double = "%f64.min"
+
+///|
+/// Returns the max of `self` and `other`, as IEEE 754-2019 `maximum`
+/// defines it:
+///
+/// * If either argument is NaN, the result is a quiet NaN.
+/// * `-0.0` is less than `0.0`, whatever the order of the arguments.
+///
+/// This is what JavaScript's `Math.max`, Java's `Math.max` and
+/// WebAssembly's `f64.max` compute. To skip NaN arguments instead, test for
+/// them first: `if x.is_nan() { acc } else { acc.max(x) }`.
+///
+/// Example:
+///
+/// ```mbt check
+/// test {
+///   inspect(2.0.max(1.0), content="2")
+///   inspect(1.0.max(@double.not_a_number), content="NaN")
+///   inspect(@double.not_a_number.max(@double.infinity), content="NaN")
+///   // `-0.0` prints as `0`; dividing by it shows the sign.
+///   inspect(1.0 / (-0.0).max(0.0), content="Infinity")
+///   inspect(1.0 / 0.0.max(-0.0), content="Infinity")
+/// }
+/// ```
+pub fn Double::max(self : Double, other : Double) -> Double = "%f64.max"
+
+///|
 /// Clamps the value between `min` and `max` (inclusive).
 ///
 /// Parameters:

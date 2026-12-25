@@ -25,8 +25,6 @@ options(
     "assert_release_test.mbt": [ "not", "debug" ],
     "double_fma_native.mbt": [ "native", "llvm" ],
     "double_fma_soft.mbt": [ "not", "native", "llvm" ],
-    "double_min_max.mbt": [ "not", "js" ],
-    "double_min_max_js.mbt": [ "js" ],
     "double_mod_js.mbt": [ "js" ],
     "double_mod_nonjs.mbt": [ "not", "js" ],
     "double_pow_js.mbt": [ "js" ],
