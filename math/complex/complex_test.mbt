@@ -1289,3 +1289,175 @@ test "is_finite, Default, div signed zeros, and review regression coverage" {
   inspect(c(neg_zero, neg_zero).to_string(), content="(0+0i)")
   inspect(c(neg_inf, pos_inf).to_string(), content="(-Infinity+Infinityi)")
 }
+
+///|
+test "Complex::mul scaling (#5130): overflow, spurious NaN, underflow, mixed scales, signed zero, and pow" {
+  // #5130: intermediate a*c overflows Double::max_value while result is finite
+  let z_5130 = c(1.35e154, 4.0e153)
+  let sq_5130 = z_5130 * z_5130
+  assert_true(sq_5130.is_finite())
+  assert_true(c_so_close(sq_5130, c(1.6625e308, 1.08e308), 1.0e-15))
+  let sq_5130_conj = z_5130.conj() * z_5130.conj()
+  assert_true(c_so_close(sq_5130_conj, c(1.6625e308, -1.08e308), 1.0e-15))
+
+  // Spurious NaN from Inf - Inf when intermediate products overflow
+  let z_nan_ov = c(1.5e154, 1.49e154)
+  let sq_nan_ov = z_nan_ov * z_nan_ov
+  assert_true(so_close(sq_nan_ov.re, 2.99e306, 1.0e-13))
+  assert_true(sq_nan_ov.im.is_pos_inf())
+  // Both intermediates exceed Double::max_value but cancel to exact finite power of 2
+  assert_true(
+    c_alike(
+      c(0x1.0p512, 0x1.fffffffffffffp511) * c(0x1.0p512, 0x1.0p512),
+      c(0x1.0p971, pos_inf),
+    ),
+  )
+  assert_true(
+    c_alike(
+      c(0x1.0p600, 0x1.0p600 - 0x1.0p548) * c(0x1.0p425, -0x1.0p425),
+      c(pos_inf, -0x1.0p973),
+    ),
+  )
+  assert_true(
+    c_alike(c(1.0e308, 1.0e308) * c(1.0e308, 1.0e308), c(0.0, pos_inf)),
+  )
+  assert_true(
+    c_alike(c(-1.0e300, 1.0e300) * c(1.0e300, 1.0e300), c(neg_inf, 0.0)),
+  )
+
+  // Spurious underflow & subnormal precision preservation
+  assert_true(
+    c_alike(
+      c(0x1.0p-600, 0x1.0p-600) * c(0x1.0p-475, 0x1.0p-475),
+      c(0.0, min_subnormal),
+    ),
+  )
+  assert_true(
+    c_alike(
+      c(0x1.0p-600, -0x1.0p-600) * c(0x1.0p-475, 0x1.0p-475),
+      c(min_subnormal, 0.0),
+    ),
+  )
+  assert_true(
+    c_alike(
+      c(0x1.8p-600, 0x1.0p-600) * c(0x1.0p-475, 0x1.0p-475),
+      c(0.0, min_subnormal),
+    ),
+  )
+  assert_true(
+    c_alike(
+      c(0x1.0p-100, 0x1.0p-100) * c(0x1.0p-975, 0x1.0p-975),
+      c(0.0, min_subnormal),
+    ),
+  )
+  // Ties-to-even subnormal rounding without intermediate subnormal quantization
+  assert_true(
+    c_alike(
+      c(0x1.8p-520, 0x1.0p-520) * c(0x1.0p-554, 0x1.0p-554),
+      c(0.0, 0x1.0p-1073),
+    ),
+  )
+
+  // Mixed extreme scales (huge * tiny, huge + tiny within same operand)
+  assert_true(
+    c_so_close(c(1.0e200, 0.0) * c(1.0e-250, 0.0), c(1.0e-50, 0.0), 1.0e-15),
+  )
+  assert_true(
+    c_alike(c(1.0e200, 1.0e-200) * c(1.0e200, 1.0e-200), c(pos_inf, 2.0)),
+  )
+  assert_true(
+    c_alike(c(2.0e200, 1.0e-200) * c(1.0e-200, 1.0e200), c(1.0, pos_inf)),
+  )
+  assert_true(
+    c_so_close(
+      c(1.0e308, 1.0e-100) * c(1.0e-100, 1.0e-100),
+      c(1.0e208, 1.0e208),
+      1.0e-15,
+    ),
+  )
+  let mixed_308 = c(1.0e308, 1.0e-300) * c(1.0e-308, 1.0e308)
+  assert_true(
+    so_close(mixed_308.re, -99999999.0, 1.0e-15) && mixed_308.im.is_pos_inf(),
+  )
+  assert_true(
+    c_alike(c(max_val, min_subnormal) * c(1.0, 1.0), c(max_val, max_val)),
+  )
+  assert_true(
+    c_alike(c(0x1.0p1023, 0.0) * c(0x1.0p-1074, 0.0), c(0x1.0p-51, 0.0)),
+  )
+  assert_true(
+    c_alike(
+      c(0x1.0p1023, 0x1.0p1023) * c(0x1.0p-1074, -0x1.0p-1074),
+      c(0x1.0p-50, 0.0),
+    ),
+  )
+
+  // Signed zeros across extreme scales and underflow
+  assert_true(c_alike(c(neg_zero, 0.0) * c(1.0e308, 0.0), c(neg_zero, 0.0)))
+  assert_true(
+    c_alike(c(neg_zero, neg_zero) * c(1.0e308, 1.0e308), c(0.0, neg_zero)),
+  )
+  assert_true(
+    c_alike(c(neg_zero, 1.0e-300) * c(1.0, 1.0e-300), c(neg_zero, 1.0e-300)),
+  )
+  assert_true(
+    c_alike(c(neg_zero, -1.0e-300) * c(1.0, 1.0e-300), c(0.0, -1.0e-300)),
+  )
+  assert_true(
+    c_alike(c(neg_zero, -1.0e-300) * c(1.0e-300, neg_zero), c(neg_zero, 0.0)),
+  )
+  assert_true(
+    c_alike(c(neg_zero, -1.0e-300) * c(1.0e-300, 0.0), c(0.0, neg_zero)),
+  )
+  assert_true(
+    c_alike(
+      c(-1.0e-300, 1.0e-300) * c(1.0e-300, 1.1e-300),
+      c(neg_zero, neg_zero),
+    ),
+  )
+  assert_true(
+    c_alike(c(1.0e-300, neg_zero) * c(1.0e-300, neg_zero), c(0.0, neg_zero)),
+  )
+  assert_true(
+    c_alike(c(-1.0e-300, 1.0e-300) * c(1.0e-300, 1.0e-300), c(neg_zero, 0.0)),
+  )
+  assert_true(c_alike(c(-1.0, neg_zero) * c(0.0, 0.0), c(0.0, neg_zero)))
+
+  // C99 Annex G.5.1 Inf/NaN interactions with large/tiny finite operands
+  assert_true(
+    c_alike(c(1.5e154, 1.49e154) * c(1.5e154, nan), c(pos_inf, pos_inf)),
+  )
+  assert_true(
+    c_alike(c(1.5e154, 1.49e154) * c(nan, 1.5e154), c(neg_inf, pos_inf)),
+  )
+  assert_true(c_alike(c(1.0e308, 0.0) * c(1.0e308, nan), c(pos_inf, nan)))
+  assert_true(c_alike(c(1.0e308, 1.0e308) * c(1.0, nan), c_nan()))
+  assert_true(c_alike(c(pos_inf, 1.0e308) * c(1.0e-320, nan), c(pos_inf, nan)))
+  assert_true(
+    c_alike(c(pos_inf, 1.0e308) * c(1.0e-308, -1.0e-308), c(pos_inf, neg_inf)),
+  )
+  assert_true(c_alike(c(neg_inf, 1.0) * c(1.0, neg_zero), c(neg_inf, nan)))
+  assert_true(
+    c_alike(c(pos_inf, pos_inf) * c(1.0e-320, 1.0e-320), c(nan, pos_inf)),
+  )
+
+  // Complex::pow(2) delegates to self * self and inherits #5130 fix
+  let p_5130 = z_5130.pow(c(2.0, 0.0))
+  assert_true(p_5130.is_finite())
+  assert_true(c_so_close(p_5130, c(1.6625e308, 1.08e308), 1.0e-15))
+  let p_nan_ov = z_nan_ov.pow(c(2.0, 0.0))
+  assert_true(
+    so_close(p_nan_ov.re, 2.99e306, 1.0e-13) && p_nan_ov.im.is_pos_inf(),
+  )
+  assert_true(
+    c_alike(c(0x1.5p-538, 0x1.5p-538).pow(c(2.0, 0.0)), c(0.0, min_subnormal)),
+  )
+  assert_true(
+    c_so_close(
+      c(0x1.8p-520, 0x1.0p-520).pow(c(2.0, 0.0)),
+      c(1.25 * 0x1.0p-1040, 3.0 * 0x1.0p-1040),
+      1.0e-14,
+    ),
+  )
+  assert_true(c_alike(c(1.0e200, 1.0e-200).pow(c(2.0, 0.0)), c(pos_inf, 2.0)))
+}
