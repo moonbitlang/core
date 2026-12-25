@@ -52,18 +52,46 @@ to finish the request and obtain response header from the server.
 After `.end_request`, body of response message can be read from the connection as in the `@http.get_stream` case above.
 
 ## Generic HTTP client
-When performing multiple requests to the same host,
-sharing and reusing HTTP connection can save a lot of resource.
-The generic `@http.Client` type provides connection pool backed HTTP client support.
-A HTTP client can be created via `@http.Client(..)` and must be closed via `.close()`.
-Users can perform requests through the client via `.request(..)`, `.get(..)` etc.,
-the semantic of these methods are similar to `@http.request(..)`, `@http.get(..)` etc.,
-except that they can reuse the client's existing connections to save resource.
-Multiple requests can be performed on the same client concurrently,
-the client will automatically create new connection if necessary to fulfill requests.
 
-> note: currently the `@http.Client` is just a placeholder that create a new connection for every request.
-> Proper connection pool support will be implemented in the near future.
+Share an `@http.Client` across requests to reuse HTTP connections, including
+connections through a proxy. Concurrent requests can use the same client.
+
+```moonbit check
+///|
+/// Fetch pages in order using a shared client.
+#cfg(any(target="native", target="wasm", target="js"))
+pub async fn fetch_pages(urls : Array[String]) -> Array[@http.MessageBody] {
+  let client = @http.Client(max_connections_per_host=8)
+  defer client.close()
+  let pages = []
+  for url in urls {
+    let (_, body) = client.get(url)
+    pages.push(body)
+  }
+  pages
+}
+```
+
+`client.get` and other helpers that collect the body automatically return
+the connection. With streaming helpers, read the full body or call
+`conn.skip_response_body()`, then call `conn.close()` to return the connection.
+Closing early discards the connection. Entering passthrough mode detaches
+the connection immediately, so it no longer counts towards the limit.
+
+On native and Wasm, the pool defaults to 32 connections per combination of
+destination hostname, port, and proxy. This includes connections being opened,
+active requests, and idle connections. Waiters receive connections in FIFO order.
+Simple proxies share a pool entry when the proxy endpoint and Basic credentials
+match. For a custom tunnel, reuse the same `Proxy` object to share connections.
+
+`max_idle_connections` defaults to 100 across the client. The oldest idle
+connection is evicted first. The default `idle_timeout` is 90,000 milliseconds
+and `max_connection_lifetime` is 600,000 milliseconds. An active request can
+finish after the lifetime expires. The client checks sockets before reuse and
+does not automatically replay failed requests.
+
+Call `client.close()` to release idle connections and stop accepting requests.
+Waiting requests fail and checked-out connections stay usable until closed.
 
 ## JavaScript compatibility
 All HTTP client API, including the toplevel `@http.xxx` helpers and the generic `@http.Client` type,

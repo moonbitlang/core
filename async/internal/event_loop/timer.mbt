@@ -14,10 +14,10 @@
 
 ///|
 /// A one-shot timer that may run in parallel with other async code
-struct Timer {
-  timer_id : Int32
+pub struct Timer {
   expire_time : Int64
-  callback : () -> Unit
+  priv timer_id : Int32
+  priv callback : () -> Unit
 }
 
 ///|

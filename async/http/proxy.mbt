@@ -19,20 +19,37 @@
 /// and the same `Proxy` object can be reused for multiple requests.
 struct Proxy {
   setup : async (StringView, UInt16) -> ClientConnection
+  key : ProxyKey
 }
 
 ///|
+#derive(Eq, Hash)
+priv enum ProxyKey {
+  Simple(
+    protocol~ : Protocol,
+    host~ : CaseInsensitiveString,
+    proxy_authorization~ : String?,
+  )
+  Custom(Int64)
+}
+
+///|
+let next_tunnel_id : @ref.Ref[Int64] = Ref(0)
+
+///|
 /// Create a HTTP proxy by specifying a custom tunnel setup function.
-/// The callback receive the target hostname and port number to connect to,
+/// Reuse the same proxy object to share pooled connections through this tunnel.
+/// The callback receives the target hostname and port number to connect to,
 /// and should return a client connection in passthrough mode
-/// (see `@http.ClientConnection::passthrough` for more details).
+/// (see `@http.ClientConnection::enter_passthrough_mode` for more details).
 /// Usually, the callback should perform some custom handshake/authentication
 /// and perform a `CONNECT` request to the proxy server,
-/// and call `enter_passthrough_mode()` on succeess to setup a tunnel.
+/// and call `enter_passthrough_mode()` on success to set up a tunnel.
 pub fn Proxy::custom_tunnel(
   f : async (StringView, UInt16) -> ClientConnection,
 ) -> Proxy {
-  { setup: f, }
+  next_tunnel_id.val += 1
+  { setup: f, key: Custom(next_tunnel_id.val), }
 }
 
 ///|
@@ -55,8 +72,18 @@ pub fn Proxy::Proxy(
       Some("Basic \{@base64.encode(@utf8.encode("\{username}:\{password}"))}")
     }
   }
+  let proxy_path = try {
+    let (protocol, host, path) = resolve_url(url)
+    guard path is "/" else {
+      raise Failure("proxy URL must be a plain hostname")
+    }
+    Ok((protocol, host))
+  } catch {
+    err => Err(err)
+  }
   async fn setup(target : StringView, port : UInt16) {
-    let conn = ClientConnection(url)
+    let (protocol, host) = proxy_path.unwrap_or_error()
+    let conn = ClientConnection::connect(host, protocol~)
     errdefer conn.close()
     let extra_headers : Headers = match proxy_authorization {
       Some(value) => { "Proxy-Authorization": value }
@@ -68,7 +95,11 @@ pub fn Proxy::Proxy(
     guard response.code is (200..<300) else { raise ProxyError(response) }
     conn..skip_response_body()..enter_passthrough_mode()
   }
-  { setup, }
+  let key = match proxy_path {
+    Ok((protocol, host)) => Simple(protocol~, host~, proxy_authorization~)
+    Err(_) => Custom(-1)
+  }
+  { setup, key, }
 }
 
 ///|
@@ -89,5 +120,5 @@ pub fn Proxy::Proxy(
   async fn setup(_target : StringView, _port : UInt16) -> ClientConnection {
     abort("HTTP proxies are unsupported on the JavaScript backend")
   }
-  { setup, }
+  { setup, key: Simple(protocol=Http, host="", proxy_authorization=None), }
 }

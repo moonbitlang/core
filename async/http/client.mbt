@@ -16,10 +16,19 @@
 /// A generic HTTP client
 struct Client {
   headers : Headers
+  pool : ConnectionPool
 }
 
 ///|
-/// Create a new HTTP client.
+/// Create an HTTP client. Call `close()` when finished with the client.
+///
+/// On native and Wasm, `max_connections_per_host` limits connections being
+/// opened, in use, or idle for each (hostname, port, proxy) combination.
+/// When all slots are busy, requests wait in FIFO order.
+/// `max_idle_connections` limits idle connections across the client.
+/// `idle_timeout` and `max_connection_lifetime` are in milliseconds.
+/// Expiration never interrupts an active request. All limits must be positive.
+/// On JavaScript, Fetch manages connections and these settings have no effect.
 ///
 /// `headers`, if present, set common headers for all requests going through this client.
 /// The ownership of `headers` will be transferred to the new client,
@@ -29,14 +38,29 @@ struct Client {
 ///
 /// - Host
 /// - Content-Length, Accept-Encoding, Transfer-Encoding
-pub fn Client::Client(headers~ : Headers = {}) -> Client {
-  { headers, }
+pub fn Client::Client(
+  headers~ : Headers = {},
+  max_connections_per_host~ : Int32 = 32,
+  max_idle_connections~ : Int32 = 100,
+  idle_timeout~ : Int32 = 90_000,
+  max_connection_lifetime~ : Int32 = 600_000,
+) -> Client {
+  guard! max_connections_per_host > 0 &&
+    max_idle_connections > 0 &&
+    idle_timeout > 0 &&
+    max_connection_lifetime > 0
+  let pool = ConnectionPool::new(
+    max_connections_per_host, max_idle_connections, idle_timeout, max_connection_lifetime,
+  )
+  { headers, pool, }
 }
 
 ///|
-/// Close a HTTP client, release associated resource
-pub fn Client::close(_ : Client) -> Unit {
-
+/// Close idle connections and reject waiting and future requests.
+/// Checked-out connections remain usable and will be discarded on return.
+/// Calling this method multiple times is safe.
+pub fn Client::close(self : Client) -> Unit {
+  self.pool.close()
 }
 
 ///|
@@ -74,12 +98,7 @@ pub async fn Client::request_stream(
   proxy? : Proxy,
 ) -> ClientConnection {
   let (protocol, host, path) = resolve_url(url)
-  let conn = ClientConnection::connect(
-    host,
-    protocol~,
-    headers=self.headers,
-    proxy?,
-  )
+  let conn = self.acquire(host, protocol, proxy)
   errdefer conn.close()
   conn.request(meth, path, extra_headers~)
   conn
