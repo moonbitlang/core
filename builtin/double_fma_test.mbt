@@ -48,6 +48,22 @@ test "fma special values" {
 }
 
 ///|
+test "fma quiets a signaling NaN addend" {
+  let quiet_bit = 0x0008_0000_0000_0000UL
+  let quiet = (x : Double) => {
+    x.is_nan() && (x.reinterpret_as_uint64() & quiet_bit) != 0
+  }
+  for z in [0x7ff0_0000_0000_0001UL, 0xfff0_0000_0000_0001UL] {
+    let addend = z.reinterpret_as_double()
+    inspect(quiet(addend), content="false")
+    inspect(quiet(1.0.fma(1.0, addend)), content="true")
+    inspect(quiet(0x1.0p-1074.fma(-3.0, addend)), content="true")
+  }
+  inspect(1.0.fma(1.0, @double.infinity), content="Infinity")
+  inspect(1.0.fma(1.0, @double.neg_infinity), content="-Infinity")
+}
+
+///|
 /// A random finite double whose magnitude is between `2^lo` and `2^hi`, and
 /// whose significand keeps only its top `bits` bits.
 fn random_double(
