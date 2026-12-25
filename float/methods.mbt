@@ -291,13 +291,6 @@ pub fn Float::is_finite(self : Float) -> Bool {
 }
 
 ///|
-/// The top fraction bit marks a NaN as quiet.
-fn Float::quiet_nan(self : Float) -> Float {
-  let quiet_bit = 1U << 22
-  Float::reinterpret_from_uint(self.reinterpret_as_uint() | quiet_bit)
-}
-
-///|
 /// Returns the min of `self` and `other`, as IEEE 754-2019 `minimum`
 /// defines it:
 ///
@@ -320,22 +313,7 @@ fn Float::quiet_nan(self : Float) -> Float {
 ///   inspect(Float(1.0) / Float(0.0).min(-0.0), content="-Infinity")
 /// }
 /// ```
-pub fn Float::min(self : Float, other : Float) -> Float {
-  if self.is_nan() {
-    self.quiet_nan()
-  } else if other.is_nan() {
-    other.quiet_nan()
-  } else if self < other {
-    self
-  } else if other < self {
-    other
-  } else if self.reinterpret_as_int() < 0 {
-    // Equal: the same value, or zeros of opposite signs. Take the negative.
-    self
-  } else {
-    other
-  }
-}
+pub fn Float::min(self : Float, other : Float) -> Float = "%f32.min"
 
 ///|
 /// Returns the max of `self` and `other`, as IEEE 754-2019 `maximum`
@@ -360,22 +338,7 @@ pub fn Float::min(self : Float, other : Float) -> Float {
 ///   inspect(Float(1.0) / Float(0.0).max(-0.0), content="Infinity")
 /// }
 /// ```
-pub fn Float::max(self : Float, other : Float) -> Float {
-  if self.is_nan() {
-    self.quiet_nan()
-  } else if other.is_nan() {
-    other.quiet_nan()
-  } else if self > other {
-    self
-  } else if other > self {
-    other
-  } else if self.reinterpret_as_int() < 0 {
-    // Equal: the same value, or zeros of opposite signs. Take the positive.
-    other
-  } else {
-    self
-  }
-}
+pub fn Float::max(self : Float, other : Float) -> Float = "%f32.max"
 
 ///|
 /// Clamps the value between `min` and `max` (inclusive).
