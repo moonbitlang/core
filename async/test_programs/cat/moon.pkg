@@ -6,6 +6,6 @@ import {
   "moonbitlang/core/async/stdio",
 }
 
-supported_targets = "-all+native"
+supported_targets = "-all+native+wasm"
 
 pkgtype(kind: "executable")

@@ -13,17 +13,14 @@
 // limitations under the License.
 
 ///|
-#cfg(any(target="native", target="wasm"))
 let cat : @async.Lazy[String] = Lazy(() => @test_util.build_test_program("cat"))
 
 ///|
-#cfg(any(target="native", target="wasm"))
 let concurrent_stdio_write : @async.Lazy[String] = Lazy(() => {
   @test_util.build_test_program("concurrent_stdio_write")
 })
 
 ///|
-#cfg(any(target="native", target="wasm"))
 async test "redirect_file" {
   let cat = cat.wait()
   let out_file = "_build/stdio_file_test"
@@ -38,7 +35,6 @@ async test "redirect_file" {
 }
 
 ///|
-#cfg(any(target="native", target="wasm"))
 async test "redirect pipe" {
   @async.with_task_group() <| group => {
     let cat = cat.wait()
@@ -69,7 +65,6 @@ async test "redirect pipe" {
 }
 
 ///|
-#cfg(any(target="native", target="wasm"))
 async test "stdio cancel" {
   let cat = cat.wait()
   @async.with_task_group() <| group => {
@@ -102,7 +97,6 @@ async test "stdio cancel" {
 }
 
 ///|
-#cfg(any(target="native", target="wasm"))
 async test "stdout and stderr are the same" {
   let cat = cat.wait()
   @async.with_task_group <| group => {
@@ -129,7 +123,6 @@ async test "stdout and stderr are the same" {
 }
 
 ///|
-#cfg(any(target="native", target="wasm"))
 async test "concurrent stdio write" {
   let prog = concurrent_stdio_write.wait()
   let result = @process.run(prog, [], stdout=Collect, stderr=Collect)

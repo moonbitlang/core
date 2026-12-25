@@ -34,5 +34,6 @@ options(
     "polyfill.mbt": [ "wasm-gc", "js" ],
     "stdio_test.mbt": [ "native", "wasm" ],
     "console_test.mbt": [ "native", "wasm" ],
+    "wasm_test.mbt": [ "native", "wasm" ],
   },
 )
