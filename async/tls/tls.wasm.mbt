@@ -380,7 +380,12 @@ impl @io.BinaryReaderImpl for Tls with fn raw_read_impl(
     match n {
       n if n > 0 => return n
       TLS_CLOSED => {
-        self.shutdown()
+        self.shutdown() catch {
+          err if !self.closed &&
+            !@coroutine.is_being_cancelled() &&
+            is_peer_closed_write_error(err) => self.transport.write_buf.len = 0
+          err => raise err
+        }
         return 0
       }
       TLS_RENEGOTIATION =>
