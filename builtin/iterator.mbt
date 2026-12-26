@@ -535,10 +535,10 @@ pub fn[X] Iter::tap(self : Iter[X], f : (X) -> Unit) -> Iter[X] {
 pub fn[X] Iter::take(self : Iter[X], n : Int32) -> Iter[X] {
   let mut remaining = n
   let size_hint = match self.size_hint {
-    Some(_) if n <= 0 => Some(0)
+    _ if n <= 0 => Some(0)
+    Some(len) if len < 0 => None
     Some(len) if n < len => Some(n)
     Some(len) => Some(len)
-    None if n <= 0 => Some(0)
     None => None
   }
   {
@@ -624,6 +624,7 @@ pub fn[X, Y] Iter::map_while(self : Iter[X], f : (X) -> Y?) -> Iter[Y] {
 pub fn[X] Iter::drop(self : Iter[X], n : Int32) -> Iter[X] {
   let mut remaining = n
   let size_hint = match self.size_hint {
+    Some(len) if len < 0 => None
     Some(len) if n <= 0 => Some(len)
     Some(len) if n < len => Some(len - n)
     Some(_) => Some(0)
@@ -726,7 +727,7 @@ pub fn[X] Iter::find_first(self : Iter[X], f : (X) -> Bool raise?) -> X? raise? 
 pub fn[X] Iter::concat(self : Iter[X], other : Iter[X]) -> Iter[X] {
   let mut in_first = true
   let size_hint = match (self.size_hint, other.size_hint) {
-    (Some(n), Some(m)) => Some(n + m)
+    (Some(n), Some(m)) if n >= 0 && m >= 0 && m <= 0x7FFFFFFF - n => Some(n + m)
     _ => None
   }
   {
@@ -785,8 +786,8 @@ pub fn[X] Iter::concat(self : Iter[X], other : Iter[X]) -> Iter[X] {
 #alias(combine)
 pub fn[X, Y] Iter::zip(self : Iter[X], other : Iter[Y]) -> Iter[(X, Y)] {
   let size_hint = match (self.size_hint, other.size_hint) {
-    (Some(n), Some(m)) if n < m => Some(n)
-    (Some(_), Some(m)) | ((Some(0), _) | (_, Some(0)) with m = 0) => Some(m)
+    (Some(n), Some(m)) if n >= 0 && m >= 0 => Some(if n < m { n } else { m })
+    (Some(0), _) | (_, Some(0)) => Some(0)
     _ => None
   }
   {
@@ -810,8 +811,8 @@ pub impl[T] Add for Iter[T] with fn add(self, other) {
 #alias(collect)
 pub fn[X] Iter::to_array(self : Iter[X]) -> Array[X] {
   let result = match self.size_hint {
-    Some(n) => Array::Array(capacity=n)
-    None => []
+    Some(n) if n > 0 => Array::Array(capacity=n)
+    _ => []
   }
   while self.next() is Some(x) {
     result.push(x)
@@ -880,8 +881,15 @@ pub fn[X] Iter::intersperse(self : Iter[X], sep : X) -> Iter[X] {
   let mut state : IntersperseState[X] = IntersperseInit
   let size_hint = match self.size_hint {
     Some(0) => Some(0)
-    Some(n) => Some(n * 2 - 1)
-    None => None
+    Some(n) if n > 0 => {
+      let hinted = n.to_int64() * 2L - 1L
+      if hinted <= 0x7FFFFFFFL {
+        Some(hinted.to_int())
+      } else {
+        None
+      }
+    }
+    _ => None
   }
   {
     f: fn() {
@@ -942,11 +950,11 @@ pub fn[X] Iter::clamped_view(
     (start, Some(end)) => {
       let mut index = 0
       let size_hint = match self.size_hint {
-        Some(_) if end <= start => Some(0)
+        _ if end <= start => Some(0)
+        Some(len) if len < 0 => None
         Some(len) if start >= len => Some(0)
         Some(len) if end < len => Some(end - start)
         Some(len) => Some(len - start)
-        None if end <= start => Some(0)
         None => None
       }
       {
