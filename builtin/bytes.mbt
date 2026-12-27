@@ -940,7 +940,10 @@ pub fn Bytes::get(self : Bytes, index : Int32) -> Byte? {
 ///
 /// Returns a new bytes sequence containing the bytes of `self` followed by the
 /// bytes of `other`.
-// TODO: marked as intrinsic, inline if it is constant
+// Released `moonc` does not know `%bytes.add` yet and runs the body;
+// drop `#warnings` once a released compiler knows it.
+#intrinsic("%bytes.add")
+#warnings("-unknown_intrinsic")
 pub impl Add for Bytes with fn add(self : Bytes, other : Bytes) -> Bytes {
   self.bytes_add_impl(other)
 }
