@@ -25,7 +25,7 @@ let wasm_concurrent_stdio_write : @async.Lazy[String] = Lazy(() => {
 ///|
 async test "redirect_file" {
   let cat = wasm_cat.wait()
-  let out_file = "_build/stdio_file_test"
+  let out_file = "_build/stdio_file_test_wasm"
   let result = @process.run(
     "moonrun",
     [cat],
