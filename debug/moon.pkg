@@ -8,7 +8,6 @@ import {
 
 import {
   "moonbitlang/core/deque",
-  "moonbitlang/core/double",
   "moonbitlang/core/queue",
   "moonbitlang/core/test",
   "moonbitlang/core/bench",

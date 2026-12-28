@@ -23,7 +23,6 @@ import {
 
 #cfg(any(target="native", target="wasm"))
 import {
-  "moonbitlang/core/string",
   "moonbitlang/core/encoding/base64",
   "moonbitlang/core/encoding/utf8",
 } for "test"

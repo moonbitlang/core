@@ -1,10 +1,7 @@
 import {
   "moonbitlang/core/builtin",
-  "moonbitlang/core/char",
-  "moonbitlang/core/uint",
   "moonbitlang/core/json",
   "moonbitlang/core/int16",
-  "moonbitlang/core/uint16",
   "moonbitlang/core/debug",
 }
 
@@ -18,8 +15,6 @@ import {
 import {
   "moonbitlang/core/test",
 } for "wbtest"
-
-warnings = "-29"
 
 options(
   targets: {
