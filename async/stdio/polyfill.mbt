@@ -38,7 +38,7 @@ pub fn Input::fd(_self : Input) -> @types.Fd raise {
 /// If the initialization of the input channel failed,
 /// for example when `stdin` does not exist (Windows) or is not a valid fd (Unix-like),
 /// this method will fail with error.
-pub fn Input::kind(_self : Input) -> @fs.FileKind raise {
+pub fn Input::kind(_ : Input) -> @fs.FileKind raise {
   raise Failure("`@stdio.stdin` is not supported on wasm-gc/js backend")
 }
 
@@ -116,7 +116,7 @@ pub fn Output::fd(_self : Output) -> @types.Fd raise {
 /// If the initialization of the output channel failed,
 /// for example when `stdout` does not exist (Windows) or is not a valid fd (Unix-like),
 /// this method will fail with error.
-pub fn Output::kind(_self : Output) -> @fs.FileKind raise {
+pub fn Output::kind(_ : Output) -> @fs.FileKind raise {
   raise Failure(
     "`@stdio.stdout` and `@stdio.stderr` are not supported on wasm-gc/js backend",
   )
