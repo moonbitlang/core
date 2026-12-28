@@ -161,11 +161,13 @@ async test "stdio kind" {
     stderr=Discard,
   )
   inspect(result.exit_code, content="0")
+  let out_file = "_build/stdio_kind_out"
+  defer @fs.remove(out_file, allow_missing=true)
   let result = @process.run(
     prog,
     ["duplicate-stdout"],
     stdin=Empty,
-    stdout=ToFile("_build/stdio_kind_out"),
+    stdout=ToFile(out_file),
     stderr=DuplicateStdout,
   )
   inspect(result.exit_code, content="0")
