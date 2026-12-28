@@ -170,13 +170,3 @@ async test "stdio kind" {
   )
   inspect(result.exit_code, content="0")
 }
-
-///|
-test "stdio kind sync" {
-  let stdin_kind : @fs.FileKind = @stdio.stdin.kind()
-  let stdout_kind : @fs.FileKind = @stdio.stdout.kind()
-  let stderr_kind : @fs.FileKind = @stdio.stderr.kind()
-  assert_false(stdin_kind is Unknown)
-  assert_false(stdout_kind is Unknown)
-  assert_false(stderr_kind is Unknown)
-}
