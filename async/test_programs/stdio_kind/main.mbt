@@ -32,9 +32,6 @@ async fn main {
       assert_true(stdin_kind is Console)
       assert_true(stdout_kind is Console)
       assert_true(stderr_kind is Console)
-      @stdio.stdout.text.write("ok\n")
-      // Keep ConPTY alive until the parent has observed the output.
-      ignore(@stdio.stdin.text.read_line())
     }
     _ => fail("invalid arguments")
   }

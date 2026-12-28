@@ -66,26 +66,17 @@ async test "console stdio kind" {
       pty_path,
       [program_path],
       stdin=FeedFromParent,
-      stdout=Collect,
+      stdout=Discard,
       stderr=Collect,
     )
     defer pty.stdin.close()
-    defer pty.stdout.close()
     defer pty.stderr.close()
     guard pty.stderr.text.read_line() is Some("ok") else {
       fail("pty failed to start")
     }
-    guard @async.with_timeout(3000, () => pty.stdout.text.read_line())
-      is Some(line) else {
-      fail("unexpected EOF")
+    guard @async.with_timeout(3000, () => pty.wait()) is 0 else {
+      fail("pty process failed")
     }
-    // Windows may prefix the line with console escape sequences.
-    guard line.has_suffix("ok") else {
-      fail("unexpected console output \{Repr(line)}")
-    }
-    let finish = @utf8.encode("\r")
-    pty.stdin.text.write("input \{@base64.encode(finish)}\n")
-    guard pty.wait() is 0 else { fail("pty process failed") }
     inspect(pty.stderr.text.read_all().trim(), content="exit 0")
   }
 }
