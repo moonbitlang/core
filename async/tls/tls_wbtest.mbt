@@ -66,6 +66,41 @@ async test "one way" {
 }
 
 ///|
+async test "full duplex writes over unbuffered pipes" {
+  // Both writes need several flushes. Each reader must be able to make
+  // progress while its own writer is blocked waiting for the other reader.
+  async fn exchange(tls : Tls, send : Bytes, expected : Bytes) -> Unit {
+    @async.with_task_group() <| group => {
+      group.spawn_bg(() => tls.write(send))
+      @test.assert_eq(tls.read_exactly(expected.length()), expected)
+    }
+  }
+
+  let request = Bytes::make(2 * BUFFER_SIZE, b'a')
+  let response = Bytes::make(2 * BUFFER_SIZE, b'b')
+  @async.with_task_group() <| root => {
+    let (client_in, server_out) = @io.memory_pipe()
+    let (server_in, client_out) = @io.memory_pipe()
+    root.spawn_bg() <| () => {
+      defer server_in.close()
+      defer server_out.close()
+      let server = test_server(server_in, server_out)
+      defer server.close()
+      exchange(server, response, request)
+    }
+    defer client_in.close()
+    defer client_out.close()
+    let client = Tls::client_from_pair(
+      client_in,
+      client_out,
+      trust=NoVerification,
+    )
+    defer client.close()
+    exchange(client, request, response)
+  }
+}
+
+///|
 async test "echo" {
   let log = StringBuilder()
   @async.with_task_group() <| root => {

@@ -341,12 +341,15 @@ impl @io.BinaryReaderImpl for Tls with fn raw_read_impl(
         let errno = @errno_util.get_errno()
         raise TlsError(@errno_util.errno_to_string(errno))
       }
-      ReNegotiation =>
+      ReNegotiation => {
+        self.transport.write_lock.acquire()
+        defer self.transport.write_lock.release()
         if self.is_client {
           self.connect()
         } else {
           self.accept()
         }
+      }
     }
   }
 
@@ -376,12 +379,12 @@ extern "C" fn Schannel::write(
 
 ///|
 #cfg(platform="windows")
-impl @io.BinaryWriterImpl for Tls with fn raw_write_impl(
-  self,
-  buf,
-  offset~,
-  len~,
-) {
+async fn Tls::write_some(
+  self : Tls,
+  buf : Bytes,
+  offset~ : Int32,
+  len~ : Int32,
+) -> Int32 {
   let write_buf = self.transport.write_buf
   guard! write_buf.len == 0
   let max_len = write_buf.buf.length() -
@@ -419,25 +422,12 @@ impl @io.BinaryWriterImpl for Tls with fn get_controller(self) {
 
 ///|
 #cfg(platform="windows")
-impl @io.BinaryWriterImpl for Tls with fn flush_partial_data(self) {
-  @io.BinaryWriter::flush_partial_data(self.transport.writer)
-}
-
-///|
-#cfg(platform="windows")
 #borrow(ch)
 extern "C" fn Schannel::shutdown(ch : Schannel) -> Int32 = "moonbit_rt_schannel_shutdown"
 
 ///|
-/// Start the TLS termination procedure for a TLS connection.
-/// `.close()` must still be called after `.shutdown()` to release resources.
-/// `.shutdown()` is necessary to reliably terminate a TLS stream
-/// and provide protection for truncation attack.
-///
-/// `.shutdown()` is not necessary for security sake
-/// if the application protocol has its own termination indication.
 #cfg(platform="windows")
-pub async fn Tls::shutdown(self : Tls) -> Unit {
+async fn Tls::shutdown_locked(self : Tls) -> Unit {
   guard !self.shutdown else {  }
   self.shutdown = true
   match self.transport.state {

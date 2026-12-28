@@ -355,32 +355,40 @@ impl @io.BinaryReaderImpl for Tls with fn raw_read_impl(
 ) {
   let controller = @io.BinaryReaderImpl::get_controller(self.transport.reader)
   let write_buf = self.transport.write_buf
-  while controller.buffered() is read_buf &&
-        self.conn.read_plain(
-          in_buffer=controller.raw_buffer(),
-          in_buffer_offset=read_buf.start_offset(),
-          in_buffer_len=read_buf.length(),
-          out_buffer=write_buf.buf,
-          out_buffer_offset=write_buf.start + write_buf.len,
-          out_buffer_len=write_buf.buf.length() -
-            write_buf.start -
-            write_buf.len,
-          plain_buffer=buf,
-          plain_buffer_offset=offset,
-          plain_buffer_len=max_len,
-        )
-        is n {
+  let lock = self.transport.write_lock
+  let mut locked = lock.try_acquire()
+  defer (if locked { lock.release() })
+  for ;; {
+    // A blocked writer must not prevent reads. Give the host no output
+    // space until we own the buffer and can retry a write request.
+    let read_buf = controller.buffered()
+    let end = write_buf.start + write_buf.len
+    let n = self.conn.read_plain(
+      in_buffer=controller.raw_buffer(),
+      in_buffer_offset=read_buf.start_offset(),
+      in_buffer_len=read_buf.length(),
+      out_buffer=write_buf.buf,
+      out_buffer_offset=end,
+      out_buffer_len=if locked { write_buf.buf.length() - end } else { 0 },
+      plain_buffer=buf,
+      plain_buffer_offset=offset,
+      plain_buffer_len=max_len,
+    )
     let bytes_read = self.conn.bytes_read()
     controller.drop(bytes_read)
     let bytes_to_write = self.conn.bytes_to_write()
-    write_buf.len += bytes_to_write
     if bytes_to_write > 0 {
+      write_buf.len += bytes_to_write
       self.transport.flush_write()
+    }
+    if !locked && (n == TLS_CLOSED || n == TLS_RENEGOTIATION) {
+      lock.acquire()
+      locked = true
     }
     match n {
       n if n > 0 => return n
       TLS_CLOSED => {
-        self.shutdown()
+        self.shutdown_locked()
         return 0
       }
       TLS_RENEGOTIATION =>
@@ -401,17 +409,25 @@ impl @io.BinaryReaderImpl for Tls with fn raw_read_impl(
             return 0
           }
         } else if self.conn.wants_read() {
+          if locked {
+            lock.release()
+            locked = false
+          }
           self.transport.read_more()
+          locked = lock.try_acquire()
         } else if self.conn.wants_write() {
-          self.transport.flush_write()
+          if !locked {
+            lock.acquire()
+            locked = true
+          } else {
+            self.transport.flush_write()
+          }
         } else {
           return 0
         }
       TLS_ERROR => raise TlsError(self.conn.take_error_message())
       _ => abort("unexpected status code \{n} from TLS read")
     }
-  } nobreak {
-    0
   }
 }
 
@@ -426,12 +442,12 @@ impl @io.BinaryReaderImpl for Tls with fn get_controller(self) {
 }
 
 ///|
-impl @io.BinaryWriterImpl for Tls with fn raw_write_impl(
-  self,
-  buf,
-  offset~,
-  len~,
-) {
+async fn Tls::write_some(
+  self : Tls,
+  buf : Bytes,
+  offset~ : Int32,
+  len~ : Int32,
+) -> Int32 {
   self.transport.flush_write()
   let controller = @io.BinaryReaderImpl::get_controller(self.transport.reader)
   let write_buf = self.transport.write_buf
@@ -495,11 +511,6 @@ impl @io.BinaryWriterImpl for Tls with fn get_controller(self) {
 }
 
 ///|
-impl @io.BinaryWriterImpl for Tls with fn flush_partial_data(self) {
-  @io.BinaryWriter::flush_partial_data(self.transport.writer)
-}
-
-///|
 /// Close a TLS connection and release related resource.
 /// THIS FUNCTION MUST BE CALLED BEFORE CLOSING UNDERLYING TRANSPORT!!!
 ///
@@ -516,14 +527,7 @@ pub fn Tls::close(self : Tls) -> Unit {
 }
 
 ///|
-/// Start the TLS termination procedure for a TLS connection.
-/// `.close()` must still be called after `.shutdown()` to release resources.
-/// `.shutdown()` is necessary to reliably terminate a TLS stream
-/// and provide protection for truncation attack.
-///
-/// `.shutdown()` is not necessary for security sake
-/// if the application protocol has its own termination indication.
-pub async fn Tls::shutdown(self : Tls) -> Unit {
+async fn Tls::shutdown_locked(self : Tls) -> Unit {
   guard !self.shutdown else {  }
   self.shutdown = true
   match self.transport.state {

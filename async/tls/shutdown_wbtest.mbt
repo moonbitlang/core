@@ -84,3 +84,48 @@ async test "peer close connection require_shutdown=true" {
     // close the underlying connection directly
   }
 }
+
+///|
+async test "automatic close_notify reply during a blocked write" {
+  @async.with_task_group() <| root => {
+    let (client_in, server_out) = @io.memory_pipe()
+    let (server_in, client_out) = @io.memory_pipe()
+    // The encrypted record needs more than two transport flushes.
+    let payload = Bytes::make(2 * BUFFER_SIZE, b'x')
+    root.spawn_bg() <| () => {
+      defer server_in.close()
+      defer server_out.close()
+      let server = test_server(server_in, server_out, require_shutdown=true)
+      defer server.close()
+      server.write(b"ready")
+      // Wait for the marker, then stop reading. The unbuffered pipe keeps
+      // the payload write pending while the client receives close_notify.
+      server.drop_exactly(1)
+      server.shutdown()
+      // With require_shutdown=true, read_all also checks for the reply.
+      @test.assert_eq(server.read_all(), payload)
+    }
+    defer client_in.close()
+    defer client_out.close()
+    let client = Tls::client_from_pair(
+      client_in,
+      client_out,
+      trust=NoVerification,
+    )
+    defer client.close()
+    // Consume any post-handshake session tickets before starting the write.
+    client.drop_exactly(5)
+    @async.with_task_group() <| group => {
+      group.spawn_bg() <| () => {
+        client.write(b"!")
+        client.write(payload) catch {
+          err => fail("client write failed with \{@debug.Repr(err)}")
+        }
+      }
+      let eof = client.read() catch {
+        err => fail("client read failed with \{@debug.Repr(err)}")
+      }
+      @debug.debug_inspect(eof, content="None")
+    }
+  }
+}

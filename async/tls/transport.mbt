@@ -20,13 +20,18 @@ priv enum TransportState {
 }
 
 ///|
+// Only the native OpenSSL BIO needs the read_only flag.
+#warnings("-unused_field")
 priv struct Transport {
   mut state : TransportState
   reader : &@io.BinaryReader
   read_lock : @semaphore.Semaphore
   write_buf : @io_buffer.Buffer
   writer : &@io.BinaryWriter
+  // Protect the whole TLS operation, including retries across buffer flushes.
   write_lock : @semaphore.Semaphore
+  // Set only during a synchronous SSL_read without the write lock.
+  mut read_only : Bool
 }
 
 ///|
@@ -44,6 +49,7 @@ fn Transport::new(
     write_buf: @io_buffer.new(BUFFER_SIZE),
     writer,
     write_lock: Semaphore(1),
+    read_only: false,
   }
 }
 
@@ -71,9 +77,8 @@ async fn Transport::read_more(self : Transport) -> Unit {
 }
 
 ///|
+// The caller owns write_lock or has exclusive access during initial handshake.
 async fn Transport::flush_write(self : Transport) -> Unit {
-  self.write_lock.acquire()
-  defer self.write_lock.release()
   guard self.write_buf.len > 0 else {  }
   match self.state {
     Normal => ()

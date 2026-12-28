@@ -106,4 +106,47 @@ pub extend Tls with @io.BinaryReader::{
 pub impl @io.BinaryWriter for Tls
 
 ///|
+impl @io.BinaryWriterImpl for Tls with fn raw_write_impl(
+  self,
+  buf,
+  offset~,
+  len~,
+) {
+  // One application write can span several TLS records, and a single
+  // record can require multiple flushes before the TLS library is done.
+  let lock = self.transport.write_lock
+  lock.acquire()
+  defer lock.release()
+  guard !self.closed && !self.shutdown else { raise @io.UnexpectedEof }
+  for written = 0; written < len; {
+    let n = self.write_some(buf, offset=offset + written, len=len - written)
+    continue written + n
+  }
+  len
+}
+
+///|
+impl @io.BinaryWriterImpl for Tls with fn flush_partial_data(self) {
+  self.transport.write_lock.acquire()
+  defer self.transport.write_lock.release()
+  @io.BinaryWriter::flush_partial_data(self.transport.writer)
+}
+
+///|
 pub extend Tls with @io.BinaryWriter::{write, write_reader, flush_partial_data}
+
+///|
+/// Initiate graceful TLS shutdown. Call this before `close` when initiating
+/// shutdown, then read until EOF to receive any pending data and the peer's
+/// reply. A read that receives the peer's close_notify replies automatically.
+///
+/// TLS shutdown lets the peer detect truncation. Protocols with their own
+/// message delimiters, such as HTTP with Content-Length, may omit it.
+///
+/// Do not call `shutdown` after a TLS error. Always call `close` to release
+/// resources, even after a successful shutdown.
+pub async fn Tls::shutdown(self : Tls) -> Unit {
+  self.transport.write_lock.acquire()
+  defer self.transport.write_lock.release()
+  self.shutdown_locked()
+}

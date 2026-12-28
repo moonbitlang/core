@@ -283,7 +283,7 @@ fn BIO::write(bio : BIO, src : @c_buffer.Buffer, len : Int32) -> Int32 {
   guard ep.state is Normal else { -1 }
   let end = ep.write_buf.start + ep.write_buf.len
   let remaining = ep.write_buf.buf.length() - end
-  guard remaining > 0 else {
+  guard !ep.read_only && remaining > 0 else {
     bio.set_flags(BIO_FLAGS_WRITE | BIO_FLAGS_SHOULD_RETRY)
     -1
   }
@@ -444,31 +444,53 @@ impl @io.BinaryReaderImpl for Tls with fn raw_read_impl(
   max_len~,
 ) {
   let controller = @io.BinaryReaderImpl::get_controller(self.transport.reader)
-  let n = while self.ssl.read(buf, offset, max_len) is ret {
+  let lock = self.transport.write_lock
+  let mut locked = lock.try_acquire()
+  defer (if locked { lock.release() })
+  for ;; {
+    // Keep draining incoming data even if a concurrent write is blocked.
+    // The BIO will request a retry if SSL_read itself needs to write.
+    self.transport.read_only = !locked
+    let ret = self.ssl.read(buf, offset, max_len)
+    self.transport.read_only = false
     if ret > 0 {
-      break ret
+      if locked {
+        self.transport.flush_write()
+      }
+      return ret
     }
     let err = self.ssl.get_error(ret)
     if err is SSL_ERROR_ZERO_RETURN {
-      // the peer initiates closure
-      self.shutdown()
-      break 0
+      if !locked {
+        lock.acquire()
+        locked = true
+      }
+      self.shutdown_locked()
+      return 0
     }
     if self.transport.state is Closed && controller.buffered().length() is 0 {
       // The peer closed the connection without performing TLS shutdown
       if self.require_shutdown {
         raise @io.UnexpectedEof
       } else {
-        break 0
+        return 0
       }
     }
-    self.handle_error(err)
-  } nobreak {
-    0
+    if err is SSL_ERROR_WANT_READ {
+      if locked {
+        self.transport.flush_write()
+        lock.release()
+        locked = false
+      }
+      self.transport.read_more()
+      locked = lock.try_acquire()
+    } else if err is SSL_ERROR_WANT_WRITE && !locked {
+      lock.acquire()
+      locked = true
+    } else {
+      self.handle_error(err)
+    }
   }
-  // imposible
-  self.transport.flush_write()
-  n
 }
 
 ///|
@@ -485,12 +507,12 @@ impl @io.BinaryReaderImpl for Tls with fn get_controller(self) {
 
 ///|
 #cfg(not(platform="windows"))
-impl @io.BinaryWriterImpl for Tls with fn raw_write_impl(
-  self,
-  buf,
-  offset~,
-  len~,
-) {
+async fn Tls::write_some(
+  self : Tls,
+  buf : Bytes,
+  offset~ : Int32,
+  len~ : Int32,
+) -> Int32 {
   let n = while self.ssl.write(buf, offset, len) is ret {
     if ret > 0 {
       break ret
@@ -517,12 +539,6 @@ impl @io.BinaryWriterImpl for Tls with fn get_controller(self) {
 }
 
 ///|
-#cfg(not(platform="windows"))
-impl @io.BinaryWriterImpl for Tls with fn flush_partial_data(self) {
-  @io.BinaryWriter::flush_partial_data(self.transport.writer)
-}
-
-///|
 /// Close a TLS connection and release related resource.
 /// THIS FUNCTION MUST BE CALLED BEFORE CLOSING UNDERLYING TRANSPORT!!!
 ///
@@ -542,25 +558,8 @@ pub fn Tls::close(self : Tls) -> Unit {
 }
 
 ///|
-/// Shutdown a TLS connection gracefully.
-/// This function MUST be called before `close`,
-/// and MUST NOT be called if the TLS connection fail with other error.
-///
-/// `shutdown` is used to initiate the closure of a TLS connection.
-/// So there is no need to call `shutdown` if you receive EOF from the peer.
-///
-/// When calling `shutdown`,
-/// there may still be pending data sent by the peer on the wire.
-/// So to close a TLS connection cleanly,
-/// make sure you read from the connection until EOF after calling `shutdown`.
-///
-/// Note that the main purpose of TLS shutdown is to ensure integrity
-/// before closing the underlying transport.
-/// So if your application protocol has its own way of ensuring integrity
-/// (e.g. `Content-Length` in HTTP/1.1),
-/// it is not necessary to call `shutdown`.
 #cfg(not(platform="windows"))
-pub async fn Tls::shutdown(self : Tls) -> Unit {
+async fn Tls::shutdown_locked(self : Tls) -> Unit {
   guard !self.shutdown else {  }
   self.shutdown = true
   match self.transport.state {
