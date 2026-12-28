@@ -17,12 +17,25 @@ async fn main {
   let stdin_kind = @stdio.stdin.kind()
   let stdout_kind = @stdio.stdout.kind()
   let stderr_kind = @stdio.stderr.kind()
-  @stdio.stdout.text.write(
-    "stdin=\{Repr(stdin_kind)} stdout=\{Repr(stdout_kind)} stderr=\{Repr(stderr_kind)}\n",
-  )
-  if stdout_kind is Console {
-    // Keep the console alive until the test has observed ConPTY's asynchronous
-    // rendering of the output above.
-    ignore(@stdio.stdin.text.read_line())
+  match @env.args()[1:] {
+    ["file-to-pipe"] => {
+      assert_true(stdin_kind is Regular)
+      assert_true(stdout_kind is Pipe)
+      assert_true(stderr_kind is CharDevice)
+    }
+    ["duplicate-stdout"] => {
+      assert_true(stdin_kind is CharDevice)
+      assert_true(stdout_kind is Regular)
+      assert_true(stderr_kind is Regular)
+    }
+    [] => {
+      assert_true(stdin_kind is Console)
+      assert_true(stdout_kind is Console)
+      assert_true(stderr_kind is Console)
+      @stdio.stdout.text.write("ok\n")
+      // Keep ConPTY alive until the parent has observed the output.
+      ignore(@stdio.stdin.text.read_line())
+    }
+    _ => fail("invalid arguments")
   }
 }

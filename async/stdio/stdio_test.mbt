@@ -155,29 +155,20 @@ async test "stdio kind" {
   let prog = stdio_kind.wait()
   let result = @process.run(
     prog,
-    [],
+    ["file-to-pipe"],
     stdin=FromFile("moon.mod"),
     stdout=Collect,
     stderr=Discard,
   )
   inspect(result.exit_code, content="0")
-  inspect(
-    result.stdout_text().trim(),
-    content="stdin=Regular stdout=Pipe stderr=CharDevice",
-  )
-  let out_file = "_build/stdio_kind_out"
   let result = @process.run(
     prog,
-    [],
+    ["duplicate-stdout"],
     stdin=Empty,
-    stdout=ToFile(out_file),
+    stdout=ToFile("_build/stdio_kind_out"),
     stderr=DuplicateStdout,
   )
   inspect(result.exit_code, content="0")
-  inspect(
-    @fs.read_text(out_file).trim(),
-    content="stdin=CharDevice stdout=Regular stderr=Regular",
-  )
 }
 
 ///|

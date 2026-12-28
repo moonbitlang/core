@@ -77,14 +77,11 @@ async test "console stdio kind" {
     }
     guard @async.with_timeout(3000, () => pty.stdout.text.read_line())
       is Some(line) else {
-      raise Failure("unexpected EOF")
+      fail("unexpected EOF")
     }
-    let expected = "stdin=Console stdout=Console stderr=Console"
-    // On Windows, the console may output extra escape sequence
-    guard line.has_suffix(expected) else {
-      raise Failure(
-        "unexpected output \{Repr(line)}, expected \{Repr(expected)}",
-      )
+    // Windows may prefix the line with console escape sequences.
+    guard line.has_suffix("ok") else {
+      fail("unexpected console output \{Repr(line)}")
     }
     let finish = @utf8.encode("\r")
     pty.stdin.text.write("input \{@base64.encode(finish)}\n")
