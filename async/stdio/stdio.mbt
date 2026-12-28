@@ -23,19 +23,8 @@ pub struct Input {
 }
 
 ///|
-fn file_kind_from_fd_util(kind : @fd_util.FileKind) -> @fs.FileKind {
-  match kind {
-    Unknown => Unknown
-    Regular => Regular
-    Directory => Directory
-    SymLink => SymLink
-    Socket => Socket
-    Pipe => Pipe
-    BlockDevice => BlockDevice
-    CharDevice => CharDevice
-    Console => Console
-  }
-}
+// Both enums use the same tags, as in @fs.FileKind::from_fd_util_file_kind.
+fn file_kind_from_fd_util(kind : @fd_util.FileKind) -> @fs.FileKind = "%identity"
 
 ///|
 /// Return the file descriptor of an input channel.

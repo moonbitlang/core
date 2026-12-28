@@ -23,6 +23,27 @@ let wasm_concurrent_stdio_write : @async.Lazy[String] = Lazy(() => {
 })
 
 ///|
+async test "stdio kind" {
+  let prog = @test_util.build_wasm_test_program("stdio_kind")
+  let result = @process.run(
+    "moonrun",
+    [prog, "file-to-pipe"],
+    stdin=FromFile("moon.mod"),
+    stdout=Collect,
+    stderr=Discard,
+  )
+  inspect(result.exit_code, content="0")
+  let result = @process.run(
+    "moonrun",
+    [prog, "duplicate-stdout"],
+    stdin=Empty,
+    stdout=ToFile("_build/stdio_kind_out_wasm"),
+    stderr=DuplicateStdout,
+  )
+  inspect(result.exit_code, content="0")
+}
+
+///|
 async test "redirect_file" {
   let cat = wasm_cat.wait()
   let out_file = "_build/stdio_file_test_wasm"
