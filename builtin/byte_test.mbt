@@ -213,3 +213,14 @@ test "byte comparisons and lnot" {
   inspect(Compare::ge(b, b), content="true")
   inspect(b'\x0F'.lnot(), content="240")
 }
+
+///|
+// Shift counts on Byte follow Int32's low-5-bit rule before truncating back.
+test "byte shift counts wrap mod 32" {
+  inspect(b'\x01' << 32, content="1")
+  inspect(b'\x01' << 33, content="2")
+  inspect(b'\x80' << 32, content="128")
+  inspect(b'\x01' >> 32, content="1")
+  inspect(b'\x80' >> 33, content="64")
+  inspect(b'\x01' << -31, content="2")
+}

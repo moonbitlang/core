@@ -152,11 +152,24 @@ pub impl Hash for UInt16 with fn hash_combine(self, hasher) {
 }
 
 ///|
+/// Shifts the bits of the `UInt16` value to the left by `that` positions.
+///
+/// The value is widened to `Int32` for the shift, so the shift distance follows
+/// `Int32`'s rule (only the low 5 bits of `that` are used, wrapping every 32
+/// positions), and the result is truncated back to `UInt16`. For example,
+/// `UInt16(1) << 16` is `UInt16(0)` while `UInt16(1) << 32` is `UInt16(1)`.
+///
 pub impl Shl for UInt16 with fn shl(self : UInt16, that : Int32) -> UInt16 {
   (self.to_int() << that).to_uint16()
 }
 
 ///|
+/// Shifts the bits of the `UInt16` value to the right by `that` positions.
+///
+/// As for `Shl`, the value is widened to `Int32` first, so the shift distance
+/// follows `Int32`'s rule (only the low 5 bits of `that` are used) and the
+/// result is truncated back to `UInt16`.
+///
 pub impl Shr for UInt16 with fn shr(self : UInt16, that : Int32) -> UInt16 {
   (self.to_int() >> that).to_uint16()
 }

@@ -111,11 +111,24 @@ pub impl Hash for Int16 with fn hash_combine(self, hasher) {
 }
 
 ///|
+/// Shifts the bits of the `Int16` value to the left by `that` positions.
+///
+/// The value is widened to `Int32` for the shift, so the shift distance follows
+/// `Int32`'s rule (only the low 5 bits of `that` are used, wrapping every 32
+/// positions), and the result is truncated back to `Int16`. For example,
+/// `Int16(1) << 16` is `Int16(0)` while `Int16(1) << 32` is `Int16(1)`.
+///
 pub impl Shl for Int16 with fn shl(self : Int16, that : Int32) -> Int16 {
   Int16::from_int(self.to_int() << that)
 }
 
 ///|
+/// Shifts the bits of the `Int16` value to the right by `that` positions.
+///
+/// As for `Shl`, the value is widened to `Int32` first, so the shift distance
+/// follows `Int32`'s rule (only the low 5 bits of `that` are used) and the
+/// result is truncated back to `Int16`.
+///
 pub impl Shr for Int16 with fn shr(self : Int16, that : Int32) -> Int16 {
   Int16::from_int(self.to_int() >> that)
 }
