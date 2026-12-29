@@ -81,7 +81,11 @@ fn fused_multiply_add(x : Double, y : Double, z : Double) -> Double {
       // zero.
       return x * y
     }
-    // `z` is infinite or NaN.
+    // `z` is infinite or NaN. A NaN result must be quiet, as the native
+    // `fma` makes it.
+    if z.is_nan() {
+      return (z.reinterpret_as_uint64() | 0x0008_0000_0000_0000UL).reinterpret_as_double()
+    }
     return z
   }
 
