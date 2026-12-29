@@ -601,6 +601,58 @@ pub fn Int64::clz(self : Int64) -> Int32 = "%i64_clz"
 pub fn Int64::popcnt(self : Int64) -> Int32 = "%i64_popcnt"
 
 ///|
+/// Rotates the bits of a 64-bit signed integer to the left by `n` bit
+/// positions. The rotation count `n` is taken modulo 64.
+///
+/// Parameters:
+///
+/// * `self` : The 64-bit signed integer value to rotate.
+/// * `n` : The number of bit positions to rotate left (taken modulo 64).
+///
+/// Returns the rotated 64-bit signed integer.
+///
+/// Example:
+///
+/// ```mbt check
+/// test {
+///   inspect(0x0123_4567_89ab_cdefL.rotl(4), content="1311768467463790320")
+///   inspect((-9223372036854775808L).rotl(1), content="1")
+///   inspect(0x0123_4567_89ab_cdefL.rotl(0), content="81985529216486895")
+/// }
+/// ```
+#intrinsic("%i64_rotl")
+#warnings("-unknown_intrinsic")
+pub fn Int64::rotl(self : Int64, n : Int32) -> Int64 {
+  self.reinterpret_as_uint64().rotl(n).reinterpret_as_int64()
+}
+
+///|
+/// Rotates the bits of a 64-bit signed integer to the right by `n` bit
+/// positions. The rotation count `n` is taken modulo 64.
+///
+/// Parameters:
+///
+/// * `self` : The 64-bit signed integer value to rotate.
+/// * `n` : The number of bit positions to rotate right (taken modulo 64).
+///
+/// Returns the rotated 64-bit signed integer.
+///
+/// Example:
+///
+/// ```mbt check
+/// test {
+///   inspect(0x0123_4567_89ab_cdefL.rotr(4), content="-1147797409030816546")
+///   inspect(1L.rotr(1), content="-9223372036854775808")
+///   inspect(0x0123_4567_89ab_cdefL.rotr(0), content="81985529216486895")
+/// }
+/// ```
+#intrinsic("%i64_rotr")
+#warnings("-unknown_intrinsic")
+pub fn Int64::rotr(self : Int64, n : Int32) -> Int64 {
+  self.reinterpret_as_uint64().rotr(n).reinterpret_as_int64()
+}
+
+///|
 /// Tests if two 64-bit integers are equal.
 ///
 /// Parameters:
@@ -1673,3 +1725,55 @@ pub fn UInt64::ctz(self : UInt64) -> Int32 = "%u64.ctz"
 /// }
 /// ```
 pub fn UInt64::popcnt(self : UInt64) -> Int32 = "%u64.popcnt"
+
+///|
+/// Rotates the bits of a 64-bit unsigned integer to the left by `n` bit
+/// positions. The rotation count `n` is taken modulo 64.
+///
+/// Parameters:
+///
+/// * `self` : The 64-bit unsigned integer value to rotate.
+/// * `n` : The number of bit positions to rotate left (taken modulo 64).
+///
+/// Returns the rotated 64-bit unsigned integer.
+///
+/// Example:
+///
+/// ```mbt check
+/// test {
+///   inspect(0x0123_4567_89ab_cdefUL.rotl(4), content="1311768467463790320")
+///   inspect(0x8000_0000_0000_0000UL.rotl(1), content="1")
+///   inspect(0x0123_4567_89ab_cdefUL.rotl(0), content="81985529216486895")
+/// }
+/// ```
+#intrinsic("%u64.rotl")
+#warnings("-unknown_intrinsic")
+pub fn UInt64::rotl(self : UInt64, n : Int32) -> UInt64 {
+  (self << n) | (self >> (64 - n))
+}
+
+///|
+/// Rotates the bits of a 64-bit unsigned integer to the right by `n` bit
+/// positions. The rotation count `n` is taken modulo 64.
+///
+/// Parameters:
+///
+/// * `self` : The 64-bit unsigned integer value to rotate.
+/// * `n` : The number of bit positions to rotate right (taken modulo 64).
+///
+/// Returns the rotated 64-bit unsigned integer.
+///
+/// Example:
+///
+/// ```mbt check
+/// test {
+///   inspect(0x0123_4567_89ab_cdefUL.rotr(4), content="17298946664678735070")
+///   inspect(1UL.rotr(1), content="9223372036854775808")
+///   inspect(0x0123_4567_89ab_cdefUL.rotr(0), content="81985529216486895")
+/// }
+/// ```
+#intrinsic("%u64.rotr")
+#warnings("-unknown_intrinsic")
+pub fn UInt64::rotr(self : UInt64, n : Int32) -> UInt64 {
+  (self >> n) | (self << (64 - n))
+}
