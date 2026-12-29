@@ -95,16 +95,11 @@ pub async fn OrphanProcess::wait(self : OrphanProcess) -> Int32 {
 /// Wait for the process with specfic ID to terminate,
 /// and return the exit code of the process.
 /// If the process is killed by a signal, the result would be `-signal_number`.
+///
+/// The PID must be postive. Waiting for a whole process group is currently not supported.
 pub async fn wait_pid(pid : Int32) -> Int32 {
+  guard! pid > 0
   let context = "@process.wait_pid()"
-  if pid <= 0 {
-    let err = match @event_loop.platform {
-      Linux | MacOS => 22 // EINVAL
-      Windows => 87 // ERROR_INVALID_PARAMETER
-      @event_loop.Platform::.. => panic()
-    }
-    raise @os_error.from_errno(err, context~)
-  }
   let process = @event_loop.Process::from_pid(pid, context~)
   defer process.close()
   process.wait_pid(context~)
