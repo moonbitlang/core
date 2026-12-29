@@ -88,7 +88,8 @@ test "get after removal" {
 }
 
 ///|
-test "panic get with non-existing key" {
+#panic
+test "get with non-existing key (panic)" {
   let map = @sorted_map.SortedMap([
     (3, "three"),
     (8, "eight"),
@@ -100,7 +101,8 @@ test "panic get with non-existing key" {
 }
 
 ///|
-test "panic get after removal" {
+#panic
+test "get after removal (panic)" {
   let map = @sorted_map.SortedMap([
     (3, "three"),
     (8, "eight"),
@@ -148,7 +150,8 @@ test "get with empty map" {
 }
 
 ///|
-test "panic get with empty map" {
+#panic
+test "get with empty map (panic)" {
   let map : @sorted_map.SortedMap[Int32, String] = @sorted_map.empty()
   map[3] |> ignore
 }

@@ -1195,6 +1195,7 @@ test "Map::retain: callback removes another key" {
 }
 
 ///|
-test "panic Map constructor negative capacity" {
+#panic
+test "Map constructor negative capacity" {
   let _ : Map[Int32, Int32] = Map([], capacity=-1)
 }

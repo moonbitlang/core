@@ -199,12 +199,14 @@ test "legacy view aliases retain exact array and byte behavior" {
 
 ///|
 #warnings("-deprecated")
-test "panic legacy array view still validates bounds" {
+#panic
+test "legacy array view still validates bounds" {
   ignore([1, 2, 3].view(end=100))
 }
 
 ///|
 #warnings("-deprecated")
-test "panic legacy byte view still validates bounds" {
+#panic
+test "legacy byte view still validates bounds" {
   ignore(b"abc".view(end=100))
 }

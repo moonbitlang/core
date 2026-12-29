@@ -99,12 +99,14 @@ test "UInt64 decimal digit counts" {
 }
 
 ///|
-test "panic Int::to_string invalid radix" {
+#panic
+test "Int::to_string invalid radix" {
   ignore((1).to_string(radix=1))
 }
 
 ///|
-test "panic UInt::to_string invalid radix" {
+#panic
+test "UInt::to_string invalid radix" {
   ignore(1U.to_string(radix=37))
 }
 
@@ -121,7 +123,8 @@ test "to_string runtime zero paths" {
 }
 
 ///|
-test "panic UInt64::to_string invalid radix" {
+#panic
+test "UInt64::to_string invalid radix" {
   let arr = Array()
   arr.push(1)
   ignore(arr.pop())

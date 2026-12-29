@@ -13,11 +13,13 @@
 // limitations under the License.
 
 ///|
-test "panic split_max with empty tree" {
+#panic
+test "split_max with empty tree" {
   (Empty : SortedMap[Int32, Int32]).split_max() |> ignore
 }
 
 ///|
-test "panic split_min with empty tree" {
+#panic
+test "split_min with empty tree" {
   (Empty : SortedMap[Int32, Int32]).split_min() |> ignore
 }

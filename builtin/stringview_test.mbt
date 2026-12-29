@@ -209,41 +209,48 @@ test "StringView sub valid cases" {
 }
 
 ///|
-test "panic String::exact_view invalid index" {
+#panic
+test "String::exact_view invalid index" {
   ignore("A😀B".exact_view(start=0, end=2))
 }
 
 ///|
-test "panic String::exact_view index out of bounds" {
+#panic
+test "String::exact_view index out of bounds" {
   ignore("A😀B".exact_view(start=0, end=10))
 }
 
 ///|
-test "panic StringView::exact_view invalid index" {
+#panic
+test "StringView::exact_view invalid index" {
   let s = "A😀B"
   let view = s[1:3]
   ignore(view.exact_view(end=1))
 }
 
 ///|
-test "panic StringView::exact_view index out of bounds" {
+#panic
+test "StringView::exact_view index out of bounds" {
   let s = "A😀B"
   let view = s[1:3]
   ignore(view.exact_view(start=0, end=10))
 }
 
 ///|
-test "panic StringView::at out of bounds" {
+#panic
+test "StringView::at out of bounds" {
   ignore("abc"[:].at(10))
 }
 
 ///|
-test "panic StringView::exact_view invalid range" {
+#panic
+test "StringView::exact_view invalid range" {
   ignore("abc"[:].exact_view(start=2, end=1))
 }
 
 ///|
-test "panic String::exact_view invalid range" {
+#panic
+test "String::exact_view invalid range" {
   ignore("abc".exact_view(start=2, end=1))
 }
 
@@ -268,13 +275,15 @@ test "StringView compare physical equal" {
 }
 
 ///|
-test "panic String::exact_view invalid start index" {
+#panic
+test "String::exact_view invalid start index" {
   let s = "\u{1F600}A"
   ignore(s.exact_view(start=1))
 }
 
 ///|
-test "panic StringView::exact_view invalid start index" {
+#panic
+test "StringView::exact_view invalid start index" {
   let view = "\u{1F600}A"[:]
   ignore(view.exact_view(start=1))
 }

@@ -374,22 +374,26 @@ test "encode line wrapping boundaries (0, 48, 49, 96 bytes)" {
 }
 
 ///|
-test "panic encode rejects newline in label" {
+#panic
+test "encode rejects newline in label" {
   ignore(@pem.encode("A\nB", b""))
 }
 
 ///|
-test "panic encode rejects consecutive dashes in label" {
+#panic
+test "encode rejects consecutive dashes in label" {
   ignore(@pem.encode("A--B", b""))
 }
 
 ///|
-test "panic encode rejects trailing space in label" {
+#panic
+test "encode rejects trailing space in label" {
   ignore(@pem.encode("FOO ", b""))
 }
 
 ///|
-test "panic encode rejects non-ASCII in label" {
+#panic
+test "encode rejects non-ASCII in label" {
   ignore(@pem.encode("café", b""))
 }
 

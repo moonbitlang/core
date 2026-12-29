@@ -214,7 +214,8 @@ test "Map::set" {
 }
 
 ///|
-test "panic get" {
+#panic
+test "get (panic)" {
   let m : Map[String, Int32] = Map([])
   m.set("a", 1)
   m.set("b", 2)

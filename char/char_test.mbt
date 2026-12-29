@@ -309,7 +309,8 @@ test "is_digit" {
 }
 
 ///|
-test "panic on invalid radix" {
+#panic
+test "on invalid radix" {
   ignore('a'.is_digit(1))
 }
 

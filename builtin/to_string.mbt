@@ -703,7 +703,8 @@ test "to_string" {
 }
 
 ///|
-test "panic to_string_by_radix/illegal_radix" {
+#panic
+test "to_string_by_radix/illegal_radix" {
   ignore((1).to_string(radix=1))
   ignore((1).to_string(radix=37))
   ignore(1L.to_string(radix=0))

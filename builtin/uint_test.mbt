@@ -22,6 +22,7 @@ test "UInt::min, UInt::max and UInt::clamp" {
 }
 
 ///|
-test "panic UInt::clamp with invalid range" {
+#panic
+test "UInt::clamp with invalid range" {
   ignore(UInt(1).clamp(min=2, max=1))
 }

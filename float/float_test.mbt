@@ -221,7 +221,8 @@ test "Float::clamp" {
 }
 
 ///|
-test "panic Float::clamp with invalid range" {
+#panic
+test "Float::clamp with invalid range" {
   ignore(Float(0.5).clamp(min=1.0, max=0.0))
 }
 
@@ -238,7 +239,8 @@ test "Float::is_close - infinity should return false" {
 }
 
 ///|
-test "panic Float::is_close negative tolerance" {
+#panic
+test "Float::is_close negative tolerance" {
   ignore(Float(1.0).is_close(1.0, relative_tolerance=-1.0))
 }
 

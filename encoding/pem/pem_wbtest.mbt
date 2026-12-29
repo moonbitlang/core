@@ -132,12 +132,14 @@ test "checked_encoded_length accepts valid large sizes" {
 }
 
 ///|
-test "panic checked_encoded_length aborts on payload Int32 overflow" {
+#panic
+test "checked_encoded_length aborts on payload Int32 overflow" {
   ignore(checked_encoded_length(4L, 0x6000_0000L))
 }
 
 ///|
-test "panic checked_encoded_length aborts on label Int32 overflow" {
+#panic
+test "checked_encoded_length aborts on label Int32 overflow" {
   ignore(checked_encoded_length(0x4000_0000L, 0L))
 }
 

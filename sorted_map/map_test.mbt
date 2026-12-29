@@ -75,7 +75,8 @@ test "at" {
 }
 
 ///|
-test "panic at" {
+#panic
+test "at (panic)" {
   let map = @sorted_map.from_array([(3, "c"), (2, "b"), (1, "a")])
   map[4] |> ignore
 }

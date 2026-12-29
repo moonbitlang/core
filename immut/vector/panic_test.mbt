@@ -13,46 +13,53 @@
 // limitations under the License.
 
 ///|
-test "panic set with out-of-bounds index" {
+#panic
+test "set with out-of-bounds index" {
   let v = @vector.from_array([1, 2, 3, 4, 5])
   let v1 = v.set(10, 10) // This should trigger the panic in set function
   debug_inspect(v1, content="ImmutableVec::[1, 2, 3, 4, 5]")
 }
 
 ///|
-test "panic set with negative index" {
+#panic
+test "set with negative index" {
   let v = @vector.from_array([1, 2, 3, 4, 5])
   let v1 = v.set(-1, 10) // This should trigger the panic in set function
   debug_inspect(v1, content="ImmutableVec::[1, 2, 3, 4, 5]")
 }
 
 ///|
-test "panic set with empty vector" {
+#panic
+test "set with empty vector" {
   let v = @vector.empty()
   let v1 = v.set(0, 10) // This should trigger the panic in set function
   debug_inspect(v1, content="ImmutableVec::[]")
 }
 
 ///|
-test "panic at with negative index" {
+#panic
+test "at with negative index" {
   let v = @vector.from_array([1, 2, 3, 4, 5])
   v[-1] |> ignore
 }
 
 ///|
-test "panic at with out-of-bounds index" {
+#panic
+test "at with out-of-bounds index" {
   let v = @vector.from_array([1, 2, 3, 4, 5])
   v[5] |> ignore
 }
 
 ///|
-test "panic at on empty vector" {
+#panic
+test "at on empty vector" {
   let v : @vector.Vector[Int32] = @vector.empty()
   v[0] |> ignore
 }
 
 ///|
-test "panic concat length overflow" {
+#panic
+test "concat length overflow" {
   let mut v = @vector.singleton(true)
   for _ in 0..<30 {
     v = v.concat(v)
@@ -61,7 +68,8 @@ test "panic concat length overflow" {
 }
 
 ///|
-test "panic push length overflow" {
+#panic
+test "push length overflow" {
   let mut v = @vector.singleton(true)
   for _ in 0..<30 {
     v = v.concat(v).push(true)

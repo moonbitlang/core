@@ -218,7 +218,8 @@ test "unsafe_tail" {
 }
 
 ///|
-test "panic unsafe_tail" {
+#panic
+test "unsafe_tail (panic)" {
   let ls : @list.List[Int32] = List([])
   debug_inspect(ls.unsafe_tail())
 }
@@ -412,7 +413,8 @@ test "repeat" {
 }
 
 ///|
-test "panic List::repeat negative" {
+#panic
+test "List::repeat negative" {
   let _ = @list.repeat(-1, 0)
 }
 

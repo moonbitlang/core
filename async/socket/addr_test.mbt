@@ -99,7 +99,8 @@ test "Parse invalid IP address" {
 }
 
 ///|
-test "panic IpAddr::v6 rejects an invalid address length" {
+#panic
+test "IpAddr::v6 rejects an invalid address length" {
   @socket.IpAddr::v6(b"") |> ignore
 }
 

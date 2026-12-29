@@ -205,25 +205,29 @@ test "repeat/greedy_and_nongreedy" {
 }
 
 ///|
-test "panic repeat/invalid_min_negative" {
+#panic
+test "repeat/invalid_min_negative" {
   let base = re"[[:digit:]]"
   ignore(base.repeat(min=-1))
 }
 
 ///|
-test "panic repeat/invalid_max_less_than_min" {
+#panic
+test "repeat/invalid_max_less_than_min" {
   let base = re"[[:digit:]]"
   ignore(base.repeat(min=3, max=2))
 }
 
 ///|
-test "panic repeat/invalid_min_too_large" {
+#panic
+test "repeat/invalid_min_too_large" {
   let base = re"[[:digit:]]"
   ignore(base.repeat(min=257))
 }
 
 ///|
-test "panic repeat/invalid_max_too_large" {
+#panic
+test "repeat/invalid_max_too_large" {
   let base = re"[[:digit:]]"
   ignore(base.repeat(min=0, max=257))
 }

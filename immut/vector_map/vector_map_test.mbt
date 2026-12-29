@@ -96,7 +96,8 @@ test "lookup" {
 }
 
 ///|
-test "panic at on a missing key" {
+#panic
+test "at on a missing key" {
   let m : @vector_map.VectorMap[String, Int32] = @vector_map.empty()
   ignore(m["missing"])
 }

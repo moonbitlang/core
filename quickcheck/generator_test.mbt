@@ -154,7 +154,8 @@ test "char_range stays within bounds" {
 }
 
 ///|
-test "panic char_range rejects surrogate bounds" {
+#panic
+test "char_range rejects surrogate bounds" {
   ignore(
     @quickcheck.char_range(' ', Int(0xD800).unsafe_to_char(), inclusive=true),
   )

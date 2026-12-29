@@ -55,7 +55,8 @@ test "StringBuilder capacity zero grows" {
 }
 
 ///|
-test "panic StringBuilder constructor negative capacity" {
+#panic
+test "StringBuilder constructor negative capacity" {
   ignore(StringBuilder(capacity=-1))
 }
 
@@ -115,7 +116,8 @@ test "StringBuilder::write_stringview" {
 }
 
 ///|
-test "panic StringBuilder::write_char with invalid code point" {
+#panic
+test "StringBuilder::write_char with invalid code point" {
   let sb = StringBuilder()
   sb.write_char((0x110000).unsafe_to_char()) |> ignore
 }

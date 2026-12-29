@@ -13,12 +13,14 @@
 // limitations under the License.
 
 ///|
-test "panic get on empty tree should panic" {
+#panic
+test "get on empty tree should panic" {
   let tree : Tree[Int32] = Empty
   tree.get(0, 5) |> ignore
 }
 
 ///|
-test "panic leaf count whose element count overflows" {
+#panic
+test "leaf count whose element count overflows" {
   tree_len_of_leaf_count(67_108_864) |> ignore
 }

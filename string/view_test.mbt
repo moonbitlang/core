@@ -117,28 +117,32 @@ test "stringview empty" {
 }
 
 ///|
-test "panic out of bounds1" {
+#panic
+test "out of bounds1" {
   let str = "Hello🤣🤣🤣"
   let view = str.exact_view(start=1, end=7)
   let _ = view.iter().nth(5).unwrap()
 }
 
 ///|
-test "panic out of bounds2" {
+#panic
+test "out of bounds2" {
   let str = "Hello🤣🤣🤣"
   let view = str.exact_view(start=1, end=7)
   let _ = view.exact_view(start=7)
 }
 
 ///|
-test "panic out of bounds3" {
+#panic
+test "out of bounds3" {
   let str = "Hello🤣🤣🤣"
   let view = str.exact_view(start=1, end=7)
   let _ = view.exact_view(end=7)
 }
 
 ///|
-test "panic out of bounds4" {
+#panic
+test "out of bounds4" {
   let str = "hello"
   let view = str.exact_view(start=0, end=0)
   let _ = view.iter().nth(0).unwrap()
@@ -197,7 +201,8 @@ test "panic out of bounds4" {
 // }
 
 ///|
-test "panic negative index 1" {
+#panic
+test "negative index 1" {
   // index_at_rev fails
   let str = "hello"
   let str_view = str[:]
@@ -205,7 +210,8 @@ test "panic negative index 1" {
 }
 
 ///|
-test "panic negative index 2" {
+#panic
+test "negative index 2" {
   // index_at_rev fails
   let str = "hello"
   let str_view = str.exact_view()
@@ -213,7 +219,8 @@ test "panic negative index 2" {
 }
 
 ///|
-test "panic negative index 3" {
+#panic
+test "negative index 3" {
   // index_at_rev returns an index not in bounds of the view
   let str = "hello"
   let str_view = str.exact_view(start=1, end=4)
@@ -221,7 +228,8 @@ test "panic negative index 3" {
 }
 
 ///|
-test "panic negative index 4" {
+#panic
+test "negative index 4" {
   // index_at_rev returns an index not in bounds of the view
   let str = "hello"
   let str_view = str.exact_view(start=1, end=4)
@@ -229,7 +237,8 @@ test "panic negative index 4" {
 }
 
 ///|
-test "panic negative index 5" {
+#panic
+test "negative index 5" {
   // index_at_rev returns an index not in bounds of the view
   let str = "hello"
   let str_view = str.exact_view(start=1, end=4)
@@ -237,7 +246,8 @@ test "panic negative index 5" {
 }
 
 ///|
-test "panic negative index 7" {
+#panic
+test "negative index 7" {
   // start > end
   let str = "hello"
   let str_view = str.exact_view(start=1, end=4)
@@ -245,7 +255,8 @@ test "panic negative index 7" {
 }
 
 ///|
-test "panic negative index 8" {
+#panic
+test "negative index 8" {
   // start > end
   let str = "hello"
   let str_view = str.exact_view(start=1, end=4)
@@ -253,7 +264,8 @@ test "panic negative index 8" {
 }
 
 ///|
-test "panic negative index 9" {
+#panic
+test "negative index 9" {
   // start > end
   let str = "hello"
   let str_view = str.exact_view(start=1, end=4)
@@ -295,19 +307,22 @@ test "stringview rev_iter" {
 }
 
 ///|
-test "panic stringview negative index1" {
+#panic
+test "stringview negative index1" {
   let str = "hello🤣😭😂"
   let _ = str.exact_view(start=-9)
 }
 
 ///|
-test "panic stringview negative index2" {
+#panic
+test "stringview negative index2" {
   let str = "hello🤣😭😂"
   let _ = str.exact_view(end=-9)
 }
 
 ///|
-test "panic stringview negative index3" {
+#panic
+test "stringview negative index3" {
   let str = "hello🤣😭😂"
   let _ = str.exact_view(start=-1, end=-2)
 }
@@ -337,33 +352,38 @@ test "length_ge with high surrogate" {
 }
 
 ///|
-test "panic StringView::exact_view with invalid positive start index" {
+#panic
+test "StringView::exact_view with invalid positive start index" {
   let str = "Hello🤣🤣🤣"
   let view = str.exact_view()
   ignore(view.exact_view(start=100))
 }
 
 ///|
-test "panic on accessing negative index" {
+#panic
+test "on accessing negative index" {
   let str = "Hello🤣🤣🤣"
   let view = str.exact_view()
   ignore(view.exact_view(start=-1)) // This should panic due to invalid index
 }
 
 ///|
-test "panic on invalid start index" {
+#panic
+test "on invalid start index" {
   let str = "Hello"
   ignore(str.exact_view(start=10))
 }
 
 ///|
-test "panic on invalid end index" {
+#panic
+test "on invalid end index" {
   let str = "Hello"
   ignore(str.exact_view(start=0, end=10))
 }
 
 ///|
-test "panic length_eq should panic on invalid surrogate pair" {
+#panic
+test "length_eq should panic on invalid surrogate pair" {
   // Create a string with an invalid surrogate pair:
   // 0xD800 is a leading surrogate, but followed by a non-trailing surrogate character 'A'
   let str = String::from_array([(0xD800).unsafe_to_char(), 'A'])
@@ -373,7 +393,8 @@ test "panic length_eq should panic on invalid surrogate pair" {
 }
 
 ///|
-test "panic_length_ge invalid surrogate pair" {
+#panic
+test "length_ge invalid surrogate pair" {
   let invalid_surrogate_pair = String::from_array([
     (0xD800).unsafe_to_char(), // Leading surrogate
     'A', // Invalid trailing surrogate (just a regular 'A')
@@ -648,7 +669,8 @@ test "StringView::repeat" {
 }
 
 ///|
-test "panic StringView::repeat negative" {
+#panic
+test "StringView::repeat negative" {
   let _ = "ab"[:].repeat(-2)
 }
 
@@ -688,27 +710,32 @@ test "String::clamped_view basic usage" {
 }
 
 ///|
-test "panic String::exact_view splits surrogate pair end" {
+#panic
+test "String::exact_view splits surrogate pair end" {
   ignore("Hello🤣World".exact_view(end=6))
 }
 
 ///|
-test "panic String::exact_view beyond string length" {
+#panic
+test "String::exact_view beyond string length" {
   ignore("Hello🤣World".exact_view(start=0, end=20))
 }
 
 ///|
-test "panic String::exact_view negative index too large" {
+#panic
+test "String::exact_view negative index too large" {
   ignore("Hello🤣World".exact_view(start=-20))
 }
 
 ///|
-test "panic String::exact_view start > end" {
+#panic
+test "String::exact_view start > end" {
   ignore("Hello🤣World".exact_view(start=5, end=3))
 }
 
 ///|
-test "panic String::exact_view start on trailing surrogate" {
+#panic
+test "String::exact_view start on trailing surrogate" {
   ignore("Hello🤣World".exact_view(start=6, end=8))
 }
 
@@ -730,12 +757,14 @@ test "String::clamped_view with surrogate pairs" {
 }
 
 ///|
-test "panic String::exact_view splits first emoji" {
+#panic
+test "String::exact_view splits first emoji" {
   ignore("Hello🤣😭😂World".exact_view(start=5, end=6))
 }
 
 ///|
-test "panic String::exact_view splits second emoji" {
+#panic
+test "String::exact_view splits second emoji" {
   ignore("Hello🤣😭😂World".exact_view(start=7, end=8))
 }
 
@@ -765,27 +794,32 @@ test "StringView::clamped_view basic usage" {
 }
 
 ///|
-test "panic StringView::exact_view beyond view range" {
+#panic
+test "StringView::exact_view beyond view range" {
   ignore("Hello🤣World"[1:11].exact_view(start=0, end=15))
 }
 
 ///|
-test "panic StringView::exact_view negative index too large" {
+#panic
+test "StringView::exact_view negative index too large" {
   ignore("Hello🤣World"[1:11].exact_view(start=-20))
 }
 
 ///|
-test "panic StringView::exact_view start > end" {
+#panic
+test "StringView::exact_view start > end" {
   ignore("Hello🤣World"[1:11].exact_view(start=5, end=3))
 }
 
 ///|
-test "panic StringView::exact_view splits surrogate pair" {
+#panic
+test "StringView::exact_view splits surrogate pair" {
   ignore("Hello🤣World"[1:11].exact_view(end=5))
 }
 
 ///|
-test "panic StringView::exact_view start beyond view" {
+#panic
+test "StringView::exact_view start beyond view" {
   ignore("Hello🤣World"[1:11].exact_view(start=11))
 }
 
@@ -807,12 +841,14 @@ test "StringView::clamped_view with surrogate pairs" {
 }
 
 ///|
-test "panic StringView::exact_view splits first emoji in view" {
+#panic
+test "StringView::exact_view splits first emoji in view" {
   ignore("Hello🤣😭😂World"[1:15].exact_view(start=4, end=5))
 }
 
 ///|
-test "panic StringView::exact_view splits second emoji in view" {
+#panic
+test "StringView::exact_view splits second emoji in view" {
   ignore("Hello🤣😭😂World"[1:15].exact_view(start=6, end=7))
 }
 
@@ -884,7 +920,8 @@ test "StringView::clamped_view with complex Unicode" {
 }
 
 ///|
-test "panic String::exact_view splits emoji in complex Unicode" {
+#panic
+test "String::exact_view splits emoji in complex Unicode" {
   ignore("Hello🤣😭😂🌍World".exact_view(start=5, end=6))
 }
 
@@ -944,13 +981,15 @@ test "StringView::clamped_view boundary validation" {
 }
 
 ///|
-test "panic String::exact_view boundary beyond length" {
+#panic
+test "String::exact_view boundary beyond length" {
   let str = "Hello🤣World"
   ignore(str.exact_view(start=str.length() + 1))
 }
 
 ///|
-test "panic String::exact_view boundary negative too large" {
+#panic
+test "String::exact_view boundary negative too large" {
   let str = "Hello🤣World"
   ignore(str.exact_view(start=-str.length() - 1))
 }
@@ -979,14 +1018,16 @@ test "StringView add" {
 // and cover the "Index out of bounds" branch in StringView::at.
 
 ///|
-test "panic view access out of bounds" {
+#panic
+test "view access out of bounds" {
   let str = "Hello"
   let view = str.exact_view(start=0, end=5)
   view[5] |> ignore
 }
 
 ///|
-test "panic StringView::exact_view start on trailing surrogate" {
+#panic
+test "StringView::exact_view start on trailing surrogate" {
   let base = "Hello🤣😭😂World"
   let view = base[1:15] // "ello🤣😭😂Worl"
   ignore(view.exact_view(start=5))

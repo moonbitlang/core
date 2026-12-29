@@ -61,28 +61,33 @@ test "exact_view strings and bytes use start and end" {
 }
 
 ///|
-test "panic exact_view rejects a negative array bound" {
+#panic
+test "exact_view rejects a negative array bound" {
   ignore([1, 2, 3].exact_view(start=-1))
 }
 
 ///|
-test "panic exact_view rejects an oversized fixed array bound" {
+#panic
+test "exact_view rejects an oversized fixed array bound" {
   let fixed : FixedArray[Int32] = [1, 2, 3]
   ignore(fixed.exact_view(end=4))
 }
 
 ///|
-test "panic exact_view rejects bounds outside an array view" {
+#panic
+test "exact_view rejects bounds outside an array view" {
   ignore([0, 1, 2, 3][1:3].exact_view(end=3))
 }
 
 ///|
-test "panic exact_view rejects bounds outside a mutable view" {
+#panic
+test "exact_view rejects bounds outside a mutable view" {
   ignore([0, 1, 2, 3].mut_view(start=1, end=3).exact_view(end=3))
 }
 
 ///|
-test "panic exact_view rejects uninitialized array bounds" {
+#panic
+test "exact_view rejects uninitialized array bounds" {
   let raw : @builtin.UninitializedArray[Int32] = @builtin.UninitializedArray::make(
     3,
   )
@@ -90,37 +95,44 @@ test "panic exact_view rejects uninitialized array bounds" {
 }
 
 ///|
-test "panic exact_view rejects a negative byte bound" {
+#panic
+test "exact_view rejects a negative byte bound" {
   ignore(b"abc".exact_view(start=-1))
 }
 
 ///|
-test "panic exact_view rejects bounds outside a byte view" {
+#panic
+test "exact_view rejects bounds outside a byte view" {
   ignore(b"abcd"[1:3].exact_view(end=3))
 }
 
 ///|
-test "panic exact_view rejects a split string surrogate pair" {
+#panic
+test "exact_view rejects a split string surrogate pair" {
   ignore("ab😀cd".exact_view(end=3))
 }
 
 ///|
-test "panic exact_view rejects a split string view surrogate pair" {
+#panic
+test "exact_view rejects a split string view surrogate pair" {
   ignore("xxab😀cdyy"[2:8].exact_view(start=3))
 }
 
 ///|
-test "panic exact_view rejects an empty slice inside a surrogate pair" {
+#panic
+test "exact_view rejects an empty slice inside a surrogate pair" {
   ignore("ab😀cd".exact_view(start=3, end=3))
 }
 
 ///|
-test "panic exact_view rejects inverted string bounds" {
+#panic
+test "exact_view rejects inverted string bounds" {
   ignore("ab😀cd".exact_view(start=4, end=2))
 }
 
 ///|
-test "panic exact_view rejects overflowing string view start" {
+#panic
+test "exact_view rejects overflowing string view start" {
   ignore("xxab😀cdyy"[2:8].exact_view(start=2147483647))
 }
 
@@ -198,12 +210,14 @@ test "view retains split UTF-16 pairs and relative offsets" {
 
 ///|
 #warnings("-deprecated")
-test "panic view rejects negative string bounds" {
+#panic
+test "view rejects negative string bounds" {
   ignore("abc".view(start_offset=-1))
 }
 
 ///|
 #warnings("-deprecated")
-test "panic view checks bounds against the nested view" {
+#panic
+test "view checks bounds against the nested view" {
   ignore("xabcx".view(start_offset=1, end_offset=4).view(end_offset=4))
 }

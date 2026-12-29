@@ -50,6 +50,7 @@ test "Int64::min, Int64::max and Int64::clamp" {
 }
 
 ///|
-test "panic Int64::clamp with invalid range" {
+#panic
+test "Int64::clamp with invalid range" {
   ignore(1L.clamp(min=2L, max=1L))
 }

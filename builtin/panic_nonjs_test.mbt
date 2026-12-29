@@ -13,7 +13,8 @@
 // limitations under the License.
 
 ///|
-test "panic array_pop_exn_empty" {
+#panic
+test "array_pop_exn_empty" {
   let arr : Array[Int32] = Array()
   arr.unsafe_pop() |> ignore // This should panic
 }

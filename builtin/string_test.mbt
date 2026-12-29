@@ -41,7 +41,8 @@ test "String::escape" {
 }
 
 ///|
-test "panic codepoint_at1" {
+#panic
+test "codepoint_at1" {
   let str = "Hello🤣🤣🤣"
   let _ = str.iter().nth(8).unwrap()
 }
@@ -71,7 +72,8 @@ test "char_length with surrogate pairs" {
 }
 
 ///|
-test "panic String::make with negative length" {
+#panic
+test "String::make with negative length" {
   ignore(String::make(-1, 'A'))
 }
 
@@ -86,7 +88,8 @@ test "String::make with zero length" {
 }
 
 ///|
-test "panic codepoint_length with invalid surrogate pair" {
+#panic
+test "codepoint_length with invalid surrogate pair" {
   // Create a string with a leading surrogate (0xD800) followed by an invalid trailing surrogate
   let s = String::from_array([
       (0xD800).unsafe_to_char(), // leading surrogate
@@ -244,18 +247,21 @@ test "offset_of_nth_char out of range" {
 }
 
 ///|
-test "panic char_length invalid range" {
+#panic
+test "char_length invalid range" {
   ignore("abc".char_length(start=2, end=1))
 }
 
 ///|
-test "panic char_length_eq invalid surrogate" {
+#panic
+test "char_length_eq invalid surrogate" {
   let invalid = String::from_array([(0xD800).unsafe_to_char(), 'a'])
   ignore(invalid.char_length_eq(1))
 }
 
 ///|
-test "panic char_length_ge invalid surrogate" {
+#panic
+test "char_length_ge invalid surrogate" {
   let invalid = String::from_array([(0xD800).unsafe_to_char(), 'a'])
   ignore(invalid.char_length_ge(1))
 }
@@ -273,7 +279,8 @@ test "String::rev_find partial mismatch" {
 }
 
 ///|
-test "panic StringView repeat negative" {
+#panic
+test "StringView repeat negative" {
   let view = "hi"[:]
   let mut n = 1
   n -= view.length()
@@ -313,7 +320,8 @@ test "String to_lower no uppercase" {
 }
 
 ///|
-test "panic offset_of_nth_char invalid range" {
+#panic
+test "offset_of_nth_char invalid range" {
   ignore("abc".offset_of_nth_char(0, start=2, end=1))
 }
 

@@ -49,6 +49,7 @@ test "buffer growth from a non-power-of-two capacity stops before wraparound" {
 }
 
 ///|
-test "panic buffer growth rejects a wrapped required size" {
+#panic
+test "buffer growth rejects a wrapped required size" {
   ignore(buffer_growth_capacity(16, 16, -1))
 }

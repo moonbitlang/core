@@ -18,7 +18,8 @@
 // contract (and every other target) panics on a non-positive length.
 
 ///|
-test "panic to_octets of zero rejects non-positive length" {
+#panic
+test "to_octets of zero rejects non-positive length" {
   // documented contract: non-positive length panics on every target
   // (the js implementation used to return b"" here)
   let _ = @bigint.BigInt(0).to_octets(length=0)

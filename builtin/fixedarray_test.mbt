@@ -543,7 +543,8 @@ test "FixedArray compare" {
 }
 
 ///|
-test "panic FixedArray blit" {
+#panic
+test "FixedArray blit" {
   let a : FixedArray[Int32] = [1, 2, 3, 4]
   let b : FixedArray[Int32] = [1, 2, 3, 4]
   a.blit_to(b, len=13)

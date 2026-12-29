@@ -1916,12 +1916,14 @@ test "repeat" {
 }
 
 ///|
-test "panic string repeat negative" {
+#panic
+test "string repeat negative" {
   let _ = "abc".repeat(-5)
 }
 
 ///|
-test "panic string view repeat negative" {
+#panic
+test "string view repeat negative" {
   let _ = "hello"[1:].repeat(-1)
 }
 

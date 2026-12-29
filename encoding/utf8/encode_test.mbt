@@ -64,14 +64,16 @@ test "encode sliced view with mixed width characters" {
 
 ///|
 #cfg(not(target="js"))
-test "panic encode with invalid leading surrogate" {
+#panic
+test "encode with invalid leading surrogate" {
   let invalid = String::from_array([(0xD800).unsafe_to_char(), 'A'])
   ignore(@utf8.encode(invalid))
 }
 
 ///|
 #cfg(not(target="js"))
-test "panic encode with dangling trailing surrogate" {
+#panic
+test "encode with dangling trailing surrogate" {
   let invalid = String::from_array(['A', (0xDC00).unsafe_to_char()])
   ignore(@utf8.encode(invalid))
 }

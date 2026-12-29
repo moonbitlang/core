@@ -491,31 +491,36 @@ test "Sha3::finish is non-destructive" {
 }
 
 ///|
-test "panic shake128 negative length" {
+#panic
+test "shake128 negative length" {
   ignore(@sha3.shake128(b"abc", len=-1))
 }
 
 ///|
-test "panic shake256 negative length" {
+#panic
+test "shake256 negative length" {
   ignore(@sha3.shake256(b"abc", len=-1))
 }
 
 ///|
-test "panic Shake::read negative length (128)" {
+#panic
+test "Shake::read negative length (128)" {
   let x = @sha3.Shake::new128()
   x.update(b"abc")
   ignore(x.read(-1))
 }
 
 ///|
-test "panic Shake::read negative length (256)" {
+#panic
+test "Shake::read negative length (256)" {
   let x = @sha3.Shake::new256()
   x.update(b"abc")
   ignore(x.read(-1))
 }
 
 ///|
-test "panic Shake::update after read" {
+#panic
+test "Shake::update after read" {
   let x = @sha3.Shake::new128()
   x.update(b"abc")
   ignore(x.read(16))
@@ -523,7 +528,8 @@ test "panic Shake::update after read" {
 }
 
 ///|
-test "panic Shake::update_byte after read (128)" {
+#panic
+test "Shake::update_byte after read (128)" {
   let x = @sha3.Shake::new128()
   x.update(b"abc")
   ignore(x.read(16))
@@ -531,7 +537,8 @@ test "panic Shake::update_byte after read (128)" {
 }
 
 ///|
-test "panic Shake::update_byte after read (256)" {
+#panic
+test "Shake::update_byte after read (256)" {
   let x = @sha3.Shake::new256()
   x.update(b"abc")
   ignore(x.read(16))
@@ -539,7 +546,8 @@ test "panic Shake::update_byte after read (256)" {
 }
 
 ///|
-test "panic Shake::update after zero-length read" {
+#panic
+test "Shake::update after zero-length read" {
   let x = @sha3.Shake::new128()
   x.update(b"abc")
   ignore(x.read(0))
@@ -547,7 +555,8 @@ test "panic Shake::update after zero-length read" {
 }
 
 ///|
-test "panic Shake::update empty after read" {
+#panic
+test "Shake::update empty after read" {
   let x = @sha3.Shake::new256()
   x.update(b"abc")
   ignore(x.read(16))

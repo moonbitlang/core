@@ -13,51 +13,59 @@
 // limitations under the License.
 
 ///|
-test "panic division by zero" {
+#panic
+test "division by zero" {
   let a = @bigint.BigInt(10)
   let b = @bigint.BigInt(0)
   (a / b) |> ignore
 }
 
 ///|
-test "panic modulo by zero" {
+#panic
+test "modulo by zero" {
   let a = @bigint.BigInt(10)
   let b = @bigint.BigInt(0)
   (a % b) |> ignore
 }
 
 ///|
-test "panic div_rem by zero" {
+#panic
+test "div_rem by zero" {
   let a = @bigint.BigInt(10)
   let b = @bigint.BigInt(0)
   a.div_rem(b) |> ignore
 }
 
 ///|
-test "panic negative shift left" {
+#panic
+test "negative shift left" {
   let a = @bigint.BigInt(10)
   (a << -1) |> ignore
 }
 
 ///|
-test "panic negative shift right" {
+#panic
+test "negative shift right" {
   let a = @bigint.BigInt(10)
   (a >> -1) |> ignore
 }
 
 ///|
-test "panic to_string invalid radix" {
+#panic
+test "to_string invalid radix" {
   @bigint.BigInt(1).to_string(radix=37) |> ignore
 }
 
 ///|
-test "panic pow negative exponent" {
+#panic
+test "pow negative exponent" {
   let base = @bigint.BigInt(2)
   let exp = @bigint.BigInt(-1)
   base.pow(exp) |> ignore
 }
 
 ///|
-test "panic to_octets negative" {
+#panic
+test "to_octets negative" {
   @bigint.BigInt(-1).to_octets() |> ignore
 }

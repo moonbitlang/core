@@ -51,13 +51,15 @@ test "Result unwrap Ok" {
 }
 
 ///|
-test "panic Result::unwrap on Err" {
+#panic
+test "Result::unwrap on Err" {
   let err : Result[Int32, String] = Err("boom")
   err.unwrap() |> ignore
 }
 
 ///|
-test "panic Result::unwrap_err on Ok" {
+#panic
+test "Result::unwrap_err on Ok" {
   let ok : Result[Int32, String] = Ok(1)
   ok.unwrap_err() |> ignore
 }

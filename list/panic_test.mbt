@@ -18,22 +18,26 @@ test "last None" {
 }
 
 ///|
-test "panic nth_exn" {
+#panic
+test "nth_exn" {
   @list.List([]).unsafe_nth(0)
 }
 
 ///|
-test "panic @list.exn with empty list" {
+#panic
+test "@list.exn with empty list" {
   @list.List([]).unsafe_head()
 }
 
 ///|
-test "panic @list.unsafe_maximum with empty list" {
+#panic
+test "@list.unsafe_maximum with empty list" {
   inspect((List([]) : @list.List[Int32]).unsafe_maximum())
 }
 
 ///|
-test "panic @list.unsafe_minimum with empty list" {
+#panic
+test "@list.unsafe_minimum with empty list" {
   inspect((List([]) : @list.List[Int32]).unsafe_minimum())
 }
 
@@ -45,7 +49,8 @@ test "unsafe_head with non-empty list" {
 }
 
 ///|
-test "panic unsafe_last with empty list" {
+#panic
+test "unsafe_last with empty list" {
   @list.List(
     // Test the panic path of unsafe_last to cover line 469
     [],

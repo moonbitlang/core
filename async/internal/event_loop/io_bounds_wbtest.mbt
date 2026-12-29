@@ -13,12 +13,14 @@
 // limitations under the License.
 
 ///|
-test "panic check_io_buf_range rejects an offset past the end" {
+#panic
+test "check_io_buf_range rejects an offset past the end" {
   check_io_buf_range(2, 1, 2, "test")
 }
 
 ///|
-test "panic check_io_buf_range rejects a negative length" {
+#panic
+test "check_io_buf_range rejects a negative length" {
   check_io_buf_range(2, 0, -1, "test")
 }
 

@@ -13,16 +13,19 @@
 // limitations under the License.
 
 ///|
-test "panic unsafe_peek" {
+#panic
+test "unsafe_peek" {
   @queue.from_array([]).unsafe_peek()
 }
 
 ///|
-test "panic unsafe_pop" {
+#panic
+test "unsafe_pop" {
   @queue.from_array([]).unsafe_pop()
 }
 
 ///|
-test "panic Queue constructor negative capacity" {
+#panic
+test "Queue constructor negative capacity" {
   let _ : @queue.Queue[Int32] = Queue([], capacity=-1)
 }

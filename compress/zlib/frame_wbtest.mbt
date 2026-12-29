@@ -29,6 +29,7 @@ test "frame length stops at the Int range" {
 }
 
 ///|
-test "panic frame length rejects an unrepresentable frame" {
+#panic
+test "frame length rejects an unrepresentable frame" {
   ignore(frame_length(0x7FFF_FFFF - 9, 10))
 }

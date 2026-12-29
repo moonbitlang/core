@@ -38,7 +38,8 @@ test "capacity hint counts the initial entries" {
 }
 
 ///|
-test "panic Set capacity hint exceeds the maximum entry count" {
+#panic
+test "Set capacity hint exceeds the maximum entry count" {
   // One more than floor(2^30 * 13 / 16); reject before allocating.
   let _ : Set[Int32] = Set([], capacity=0x34000001)
 }

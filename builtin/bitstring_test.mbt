@@ -28,53 +28,61 @@ test "BytesView::unsafe_extract_bit_signed" {
 }
 
 ///|
-test "panic ArrayView::unsafe_extract_uint_le invalid len" {
+#panic
+test "ArrayView::unsafe_extract_uint_le invalid len" {
   let arr : Array[Byte] = [b'\x01', b'\x02', b'\x03', b'\x04']
   let view = arr[:]
   view.unsafe_extract_uint_le(0, 40) |> ignore
 }
 
 ///|
-test "panic ArrayView::unsafe_extract_uint_be invalid len" {
+#panic
+test "ArrayView::unsafe_extract_uint_be invalid len" {
   let arr : Array[Byte] = [b'\x01', b'\x02', b'\x03', b'\x04']
   let view = arr[:]
   view.unsafe_extract_uint_be(0, 40) |> ignore
 }
 
 ///|
-test "panic ArrayView::unsafe_extract_uint64_le invalid len" {
+#panic
+test "ArrayView::unsafe_extract_uint64_le invalid len" {
   let arr : Array[Byte] = [b'\x01', b'\x02', b'\x03', b'\x04']
   let view = arr[:]
   view.unsafe_extract_uint64_le(0, 80) |> ignore
 }
 
 ///|
-test "panic ArrayView::unsafe_extract_uint64_be invalid len" {
+#panic
+test "ArrayView::unsafe_extract_uint64_be invalid len" {
   let arr : Array[Byte] = [b'\x01', b'\x02', b'\x03', b'\x04']
   let view = arr[:]
   view.unsafe_extract_uint64_be(0, 80) |> ignore
 }
 
 ///|
-test "panic BytesView::unsafe_extract_uint_le invalid len" {
+#panic
+test "BytesView::unsafe_extract_uint_le invalid len" {
   let view = b"\x01\x02\x03\x04"[:]
   view.unsafe_extract_uint_le(0, 40) |> ignore
 }
 
 ///|
-test "panic BytesView::unsafe_extract_uint_be invalid len" {
+#panic
+test "BytesView::unsafe_extract_uint_be invalid len" {
   let view = b"\x01\x02\x03\x04"[:]
   view.unsafe_extract_uint_be(0, 40) |> ignore
 }
 
 ///|
-test "panic BytesView::unsafe_extract_uint64_le invalid len" {
+#panic
+test "BytesView::unsafe_extract_uint64_le invalid len" {
   let view = b"\x01\x02\x03\x04"[:]
   view.unsafe_extract_uint64_le(0, 80) |> ignore
 }
 
 ///|
-test "panic BytesView::unsafe_extract_uint64_be invalid len" {
+#panic
+test "BytesView::unsafe_extract_uint64_be invalid len" {
   let view = b"\x01\x02\x03\x04"[:]
   view.unsafe_extract_uint64_be(0, 80) |> ignore
 }

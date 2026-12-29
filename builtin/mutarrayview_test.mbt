@@ -129,52 +129,60 @@ test "mutarrayview_as_mutarrayview" {
 }
 
 ///|
-test "panic negative index1" {
+#panic
+test "negative index1" {
   let arr = [1, 2, 3]
   let _ = arr.mut_view(start=-4)
 }
 
 ///|
-test "panic negative index2" {
+#panic
+test "negative index2" {
   let arr = [1, 2, 3]
   let _ = arr.mut_view(end=-4)
 }
 
 ///|
-test "panic negative index3" {
+#panic
+test "negative index3" {
   let arr = [1, 2, 3]
   let _ = arr.mut_view(start=-1, end=-2)
 }
 
 ///|
-test "panic negative index4" {
+#panic
+test "negative index4" {
   let arr = [1, 2, 3]
   let _ = arr.mut_view(start=-1, end=-3)
 }
 
 ///|
-test "panic negative index5" {
+#panic
+test "negative index5" {
   let arr = [1, 2, 3]
   let view = arr.mut_view()
   let _ = view.mut_view(start=-4)
 }
 
 ///|
-test "panic negative index6" {
+#panic
+test "negative index6" {
   let arr = [1, 2, 3]
   let view = arr.mut_view()
   let _ = view.mut_view(end=-4)
 }
 
 ///|
-test "panic negative index7" {
+#panic
+test "negative index7" {
   let arr = [1, 2, 3]
   let view = arr.mut_view()
   let _ = view.mut_view(start=-1, end=-2)
 }
 
 ///|
-test "panic negative index8" {
+#panic
+test "negative index8" {
   let arr = [1, 2, 3]
   let view = arr.mut_view()
   let _ = view.mut_view(start=-1, end=-3)
@@ -310,27 +318,31 @@ test "iter2" {
 }
 
 ///|
-test "panic MutArrayView index out of bounds" {
+#panic
+test "MutArrayView index out of bounds" {
   let arr = [1, 2]
   let view = arr.mut_view()
   let _ = view[2]
 }
 
 ///|
-test "panic MutArrayView set out of bounds" {
+#panic
+test "MutArrayView set out of bounds" {
   let arr = [1, 2]
   let view = arr.mut_view()
   view[2] = 3
 }
 
 ///|
-test "panic FixedArray mut_view invalid range" {
+#panic
+test "FixedArray mut_view invalid range" {
   let arr : FixedArray[Int32] = [1, 2, 3]
   let _ = arr.mut_view(start=2, end=1)
 }
 
 ///|
-test "panic MutArrayView view invalid range" {
+#panic
+test "MutArrayView view invalid range" {
   let arr = [1, 2, 3]
   let view = arr.mut_view()
   let _ = view.exact_view(start=2, end=1)
@@ -379,13 +391,15 @@ test "mutable view bulk copy respects offsets and overlapping ranges" {
 }
 
 ///|
-test "panic mutable view bulk copy rejects a source larger than the view" {
+#panic
+test "mutable view bulk copy rejects a source larger than the view" {
   let values : FixedArray[Int32] = [0, 1, 2, 3]
   values.mut_view(start=1, end=2).blit_from_array(values[:2])
 }
 
 ///|
-test "panic mutable view bulk copy rejects a negative destination offset" {
+#panic
+test "mutable view bulk copy rejects a negative destination offset" {
   let values : FixedArray[Int32] = [0, 1, 2, 3]
   values.mut_view().blit_from_array(values[:0], dst_offset=-1)
 }

@@ -5274,25 +5274,29 @@ fn uint64_zero() -> UInt64 {
 
 ///|
 #cfg(not(target="native"))
-test "panic 1L / 0L" {
+#panic
+test "1L / 0L" {
   let _ = 1L / int64_zero()
 }
 
 ///|
 #cfg(not(target="native"))
-test "panic 1L % 0L" {
+#panic
+test "1L % 0L" {
   let _ = 1L % int64_zero()
 }
 
 ///|
 #cfg(not(target="native"))
-test "panic 1UL / 0UL" {
+#panic
+test "1UL / 0UL" {
   let _ = 1UL / uint64_zero()
 }
 
 ///|
 #cfg(not(target="native"))
-test "panic 1UL % 0UL" {
+#panic
+test "1UL % 0UL" {
   let _ = 1UL % uint64_zero()
 }
 

@@ -170,7 +170,8 @@ test "Array::blit_to/edge_cases" {
 }
 
 ///|
-test "panic Array::blit_to/boundary_cases1" {
+#panic
+test "Array::blit_to/boundary_cases1" {
   let src = [1, 2, 3, 4, 5]
   let dst = [0, 0, 0, 0, 0]
 
@@ -179,7 +180,8 @@ test "panic Array::blit_to/boundary_cases1" {
 }
 
 ///|
-test "panic Array::blit_to/boundary_cases2" {
+#panic
+test "Array::blit_to/boundary_cases2" {
   let src = [1, 2, 3, 4, 5]
   let dst = [0, 0, 0, 0, 0]
   // Invalid src_offset (negative index in view creation will panic)
@@ -187,7 +189,8 @@ test "panic Array::blit_to/boundary_cases2" {
 }
 
 ///|
-test "panic Array::blit_to/boundary_cases3" {
+#panic
+test "Array::blit_to/boundary_cases3" {
   let src = [1, 2, 3, 4, 5]
   let dst = [0, 0, 0, 0, 0]
   // len exceeding src length
@@ -195,7 +198,8 @@ test "panic Array::blit_to/boundary_cases3" {
 }
 
 ///|
-test "panic Array::blit_to/boundary_cases4" {
+#panic
+test "Array::blit_to/boundary_cases4" {
   let src = [1, 2, 3, 4, 5]
   let dst = [0, 0, 0, 0, 0]
   // dst offset exceeding dst length
@@ -204,7 +208,8 @@ test "panic Array::blit_to/boundary_cases4" {
 
 ///|
 #warnings("-deprecated")
-test "panic Array::blit_to/reject_overflowed_source_range" {
+#panic
+test "Array::blit_to/reject_overflowed_source_range" {
   let src = [1]
   let dst = [0]
   Array::blit_to(src, dst, len=0x7fffffff, src_offset=1)
@@ -305,7 +310,8 @@ test "ArrayView::blit_to/nested_view" {
 }
 
 ///|
-test "panic ArrayView::blit_to/invalid_offset" {
+#panic
+test "ArrayView::blit_to/invalid_offset" {
   let src = [1, 2, 3, 4, 5]
   let view = src[1:4]
   let dst = [0, 0, 0]
@@ -313,7 +319,8 @@ test "panic ArrayView::blit_to/invalid_offset" {
 }
 
 ///|
-test "panic ArrayView::blit_to/offset_exceeds_length" {
+#panic
+test "ArrayView::blit_to/offset_exceeds_length" {
   let src = [1, 2, 3, 4, 5]
   let view = src[1:4]
   let dst = [0, 0, 0]

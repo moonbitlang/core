@@ -13,7 +13,8 @@
 // limitations under the License.
 
 ///|
-test "panic reentrant force aborts" {
+#panic
+test "reentrant force aborts" {
   let slot : Array[@lazy.Lazy[Int32]] = []
   let cell = @lazy.Lazy(() => slot[0].force())
   slot.push(cell)

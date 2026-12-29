@@ -20,7 +20,8 @@ test "join length accepts the largest representable sum" {
 
 ///|
 #cfg(not(target="js"))
-test "panic join length overflow" {
+#panic
+test "join length overflow" {
   ignore(join_length_add(0x7FFFFFFF, 1))
 }
 
