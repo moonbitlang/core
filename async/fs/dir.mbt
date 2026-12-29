@@ -13,6 +13,128 @@
 // limitations under the License.
 
 ///|
+fn strip_mkdir_trailing_separators(
+  path : StringView,
+  windows~ : Bool,
+) -> StringView {
+  let stripped = if windows {
+    path.trim_end(chars="/\\")
+  } else {
+    path.trim_end(chars="/")
+  }
+  if stripped is "" {
+    match path {
+      "" => ""
+      _ => path[:1]
+    }
+  } else if windows {
+    match stripped {
+      [_, ':'] | ['\\' | '/', '\\' | '/', '?' | '.', '\\' | '/', _, ':'] =>
+        if path.length() > stripped.length() {
+          path[:stripped.length() + 1]
+        } else {
+          stripped
+        }
+      ['\\' | '/', '\\' | '/', '?' | '.'] =>
+        if path.length() > 3 {
+          path[:4]
+        } else {
+          stripped
+        }
+      ['\\' | '/', '\\' | '/', '?', '\\' | '/', 'U', 'N', 'C'] =>
+        if path.length() > 7 {
+          path[:8]
+        } else {
+          stripped
+        }
+      _ => stripped
+    }
+  } else {
+    stripped
+  }
+}
+
+///|
+fn is_windows_unc_root(rest : StringView) -> Bool {
+  let mut components = 0
+  let mut in_component = false
+  for c in rest.code_units() {
+    if c is ('/' | '\\') {
+      in_component = false
+    } else if !in_component {
+      in_component = true
+      components += 1
+      if components > 2 {
+        return false
+      }
+    }
+  }
+  true
+}
+
+///|
+fn is_mkdir_root(path : StringView, windows~ : Bool) -> Bool {
+  if !windows {
+    path is ("" | "/")
+  } else {
+    match path {
+      ""
+      | "/"
+      | "\\"
+      | [_, ':']
+      | [_, ':', '/' | '\\']
+      | ['\\' | '/', '\\' | '/', '?' | '.']
+      | ['\\' | '/', '\\' | '/', '?' | '.', '/' | '\\']
+      | ['\\' | '/', '\\' | '/', '?' | '.', '/' | '\\', _, ':']
+      | ['\\' | '/', '\\' | '/', '?' | '.', '/' | '\\', _, ':', '/' | '\\']
+      | ['\\' | '/', '\\' | '/', '?', '/' | '\\', 'U', 'N', 'C']
+      | ['\\' | '/', '\\' | '/', '?', '/' | '\\', 'U', 'N', 'C', '/' | '\\'] =>
+        true
+      [
+        '\\'
+        | '/',
+        '\\'
+        | '/',
+        '?',
+        '/'
+        | '\\',
+        'U',
+        'N',
+        'C',
+        '/'
+        | '\\',
+        .. rest,
+      ] => is_windows_unc_root(rest)
+      ['\\' | '/', '\\' | '/', '?' | '.', '/' | '\\', .. rest] =>
+        !(rest.contains("/") || rest.contains("\\"))
+      ['\\' | '/', '\\' | '/', .. rest] => is_windows_unc_root(rest)
+      _ => false
+    }
+  }
+}
+
+///|
+fn mkdir_parent(path : StringView, windows~ : Bool) -> StringView? {
+  let trimmed = strip_mkdir_trailing_separators(path, windows~)
+  if is_mkdir_root(trimmed, windows~) {
+    return None
+  }
+  for i in trimmed.length()>..0 {
+    if trimmed[i] is '/' || (windows && trimmed[i] is '\\') {
+      if i == 0 {
+        return None
+      }
+      let parent = strip_mkdir_trailing_separators(trimmed[:i], windows~)
+      if is_mkdir_root(parent, windows~) {
+        return None
+      }
+      return Some(parent)
+    }
+  }
+  None
+}
+
+///|
 /// Create a directory at `path`.
 ///
 /// The Unix-style permission of the created directory can be set in `permission`,
@@ -40,17 +162,9 @@ pub async fn mkdir(
       guard kind is Directory else { raise err }
     }
     @os_error.OsError(NotFound, ..) as err if recursive => {
-      let parent = match path.rev_before("/") {
-        Some(parent) => parent
-        None if @event_loop.platform is Windows &&
-          path.rev_before("\\") is Some(parent) => parent
-        None => raise err
-      }
-      let parent = parent.trim_end(chars="/")
-      let parent = if @event_loop.platform is Windows {
-        parent.trim_end(chars="\\")
-      } else {
-        parent
+      guard mkdir_parent(path, windows=@event_loop.platform is Windows)
+        is Some(parent) else {
+        raise err
       }
       mkdir(parent, permission~, recursive=true, allow_existing=true)
       mkdir(path, permission~, allow_existing~)
