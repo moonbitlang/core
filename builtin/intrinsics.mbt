@@ -625,6 +625,60 @@ pub fn Int32::clz(self : Int32) -> Int32 = "%i32_clz"
 pub fn Int32::popcnt(self : Int32) -> Int32 = "%i32_popcnt"
 
 ///|
+/// Rotates the bits of a 32-bit signed integer to the left by `n` bit
+/// positions. The rotation count `n` is taken modulo 32.
+///
+/// Parameters:
+///
+/// * `self` : The 32-bit integer value to rotate.
+/// * `n` : The number of bit positions to rotate left (taken modulo 32).
+///
+/// Returns the rotated 32-bit signed integer.
+///
+/// Example:
+///
+/// ```mbt check
+/// test {
+///   let x = 0x1234_5678
+///   inspect(x.rotl(4), content="591751041")
+///   inspect((-2147483648).rotl(1), content="1")
+///   inspect(x.rotl(0), content="305419896")
+/// }
+/// ```
+#intrinsic("%i32_rotl")
+#warnings("-unknown_intrinsic")
+pub fn Int32::rotl(self : Int32, n : Int32) -> Int32 {
+  self.reinterpret_as_uint().rotl(n).reinterpret_as_int()
+}
+
+///|
+/// Rotates the bits of a 32-bit signed integer to the right by `n` bit
+/// positions. The rotation count `n` is taken modulo 32.
+///
+/// Parameters:
+///
+/// * `self` : The 32-bit integer value to rotate.
+/// * `n` : The number of bit positions to rotate right (taken modulo 32).
+///
+/// Returns the rotated 32-bit signed integer.
+///
+/// Example:
+///
+/// ```mbt check
+/// test {
+///   let x = 0x1234_5678
+///   inspect(x.rotr(4), content="-2128394905")
+///   inspect((1).rotr(1), content="-2147483648")
+///   inspect(x.rotr(0), content="305419896")
+/// }
+/// ```
+#intrinsic("%i32_rotr")
+#warnings("-unknown_intrinsic")
+pub fn Int32::rotr(self : Int32, n : Int32) -> Int32 {
+  self.reinterpret_as_uint().rotr(n).reinterpret_as_int()
+}
+
+///|
 /// Compares two integers for equality.
 ///
 /// Parameters:
@@ -2370,6 +2424,58 @@ pub fn UInt32::ctz(self : UInt32) -> Int32 = "%u32.ctz"
 /// }
 /// ```
 pub fn UInt32::popcnt(self : UInt32) -> Int32 = "%u32.popcnt"
+
+///|
+/// Rotates the bits of a 32-bit unsigned integer to the left by `n` bit
+/// positions. The rotation count `n` is taken modulo 32.
+///
+/// Parameters:
+///
+/// * `self` : The 32-bit unsigned integer value to rotate.
+/// * `n` : The number of bit positions to rotate left (taken modulo 32).
+///
+/// Returns the rotated 32-bit unsigned integer.
+///
+/// Example:
+///
+/// ```mbt check
+/// test {
+///   inspect(0x1234_5678U.rotl(4), content="591751041")
+///   inspect(0x8000_0000U.rotl(1), content="1")
+///   inspect(0x1234_5678U.rotl(0), content="305419896")
+/// }
+/// ```
+#intrinsic("%u32.rotl")
+#warnings("-unknown_intrinsic")
+pub fn UInt32::rotl(self : UInt32, n : Int32) -> UInt32 {
+  (self << n) | (self >> (32 - n))
+}
+
+///|
+/// Rotates the bits of a 32-bit unsigned integer to the right by `n` bit
+/// positions. The rotation count `n` is taken modulo 32.
+///
+/// Parameters:
+///
+/// * `self` : The 32-bit unsigned integer value to rotate.
+/// * `n` : The number of bit positions to rotate right (taken modulo 32).
+///
+/// Returns the rotated 32-bit unsigned integer.
+///
+/// Example:
+///
+/// ```mbt check
+/// test {
+///   inspect(0x1234_5678U.rotr(4), content="2166572391")
+///   inspect(1U.rotr(1), content="2147483648")
+///   inspect(0x1234_5678U.rotr(0), content="305419896")
+/// }
+/// ```
+#intrinsic("%u32.rotr")
+#warnings("-unknown_intrinsic")
+pub fn UInt32::rotr(self : UInt32, n : Int32) -> UInt32 {
+  (self >> n) | (self << (32 - n))
+}
 
 ///|
 /// Converts an unsigned 32-bit integer to an unsigned 64-bit integer by
