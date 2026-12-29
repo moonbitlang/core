@@ -704,3 +704,68 @@ test "retain: callback removes another element" {
 test "panic HashSet constructor negative capacity" {
   let _ : @hashset.HashSet[Int32] = HashSet([], capacity=-1)
 }
+
+///|
+priv struct ReentrantKey {
+  id : Int32
+  visit : () -> Unit
+}
+
+///|
+impl Eq for ReentrantKey with fn equal(self, other) {
+  (other.visit)()
+  self.id == other.id
+}
+
+///|
+impl Hash for ReentrantKey with fn hash_combine(self, h) {
+  h.combine_int(self.id)
+}
+
+///|
+test "remove: equal clears set without underflowing length" {
+  let s : @hashset.HashSet[ReentrantKey] = HashSet([{ id: 0, visit: () => (), }])
+  s.remove({ id: 0, visit: () => s.clear(), })
+  inspect(s.length(), content="0")
+  inspect(s.is_empty(), content="true")
+  inspect(s.to_array().length(), content="0")
+}
+
+///|
+test "remove: equal removes same key recursively without double decrement" {
+  let s : @hashset.HashSet[ReentrantKey] = HashSet([{ id: 0, visit: () => (), }])
+  let mut fired = false
+  s.remove({
+    id: 0,
+    visit: () => {
+      if !fired {
+        fired = true
+        s.remove({ id: 0, visit: () => (), })
+      }
+    },
+  })
+  inspect(s.length(), content="0")
+  inspect(s.is_empty(), content="true")
+  inspect(s.to_array().length(), content="0")
+}
+
+///|
+test "remove: equal grows set and keeps length consistent" {
+  let s : @hashset.HashSet[ReentrantKey] = HashSet([{ id: 0, visit: () => (), }])
+  let mut fired = false
+  s.remove({
+    id: 0,
+    visit: () => {
+      if !fired {
+        fired = true
+        for i in 1..<=32 {
+          s.insert({ id: i, visit: () => (), })
+        }
+      }
+    },
+  })
+  inspect(s.length(), content="32")
+  inspect(s.to_array().length(), content="32")
+  inspect(s.contains({ id: 0, visit: () => (), }), content="false")
+  inspect(s.contains({ id: 16, visit: () => (), }), content="true")
+}

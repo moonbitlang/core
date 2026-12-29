@@ -234,6 +234,10 @@ fn[K : Eq] HashSet::find_entry_with_hash(
 /// maintain the Robin Hood hashing invariant. If the key does not exist,
 /// the set remains unchanged.
 ///
+/// If `Eq::equal` or `Hash::hash` structurally modifies `self` (inserts or
+/// removes elements, or clears it), the result is unspecified, though
+/// memory-safe and the set stays consistent.
+///
 /// Parameters:
 ///
 /// * `self` : The hash set to remove the key from.
@@ -255,6 +259,36 @@ pub fn[K : Hash + Eq] HashSet::remove(self : HashSet[K], key : K) -> Unit {
     // SAFETY: same masked-index invariant as `add_with_hash`.
     guard self.entries.unsafe_get(idx) is Some(entry) else { break }
     if entry.hash == hash && entry.key == key {
+      if idx < self.entries.length() &&
+        self.entries.unsafe_get(idx) is Some(cur) &&
+        physical_equal(cur, entry) {
+        self.shift_back(idx)
+        self.size -= 1
+      } else {
+        self.remove_reentered_entry(entry)
+      }
+      break
+    }
+    if i > entry.psl {
+      break
+    }
+    continue i + 1, (idx + 1) & self.capacity_mask
+  }
+}
+
+///|
+/// Removes a previously matched `Entry` after `Eq::equal` structurally
+/// mutated `self` (e.g. cleared, removed, or rehashed the table). Matches by
+/// entry identity so `Eq::equal` is not re-entered.
+fn[K] HashSet::remove_reentered_entry(
+  self : HashSet[K],
+  target : Entry[K],
+) -> Unit {
+  guard self.size > 0 else { return }
+  let hash = target.hash
+  for i = 0, idx = hash & self.capacity_mask {
+    guard self.entries.unsafe_get(idx) is Some(entry) else { break }
+    if physical_equal(entry, target) {
       self.shift_back(idx)
       self.size -= 1
       break
