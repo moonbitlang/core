@@ -250,13 +250,15 @@ test "as_view with valid_range" {
 }
 
 ///|
-test "panic as_view with invalid_start" {
+#panic
+test "as_view with invalid_start" {
   let arr : UninitializedArray[Int32] = UninitializedArray::make(5)
   ignore(arr.exact_view(start=-1))
 }
 
 ///|
-test "panic as_view with invalid_end" {
+#panic
+test "as_view with invalid_end" {
   let arr : UninitializedArray[Int32] = UninitializedArray::make(5)
   ignore(arr.exact_view(start=2, end=10))
 }

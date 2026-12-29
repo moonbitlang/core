@@ -166,6 +166,7 @@ test "Char::is_numeric at the edges of its number ranges" {
 }
 
 ///|
-test "panic Char::is_digit invalid radix" {
+#panic
+test "Char::is_digit invalid radix" {
   '0'.is_digit(1U) |> ignore
 }

@@ -97,7 +97,8 @@ test "byte-sized domain and upper bounds that do not end on a block boundary" {
 }
 
 ///|
-test "panic mapping above the upper bound" {
+#panic
+test "mapping above the upper bound" {
   let (table, _) = @symbol_map.new().finalize(0, 0xFFFF)
   table.map(0x10000) |> ignore
 }
@@ -121,13 +122,15 @@ test "upper bounds inside a block are enforced exactly" {
 }
 
 ///|
-test "panic above a uniform last block's upper bound" {
+#panic
+test "above a uniform last block's upper bound" {
   let (table, _) = @symbol_map.new().finalize(0, 300)
   table.map(301) |> ignore
 }
 
 ///|
-test "panic above a materialized last block's upper bound" {
+#panic
+test "above a materialized last block's upper bound" {
   let m = @symbol_map.new()
   m.split(range(0x0300, 0x0301))
   let (table, _) = m.finalize(0, 0x0302)
@@ -135,7 +138,8 @@ test "panic above a materialized last block's upper bound" {
 }
 
 ///|
-test "panic above an upper bound below the fast path" {
+#panic
+test "above an upper bound below the fast path" {
   let (table, _) = @symbol_map.new().finalize(0, 200)
   table.map(201) |> ignore
 }

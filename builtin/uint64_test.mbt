@@ -48,12 +48,14 @@ test "UInt64::min, UInt64::max and UInt64::clamp at the extremes" {
 }
 
 ///|
-test "panic UInt64::clamp with invalid range" {
+#panic
+test "UInt64::clamp with invalid range" {
   ignore(UInt64(1).clamp(min=2, max=1))
 }
 
 ///|
-test "panic UInt64::clamp with invalid range at the extremes" {
+#panic
+test "UInt64::clamp with invalid range at the extremes" {
   ignore(UInt64(0).clamp(min=0xFFFF_FFFF_FFFF_FFFFUL, max=0))
 }
 

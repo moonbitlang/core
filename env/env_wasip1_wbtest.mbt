@@ -67,19 +67,22 @@ test "WASIp1 strings replace malformed UTF-8" {
 }
 
 ///|
-test "panic WASIp1 string pointer before buffer" {
+#panic
+test "WASIp1 string pointer before buffer" {
   let buffer = b"\x00"
   ignore(decode_wasi_strings([wasi_buffer_address(buffer) - 1], buffer))
 }
 
 ///|
-test "panic WASIp1 string pointer past buffer" {
+#panic
+test "WASIp1 string pointer past buffer" {
   let buffer = b"\x00"
   ignore(decode_wasi_strings([wasi_buffer_address(buffer) + 1], buffer))
 }
 
 ///|
-test "panic WASIp1 string without terminator" {
+#panic
+test "WASIp1 string without terminator" {
   let buffer = b"a"
   ignore(decode_wasi_strings([wasi_buffer_address(buffer)], buffer))
 }

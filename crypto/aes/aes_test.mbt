@@ -228,28 +228,32 @@ test "Array[Byte] mut_view works at non-zero offset" {
 }
 
 ///|
-test "panic encrypt_block rejects short block" {
+#panic
+test "encrypt_block rejects short block" {
   let cipher = @aes.Cipher(key=Bytes::make(16, b'\x00'))
   let short = FixedArray::make(15, b'\x00')
   cipher.encrypt_block(short.mut_view())
 }
 
 ///|
-test "panic encrypt_block rejects oversized block" {
+#panic
+test "encrypt_block rejects oversized block" {
   let cipher = @aes.Cipher(key=Bytes::make(16, b'\x00'))
   let wide = FixedArray::make(17, b'\x00')
   cipher.encrypt_block(wide.mut_view())
 }
 
 ///|
-test "panic decrypt_block rejects short block" {
+#panic
+test "decrypt_block rejects short block" {
   let cipher = @aes.Cipher(key=Bytes::make(16, b'\x00'))
   let empty = FixedArray::make(0, b'\x00')
   cipher.decrypt_block(empty.mut_view())
 }
 
 ///|
-test "panic decrypt_block rejects oversized block" {
+#panic
+test "decrypt_block rejects oversized block" {
   let cipher = @aes.Cipher(key=Bytes::make(16, b'\x00'))
   let two_blocks = FixedArray::make(32, b'\x00')
   cipher.decrypt_block(two_blocks.mut_view())

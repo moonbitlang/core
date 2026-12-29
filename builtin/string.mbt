@@ -376,7 +376,8 @@ test "substring/empty" {
 }
 
 ///|
-test "panic substring/invalid_range" {
+#panic
+test "substring/invalid_range" {
   let s = "test"
   ignore(s.substring(start=-1))
   ignore(s.substring(end=5))
@@ -401,7 +402,8 @@ test "substring/boundary" {
 }
 
 ///|
-test "panic substring/out_of_bounds" {
+#panic
+test "substring/out_of_bounds" {
   ignore("hello".substring(start=-1, end=4))
   ignore("hello".substring(start=6, end=4))
   ignore("hello".substring(start=0, end=6))

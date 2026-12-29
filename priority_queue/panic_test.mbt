@@ -13,7 +13,8 @@
 // limitations under the License.
 
 ///|
-test "panic unsafe_pop" {
+#panic
+test "unsafe_pop" {
   let pq : @priority_queue.PriorityQueue[Int32] = @priority_queue.from_array([])
   pq.unsafe_pop()
 }

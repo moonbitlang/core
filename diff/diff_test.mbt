@@ -222,7 +222,8 @@ test "replacement insert uses post-delete old cursor" {
 }
 
 ///|
-test "panic group with negative context" {
+#panic
+test "group with negative context" {
   let old = ["fn main() {", "}"][:]
   let new = old
   ignore(@diff.Diff(old~, new~).group(context=-1))

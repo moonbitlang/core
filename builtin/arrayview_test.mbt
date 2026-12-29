@@ -29,25 +29,29 @@ test "get" {
 }
 
 ///|
-test "panic negative index1" {
+#panic
+test "negative index1" {
   let arr = [1, 2, 3]
   let _ = arr.exact_view(start=-4)
 }
 
 ///|
-test "panic negative index2" {
+#panic
+test "negative index2" {
   let arr = [1, 2, 3]
   let _ = arr.exact_view(end=-4)
 }
 
 ///|
-test "panic negative index3" {
+#panic
+test "negative index3" {
   let arr = [1, 2, 3]
   let _ = arr.exact_view(start=-1, end=-2)
 }
 
 ///|
-test "panic negative index4" {
+#panic
+test "negative index4" {
   let arr = [1, 2, 3]
   let _ = arr.exact_view(start=-1, end=-3)
 }
@@ -60,7 +64,8 @@ test "ArrayView::start_offset" {
 }
 
 ///|
-test "panic FixedArray view invalid range" {
+#panic
+test "FixedArray view invalid range" {
   let arr : FixedArray[Int32] = [1, 2, 3]
   let _ = arr.exact_view(start=2, end=1)
 }
@@ -73,25 +78,29 @@ test "ArrayView equality mismatch" {
 }
 
 ///|
-test "panic negative index5" {
+#panic
+test "negative index5" {
   let arr = [1, 2, 3][:]
   let _ = arr.exact_view(start=-4)
 }
 
 ///|
-test "panic negative index6" {
+#panic
+test "negative index6" {
   let arr = [1, 2, 3][:]
   let _ = arr.exact_view(end=-4)
 }
 
 ///|
-test "panic negative index7" {
+#panic
+test "negative index7" {
   let arr = [1, 2, 3][:]
   let _ = arr.exact_view(start=-1, end=-2)
 }
 
 ///|
-test "panic negative index8" {
+#panic
+test "negative index8" {
   let arr = [1, 2, 3][:]
   let _ = arr.exact_view(start=-1, end=-3)
 }

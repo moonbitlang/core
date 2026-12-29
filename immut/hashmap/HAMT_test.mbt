@@ -62,7 +62,8 @@ test "HAMT::get" {
 }
 
 ///|
-test "panic HAMT::get" {
+#panic
+test "HAMT::get (panic)" {
   let map = @hashmap.empty()
   map[0]
 }

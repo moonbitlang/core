@@ -34,18 +34,21 @@ test "BytesView::to_bytes partial view" {
 }
 
 ///|
-test "panic BytesView out of bounds" {
+#panic
+test "BytesView out of bounds" {
   let view = b"\x01\x02"[:]
   let _ = view[2]
 }
 
 ///|
-test "panic Bytes view invalid index" {
+#panic
+test "Bytes view invalid index" {
   let _ = b"\x01\x02".exact_view(start=2, end=1)
 }
 
 ///|
-test "panic BytesView view invalid index" {
+#panic
+test "BytesView view invalid index" {
   let view = b"\x01\x02"[:]
   let _ = view.exact_view(start=2, end=1)
 }

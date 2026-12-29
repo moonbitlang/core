@@ -132,39 +132,46 @@ test "byte lexscan accepts every offset in range" {
 }
 
 ///|
-test "panic text lexscan rejects a negative cursor" {
+#panic
+test "text lexscan rejects a negative cursor" {
   scan_text_at("ab", -1) |> ignore
 }
 
 ///|
-test "panic text lexscan rejects a cursor past the end" {
+#panic
+test "text lexscan rejects a cursor past the end" {
   // The input is a slice: offset 2 exists in the string but not in the view.
   scan_text_at("abc"[:1], 2) |> ignore
 }
 
 ///|
-test "panic text lexscan rejects a cursor inside a surrogate pair" {
+#panic
+test "text lexscan rejects a cursor inside a surrogate pair" {
   scan_text_at("a\u{1F600}", 2) |> ignore
 }
 
 ///|
-test "panic text lexscan rejects a cursor inside a pair of a slice" {
+#panic
+test "text lexscan rejects a cursor inside a pair of a slice" {
   // "a😀": a at 0, the pair at 1 and 2.
   scan_text_at("xa\u{1F600}"[1:], 2) |> ignore
 }
 
 ///|
-test "panic text lexscan rejects a cursor past an empty slice" {
+#panic
+test "text lexscan rejects a cursor past an empty slice" {
   scan_text_at("abc"[2:2], 1) |> ignore
 }
 
 ///|
-test "panic byte lexscan rejects a negative cursor" {
+#panic
+test "byte lexscan rejects a negative cursor" {
   scan_bytes_at(b"ab", -1) |> ignore
 }
 
 ///|
-test "panic byte lexscan rejects a cursor past the end" {
+#panic
+test "byte lexscan rejects a cursor past the end" {
   scan_bytes_at(b"abc"[:1], 2) |> ignore
 }
 
@@ -217,38 +224,44 @@ test "BytesScanner set_scan_cursor accepts every offset in range" {
 }
 
 ///|
-test "panic StringScanner set_scan_cursor rejects a negative cursor" {
+#panic
+test "StringScanner set_scan_cursor rejects a negative cursor" {
   let scanner = @lexbuf.StringScanner("ab")
   @lexbuf.Scannable::set_scan_cursor(scanner, -1)
 }
 
 ///|
-test "panic StringScanner set_scan_cursor rejects a pair inside a slice" {
+#panic
+test "StringScanner set_scan_cursor rejects a pair inside a slice" {
   // "a😀": a at 0, the pair at 1 and 2.
   let scanner = @lexbuf.StringScanner("xa\u{1F600}"[1:])
   @lexbuf.Scannable::set_scan_cursor(scanner, 2)
 }
 
 ///|
-test "panic BytesScanner set_scan_cursor rejects a cursor past the end" {
+#panic
+test "BytesScanner set_scan_cursor rejects a cursor past the end" {
   let scanner = @lexbuf.BytesScanner(b"abc"[:1])
   @lexbuf.BytesScannable::set_scan_cursor(scanner, 2)
 }
 
 ///|
-test "panic StringScanner set_scan_cursor rejects a cursor past the end" {
+#panic
+test "StringScanner set_scan_cursor rejects a cursor past the end" {
   let scanner = @lexbuf.StringScanner("abc"[:1])
   @lexbuf.Scannable::set_scan_cursor(scanner, 2)
 }
 
 ///|
-test "panic StringScanner set_scan_cursor rejects a cursor inside a pair" {
+#panic
+test "StringScanner set_scan_cursor rejects a cursor inside a pair" {
   let scanner = @lexbuf.StringScanner("a\u{1F600}")
   @lexbuf.Scannable::set_scan_cursor(scanner, 2)
 }
 
 ///|
-test "panic BytesScanner set_scan_cursor rejects a negative cursor" {
+#panic
+test "BytesScanner set_scan_cursor rejects a negative cursor" {
   let scanner = @lexbuf.BytesScanner(b"ab")
   @lexbuf.BytesScannable::set_scan_cursor(scanner, -1)
 }

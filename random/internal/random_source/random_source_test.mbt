@@ -13,11 +13,13 @@
 // limitations under the License.
 
 ///|
-test "panic ChaCha8 constructor short seed" {
+#panic
+test "ChaCha8 constructor short seed" {
   ignore(@random_source.ChaCha8(b"short seed"))
 }
 
 ///|
-test "panic ChaCha8 constructor long seed" {
+#panic
+test "ChaCha8 constructor long seed" {
   ignore(@random_source.ChaCha8(Bytes::make(33, b'\x00')))
 }

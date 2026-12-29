@@ -64,6 +64,7 @@ test "bulk bit writes cannot wrap an exhausted cursor" {
 }
 
 ///|
-test "panic growing bit writer output length overflow" {
+#panic
+test "growing bit writer output length overflow" {
   ignore(bitwriter_output_length(2147483646, 2))
 }

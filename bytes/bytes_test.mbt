@@ -235,14 +235,16 @@ test "Bytes::from_iter with multiple elements" {
 }
 
 ///|
-test "panic Fixed::blit_from_bytesview 1" {
+#panic
+test "Fixed::blit_from_bytesview 1" {
   let arr = FixedArray::make(2, b'\x00')
   let view = b"\x01\x02\x03"[1:]
   ignore(arr.blit_from_bytesview(1, view))
 }
 
 ///|
-test "panic Fixed::blit_from_bytesview 2" {
+#panic
+test "Fixed::blit_from_bytesview 2" {
   let arr = FixedArray::make(2, b'\x00')
   let view = b"\x01\x02\x03"[1:]
   ignore(arr.blit_from_bytesview(-1, view))
@@ -303,12 +305,14 @@ test "Bytes::repeat basic" {
 }
 
 ///|
-test "panic Bytes::repeat negative" {
+#panic
+test "Bytes::repeat negative" {
   let _ = b"xyz".repeat(-2)
 }
 
 ///|
-test "panic Bytes::repeat overflow" {
+#panic
+test "Bytes::repeat overflow" {
   // 4 * 1_000_000_000 = 4_000_000_000 wraps past Int.MAX (2_147_483_647)
   let _ = b"abcd".repeat(1_000_000_000)
 }

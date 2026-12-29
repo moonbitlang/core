@@ -103,7 +103,8 @@ test "@math.probable_prime" {
 }
 
 ///|
-test "panic is_probable_prime non-positive iters" {
+#panic
+test "is_probable_prime non-positive iters" {
   let r = @random.Rand()
   ignore(@math.is_probable_prime(17N, r, iters=0))
 }
@@ -247,16 +248,19 @@ test "probable_prime returns the requested bit length" {
 }
 
 ///|
-test "panic probable_prime zero bits" {
+#panic
+test "probable_prime zero bits" {
   ignore(@math.probable_prime(0, @random.Rand::chacha8()))
 }
 
 ///|
-test "panic probable_prime one bit" {
+#panic
+test "probable_prime one bit" {
   ignore(@math.probable_prime(1, @random.Rand::chacha8()))
 }
 
 ///|
-test "panic probable_prime negative bits" {
+#panic
+test "probable_prime negative bits" {
   ignore(@math.probable_prime(-1, @random.Rand::chacha8()))
 }

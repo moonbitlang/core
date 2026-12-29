@@ -429,62 +429,74 @@ test "decode error diagnostics and positions" {
 }
 
 ///|
-test "panic decode rejects invalid delimiter" {
+#panic
+test "decode rejects invalid delimiter" {
   ignore(@csv.decode("a,b", delimiter='\u{0000}'))
 }
 
 ///|
-test "panic decode rejects invalid delimiter on empty input" {
+#panic
+test "decode rejects invalid delimiter on empty input" {
   ignore(@csv.decode("", delimiter='"'))
 }
 
 ///|
-test "panic decode rejects newline delimiter" {
+#panic
+test "decode rejects newline delimiter" {
   ignore(@csv.decode("a,b", delimiter='\n'))
 }
 
 ///|
-test "panic decode rejects carriage return delimiter" {
+#panic
+test "decode rejects carriage return delimiter" {
   ignore(@csv.decode("a,b", delimiter='\r'))
 }
 
 ///|
-test "panic decode rejects replacement char delimiter" {
+#panic
+test "decode rejects replacement char delimiter" {
   ignore(@csv.decode("a,b", delimiter='\u{FFFD}'))
 }
 
 ///|
-test "panic decode rejects invalid comment delimiter" {
+#panic
+test "decode rejects invalid comment delimiter" {
   ignore(@csv.decode("a,b", comment='\u{0000}'))
 }
 
 ///|
-test "panic decode rejects comment equal to delimiter" {
+#panic
+test "decode rejects comment equal to delimiter" {
   ignore(@csv.decode("a,b", delimiter='X', comment='X'))
 }
 
 ///|
-test "panic encode rejects invalid delimiter" {
+#panic
+test "encode rejects invalid delimiter" {
   ignore(@csv.encode([["a"]], delimiter='"'))
 }
 
 ///|
-test "panic encode rejects invalid delimiter on empty input" {
+#panic
+test "encode rejects invalid delimiter on empty input" {
   ignore(@csv.encode([], delimiter='\n'))
 }
 
 ///|
-test "panic encode rejects NUL delimiter" {
+#panic
+test "encode rejects NUL delimiter" {
   ignore(@csv.encode([["a"]], delimiter='\u{0000}'))
 }
 
 ///|
-test "panic encode rejects carriage return delimiter" {
+#panic
+test "encode rejects carriage return delimiter" {
   ignore(@csv.encode([["a"]], delimiter='\r'))
 }
 
 ///|
-test "panic encode rejects replacement char delimiter" {
+#panic
+test "encode rejects replacement char delimiter" {
   ignore(@csv.encode([["a"]], delimiter='\u{FFFD}'))
 }
 

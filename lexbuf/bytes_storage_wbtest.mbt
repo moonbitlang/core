@@ -168,14 +168,16 @@ test "BytesLexbufStorage returns an empty range" {
 }
 
 ///|
-test "panic BytesLexbufStorage rejects an unbuffered position" {
+#panic
+test "BytesLexbufStorage rejects an unbuffered position" {
   let storage = BytesLexbufStorage()
   storage.append(b"a")
   storage.unsafe_code_unit_at(1) |> ignore
 }
 
 ///|
-test "panic BytesLexbufStorage rejects a range past the buffer end" {
+#panic
+test "BytesLexbufStorage rejects a range past the buffer end" {
   let storage = BytesLexbufStorage()
   storage.append(b"a".repeat(LEXBUF_MERGED_CHUNK_LIMIT + 1))
   storage.append(b"b".repeat(LEXBUF_MERGED_CHUNK_LIMIT + 1))
@@ -183,13 +185,15 @@ test "panic BytesLexbufStorage rejects a range past the buffer end" {
 }
 
 ///|
-test "panic BytesLexbufStorage rejects an invalid discard position" {
+#panic
+test "BytesLexbufStorage rejects an invalid discard position" {
   let storage = BytesLexbufStorage()
   storage.append(b"a")
   storage.discard_before(2)
 }
 
 ///|
-test "panic BytesLexbufStorage rejects an empty chunk" {
+#panic
+test "BytesLexbufStorage rejects an empty chunk" {
   BytesLexbufStorage().append(b"")
 }

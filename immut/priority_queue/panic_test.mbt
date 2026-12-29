@@ -13,7 +13,8 @@
 // limitations under the License.
 
 ///|
-test "panic unsafe_pop" {
+#panic
+test "unsafe_pop" {
   let pq = @priority_queue.from_array([1])
   pq.unsafe_pop().unsafe_pop() |> ignore
 }

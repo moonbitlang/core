@@ -70,37 +70,43 @@ test "basic3" {
 }
 
 ///|
-test "panic invalid index1" {
+#panic
+test "invalid index1" {
   let bs = b"\x00\x01\x02\x03\x04\x05"
   let _ = bs.exact_view(start=-7)
 }
 
 ///|
-test "panic invalid index2" {
+#panic
+test "invalid index2" {
   let bs = b"\x00\x01\x02\x03\x04\x05"
   let _ = bs.exact_view(end=7)
 }
 
 ///|
-test "panic invalid index3" {
+#panic
+test "invalid index3" {
   let bs = b"\x00\x01\x02\x03\x04\x05"
   let _ = bs.exact_view(start=3, end=2)
 }
 
 ///|
-test "panic invalid index4" {
+#panic
+test "invalid index4" {
   let bs = b"\x00\x01\x02\x03\x04\x05"[:]
   let _ = bs.exact_view(end=-7)
 }
 
 ///|
-test "panic invalid index5" {
+#panic
+test "invalid index5" {
   let bs = b"\x00\x01\x02\x03\x04\x05"[:]
   let _ = bs.exact_view(start=7)
 }
 
 ///|
-test "panic invalid index6" {
+#panic
+test "invalid index6" {
   let bs = b"\x00\x01\x02\x03\x04\x05"[:1]
   let _ = bs.exact_view(end=2)
 }
@@ -130,13 +136,15 @@ test "iter2" {
 }
 
 ///|
-test "panic negative index1" {
+#panic
+test "negative index1" {
   let bs = b"\x01\x02\x03"
   let _ = bs.exact_view(start=-1, end=-2)
 }
 
 ///|
-test "panic negative index2" {
+#panic
+test "negative index2" {
   let bs = b"\x01\x02\x03"[:]
   let _ = bs.exact_view(start=-1, end=-2)
 }
@@ -180,7 +188,8 @@ test "View::to_uint_le with non-zero bytes" {
 }
 
 ///|
-test "panic View::to_uint_le/out_of_bounds" {
+#panic
+test "View::to_uint_le/out_of_bounds" {
   let bytes = b"\x01\x02\x03" // Only 3 bytes
   match bytes {
     [u32le(_), ..] => ()
@@ -238,7 +247,8 @@ test "View::to_int64_(be|le) test cases" {
 }
 
 ///|
-test "panic to_float_be/short_input" {
+#panic
+test "to_float_be/short_input" {
   // Test that trying to read from a view that's too short causes a panic
   let bytes = b"\x40\x49"
   match bytes {

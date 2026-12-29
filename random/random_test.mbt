@@ -249,45 +249,52 @@ test "gamma-section avoids naive Float bias and the open upper bound" {
 }
 
 ///|
-test "panic Rand::double rejects an empty interval" {
+#panic
+test "Rand::double rejects an empty interval" {
   let rand = @random.Rand::chacha8()
   ignore(rand.double(min=1.0, max=1.0))
 }
 
 ///|
-test "panic Rand::float rejects an empty interval" {
+#panic
+test "Rand::float rejects an empty interval" {
   let rand = @random.Rand::chacha8()
   ignore(rand.float(min=1.0F, max=1.0F))
 }
 
 ///|
-test "panic Rand::double rejects non-finite bounds" {
+#panic
+test "Rand::double rejects non-finite bounds" {
   let rand = @random.Rand::chacha8()
   ignore(rand.double(min=@double.not_a_number, max=1.0))
 }
 
 ///|
-test "panic Rand::float rejects non-finite bounds" {
+#panic
+test "Rand::float rejects non-finite bounds" {
   let rand = @random.Rand::chacha8()
   ignore(rand.float(min=@float.not_a_number, max=1.0F))
 }
 
 ///|
-test "panic Rand::double rejects bounds in the underflow region" {
+#panic
+test "Rand::double rejects bounds in the underflow region" {
   let rand = @random.Rand::chacha8()
   let two_min_subnormals = 2UL.reinterpret_as_double()
   ignore(rand.double(min=0.0, max=two_min_subnormals))
 }
 
 ///|
-test "panic Rand::float rejects bounds in the underflow region" {
+#panic
+test "Rand::float rejects bounds in the underflow region" {
   let rand = @random.Rand::chacha8()
   let two_min_subnormals = Float::reinterpret_from_uint(2U)
   ignore(rand.float(min=0.0F, max=two_min_subnormals))
 }
 
 ///|
-test "panic Rand::double rejects scaled-bound underflow" {
+#panic
+test "Rand::double rejects scaled-bound underflow" {
   let rand = @random.Rand::chacha8()
   let min = 0x8030000000000000UL.reinterpret_as_double()
   let max = 0x7fefffffffffffffUL.reinterpret_as_double()
@@ -399,13 +406,15 @@ test {
 }
 
 ///|
-test "panic random with invalid seed length" {
+#panic
+test "random with invalid seed length" {
   let short_seed = b"short seed"
   let _ = @random.Rand::chacha8(seed=short_seed)
 }
 
 ///|
-test "panic negative limit in shuffle" {
+#panic
+test "negative limit in shuffle" {
   let r = @random.Rand()
   let arr : FixedArray[Int32] = [1, 2, 3]
   r.shuffle(-1, (i : Int32, j : Int32) => {
@@ -464,19 +473,22 @@ test "Rand::permutation covers all permutations of 3 elements evenly" {
 }
 
 ///|
-test "panic negative length in Rand::permutation" {
+#panic
+test "negative length in Rand::permutation" {
   let r = @random.Rand()
   ignore(r.permutation(length=-1))
 }
 
 ///|
-test "panic negative limit in int" {
+#panic
+test "negative limit in int" {
   let r = @random.Rand()
   ignore(r.int(limit=-1))
 }
 
 ///|
-test "panic negative limit in int64" {
+#panic
+test "negative limit in int64" {
   let r = @random.Rand()
   ignore(r.int64(limit=-1L))
 }
@@ -490,13 +502,15 @@ test "Rand::bigint zero bits returns zero without advancing source" {
 }
 
 ///|
-test "panic negative bits in bigint (-1)" {
+#panic
+test "negative bits in bigint (-1)" {
   let r = @random.Rand()
   ignore(r.bigint(-1))
 }
 
 ///|
-test "panic negative bits in bigint (-8)" {
+#panic
+test "negative bits in bigint (-8)" {
   let r = @random.Rand()
   ignore(r.bigint(-8))
 }

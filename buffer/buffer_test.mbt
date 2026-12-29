@@ -279,19 +279,22 @@ test "write_string_utf16be and view" {
 }
 
 ///|
-test "panic Buffer::write_char_utf8 out of range" {
+#panic
+test "Buffer::write_char_utf8 out of range" {
   let buf = @buffer.Buffer()
   buf.write_char_utf8((0x110000).unsafe_to_char())
 }
 
 ///|
-test "panic Buffer::write_char_utf16le out of range" {
+#panic
+test "Buffer::write_char_utf16le out of range" {
   let buf = @buffer.Buffer()
   buf.write_char_utf16le((0x110000).unsafe_to_char())
 }
 
 ///|
-test "panic Buffer::write_char_utf16be out of range" {
+#panic
+test "Buffer::write_char_utf16be out of range" {
   let buf = @buffer.Buffer()
   buf.write_char_utf16be((0x110000).unsafe_to_char())
 }
@@ -538,6 +541,7 @@ test "Buffer capacity zero grows" {
 }
 
 ///|
-test "panic Buffer constructor negative capacity" {
+#panic
+test "Buffer constructor negative capacity" {
   ignore(@buffer.Buffer(capacity=-1))
 }

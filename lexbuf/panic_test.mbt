@@ -14,20 +14,23 @@
 
 ///|
 #warnings("-deprecated")
-test "panic Lexbuf rejects an unretained view" {
+#panic
+test "Lexbuf rejects an unretained view" {
   let lexbuf = @lexbuf.Lexbuf::from_string("a")
   lexbuf.__get_stringview(0, 1) |> ignore
 }
 
 ///|
 #warnings("-deprecated")
-test "panic Lexbuf rejects a commit without retention" {
+#panic
+test "Lexbuf rejects a commit without retention" {
   let lexbuf = @lexbuf.Lexbuf::from_string("a")
   lexbuf.__commit_to(0)
 }
 
 ///|
-test "panic Lexbuf rejects refill with unread input" {
+#panic
+test "Lexbuf rejects refill with unread input" {
   let chunks = [|"a"|]
   let lexbuf = @lexbuf.Lexbuf::from_fn(() => chunks.next())
   lexbuf.__refill()
@@ -35,7 +38,8 @@ test "panic Lexbuf rejects refill with unread input" {
 }
 
 ///|
-test "panic AsyncLexbuf rejects an unretained view" {
+#panic
+test "AsyncLexbuf rejects an unretained view" {
   let scheduler = LexbufTestScheduler::new()
   let lexbuf = @lexbuf.AsyncLexbuf::from_fn(async fn() {
     scheduler.pause()
@@ -45,7 +49,8 @@ test "panic AsyncLexbuf rejects an unretained view" {
 }
 
 ///|
-test "panic AsyncLexbuf rejects a commit without retention" {
+#panic
+test "AsyncLexbuf rejects a commit without retention" {
   let scheduler = LexbufTestScheduler::new()
   let lexbuf = @lexbuf.AsyncLexbuf::from_fn(async fn() {
     scheduler.pause()
@@ -55,7 +60,8 @@ test "panic AsyncLexbuf rejects a commit without retention" {
 }
 
 ///|
-test "panic AsyncLexbuf rejects refill with unread input" {
+#panic
+test "AsyncLexbuf rejects refill with unread input" {
   let scheduler = LexbufTestScheduler::new()
   scheduler.run_async(async fn() {
     let lexbuf = @lexbuf.AsyncLexbuf::from_fn(async fn() {
@@ -68,27 +74,32 @@ test "panic AsyncLexbuf rejects refill with unread input" {
 }
 
 ///|
-test "panic StringScanner rejects a negative cursor" {
+#panic
+test "StringScanner rejects a negative cursor" {
   @lexbuf.StringScanner("abc", cursor=-1) |> ignore
 }
 
 ///|
-test "panic StringScanner rejects a cursor past the end" {
+#panic
+test "StringScanner rejects a cursor past the end" {
   @lexbuf.StringScanner("abc", cursor=4) |> ignore
 }
 
 ///|
-test "panic StringScanner rejects a cursor inside a surrogate pair" {
+#panic
+test "StringScanner rejects a cursor inside a surrogate pair" {
   @lexbuf.StringScanner("\u{1F600}", cursor=1) |> ignore
 }
 
 ///|
-test "panic StringScanner rejects a cursor inside a pair of a sliced view" {
+#panic
+test "StringScanner rejects a cursor inside a pair of a sliced view" {
   @lexbuf.StringScanner("\u{1F600}a\u{1F600}b"[2:], cursor=2) |> ignore
 }
 
 ///|
-test "panic BytesLexbuf rejects an unretained view" {
+#panic
+test "BytesLexbuf rejects an unretained view" {
   let chunks = [|b"a"|]
   let lexbuf = @lexbuf.BytesLexbuf::from_fn(() => chunks.next())
   lexbuf.__refill()
@@ -96,7 +107,8 @@ test "panic BytesLexbuf rejects an unretained view" {
 }
 
 ///|
-test "panic BytesLexbuf rejects a commit without retention" {
+#panic
+test "BytesLexbuf rejects a commit without retention" {
   let chunks = [|b"a"|]
   let lexbuf = @lexbuf.BytesLexbuf::from_fn(() => chunks.next())
   lexbuf.__refill()
@@ -104,7 +116,8 @@ test "panic BytesLexbuf rejects a commit without retention" {
 }
 
 ///|
-test "panic BytesLexbuf rejects refill with unread input" {
+#panic
+test "BytesLexbuf rejects refill with unread input" {
   let chunks = [|b"a"|]
   let lexbuf = @lexbuf.BytesLexbuf::from_fn(() => chunks.next())
   lexbuf.__refill()
@@ -112,7 +125,8 @@ test "panic BytesLexbuf rejects refill with unread input" {
 }
 
 ///|
-test "panic AsyncBytesLexbuf rejects an unretained view" {
+#panic
+test "AsyncBytesLexbuf rejects an unretained view" {
   let scheduler = LexbufTestScheduler::new()
   let lexbuf = @lexbuf.AsyncBytesLexbuf::from_fn(async fn() {
     scheduler.pause()
@@ -122,7 +136,8 @@ test "panic AsyncBytesLexbuf rejects an unretained view" {
 }
 
 ///|
-test "panic AsyncBytesLexbuf rejects a commit without retention" {
+#panic
+test "AsyncBytesLexbuf rejects a commit without retention" {
   let scheduler = LexbufTestScheduler::new()
   let lexbuf = @lexbuf.AsyncBytesLexbuf::from_fn(async fn() {
     scheduler.pause()
@@ -132,7 +147,8 @@ test "panic AsyncBytesLexbuf rejects a commit without retention" {
 }
 
 ///|
-test "panic AsyncBytesLexbuf rejects refill with unread input" {
+#panic
+test "AsyncBytesLexbuf rejects refill with unread input" {
   let scheduler = LexbufTestScheduler::new()
   scheduler.run_async(async fn() {
     let lexbuf = @lexbuf.AsyncBytesLexbuf::from_fn(async fn() {
@@ -145,16 +161,19 @@ test "panic AsyncBytesLexbuf rejects refill with unread input" {
 }
 
 ///|
-test "panic BytesScanner rejects a negative cursor" {
+#panic
+test "BytesScanner rejects a negative cursor" {
   @lexbuf.BytesScanner(b"abc", cursor=-1) |> ignore
 }
 
 ///|
-test "panic BytesScanner rejects a cursor past the end" {
+#panic
+test "BytesScanner rejects a cursor past the end" {
   @lexbuf.BytesScanner(b"abc", cursor=4) |> ignore
 }
 
 ///|
-test "panic BytesScanner rejects a cursor past the end of a sliced view" {
+#panic
+test "BytesScanner rejects a cursor past the end of a sliced view" {
   @lexbuf.BytesScanner(b"xxabc"[2:], cursor=4) |> ignore
 }

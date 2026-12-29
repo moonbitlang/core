@@ -111,13 +111,15 @@ test "LexbufStorage discards complete chunks and preserves absolute offsets" {
 }
 
 ///|
-test "panic LexbufStorage rejects an unbuffered position" {
+#panic
+test "LexbufStorage rejects an unbuffered position" {
   let storage = LexbufStorage::from_string("a")
   storage.unsafe_code_unit_at(1) |> ignore
 }
 
 ///|
-test "panic LexbufStorage rejects a range past the buffer end" {
+#panic
+test "LexbufStorage rejects a range past the buffer end" {
   let storage = LexbufStorage()
   storage.append("a".repeat(LEXBUF_MERGED_CHUNK_LIMIT + 1))
   storage.append("b".repeat(LEXBUF_MERGED_CHUNK_LIMIT + 1))
@@ -125,7 +127,8 @@ test "panic LexbufStorage rejects a range past the buffer end" {
 }
 
 ///|
-test "panic LexbufStorage rejects an invalid discard position" {
+#panic
+test "LexbufStorage rejects an invalid discard position" {
   let storage = LexbufStorage::from_string("a")
   storage.discard_before(2)
 }

@@ -18,6 +18,7 @@ test "debug_assert/debug true" {
 }
 
 ///|
-test "panic debug_assert/debug false" {
+#panic
+test "debug_assert/debug false" {
   debug_assert(() => false)
 }

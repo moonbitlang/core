@@ -63,7 +63,8 @@ test "StringBuilder growth capacity falls back to the exact requirement" {
 }
 
 ///|
-test "panic StringBuilder growth rejects a wrapped required size" {
+#panic
+test "StringBuilder growth rejects a wrapped required size" {
   ignore(stringbuilder_growth_capacity(16, 16, -1))
 }
 

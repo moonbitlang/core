@@ -134,7 +134,8 @@ test "_[_]=_" {
 }
 
 ///|
-test "panic get" {
+#panic
+test "get (panic)" {
   let m = @hashmap.HashMap([])
   m.set("a", 1)
   m.set("b", 2)
@@ -1120,6 +1121,7 @@ test "update_or_default: f replaces the present key" {
 }
 
 ///|
-test "panic HashMap constructor negative capacity" {
+#panic
+test "HashMap constructor negative capacity" {
   let _ : @hashmap.HashMap[Int32, Int32] = HashMap([], capacity=-1)
 }

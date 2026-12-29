@@ -717,6 +717,7 @@ test "retain: callback removes another element" {
 }
 
 ///|
-test "panic Set constructor negative capacity" {
+#panic
+test "Set constructor negative capacity" {
   let _ : @set.Set[Int32] = Set([], capacity=-1)
 }

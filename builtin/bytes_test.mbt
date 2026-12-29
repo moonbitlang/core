@@ -289,7 +289,8 @@ test "Bytes add initializes the complete result" {
 }
 
 ///|
-test "panic Bytes::repeat negative" {
+#panic
+test "Bytes::repeat negative" {
   let _ = b"ab".repeat(-1)
 }
 
@@ -312,7 +313,8 @@ test "blit_from_bytesview basic case" {
 }
 
 ///|
-test "panic FixedArray::set_utf8_char/invalid_code_point" {
+#panic
+test "FixedArray::set_utf8_char/invalid_code_point" {
   let buf = FixedArray::make(4, b'\x00')
   // Creating a character with code point greater than 0x10FFFF (1114111)
   let invalid_char = (0x110001).unsafe_to_char()
@@ -336,7 +338,8 @@ test "set_utf16be_char with surrogate pairs" {
 }
 
 ///|
-test "panic set_utf16be_char with out of range code point" {
+#panic
+test "set_utf16be_char with out of range code point" {
   let buf = FixedArray::make(4, b'\x00')
   ignore(buf.set_utf16be_char(0, (0x110000).unsafe_to_char()))
 }
@@ -536,30 +539,35 @@ test "BytesView::to_array" {
 }
 
 ///|
-test "panic blit_from_string rejects overflowing source range" {
+#panic
+test "blit_from_string rejects overflowing source range" {
   let bytes = FixedArray::make(4, b'\x00')
   bytes.blit_from_string(0, "", 2147483647, 2)
 }
 
 ///|
-test "panic unchecked string rejects overflowing byte range" {
+#panic
+test "unchecked string rejects overflowing byte range" {
   ignore(b"".to_unchecked_string(offset=2147483647, len=1))
 }
 
 ///|
-test "panic blit_from_bytes rejects overflowing source range" {
+#panic
+test "blit_from_bytes rejects overflowing source range" {
   let bytes = FixedArray::make(4, b'\x00')
   bytes.blit_from_bytes(0, b"", 2147483647, 2)
 }
 
 ///|
-test "panic blit_from_bytes rejects overflowing destination range" {
+#panic
+test "blit_from_bytes rejects overflowing destination range" {
   let bytes = FixedArray::make(4, b'\x00')
   bytes.blit_from_bytes(2147483647, b"ab", 0, 2)
 }
 
 ///|
-test "panic blit_from_string rejects overflowing destination length" {
+#panic
+test "blit_from_string rejects overflowing destination length" {
   let bytes = FixedArray::make(4, b'\x00')
   bytes.blit_from_string(0, "", 0, 1073741824)
 }

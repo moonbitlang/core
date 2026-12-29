@@ -31,12 +31,14 @@ test "int32 respects exclusive bounds" {
 }
 
 ///|
-test "panic int32 rejects a negative limit" {
+#panic
+test "int32 rejects a negative limit" {
   ignore(@random.int32(limit=-1))
 }
 
 ///|
-test "panic int32 rejects a zero limit" {
+#panic
+test "int32 rejects a zero limit" {
   ignore(@random.int32(limit=0))
 }
 
@@ -52,12 +54,14 @@ test "int64 respects exclusive bounds" {
 }
 
 ///|
-test "panic int64 rejects a zero limit" {
+#panic
+test "int64 rejects a zero limit" {
   ignore(@random.int64(limit=0L))
 }
 
 ///|
-test "panic int64 rejects a negative limit" {
+#panic
+test "int64 rejects a negative limit" {
   ignore(@random.int64(limit=-1L))
 }
 
@@ -73,7 +77,8 @@ test "uint32 respects exclusive bounds" {
 }
 
 ///|
-test "panic uint32 rejects a zero limit" {
+#panic
+test "uint32 rejects a zero limit" {
   ignore(@random.uint32(limit=0U))
 }
 
@@ -90,7 +95,8 @@ test "uint64 respects exclusive bounds" {
 }
 
 ///|
-test "panic uint64 rejects a zero limit" {
+#panic
+test "uint64 rejects a zero limit" {
   ignore(@random.uint64(limit=0UL))
 }
 
@@ -126,12 +132,14 @@ test "floating point default and optional bounds" {
 }
 
 ///|
-test "panic double rejects an empty range" {
+#panic
+test "double rejects an empty range" {
   ignore(@random.double(min=1.0, max=1.0))
 }
 
 ///|
-test "panic float rejects an inverted range" {
+#panic
+test "float rejects an inverted range" {
   ignore(@random.float(min=2.0F, max=1.0F))
 }
 
@@ -147,7 +155,8 @@ test "bigint respects bit counts" {
 }
 
 ///|
-test "panic bigint rejects negative bits" {
+#panic
+test "bigint rejects negative bits" {
   ignore(@random.bigint(bits=-1))
 }
 
@@ -177,7 +186,8 @@ test "shuffle preserves elements and supports random calls in callbacks" {
 }
 
 ///|
-test "panic shuffle rejects negative length" {
+#panic
+test "shuffle rejects negative length" {
   @random.shuffle(length=-1, (_, _) => ())
 }
 
@@ -192,6 +202,7 @@ test "permutation handles trivial and non-trivial lengths" {
 }
 
 ///|
-test "panic permutation rejects negative length" {
+#panic
+test "permutation rejects negative length" {
   ignore(@random.permutation(length=-1))
 }

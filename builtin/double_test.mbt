@@ -63,7 +63,8 @@ test "Double::clamp" {
 }
 
 ///|
-test "panic Double::clamp with invalid range" {
+#panic
+test "Double::clamp with invalid range" {
   ignore(0.5.clamp(min=1.0, max=0.0))
 }
 
@@ -75,17 +76,20 @@ test "Double::lerp" {
 }
 
 ///|
-test "panic is_close with invalid relative tolerance" {
+#panic
+test "is_close with invalid relative tolerance" {
   ignore(1.0.is_close(1.0, relative_tolerance=-1.0))
 }
 
 ///|
-test "panic is_close with invalid absolute tolerance" {
+#panic
+test "is_close with invalid absolute tolerance" {
   ignore(1.0.is_close(1.0, absolute_tolerance=-1.0))
 }
 
 ///|
-test "panic is_close with invalid relative and absolute tolerances" {
+#panic
+test "is_close with invalid relative and absolute tolerances" {
   ignore(1.0.is_close(1.0, relative_tolerance=-1.0, absolute_tolerance=-1.0))
 }
 

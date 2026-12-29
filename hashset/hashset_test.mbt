@@ -701,6 +701,7 @@ test "retain: callback removes another element" {
 }
 
 ///|
-test "panic HashSet constructor negative capacity" {
+#panic
+test "HashSet constructor negative capacity" {
   let _ : @hashset.HashSet[Int32] = HashSet([], capacity=-1)
 }

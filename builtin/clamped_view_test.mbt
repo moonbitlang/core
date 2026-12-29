@@ -809,25 +809,29 @@ test "rest patterns keep exact array byte and Unicode contents" {
 }
 
 ///|
-test "panic ReadOnlyArray::exact_view rejects negative start with omitted end" {
+#panic
+test "ReadOnlyArray::exact_view rejects negative start with omitted end" {
   let arr : ReadOnlyArray[Int32] = [1, 2, 3]
   ignore(arr.exact_view(start=-1))
 }
 
 ///|
-test "panic ReadOnlyArray::exact_view rejects start beyond length with omitted end" {
+#panic
+test "ReadOnlyArray::exact_view rejects start beyond length with omitted end" {
   let arr : ReadOnlyArray[Int32] = [1, 2, 3]
   ignore(arr.exact_view(start=4))
 }
 
 ///|
-test "panic ReadOnlyArray::exact_view rejects end beyond length" {
+#panic
+test "ReadOnlyArray::exact_view rejects end beyond length" {
   let arr : ReadOnlyArray[Int32] = [1, 2, 3]
   ignore(arr.exact_view(start=1, end=4))
 }
 
 ///|
-test "panic ReadOnlyArray::exact_view rejects inverted range" {
+#panic
+test "ReadOnlyArray::exact_view rejects inverted range" {
   let arr : ReadOnlyArray[Int32] = [1, 2, 3]
   ignore(arr.exact_view(start=2, end=1))
 }

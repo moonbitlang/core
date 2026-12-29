@@ -244,7 +244,8 @@ test "Array growth capacity falls back to the exact requirement" {
 }
 
 ///|
-test "panic Array growth rejects a wrapped required size" {
+#panic
+test "Array growth rejects a wrapped required size" {
   ignore(array_growth_capacity(16, 16, -1))
 }
 

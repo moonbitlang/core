@@ -23,6 +23,7 @@ test "to_string with uncommon radices" {
 }
 
 ///|
-test "panic Int64::to_string invalid radix" {
+#panic
+test "Int64::to_string invalid radix" {
   1L.to_string(radix=1) |> ignore
 }

@@ -13,7 +13,8 @@
 // limitations under the License.
 
 ///|
-test "panic blit_to with dst_offset out of bounds" {
+#panic
+test "blit_to with dst_offset out of bounds" {
   let src = FixedArray::make(3, 1)
   let dst = FixedArray::make(3, 0)
   // dst_offset + len > dst.length()

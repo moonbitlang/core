@@ -322,50 +322,58 @@ test "quickcheck: char_length agrees with the scalar walk and the model" {
 }
 
 ///|
-test "panic char_length invalid pair in lane 0" {
+#panic
+test "char_length invalid pair in lane 0" {
   let s = char_length_units([0xD800, 0x61]) + "b".repeat(30)
   ignore(s.char_length())
 }
 
 ///|
-test "panic char_length invalid pair in lane 6" {
+#panic
+test "char_length invalid pair in lane 6" {
   let s = "a".repeat(6) + char_length_units([0xD800, 0x61]) + "b".repeat(30)
   ignore(s.char_length())
 }
 
 ///|
-test "panic char_length invalid pair straddling a block edge" {
+#panic
+test "char_length invalid pair straddling a block edge" {
   let s = "a".repeat(15) + char_length_units([0xD800, 0x61]) + "b".repeat(30)
   ignore(s.char_length())
 }
 
 ///|
-test "panic char_length invalid pair with an unaligned start" {
+#panic
+test "char_length invalid pair with an unaligned start" {
   let s = "a".repeat(23) + char_length_units([0xDBFF, 0xD800]) + "b".repeat(30)
   ignore(s.char_length(start=3))
 }
 
 ///|
-test "panic char_length invalid pair in the scalar tail" {
+#panic
+test "char_length invalid pair in the scalar tail" {
   let s = "a".repeat(33) + char_length_units([0xD800, 0x61]) + "b"
   ignore(s.char_length())
 }
 
 ///|
-test "panic char_length invalid pair at the range end" {
+#panic
+test "char_length invalid pair at the range end" {
   // The range ends right after the unit following the leading surrogate.
   let s = "a".repeat(23) + char_length_units([0xD800, 0x61]) + "b".repeat(30)
   ignore(s.char_length(end=25))
 }
 
 ///|
-test "panic char_length_eq invalid pair straddling a block edge" {
+#panic
+test "char_length_eq invalid pair straddling a block edge" {
   let s = "a".repeat(7) + char_length_units([0xD800, 0x61]) + "b".repeat(30)
   ignore(s.char_length_eq(100))
 }
 
 ///|
-test "panic char_length_ge invalid pair at the len-th character" {
+#panic
+test "char_length_ge invalid pair at the len-th character" {
   // The 16th character is the leading surrogate at index 15, whose next unit
   // the scalar walk examines.
   let s = "a".repeat(15) + char_length_units([0xD800, 0x61]) + "b".repeat(30)
@@ -373,13 +381,15 @@ test "panic char_length_ge invalid pair at the len-th character" {
 }
 
 ///|
-test "panic StringView char_length invalid pair" {
+#panic
+test "StringView char_length invalid pair" {
   let s = "a".repeat(20) + char_length_units([0xD800, 0x61]) + "b".repeat(30)
   ignore(s[1:40].char_length())
 }
 
 ///|
-test "panic char_length rejects the first unit above the trailing surrogate range" {
+#panic
+test "char_length rejects the first unit above the trailing surrogate range" {
   // 0xE000 is valid on its own, but cannot complete a surrogate pair.
   // Keep the invalid pair in a full SIMD block, away from the scalar tail.
   let s = "a".repeat(16) + char_length_units([0xD800, 0xE000]) + "b".repeat(8)
@@ -387,13 +397,15 @@ test "panic char_length rejects the first unit above the trailing surrogate rang
 }
 
 ///|
-test "panic char_length_eq rejects the first unit above the trailing surrogate range" {
+#panic
+test "char_length_eq rejects the first unit above the trailing surrogate range" {
   let s = "a".repeat(16) + char_length_units([0xD800, 0xE000]) + "b".repeat(8)
   ignore(s.char_length_eq(24))
 }
 
 ///|
-test "panic char_length_ge rejects the first unit above the trailing surrogate range" {
+#panic
+test "char_length_ge rejects the first unit above the trailing surrogate range" {
   let s = "a".repeat(16) + char_length_units([0xD800, 0xE000]) + "b".repeat(8)
   ignore(s.char_length_ge(24))
 }
@@ -409,55 +421,65 @@ test "char_length_eq/ge: equal bounds read nothing" {
 }
 
 ///|
-test "panic char_length_eq rejects end past string length" {
+#panic
+test "char_length_eq rejects end past string length" {
   ignore("abc".char_length_eq(10000000, start=0, end=10000000))
 }
 
 ///|
-test "panic char_length_eq rejects small end past string length" {
+#panic
+test "char_length_eq rejects small end past string length" {
   ignore("abc".char_length_eq(10, start=0, end=10))
 }
 
 ///|
-test "panic char_length_eq rejects negative start" {
+#panic
+test "char_length_eq rejects negative start" {
   ignore("abc".char_length_eq(1, start=-1, end=2))
 }
 
 ///|
-test "panic char_length_eq rejects negative start even when len is 0" {
+#panic
+test "char_length_eq rejects negative start even when len is 0" {
   ignore("abc".char_length_eq(0, start=-1, end=2))
 }
 
 ///|
-test "panic char_length_ge rejects end past string length" {
+#panic
+test "char_length_ge rejects end past string length" {
   ignore("abc".char_length_ge(10000000, start=0, end=10000000))
 }
 
 ///|
-test "panic char_length_ge rejects negative start" {
+#panic
+test "char_length_ge rejects negative start" {
   ignore("abc".char_length_ge(1, start=-1))
 }
 
 ///|
-test "panic char_length_eq SIMD threshold rejects negative start" {
+#panic
+test "char_length_eq SIMD threshold rejects negative start" {
   let s = "a".repeat(20)
   ignore(s.char_length_eq(16, start=-1, end=20))
 }
 
 ///|
-test "panic char_length_ge SIMD threshold rejects negative start" {
+#panic
+test "char_length_ge SIMD threshold rejects negative start" {
   let s = "a".repeat(20)
   ignore(s.char_length_ge(16, start=-1, end=20))
 }
 
 ///|
-test "panic char_length_eq SIMD threshold rejects end past string length" {
+#panic
+test "char_length_eq SIMD threshold rejects end past string length" {
   let s = "a".repeat(20)
   ignore(s.char_length_eq(16, start=0, end=25))
 }
 
 ///|
-test "panic char_length_ge SIMD threshold rejects end past string length" {
+#panic
+test "char_length_ge SIMD threshold rejects end past string length" {
   let s = "a".repeat(20)
   ignore(s.char_length_ge(16, start=0, end=25))
 }

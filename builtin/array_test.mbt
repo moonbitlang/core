@@ -527,7 +527,8 @@ test "array_repeat" {
 }
 
 ///|
-test "panic array_repeat negative" {
+#panic
+test "array_repeat negative" {
   let _ = [1, 2].repeat(-1)
 }
 
@@ -633,7 +634,8 @@ test "array_chunks" {
 }
 
 ///|
-test "panic_array_chunks_by_zero" {
+#panic
+test "array_chunks_by_zero" {
   let arr = [1, 2, 3, 4, 5]
   let _ = arr.chunks(0)
 }
@@ -698,7 +700,8 @@ test "array_suffixes" {
 }
 
 ///|
-test "panic_array_windows_by_zero" {
+#panic
+test "array_windows_by_zero" {
   let arr = [1, 2, 3, 4, 5]
   let _ = arr.windows(0)
 }
@@ -1585,13 +1588,15 @@ test "fill" {
 }
 
 ///|
-test "panic fill with invalid start" {
+#panic
+test "fill with invalid start" {
   let arr = [1, 2, 3, 4, 5]
   arr.fill(0, start=-1)
 }
 
 ///|
-test "panic fill with invalid end" {
+#panic
+test "fill with invalid end" {
   let arr = [1, 2, 3, 4, 5]
   arr.fill(0, start=2, end=10)
 }
@@ -1705,7 +1710,8 @@ test "chunks accepts large positive sizes" {
 }
 
 ///|
-test "panic Array constructor negative capacity" {
+#panic
+test "Array constructor negative capacity" {
   let _ : Array[Int32] = Array(capacity=-1)
 }
 
@@ -1720,13 +1726,15 @@ test "array_flatten empty and sparse" {
 }
 
 ///|
-test "panic array_flatten length overflow to negative" {
+#panic
+test "array_flatten length overflow to negative" {
   let big = Array::make(1 << 16, b'\x00')
   ignore(Array::make(32768, big).flatten())
 }
 
 ///|
-test "panic array_flatten length wrap to zero" {
+#panic
+test "array_flatten length wrap to zero" {
   let big = Array::make(1 << 16, b'\x00')
   ignore(Array::make(65536, big).flatten())
 }
