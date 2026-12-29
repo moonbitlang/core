@@ -188,6 +188,41 @@ test "subcommand context failure snapshot" {
 }
 ```
 
+## Shell Completion
+
+`Command::completion_spec()` returns a read-only description of the visible
+command tree, including inherited globals and enabled built-ins. It checks the
+same command definition as parsing, without reading process arguments or the
+filesystem. Serialize the result or render shell-specific suggestions in the
+consumer.
+
+`value_hint` on an option or positional can request `AnyPath`, `FilePath`,
+`Directory`, or `NoCompletion`. The default, `Unspecified`, leaves the choice
+to the consumer. Hints do not validate input. Counts are per occurrence:
+a flag takes zero values, an option (including `Append`) takes one, and a
+positional takes its declared range (default zero or one). An explicit
+range without an upper bound gives `max_values=None`.
+
+```mbt check
+///|
+test "offer directories for the destination" {
+  let cmd = @argparse.Command(
+    "new",
+    options=[OptionArg("template", short='t', value_hint=FilePath)],
+    positionals=[
+      PositionArg(
+        "PATH",
+        num_args=@argparse.ValueRange::single(),
+        value_hint=Directory,
+      ),
+    ],
+  )
+  let spec = cmd.completion_spec()
+  let dirs = spec.args.filter(arg => arg.value_hint is Directory)
+  inspect(dirs.map(arg => arg.name).join(" "), content="PATH")
+}
+```
+
 ## Value Sources (argv > env > default_values)
 
 Value precedence is `argv > env > default_values`.

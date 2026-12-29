@@ -15,6 +15,9 @@
 // --- promoted: kept as regular methods ---
 
 ///|
+pub extend CompletionArgKind with Eq::{equal}
+
+///|
 pub extend FlagAction with Eq::{equal}
 
 ///|
@@ -25,6 +28,9 @@ pub extend OptionAction with Eq::{equal}
 
 ///|
 pub extend OptionAction with Show::{to_string}
+
+///|
+pub extend ValueHint with Eq::{equal}
 
 ///|
 pub extend ValueRange with Eq::{equal}
@@ -49,6 +55,26 @@ pub extend ArgGroup with @debug.Debug::{to_repr}
 #deprecated("Use `Debug::to_repr` instead", skip_current_package=true)
 #doc(hidden)
 pub extend Command with @debug.Debug::{to_repr}
+
+///|
+#deprecated("Use `Debug::to_repr` instead", skip_current_package=true)
+#doc(hidden)
+pub extend CompletionArg with @debug.Debug::{to_repr}
+
+///|
+#deprecated("Use `Debug::to_repr` instead", skip_current_package=true)
+#doc(hidden)
+pub extend CompletionArgKind with @debug.Debug::{to_repr}
+
+///|
+#deprecated("Use `!=` instead", skip_current_package=true)
+#doc(hidden)
+pub extend CompletionArgKind with Eq::{not_equal}
+
+///|
+#deprecated("Use `Debug::to_repr` instead", skip_current_package=true)
+#doc(hidden)
+pub extend CompletionSpec with @debug.Debug::{to_repr}
 
 ///|
 #deprecated("Use `Debug::to_repr` instead", skip_current_package=true)
@@ -89,6 +115,16 @@ pub extend OptionArg with @debug.Debug::{to_repr}
 #deprecated("Use `Debug::to_repr` instead", skip_current_package=true)
 #doc(hidden)
 pub extend PositionArg with @debug.Debug::{to_repr}
+
+///|
+#deprecated("Use `Debug::to_repr` instead", skip_current_package=true)
+#doc(hidden)
+pub extend ValueHint with @debug.Debug::{to_repr}
+
+///|
+#deprecated("Use `!=` instead", skip_current_package=true)
+#doc(hidden)
+pub extend ValueHint with Eq::{not_equal}
 
 ///|
 #deprecated("Use `Debug::to_repr` instead", skip_current_package=true)

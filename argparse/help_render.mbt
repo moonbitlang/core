@@ -148,25 +148,8 @@ fn positional_usage(cmd : Command) -> String {
 fn option_entries(cmd : Command) -> Array[String] {
   let args = cmd.args
   let display = Array(capacity=args.length() + 2)
-  let builtin_help_short = help_flag_enabled(cmd) &&
-    !has_short_option(args, 'h')
-  let builtin_help_long = help_flag_enabled(cmd) &&
-    !has_long_option(args, "help")
-  let builtin_version_short = version_flag_enabled(cmd) &&
-    !has_short_option(args, 'V')
-  let builtin_version_long = version_flag_enabled(cmd) &&
-    !has_long_option(args, "version")
-  let builtin_help_label = builtin_option_label(
-    builtin_help_short, builtin_help_long, "-h", "--help",
-  )
-  if builtin_help_label is Some(label) {
-    display.push((label, "Show help information."))
-  }
-  let builtin_version_label = builtin_option_label(
-    builtin_version_short, builtin_version_long, "-V", "--version",
-  )
-  if builtin_version_label is Some(label) {
-    display.push((label, "Show version information."))
+  for flag in builtin_flags(cmd, args) {
+    display.push((arg_display(flag), arg_doc(flag)))
   }
   for arg in args {
     guard arg.info
@@ -206,21 +189,23 @@ fn has_short_option(args : Array[Arg], value : Char) -> Bool {
 }
 
 ///|
-fn builtin_option_label(
-  has_short : Bool,
-  has_long : Bool,
-  short_label : String,
-  long_label : String,
-) -> String? {
-  if has_short && has_long {
-    Some("\{short_label}, \{long_label}")
-  } else if has_short {
-    Some(short_label)
-  } else if has_long {
-    Some(long_label)
-  } else {
-    None
+// A user definition (even a hidden one) can claim either spelling independently.
+fn builtin_flags(cmd : Command, args : Array[Arg]) -> Array[Arg] {
+  let flags = []
+  fn add(name : String, key : Char, action : FlagAction, about : String) {
+    let short = if has_short_option(args, key) { None } else { Some(key) }
+    let long = if has_long_option(args, name) { "" } else { name }
+    if short is Some(_) || long != "" {
+      flags.push(FlagArg(name, short?, long~, action~, about~).arg)
+    }
   }
+  if help_flag_enabled(cmd) {
+    add("help", 'h', Help, "Show help information.")
+  }
+  if version_flag_enabled(cmd) {
+    add("version", 'V', Version, "Show version information.")
+  }
+  flags
 }
 
 ///|
@@ -233,6 +218,9 @@ fn positional_entries(cmd : Command) -> Array[String] {
     ],
   )
 }
+
+///|
+const HELP_SUBCOMMAND_ABOUT = "Print help for the subcommand(s)."
 
 ///|
 fn subcommand_entries(cmd : Command) -> Array[String] {
@@ -252,7 +240,7 @@ fn subcommand_entries(cmd : Command) -> Array[String] {
     }
   ]
   if help_subcommand_enabled(cmd) {
-    display.push(("help", "Print help for the subcommand(s)."))
+    display.push(("help", HELP_SUBCOMMAND_ABOUT))
   }
   format_entries(display)
 }
@@ -310,7 +298,7 @@ fn format_entries(display : Array[(String, String)]) -> Array[String] {
 }
 
 ///|
-fn arg_display(arg : Arg) -> String {
+fn arg_spellings(arg : Arg, compact_negation~ : Bool = false) -> Array[String] {
   let parts = Array(capacity=2)
   let (short, long) = match arg.info {
     OptionInfo(short~, long~, ..)
@@ -321,12 +309,22 @@ fn arg_display(arg : Arg) -> String {
     parts.push("-\{short}")
   }
   if long is Some(long) {
-    if arg.info is FlagInfo(negatable=true, ..) {
+    let negatable = arg.info is FlagInfo(negatable=true, ..)
+    if compact_negation && negatable {
       parts.push("--[no-]\{long}")
     } else {
       parts.push("--\{long}")
+      if negatable {
+        parts.push("--no-\{long}")
+      }
     }
   }
+  parts
+}
+
+///|
+fn arg_display(arg : Arg) -> String {
+  let parts = arg_spellings(arg, compact_negation=true)
   if parts.is_empty() {
     arg.name
   } else {
