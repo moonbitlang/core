@@ -137,7 +137,12 @@ async test "close test" {
         ws.write(b"1234")
         queue1.put(())
         queue2.get()
-        ws.end_message()
+        debug_inspect(
+          @test.expect_error_async(() => ws.end_message()),
+          content=(
+            #|ConnectionClosed(Normal, Some("abcd"))
+          ),
+        )
       }
     }
     let http_client = @http.ClientConnection("http://127.0.0.1:\{port}")
