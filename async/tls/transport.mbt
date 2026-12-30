@@ -48,6 +48,40 @@ fn Transport::new(
 }
 
 ///|
+fn is_peer_closed_write_error(err : Error) -> Bool {
+  match err {
+    @io.UnexpectedEof | @io.PipeClosed => true
+    @io.WriterError::TransportError(inner, ..) =>
+      is_peer_closed_write_error(inner)
+    @os_error.OsError(_, raw_code~, ..) =>
+      match @env_util.platform {
+        Linux =>
+          raw_code == 32 ||
+          raw_code == 103 ||
+          raw_code == 104 ||
+          raw_code == 107 ||
+          raw_code == 108
+        MacOS =>
+          raw_code == 32 ||
+          raw_code == 53 ||
+          raw_code == 54 ||
+          raw_code == 57 ||
+          raw_code == 58
+        Windows =>
+          raw_code == @errno_util.windows_ERROR_BROKEN_PIPE ||
+          raw_code == 232 ||
+          raw_code == 233 ||
+          raw_code == 10053 ||
+          raw_code == 10054 ||
+          raw_code == 10057 ||
+          raw_code == 10058
+        @env_util.Platform::.. => false
+      }
+    _ => false
+  }
+}
+
+///|
 #warnings("-fragile_catch_all")
 async fn Transport::read_more(self : Transport) -> Unit {
   self.read_lock.acquire()

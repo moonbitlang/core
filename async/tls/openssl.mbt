@@ -451,8 +451,13 @@ impl @io.BinaryReaderImpl for Tls with fn raw_read_impl(
     let err = self.ssl.get_error(ret)
     if err is SSL_ERROR_ZERO_RETURN {
       // the peer initiates closure
-      self.shutdown()
-      break 0
+      self.shutdown() catch {
+        err if !self.closed &&
+          !@coroutine.is_being_cancelled() &&
+          is_peer_closed_write_error(err) => self.transport.write_buf.len = 0
+        err => raise err
+      }
+      return 0
     }
     if self.transport.state is Closed && controller.buffered().length() is 0 {
       // The peer closed the connection without performing TLS shutdown
@@ -565,7 +570,7 @@ pub async fn Tls::shutdown(self : Tls) -> Unit {
   self.shutdown = true
   match self.transport.state {
     Normal => ()
-    Closed => raise @io.UnexpectedEof
+    Closed => return
     Error(err) => raise err
   }
   while self.ssl.shutdown() is ret && ret < 0 {
