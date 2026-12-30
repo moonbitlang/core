@@ -132,25 +132,25 @@ fn parse_decimal_from_view(str : StringView) -> Decimal raise {
       //     floor, expressed as `decimal_point + 331` for the negative-exp arm.
       // Once `exp` reaches `exp_limit`, additional digits cannot change the
       // result, so we stop accumulating before `Int` can wrap.
-      let effective_dp = d.decimal_point + d.overflowed
+      let effective_dp = d.decimal_point.to_int64() + d.overflowed.to_int64()
       let exp_limit = if exp_sign > 0 {
-        if effective_dp < 311 {
-          311 - effective_dp
+        if effective_dp < 311L {
+          311L - effective_dp
         } else {
-          0
+          0L
         }
-      } else if effective_dp > -331 {
-        effective_dp + 331
+      } else if effective_dp > -331L {
+        effective_dp + 331L
       } else {
-        0
+        0L
       }
-      let mut exp = 0
+      let mut exp = 0L
       let rest = for rest = rest {
         match rest {
           ['_', .. rest] => continue rest
           ['0'..<='9' as digit, .. rest] => {
             if exp < exp_limit {
-              exp = exp * 10 + (digit.to_int() - '0')
+              exp = exp * 10L + (digit.to_int() - '0').to_int64()
               if exp > exp_limit {
                 exp = exp_limit
               }
@@ -160,7 +160,7 @@ fn parse_decimal_from_view(str : StringView) -> Decimal raise {
           rest => break rest
         }
       }
-      d.decimal_point += exp_sign * exp
+      d.decimal_point = (d.decimal_point.to_int64() + exp_sign.to_int64() * exp).to_int()
       rest
     }
     rest => rest
@@ -177,16 +177,16 @@ fn Decimal::to_double_priv(self : Decimal) -> Double raise {
   let mut mantissa = 0L
   // check the underflow and overflow
   // Double: 1.79769e+308 (10^308) - 2.22507e-308 (10^-308)
-  let effective_dp = self.decimal_point + self.overflowed
+  let effective_dp = self.decimal_point.to_int64() + self.overflowed.to_int64()
 
-  if self.digits_num == 0 || effective_dp < -330 {
+  if self.digits_num == 0 || effective_dp < -330L {
     // zero
     mantissa = 0
     exponent = double_info.bias
     let bits = assemble_bits(mantissa, exponent, self.negative)
     return bits.reinterpret_as_double()
   }
-  if self.decimal_point > 310 {
+  if effective_dp > 310L {
     // overflow
     range_err()
   }
@@ -195,7 +195,7 @@ fn Decimal::to_double_priv(self : Decimal) -> Double raise {
   // The overflowed digits are part of the coefficient's magnitude even though they
   // were discarded from the internal buffer. This must be done before the shift
   // loops so that the decimal point position reflects the true value.
-  self.decimal_point += self.overflowed
+  self.decimal_point = effective_dp.to_int()
 
   // scale by powers of 2 until in range [0.5 .. 1]
   // right shift

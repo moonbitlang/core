@@ -225,3 +225,75 @@ test "doubles with many significant digits use the slow path" {
     content="true",
   )
 }
+
+///|
+test "double huge exponent cancellation and saturation" {
+  let zeros_65535 = String::make(65535, '0')
+  let zeros_65536 = String::make(65536, '0')
+  let zeros_100000 = String::make(100000, '0')
+  // Positive huge exponent canceling >= 65536 fractional digits
+  inspect(double_raises("0." + zeros_65535 + "1e655360"), content="true")
+  inspect(double_raises("-0." + zeros_65535 + "1e655360"), content="true")
+  inspect(double_raises("." + zeros_65536 + "1e655360"), content="true")
+  inspect(
+    double_raises("0." + zeros_65535 + "1234567890123456789e655360"),
+    content="true",
+  )
+  inspect(
+    double_raises("0." + zeros_65535 + "123456789012345678901e655360"),
+    content="true",
+  )
+  // Representable values whose exponent >= 65536 cancels fractional digits
+  inspect(@strconv.parse_double("0." + zeros_65535 + "1e65536"), content="1")
+  inspect(@strconv.parse_double("0." + zeros_65535 + "1e65537"), content="10")
+  inspect(
+    @strconv.parse_double("0." + zeros_65535 + "1e65844"),
+    content="1e+308",
+  )
+  inspect(
+    @strconv.parse_double("0." + zeros_100000 + "1e99980"),
+    content="1e-21",
+  )
+  inspect(
+    @strconv.parse_double("0." + zeros_100000 + "1e100308"),
+    content="1e+307",
+  )
+  // Negative huge exponent (both small n_digits and many_digits=true)
+  inspect(@strconv.parse_double("0." + zeros_65535 + "1e-655360"), content="0")
+  inspect(
+    @strconv.parse_double("-0." + zeros_65535 + "1e-655360").reinterpret_as_uint64(),
+    content="9223372036854775808",
+  )
+  inspect(@strconv.parse_double("1e-655360"), content="0")
+  inspect(
+    @strconv.parse_double("-1e-655360").reinterpret_as_uint64(),
+    content="9223372036854775808",
+  )
+  inspect(@strconv.parse_double("123456789012345678901e-655360"), content="0")
+  inspect(@strconv.parse_double("1" + zeros_65536 + "e-655360"), content="0")
+  inspect(@strconv.parse_double("1" + zeros_65536 + "e-65536"), content="1")
+  // Huge 20+ digit exponents (beyond Int64::MAX / >= 0x100000000000L)
+  let huge_exp = String::make(25, '9')
+  inspect(double_raises("1e" + huge_exp), content="true")
+  inspect(double_raises("0." + zeros_65535 + "1e" + huge_exp), content="true")
+  inspect(@strconv.parse_double("1e-" + huge_exp), content="0")
+  inspect(
+    @strconv.parse_double("0." + zeros_65535 + "1e-" + huge_exp),
+    content="0",
+  )
+  // Zero mantissa with huge exponent preserves signed zero
+  inspect(
+    @strconv.parse_double("0." + zeros_65535 + "0e" + huge_exp),
+    content="0",
+  )
+  inspect(
+    @strconv.parse_double("-0." + zeros_65535 + "0e" + huge_exp).reinterpret_as_uint64(),
+    content="9223372036854775808",
+  )
+  // Overflowing integer part with negative exponent in slow path
+  inspect(double_raises("1" + String::make(999, '0') + "e-600"), content="true")
+  inspect(
+    @strconv.parse_double("1" + String::make(999, '0') + "e-700"),
+    content="1e+299",
+  )
+}
