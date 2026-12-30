@@ -12,5 +12,6 @@ import {
 } for "test"
 
 import {
+  "moonbitlang/core/bench",
   "moonbitlang/core/test",
 } for "wbtest"
