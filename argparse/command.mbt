@@ -196,7 +196,8 @@ fn build_matches(
   let values = Map([])
   let flag_counts = Map([])
   let sources = Map([])
-  let specs = inherited_globals + cmd.args
+  let specs = effective_inherited_globals(inherited_globals, cmd.args) +
+    cmd.args
 
   for spec in specs {
     let name = spec.name

@@ -114,6 +114,9 @@ fn validate_inherited_global_shadowing(
   args : Array[Arg],
   inherited_globals : Array[Arg],
 ) -> Unit raise ArgBuildError {
+  let active_inherited_globals = effective_inherited_globals(
+    inherited_globals, args,
+  )
   for arg in args {
     if inherited_globals.iter().find_first(g => g.name == arg.name)
       is Some(inherited_arg) {
@@ -131,28 +134,32 @@ fn validate_inherited_global_shadowing(
     match arg.info {
       FlagInfo(long~, short~, negatable~, ..) => {
         if long is Some(name) {
-          validate_inherited_global_long_collision(arg, name, inherited_globals)
+          validate_inherited_global_long_collision(
+            arg, name, active_inherited_globals,
+          )
           if negatable {
             validate_inherited_global_long_collision(
               arg,
               "no-\{name}",
-              inherited_globals,
+              active_inherited_globals,
             )
           }
         }
         if short is Some(value) {
           validate_inherited_global_short_collision(
-            arg, value, inherited_globals,
+            arg, value, active_inherited_globals,
           )
         }
       }
       OptionInfo(long~, short~, ..) => {
         if long is Some(name) {
-          validate_inherited_global_long_collision(arg, name, inherited_globals)
+          validate_inherited_global_long_collision(
+            arg, name, active_inherited_globals,
+          )
         }
         if short is Some(value) {
           validate_inherited_global_short_collision(
-            arg, value, inherited_globals,
+            arg, value, active_inherited_globals,
           )
         }
       }
