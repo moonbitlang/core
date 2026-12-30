@@ -51,6 +51,7 @@ test "shrink int list" {
       #|  <List: [2, 3, 4, 5, 6]>,
       #|  <List: [1, 2, 3]>,
       #|  <List: [4, 5, 6]>,
+      #|  <List: []>,
       #|  <List: [0, 2, 3, 4, 5, 6]>,
       #|  <List: [1, 1, 3, 4, 5, 6]>,
       #|  <List: [1, 0, 3, 4, 5, 6]>,
@@ -65,6 +66,45 @@ test "shrink int list" {
       #|  <List: [1, 2, 3, 4, 5, 3]>,
       #|  <List: [1, 2, 3, 4, 5, 5]>,
       #|  <List: [1, 2, 3, 4, 5, 0]>,
+      #|]
+    ),
+  )
+}
+
+///|
+test "shrink empty, singleton, and pair list" {
+  let empty : @list.List[Int32] = List([])
+  let zero : @list.List[Int32] = List([0])
+  let nonzero : @list.List[Int32] = List([2])
+  let pair : @list.List[Int32] = List([1, 2])
+  debug_inspect(
+    @shrink.Shrink::shrink(empty).collect(),
+    content=(
+      #|[]
+    ),
+  )
+  debug_inspect(
+    @shrink.Shrink::shrink(zero).collect(),
+    content=(
+      #|[<List: []>]
+    ),
+  )
+  debug_inspect(
+    @shrink.Shrink::shrink(nonzero).collect(),
+    content=(
+      #|[<List: []>, <List: [1]>, <List: [0]>]
+    ),
+  )
+  debug_inspect(
+    @shrink.Shrink::shrink(pair).collect(),
+    content=(
+      #|[
+      #|  <List: [1]>,
+      #|  <List: [2]>,
+      #|  <List: []>,
+      #|  <List: [0, 2]>,
+      #|  <List: [1, 1]>,
+      #|  <List: [1, 0]>,
       #|]
     ),
   )
