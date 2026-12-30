@@ -18,6 +18,7 @@ async fn main {
   let mut is_orphan = false
   let mut cancel_signal : @signal.Signal? = None
   let mut cancel_timeout : Int32? = None
+  let mut stderr = None
   let args = for args = @env.args()[1:] {
     match args {
       ["-propagate-exit-code", .. rest] => {
@@ -26,6 +27,10 @@ async fn main {
       }
       ["-orphan", .. rest] => {
         is_orphan = true
+        continue rest
+      }
+      ["-duplicate-stdout", ..rest] => {
+        stderr = Some(@process.DuplicateStdout)
         continue rest
       }
       ["-cancel-signal", sig, .. rest] => {
@@ -48,17 +53,17 @@ async fn main {
   }
   guard args is [cmd, .. args] else { fail("invalid argument") }
   let exit_code = if is_orphan {
-    let proc = @process.spawn_orphan(cmd, args)
+    let proc = @process.spawn_orphan(cmd, args, stderr?)
     defer proc.close()
     proc.wait()
   } else if cancel_signal is None && cancel_timeout is None {
-    @process.run(cmd, args).exit_code
+    @process.run(cmd, args, stderr?).exit_code
   } else {
     let cancel_handler = @process.graceful_cancel(
       timeout=cancel_timeout.unwrap_or(5000),
       signal?=cancel_signal,
     )
-    @process.run(cmd, args, cancel_handler~).exit_code
+    @process.run(cmd, args, stderr?, cancel_handler~).exit_code
   }
   if propagate_exit_code {
     @env.exit(exit_code)
