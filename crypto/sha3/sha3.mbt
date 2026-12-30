@@ -66,13 +66,6 @@ let rc : ReadOnlyArray[UInt64] = [
 ]
 
 ///|
-/// Rotate `x` left by `n` bits (`1 <= n <= 63`).
-#inline
-fn rotl64(x : UInt64, n : Int32) -> UInt64 {
-  (x << n) | (x >> (64 - n))
-}
-
-///|
 /// Read a little-endian 64-bit word from `bytes` at `offset`.
 /// On the native C backend, byte literals only guarantee 4-byte alignment while
 /// the runtime fast path of `Bytes::unsafe_read_uint64_le` uses a `uint64_t *`
@@ -143,42 +136,42 @@ fn keccak_f1600(state : FixedArray[UInt64]) -> Unit {
     let c3 = a3 ^ a8 ^ a13 ^ a18 ^ a23
     let c4 = a4 ^ a9 ^ a14 ^ a19 ^ a24
 
-    let d0 = c4 ^ rotl64(c1, 1)
-    let d1 = c0 ^ rotl64(c2, 1)
-    let d2 = c1 ^ rotl64(c3, 1)
-    let d3 = c2 ^ rotl64(c4, 1)
-    let d4 = c3 ^ rotl64(c0, 1)
+    let d0 = c4 ^ c1.rotl(1)
+    let d1 = c0 ^ c2.rotl(1)
+    let d2 = c1 ^ c3.rotl(1)
+    let d3 = c2 ^ c4.rotl(1)
+    let d4 = c3 ^ c0.rotl(1)
 
     // Rho and Pi
     let b0 = a0 ^ d0
-    let b10 = rotl64(a1 ^ d1, 1)
-    let b20 = rotl64(a2 ^ d2, 62)
-    let b5 = rotl64(a3 ^ d3, 28)
-    let b15 = rotl64(a4 ^ d4, 27)
+    let b10 = (a1 ^ d1).rotl(1)
+    let b20 = (a2 ^ d2).rotl(62)
+    let b5 = (a3 ^ d3).rotl(28)
+    let b15 = (a4 ^ d4).rotl(27)
 
-    let b16 = rotl64(a5 ^ d0, 36)
-    let b1 = rotl64(a6 ^ d1, 44)
-    let b11 = rotl64(a7 ^ d2, 6)
-    let b21 = rotl64(a8 ^ d3, 55)
-    let b6 = rotl64(a9 ^ d4, 20)
+    let b16 = (a5 ^ d0).rotl(36)
+    let b1 = (a6 ^ d1).rotl(44)
+    let b11 = (a7 ^ d2).rotl(6)
+    let b21 = (a8 ^ d3).rotl(55)
+    let b6 = (a9 ^ d4).rotl(20)
 
-    let b7 = rotl64(a10 ^ d0, 3)
-    let b17 = rotl64(a11 ^ d1, 10)
-    let b2 = rotl64(a12 ^ d2, 43)
-    let b12 = rotl64(a13 ^ d3, 25)
-    let b22 = rotl64(a14 ^ d4, 39)
+    let b7 = (a10 ^ d0).rotl(3)
+    let b17 = (a11 ^ d1).rotl(10)
+    let b2 = (a12 ^ d2).rotl(43)
+    let b12 = (a13 ^ d3).rotl(25)
+    let b22 = (a14 ^ d4).rotl(39)
 
-    let b23 = rotl64(a15 ^ d0, 41)
-    let b8 = rotl64(a16 ^ d1, 45)
-    let b18 = rotl64(a17 ^ d2, 15)
-    let b3 = rotl64(a18 ^ d3, 21)
-    let b13 = rotl64(a19 ^ d4, 8)
+    let b23 = (a15 ^ d0).rotl(41)
+    let b8 = (a16 ^ d1).rotl(45)
+    let b18 = (a17 ^ d2).rotl(15)
+    let b3 = (a18 ^ d3).rotl(21)
+    let b13 = (a19 ^ d4).rotl(8)
 
-    let b14 = rotl64(a20 ^ d0, 18)
-    let b24 = rotl64(a21 ^ d1, 2)
-    let b9 = rotl64(a22 ^ d2, 61)
-    let b19 = rotl64(a23 ^ d3, 56)
-    let b4 = rotl64(a24 ^ d4, 14)
+    let b14 = (a20 ^ d0).rotl(18)
+    let b24 = (a21 ^ d1).rotl(2)
+    let b9 = (a22 ^ d2).rotl(61)
+    let b19 = (a23 ^ d3).rotl(56)
+    let b4 = (a24 ^ d4).rotl(14)
 
     // Chi and Iota
     // SAFETY: `round` is in `0..<24`, matching `rc.length()`.

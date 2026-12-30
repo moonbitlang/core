@@ -158,30 +158,25 @@ fn State::copy(self : State) -> State {
 }
 
 ///|
-fn rotr64(x : UInt64, n : Int32) -> UInt64 {
-  (x >> n) | (x << (64 - n))
-}
-
-///|
 fn big_sigma0(x : UInt64) -> UInt64 {
-  rotr64(x, 28) ^ rotr64(x, 34) ^ rotr64(x, 39)
+  x.rotr(28) ^ x.rotr(34) ^ x.rotr(39)
 }
 
 ///|
 fn big_sigma1(x : UInt64) -> UInt64 {
-  rotr64(x, 14) ^ rotr64(x, 18) ^ rotr64(x, 41)
+  x.rotr(14) ^ x.rotr(18) ^ x.rotr(41)
 }
 
 ///|
 #cfg(not(any(target="native", target="wasm")))
 fn small_sigma0(x : UInt64) -> UInt64 {
-  rotr64(x, 1) ^ rotr64(x, 8) ^ (x >> 7)
+  x.rotr(1) ^ x.rotr(8) ^ (x >> 7)
 }
 
 ///|
 #cfg(not(any(target="native", target="wasm")))
 fn small_sigma1(x : UInt64) -> UInt64 {
-  rotr64(x, 19) ^ rotr64(x, 61) ^ (x >> 6)
+  x.rotr(19) ^ x.rotr(61) ^ (x >> 6)
 }
 
 ///|

@@ -472,17 +472,12 @@ fn Hasher::consume4(self : Hasher, input : UInt32) -> Unit {
 
 ///|
 fn consume4_acc(acc : UInt32, input : UInt32) -> UInt32 {
-  rotl(acc + input * GPRIME3, 17) * GPRIME4
+  (acc + input * GPRIME3).rotl(17) * GPRIME4
 }
 
 ///|
 fn Hasher::consume1(self : Hasher, input : Byte) -> Unit {
-  self.acc = rotl(self.acc + input.to_uint() * GPRIME5, 11) * GPRIME1
-}
-
-///|
-fn rotl(x : UInt32, r : Int32) -> UInt32 {
-  (x << r) | (x >> (32 - r))
+  self.acc = (self.acc + input.to_uint() * GPRIME5).rotl(11) * GPRIME1
 }
 
 ///|

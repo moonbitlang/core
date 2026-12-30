@@ -28,11 +28,6 @@ pub fn rand_bytes(num : Int32) -> Bytes raise {
 }
 
 ///|
-fn sha1_rotate_left(x : Int32, n : Int32) -> Int32 {
-  (x << n) | (x.reinterpret_as_uint() >> (32 - n)).reinterpret_as_int()
-}
-
-///|
 /// Adapted from moonbitlang/x/crypto/sha1.mbt at commit
 /// 96e498849ad8a9e6a7bfa35f7e9f4f6f2ab15e02.
 #warnings("-unused_error_type")
@@ -63,8 +58,7 @@ pub fn sha1(input : Bytes) -> Bytes raise {
         bytes[start + 3].to_int()
     }
     for i in 16..<80 {
-      words[i] = sha1_rotate_left(
-        words[i - 3] ^ words[i - 8] ^ words[i - 14] ^ words[i - 16],
+      words[i] = (words[i - 3] ^ words[i - 8] ^ words[i - 14] ^ words[i - 16]).rotl(
         1,
       )
     }
@@ -79,10 +73,10 @@ pub fn sha1(input : Bytes) -> Bytes raise {
       } else {
         (v[1] ^ v[2] ^ v[3], 0xCA62C1D6)
       }
-      let temp = sha1_rotate_left(v[0], 5) + f + v[4] + k + words[i]
+      let temp = v[0].rotl(5) + f + v[4] + k + words[i]
       v[4] = v[3]
       v[3] = v[2]
-      v[2] = sha1_rotate_left(v[1], 30)
+      v[2] = v[1].rotl(30)
       v[1] = v[0]
       v[0] = temp
     }
