@@ -75,6 +75,7 @@ const MAX_ENCODED_LEN : Int64 = 0x7FFF_FFFFL
 /// The returned line excludes the line terminator and any trailing ASCII spaces
 /// or tabs (`' '` and `'\t'`). Returns `(line, rest, consumed)` where
 /// `consumed` is the number of bytes removed from the start of `data`.
+#hint_return_multi_value
 fn get_line(data : BytesView) -> (BytesView, BytesView, Int32) {
   lexmatch data {
     (reb"[ \t]*\r?\n", before=line, after=rest) =>

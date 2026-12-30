@@ -59,6 +59,7 @@ fn[T] radix_append_sizes(
 
 ///|
 /// Append a leaf to the right spine of a tree without going through generic tree concat.
+#hint_return_multi_value
 fn[T] Tree::append_right_leaf(
   self : Tree[T],
   shift : Int32,

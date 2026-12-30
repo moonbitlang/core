@@ -809,6 +809,7 @@ fn[K, V] rotate_rl(n : Node[K, V]) -> Node[K, V] {
 }
 
 ///|
+#hint_return_multi_value
 #owned(value)
 fn[K : Compare, V] add_node(
   root : Node[K, V]?,
@@ -865,6 +866,7 @@ fn[K : Compare, V] update_or_default_node(
 }
 
 ///|
+#hint_return_multi_value
 fn[K : Compare, V] delete_node(
   root : Node[K, V],
   key : K,

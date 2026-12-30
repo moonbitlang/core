@@ -113,6 +113,7 @@ fn exp_scaled_mul(x : Double, factor : Double, exp_offset : Int32) -> Double {
 ///|
 /// Exact error-free transformation `a * b = p + err` (Veltkamp-Dekker) for
 /// normal-range inputs `0.5 <= |a|, |b| <= 1.25`.
+#hint_return_multi_value
 fn two_prod_unit(a : Double, b : Double) -> (Double, Double) {
   let c = 134217729.0 // 2^27 + 1
   let ta = c * a
@@ -128,6 +129,7 @@ fn two_prod_unit(a : Double, b : Double) -> (Double, Double) {
 
 ///|
 /// Exact error-free transformation `a + b = s + err` (Knuth TwoSum).
+#hint_return_multi_value
 fn two_sum(a : Double, b : Double) -> (Double, Double) {
   let s = a + b
   let v = s - a
@@ -456,6 +458,7 @@ pub fn Complex::phase(self : Complex) -> Double {
 ///|
 /// Returns the polar coordinates `(r, theta)` of `self` such that
 /// `self = r * e^(theta * i)`, with `theta` in `[-PI, PI]`.
+#hint_return_multi_value
 pub fn Complex::to_polar(self : Complex) -> (Double, Double) {
   (self.abs(), self.phase())
 }

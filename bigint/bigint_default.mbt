@@ -563,6 +563,7 @@ fn BigInt::karatsuba_mul(self : BigInt, other : BigInt) -> BigInt {
 // Get the lower half of the number.
 
 ///|
+#hint_return_multi_value
 fn BigInt::split(self : BigInt, half : Int32) -> (BigInt, BigInt) {
   if self.len <= half {
     return ({ ..self, sign: Positive, }, zero)
@@ -665,6 +666,7 @@ pub impl Mod for BigInt with fn mod(self : BigInt, other : BigInt) -> BigInt {
 ///   )
 /// }
 /// ```
+#hint_return_multi_value
 pub fn BigInt::div_rem(self : BigInt, other : BigInt) -> (BigInt, BigInt) {
   if other.is_zero() {
     abort("division by zero")
@@ -690,6 +692,7 @@ pub fn BigInt::div_rem(self : BigInt, other : BigInt) -> (BigInt, BigInt) {
 // Assumption: other != zero.
 
 ///|
+#hint_return_multi_value
 fn BigInt::grade_school_div(self : BigInt, other : BigInt) -> (BigInt, BigInt) {
   // Handle edge cases
   if self < other {

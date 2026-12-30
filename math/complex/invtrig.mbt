@@ -17,6 +17,7 @@
 /// `asin(x + iy) = u + i*v` (when `compute_acos == false`) or
 /// `acos(x + iy) = u - i*v` (when `compute_acos == true`), following the
 /// cancellation-free Hull-Fairgrieve-Tang (1997) algorithm.
+#hint_return_multi_value
 fn asin_acos_q1(
   x : Double,
   y : Double,

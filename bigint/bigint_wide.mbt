@@ -405,6 +405,7 @@ pub impl Mod for BigInt with fn mod(self : BigInt, other : BigInt) -> BigInt {
 ///   )
 /// }
 /// ```
+#hint_return_multi_value
 pub fn BigInt::div_rem(self : BigInt, other : BigInt) -> (BigInt, BigInt) {
   if other.is_zero() {
     abort("division by zero")
@@ -426,6 +427,7 @@ pub fn BigInt::div_rem(self : BigInt, other : BigInt) -> (BigInt, BigInt) {
 ///|
 /// |self| divmod a single limb, using the Möller-Granlund 2/1 divider so the
 /// inner loop is two wide multiplies rather than a hardware 128/64 divide.
+#hint_return_multi_value
 fn BigInt::div_mod_single_limb(self : BigInt, d : UInt64) -> (BigInt, BigInt) {
   let n = self.len
   let q = make(n)
@@ -446,6 +448,7 @@ fn BigInt::div_mod_single_limb(self : BigInt, d : UInt64) -> (BigInt, BigInt) {
 /// Knuth TAOCP 4.3.1 Algorithm D over 64-bit limbs.
 ///
 /// Requires `|self| > |other|` and `other.len >= 2`.
+#hint_return_multi_value
 fn BigInt::knuth_div(self : BigInt, other : BigInt) -> (BigInt, BigInt) {
   let n = other.len
   let m = self.len - n
