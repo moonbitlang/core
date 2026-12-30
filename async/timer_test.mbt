@@ -203,3 +203,18 @@ async test "Timer::refresh already cancelled" {
     ),
   )
 }
+
+///|
+async test "Timer::wake + same-tick Timer::refresh with multiple waiters" {
+  let timer = @async.Timer(150)
+  @async.with_task_group() <| group => {
+    group.spawn_bg() <| () => {
+      timer.wait()
+      timer.refresh()
+    }
+    group.spawn_bg() <| () => { timer.wait() }
+  }
+  let refreshed_at = @async.now()
+  timer.wait()
+  assert_true(@async.now() - refreshed_at >= 100)
+}
