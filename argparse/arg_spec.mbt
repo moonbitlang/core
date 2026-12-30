@@ -259,7 +259,7 @@ fn range_allows_multiple(range : ValueRange?) -> Bool {
 }
 
 ///|
-impl Show for FlagAction with fn to_string(self) {
+pub impl Show for FlagAction with fn to_string(self) {
   match self {
     SetTrue => "SetTrue"
     SetFalse => "SetFalse"
@@ -270,7 +270,7 @@ impl Show for FlagAction with fn to_string(self) {
 }
 
 ///|
-impl Show for OptionAction with fn to_string(self) {
+pub impl Show for OptionAction with fn to_string(self) {
   match self {
     Set => "Set"
     Append => "Append"

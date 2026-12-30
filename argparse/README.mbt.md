@@ -87,9 +87,13 @@ test "basic option + positional failure snapshot" {
 
 ### Using it for async CLI
 
-You can call `cmd.parse()` directly inside `async fn main`.
-On parse failure, argparse automatically prints the error message with full
-contextual help text.
+You can call `cmd.parse()` inside `async fn main`. Help and version requests
+print output and exit with code `0`, while parse failures raise an error with
+display-ready error text and full contextual help (and command-definition
+validation failures raise plain validation text). Catch the error with
+`try ... catch` to print it cleanly instead of aborting on an uncaught error, or
+use `cmd.parse_outcome` to handle every outcome as a value without raising or
+exiting:
 
 ```mbt nocheck
 ///|
@@ -97,7 +101,12 @@ async fn main {
   let cmd = @argparse.Command("demo", options=[@argparse.OptionArg("name")], positionals=[
     @argparse.PositionArg("target"),
   ])
-  let _ = cmd.parse()
+  let _ = cmd.parse() catch {
+    err => {
+      println(err)
+      @env.exit(1)
+    }
+  }
 }
 ```
 

@@ -35,6 +35,7 @@ pub(all) enum FlagAction {
 }
 pub fn FlagAction::equal(Self, Self) -> Bool
 pub fn FlagAction::to_string(Self) -> String
+pub impl Show for FlagAction
 
 #derive(@debug.Debug)
 type FlagArg
@@ -58,6 +59,7 @@ pub(all) enum OptionAction {
 }
 pub fn OptionAction::equal(Self, Self) -> Bool
 pub fn OptionAction::to_string(Self) -> String
+pub impl Show for OptionAction
 
 #derive(@debug.Debug)
 type OptionArg
