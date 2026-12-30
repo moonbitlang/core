@@ -71,6 +71,8 @@ pub fn now() -> Int64
 
 pub async fn open(StringView, Int32, parent~ : @types.Fd, create~ : Int32, append~ : Bool, sync~ : Int32, mode~ : Int32, context~ : String) -> (IoHandle, FileIdentity)
 
+pub fn pipe(read_end_is_async~ : Bool, write_end_is_async~ : Bool, context~ : String) -> (IoHandle, IoHandle) raise
+
 pub let platform : @types.Platform
 
 pub async fn realpath(StringView, context~ : String) -> String

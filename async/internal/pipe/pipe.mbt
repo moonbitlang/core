@@ -43,19 +43,13 @@ pub fn PipeWrite::fd(self : PipeWrite) -> @fd_util.Fd {
 /// Return the read end and write end of the pipe.
 pub fn pipe() -> (PipeRead, PipeWrite) raise {
   let context = "@pipe.pipe()"
-  let (r, w) = @fd_util.pipe(
+  let (r, w) = @event_loop.pipe(
     read_end_is_async=true,
     write_end_is_async=true,
     context~,
   )
-  let r : PipeRead = {
-    io: @event_loop.IoHandle::from_fd(r, kind=Pipe),
-    ctrl: BinaryReaderController(),
-  }
-  let w : PipeWrite = {
-    io: @event_loop.IoHandle::from_fd(w, kind=Pipe),
-    ctrl: BinaryWriterController(),
-  }
+  let r : PipeRead = { io: r, ctrl: BinaryReaderController(), }
+  let w : PipeWrite = { io: w, ctrl: BinaryWriterController(), }
   (r, w)
 }
 
