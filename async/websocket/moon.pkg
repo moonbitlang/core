@@ -37,6 +37,7 @@ import {
 import {
   "moonbitlang/core/test",
   "moonbitlang/core/bench",
+  "moonbitlang/core/async",
 } for "wbtest"
 
 options(
@@ -50,6 +51,8 @@ options(
     "external_client_test.mbt": [ "native", "wasm" ],
     "handshake_wbtest.mbt": [ "native", "wasm" ],
     "pkg.generated.mbti": [ "native", "wasm" ],
+    "regression_test.mbt": [ "native", "wasm" ],
+    "regression_wbtest.mbt": [ "native", "wasm" ],
     "server.mbt": [ "native", "wasm" ],
     "types.mbt": [ "native", "wasm" ],
     "types_wbtest.mbt": [ "native", "wasm" ],
