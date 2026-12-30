@@ -330,3 +330,149 @@ test "ReadOnlyArray json and hash" {
   hasher.combine(arr)
   inspect(hasher.finalize() != 0, content="true")
 }
+
+///|
+test "ReadOnlyArray direct access and views" {
+  let arr : ReadOnlyArray[String] = ["a", "b", "c", "d"]
+  inspect(arr.length(), content="4")
+  inspect(arr[0], content="a")
+  inspect(arr.at(3), content="d")
+  inspect(arr.unsafe_get(2), content="c")
+  debug_inspect(arr.get(-1), content="None")
+  debug_inspect(arr.get(0), content="Some(\"a\")")
+  debug_inspect(arr.get(4), content="None")
+  debug_inspect(
+    arr.exact_view(start=1, end=3),
+    content="<ArrayView: [\"b\", \"c\"]>",
+  )
+  debug_inspect(arr.exact_view(start=2), content="<ArrayView: [\"c\", \"d\"]>")
+  debug_inspect(
+    arr.get_view(start=1, end=3),
+    content="Some(<ArrayView: [\"b\", \"c\"]>)",
+  )
+  debug_inspect(arr.get_view(start=3, end=2), content="None")
+  debug_inspect(arr.get_view(start=-1, end=2), content="None")
+  debug_inspect(arr.get_view(start=0, end=5), content="None")
+  debug_inspect(
+    arr.clamped_view(start=2, end=10),
+    content="<ArrayView: [\"c\", \"d\"]>",
+  )
+  debug_inspect(arr.clamped_view(start=3, end=1), content="<ArrayView: []>")
+  debug_inspect(
+    arr.clamped_view(start=-2),
+    content="<ArrayView: [\"a\", \"b\", \"c\", \"d\"]>",
+  )
+  debug_inspect(
+    arr.clamped_view(start=-5, end=2),
+    content="<ArrayView: [\"a\", \"b\"]>",
+  )
+}
+
+///|
+test "ReadOnlyArray iteration, map, fold, and rev" {
+  let arr : ReadOnlyArray[String] = ["a", "b", "c"]
+  let empty : ReadOnlyArray[String] = []
+  let single : ReadOnlyArray[String] = ["only"]
+
+  let each_out = []
+  arr.each(x => each_out.push(x))
+  debug_inspect(each_out, content="[\"a\", \"b\", \"c\"]")
+
+  let eachi_out = []
+  arr.eachi((i, x) => eachi_out.push((i, x)))
+  debug_inspect(eachi_out, content="[(0, \"a\"), (1, \"b\"), (2, \"c\")]")
+
+  let rev_each_out = []
+  arr.rev_each(x => rev_each_out.push(x))
+  debug_inspect(rev_each_out, content="[\"c\", \"b\", \"a\"]")
+  empty.rev_each(x => rev_each_out.push(x))
+  debug_inspect(rev_each_out, content="[\"c\", \"b\", \"a\"]")
+
+  let rev_eachi_out = []
+  arr.rev_eachi((i, x) => rev_eachi_out.push((i, x)))
+  debug_inspect(rev_eachi_out, content="[(0, \"c\"), (1, \"b\"), (2, \"a\")]")
+
+  debug_inspect(
+    arr.iter2().to_array(),
+    content="[(0, \"a\"), (1, \"b\"), (2, \"c\")]",
+  )
+
+  debug_inspect(
+    arr.map(x => x + "!"),
+    content="<ReadOnlyArray: [\"a!\", \"b!\", \"c!\"]>",
+  )
+  debug_inspect(empty.map(x => x + "!"), content="<ReadOnlyArray: []>")
+  debug_inspect(
+    arr.mapi((i, x) => "\{i}:\{x}"),
+    content="<ReadOnlyArray: [\"0:a\", \"1:b\", \"2:c\"]>",
+  )
+  debug_inspect(
+    empty.mapi((i, x) => "\{i}:\{x}"),
+    content="<ReadOnlyArray: []>",
+  )
+
+  inspect(arr.fold(init="", (acc, x) => acc + x), content="abc")
+  inspect(arr.rev_fold(init="", (acc, x) => acc + x), content="cba")
+  inspect(empty.rev_fold(init="x", (acc, x) => acc + x), content="x")
+  inspect(arr.foldi(init="", (i, acc, x) => "\{acc}\{i}\{x}"), content="0a1b2c")
+  inspect(
+    arr.rev_foldi(init="", (i, acc, x) => "\{acc}\{i}\{x}"),
+    content="0c1b2a",
+  )
+
+  debug_inspect(empty.rev(), content="<ReadOnlyArray: []>")
+  debug_inspect(single.rev(), content="<ReadOnlyArray: [\"only\"]>")
+  debug_inspect(arr.rev(), content="<ReadOnlyArray: [\"c\", \"b\", \"a\"]>")
+
+  let makei_empty = ReadOnlyArray::makei(0, i => i)
+  inspect(makei_empty.length(), content="0")
+  let makei_neg = ReadOnlyArray::makei(-3, i => i)
+  inspect(makei_neg.length(), content="0")
+}
+
+///|
+test "ReadOnlyArray search, order, prefix/suffix, and predicates" {
+  let empty : ReadOnlyArray[String] = []
+  let sorted : ReadOnlyArray[String] = ["a", "b", "b", "d"]
+  let unsorted : ReadOnlyArray[String] = ["b", "a", "c"]
+
+  inspect(empty.is_sorted(), content="true")
+  inspect((["a"] : ReadOnlyArray[String]).is_sorted(), content="true")
+  inspect(sorted.is_sorted(), content="true")
+  inspect(unsorted.is_sorted(), content="false")
+
+  debug_inspect(empty.binary_search("a"), content="Err(0)")
+  debug_inspect(sorted.binary_search("b"), content="Ok(1)")
+  debug_inspect(sorted.binary_search("c"), content="Err(3)")
+  debug_inspect(sorted.binary_search("z"), content="Err(4)")
+  debug_inspect(sorted.binary_search_by(x => x.compare("b")), content="Ok(1)")
+  debug_inspect(sorted.binary_search_by(x => x.compare("c")), content="Err(3)")
+
+  inspect(sorted.has_prefix(["a", "b"]), content="true")
+  inspect(sorted.has_prefix(["a", "c"]), content="false")
+  inspect(sorted.has_prefix(["a", "b", "b", "d", "e"]), content="false")
+  inspect(sorted.has_suffix(["b", "d"]), content="true")
+  inspect(sorted.has_suffix(["a", "d"]), content="false")
+  inspect(sorted.has_suffix(["x", "a", "b", "b", "d"]), content="false")
+
+  inspect(sorted.contains("d"), content="true")
+  inspect(sorted.contains("z"), content="false")
+  inspect(empty.all(_ => false), content="true")
+  inspect(sorted.all(x => x != "z"), content="true")
+  inspect(sorted.all(x => x == "a"), content="false")
+  inspect(empty.any(_ => true), content="false")
+  inspect(sorted.any(x => x == "d"), content="true")
+  inspect(sorted.any(x => x == "z"), content="false")
+
+  let p1 : ReadOnlyArray[String] = ["a", "b"]
+  let p2 : ReadOnlyArray[String] = ["a", "b", "c"]
+  let p3 : ReadOnlyArray[String] = ["a", "c"]
+  inspect(p1.lexical_compare(p2), content="-1")
+  inspect(p2.lexical_compare(p1), content="1")
+  inspect(p2.lexical_compare(p3), content="-1")
+  inspect(p1.lexical_compare(p1), content="0")
+  inspect(p1 == (["a", "b"] : ReadOnlyArray[String]), content="true")
+  inspect(p1 == p3, content="false")
+  inspect(p1.compare(p2), content="-1")
+  inspect(p2.compare(p3), content="1")
+}
