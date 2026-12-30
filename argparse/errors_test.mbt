@@ -191,3 +191,125 @@ test "Debug for argparse enums" {
   @debug.debug_inspect(@argparse.OptionAction::Set, content="Set")
   @debug.debug_inspect(@argparse.OptionAction::Append, content="Append")
 }
+
+///|
+test "error typo suggestions exclude hidden subcommands and flags" {
+  let hidden_sub_cmd = @argparse.Command("demo", subcommands=[
+    Command("serve", about="serve"),
+    Command("secret", about="secret", hidden=true),
+  ])
+  inspect(
+    @test.expect_error(() => {
+      hidden_sub_cmd.parse(argv=["secrt"], env=empty_env())
+    }),
+    content=(
+      #|error: unexpected value 'secrt' found; no more were expected
+      #|
+      #|Usage: demo [command]
+      #|
+      #|Commands:
+      #|  serve  serve
+      #|  help   Print help for the subcommand(s).
+      #|
+      #|Options:
+      #|  -h, --help  Show help information.
+      #|
+    ),
+  )
+
+  let hidden_flags_cmd = @argparse.Command(
+    "demo",
+    disable_help_flag=true,
+    flags=[
+      FlagArg("verbose", short='v', long="verbose"),
+      FlagArg("secret", short='s', long="secret", hidden=true),
+    ],
+    options=[OptionArg("stealth", long="stealth", hidden=true)],
+  )
+  inspect(
+    @test.expect_error(() => {
+      hidden_flags_cmd.parse(argv=["--secrt"], env=empty_env())
+    }),
+    content=(
+      #|error: unexpected argument '--secrt' found
+      #|
+      #|Usage: demo [options]
+      #|
+      #|Options:
+      #|  -v, --verbose  
+      #|
+    ),
+  )
+  inspect(
+    @test.expect_error(() => {
+      hidden_flags_cmd.parse(argv=["--stealt"], env=empty_env())
+    }),
+    content=(
+      #|error: unexpected argument '--stealt' found
+      #|
+      #|Usage: demo [options]
+      #|
+      #|Options:
+      #|  -v, --verbose  
+      #|
+    ),
+  )
+
+  let hidden_short_only = @argparse.Command("demo", disable_help_flag=true, flags=[
+    FlagArg("secret", short='s', long="", hidden=true),
+  ])
+  inspect(
+    @test.expect_error(() => {
+      hidden_short_only.parse(argv=["-x"], env=empty_env())
+    }),
+    content=(
+      #|error: unexpected argument '-x' found
+      #|
+      #|Usage: demo
+      #|
+      #|Options:
+      #|
+    ),
+  )
+
+  let hidden_before_visible = @argparse.Command(
+    "demo",
+    disable_help_flag=true,
+    flags=[
+      FlagArg("secret", short='s', long="secret", hidden=true),
+      FlagArg("secure", short='z', long="secure"),
+    ],
+  )
+  inspect(
+    @test.expect_error(() => {
+      hidden_before_visible.parse(argv=["--secrex"], env=empty_env())
+    }),
+    content=(
+      #|error: unexpected argument '--secrex' found
+      #|
+      #|  tip: a similar argument exists: '--secure'
+      #|
+      #|Usage: demo [options]
+      #|
+      #|Options:
+      #|  -z, --secure  
+      #|
+    ),
+  )
+  inspect(
+    @test.expect_error(() => {
+      hidden_before_visible.parse(argv=["-x"], env=empty_env())
+    }),
+    content=(
+      #|error: unexpected argument '-x' found
+      #|
+      #|  tip: a similar argument exists: '-z'
+      #|
+      #|Usage: demo [options]
+      #|
+      #|Options:
+      #|  -z, --secure  
+      #|
+    ),
+  )
+}

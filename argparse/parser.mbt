@@ -220,7 +220,7 @@ fn arg_error_for_parse_failure(
     MissingGroup(name) =>
       missing_group_error_message(cmd, inherited_globals, command_path, name)
     TooManyPositionals(value, _) => {
-      let candidates = [ for sub in cmd.subcommands => sub.name ]
+      let candidates = [ for sub in cmd.subcommands if !sub.hidden => sub.name ]
       if help_subcommand_enabled(cmd) {
         candidates.push("help")
       }
