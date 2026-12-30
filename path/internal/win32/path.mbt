@@ -82,7 +82,9 @@ pub fn basename(path : String) -> StringView {
 ///|
 /// Returns the directory portion of the given path.
 ///
-/// This follows Node `path.win32.dirname`: both separators are recognized and
+/// This follows Node `path.win32.dirname` except that Win32 namespace roots
+/// (`\\?\UNC\server\share\`, bare `\\?\` / `\\.\`) keep their full root
+/// boundary instead of escaping above it. Both `/` and `\` are recognized and
 /// the returned directory preserves the original separator spelling.
 ///
 /// ```moonbit check
@@ -139,19 +141,28 @@ pub fn extname(path : String) -> StringView {
 /// ```
 pub fn is_absolute(path : String) -> Bool {
   WinPath::parse(path).prefix
-  is (Root | VerbatimRoot | DeviceRoot | UNC(_) | VolumeLetterRoot(_))
+  is (Root
+  | NamespacePrefix(_)
+  | NamespaceRoot(_)
+  | NamespaceUNC(_)
+  | UNC(_)
+  | VolumeLetterRoot(_))
 }
 
 ///|
-/// Returns the root of the given path, following Node `path.win32.parse().root`.
+/// Returns the root of the given path, following Node `path.win32.parse().root`
+/// except for Win32 namespace roots.
 ///
 /// The root keeps the input's separator spelling and includes the trailing
-/// separator for rooted paths (e.g. `C:\`, `\\server\share\`, `\\?\C:\`).
-/// A path without a root returns an empty string.
+/// separator for rooted paths (e.g. `C:\`, `\\server\share\`, `\\?\C:\`,
+/// `\\?\UNC\server\share\`, `\\.\pipe\`). A path without a root returns an empty
+/// string.
 ///
 /// edge cases:
 ///   1. when path is empty or relative, return `""`
 ///   2. bare `\\` and UNC host without share return `\`, following Node
+///   3. bare `\\?\` / `\\.\` and `\\?\UNC\server\share\` keep their full
+///      namespace root, unlike Node
 ///
 /// ```moonbit check
 /// test {
@@ -198,7 +209,11 @@ pub fn join(lhs : String, rhs : String) -> String {
 
 ///|
 /// 1. resolve `.` by directly removing it
-/// 2. resolve `..` by removing the preceding path component if exists, otherwise keep it.
+/// 2. resolve `..` by removing the preceding path component if exists, otherwise
+///    keep it for relative paths and clamp it at root boundaries (including Win32
+///    namespace roots such as `\\?\C:\`, `\\?\UNC\server\share\`,
+///    `\\?\Volume{...}\`, and `\\.\device\`, unlike Node which allows `..` to
+///    pop namespace root segments).
 /// 3. remove redundant backslashes
 /// 4. preserve trailing slash or backslash
 ///
@@ -237,7 +252,13 @@ fn needs_normalize_drive_guard(
 ///|
 fn is_regular_win_root(path : WinPath) -> Bool {
   path.components.is_empty() &&
-  path.prefix is (Root | VolumeLetterRoot(_) | UNC(_))
+  path.prefix
+  is (Root
+  | VolumeLetterRoot(_)
+  | UNC(_)
+  | NamespaceUNC(_)
+  | NamespacePrefix(_)
+  | NamespaceRoot(trailing_sep=true, ..))
 }
 
 ///|
@@ -263,7 +284,10 @@ fn trim_resolved_trailing_separators(path : String) -> String {
 ///
 /// edge cases:
 ///  1. when `resolve(base) == resolve(path)`, return empty string
-///  2. when the resolved paths have no common root boundary, return the resolved target path
+///  2. when the resolved paths have no common root boundary (including differing
+///     Win32 namespace roots/prefixes such as `\\?\C:\` vs `\\?\D:\`,
+///     `\\?\UNC\a\b\` vs `\\?\UNC\a\c\`, or `\\.\pipe\` vs `\\.\COM1`), return
+///     the resolved target path
 ///
 /// Warning: cwd is already resolve symbolic link and normalized, but path doesn't.
 ///
@@ -324,22 +348,66 @@ fn relative_resolved_paths(from_orig : String, to_orig : String) -> String {
   if from_orig == to_orig || win_string_equal_ignore_case(from_orig, to_orig) {
     return ""
   }
-  let from_parts = split_win_parts(from_orig)
-  let to_parts = split_win_parts(to_orig)
-  if from_parts.is_empty() ||
-    to_parts.is_empty() ||
-    !win_string_equal_ignore_case(from_parts[0], to_parts[0]) {
-    return to_orig
+  let from = WinPath::parse(from_orig)
+  let to = WinPath::parse(to_orig)
+  let (from_tail, to_tail) : (Array[StringView], Array[StringView]) = match
+    (from.prefix, to.prefix) {
+    (Root, Root) => (from.components, to.components)
+    (VolumeLetterRoot(l1), VolumeLetterRoot(l2)) => {
+      guard @unicode.to_lowercase(l1) == @unicode.to_lowercase(l2) else {
+        return to_orig
+      }
+      (from.components, to.components)
+    }
+    (UNC(hostname=h1, shared_folder=s1), UNC(hostname=h2, shared_folder=s2)) => {
+      guard win_string_equal_ignore_case(h1, h2) else { return to_orig }
+      ([s1, ..from.components], [s2, ..to.components])
+    }
+    (
+      NamespaceUNC(ns=ns1, unc=_, hostname=h1, shared_folder=s1),
+      NamespaceUNC(ns=ns2, unc=_, hostname=h2, shared_folder=s2),
+    ) => {
+      guard ns1 == ns2 &&
+        win_string_equal_ignore_case(h1, h2) &&
+        win_string_equal_ignore_case(s1, s2) else {
+        return to_orig
+      }
+      (from.components, to.components)
+    }
+    (
+      NamespaceRoot(ns=ns1, root=r1, trailing_sep=sep1),
+      NamespaceRoot(ns=ns2, root=r2, trailing_sep=sep2),
+    ) => {
+      guard ns1 == ns2 && sep1 == sep2 && win_string_equal_ignore_case(r1, r2) else {
+        return to_orig
+      }
+      (from.components, to.components)
+    }
+    (NamespacePrefix(ns1), NamespacePrefix(ns2)) => {
+      guard ns1 == ns2 else { return to_orig }
+      (from.components, to.components)
+    }
+    (None, None) | (VolumeLetter(_), VolumeLetter(_)) => {
+      let from_parts = split_win_parts(from_orig)
+      let to_parts = split_win_parts(to_orig)
+      if from_parts.is_empty() ||
+        to_parts.is_empty() ||
+        !win_string_equal_ignore_case(from_parts[0], to_parts[0]) {
+        return to_orig
+      }
+      (from_parts, to_parts)
+    }
+    _ => return to_orig
   }
   let mut common = 0
-  let limit = @cmp.minimum(from_parts.length(), to_parts.length())
+  let limit = @cmp.minimum(from_tail.length(), to_tail.length())
   while common < limit &&
-        win_string_equal_ignore_case(from_parts[common], to_parts[common]) {
+        win_string_equal_ignore_case(from_tail[common], to_tail[common]) {
     common += 1
   }
   let components : Array[StringView] = [
-    ..(Array::make(from_parts.length() - common, "..") : Array[StringView]),
-    ..to_parts[common:],
+    ..(Array::make(from_tail.length() - common, "..") : Array[StringView]),
+    ..to_tail[common:],
   ]
   guard !components.is_empty() else { "" }
   let builder = StringBuilder()
@@ -353,16 +421,18 @@ fn relative_resolved_paths(from_orig : String, to_orig : String) -> String {
 }
 
 ///|
-/// 1. if path is fully rooted (drive root, UNC, verbatim, or device root),
-///    normalize it and remove trailing separators except regular roots.
+/// 1. if path is fully rooted (drive root, UNC, or Win32 namespace root),
+///    normalize it and remove trailing separators except roots (including Win32
+///    namespace roots such as `\\?\C:\`, `\\?\UNC\server\share\`,
+///    `\\?\Volume{...}\`, and `\\.\pipe\`).
 /// 2. if path is drive-less rooted, resolve it against the current drive or
 ///    UNC share when cwd provides one, then normalize it and remove trailing
-///    separators except regular roots.
+///    separators except roots.
 /// 3. if path is drive-relative, resolve it against that drive's current directory
 ///    (read from the `=<L>:` environment variable, following `GetFullPathNameW`),
-///    then normalize it and remove trailing separators except regular roots.
+///    then normalize it and remove trailing separators except roots.
 /// 4. if path is otherwise relative, join current working directory and path,
-///    then normalize it and remove trailing separators except regular roots.
+///    then normalize it and remove trailing separators except roots.
 ///
 /// Warning: cwd is already resolve symbolic link and normalized, but path doesn't.
 ///
@@ -378,8 +448,11 @@ fn resolve_with_current_dir(
   current_dir : () -> String?,
 ) -> String raise ResolveError {
   match WinPath::parse(path).prefix {
-    VolumeLetterRoot(_) | UNC(_) | VerbatimRoot | DeviceRoot =>
-      trim_resolved_trailing_separators(normalize(path))
+    VolumeLetterRoot(_)
+    | UNC(_)
+    | NamespacePrefix(_)
+    | NamespaceRoot(_)
+    | NamespaceUNC(_) => trim_resolved_trailing_separators(normalize(path))
     _ => {
       guard current_dir() is Some(cwd) else {
         raise CurrentDirectoryUnavailable
@@ -394,6 +467,11 @@ fn cwd_device_for_drive_less_rooted_path(cwd : String) -> String? {
   match WinPath::parse(cwd).prefix {
     VolumeLetterRoot(_) => Some(cwd[0:2].to_owned())
     UNC(hostname~, shared_folder~) => Some("\\\\\{hostname}\\\{shared_folder}")
+    NamespaceRoot(ns~, root~, trailing_sep=true) if !root[:].equal_ignore_ascii_case(
+        "UNC",
+      ) => Some("\{ns.prefix_string()}\{root}")
+    NamespaceUNC(ns~, unc~, hostname~, shared_folder~) =>
+      Some("\{ns.prefix_string()}\{unc}\\\{hostname}\\\{shared_folder}")
     _ => None
   }
 }
@@ -407,7 +485,11 @@ fn resolve_with_cwd(path : String, cwd : String) -> String {
         Some(device) => normalize("\{device}\{path}")
         None => normalize(path)
       }
-    VolumeLetterRoot(_) | UNC(_) | VerbatimRoot | DeviceRoot => normalize(path)
+    VolumeLetterRoot(_)
+    | UNC(_)
+    | NamespacePrefix(_)
+    | NamespaceRoot(_)
+    | NamespaceUNC(_) => normalize(path)
     VolumeLetter(_) => {
       let base = normalize(current_dir_for_drive_with_cwd(path[0:2], cwd))
       let tail = path[2:]
