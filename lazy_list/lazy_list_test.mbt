@@ -172,6 +172,32 @@ test "iter does not over-force the tail" {
 }
 
 ///|
+test "iter handles empty, exhaustion, and step-by-step forcing" {
+  let empty_it : Iter[Int32] = @lazy_list.empty().iter()
+  debug_inspect(empty_it.next(), content="None")
+  debug_inspect(empty_it.next(), content="None")
+  let pulls : Ref[Int32] = Ref(0)
+  fn nats(n : Int32) -> @lazy_list.LazyList[Int32] {
+    @lazy_list.lazy_cons(n, () => {
+      pulls.val += 1
+      if n >= 2 {
+        @lazy_list.empty()
+      } else {
+        nats(n + 1)
+      }
+    })
+  }
+
+  let it = nats(0).iter()
+  inspect(pulls.val, content="0")
+  debug_inspect((it.next(), pulls.val), content="(Some(0), 0)")
+  debug_inspect((it.next(), pulls.val), content="(Some(1), 1)")
+  debug_inspect((it.next(), pulls.val), content="(Some(2), 2)")
+  debug_inspect((it.next(), pulls.val), content="(None, 3)")
+  debug_inspect((it.next(), pulls.val), content="(None, 3)")
+}
+
+///|
 suberror NegativeFound
 
 ///|

@@ -396,12 +396,12 @@ pub fn[A] LazyList::to_array(self : LazyList[A]) -> Array[A] {
 /// only the first element of `lazy_cons(x, () => ...)` will not run
 /// the tail thunk.
 pub fn[A] LazyList::iter(self : LazyList[A]) -> Iter[A] {
-  let mut advance : () -> LazyList[A] = () => self
+  let mut next = Tail::ready(self)
   Iter(() => {
-    match advance().cell {
+    match next.force().cell {
       Empty => None
       Cons(head, tail~) => {
-        advance = () => tail.force()
+        next = tail
         Some(head)
       }
     }
