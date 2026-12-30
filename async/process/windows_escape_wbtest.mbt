@@ -107,3 +107,38 @@ test "windows command line arg truncate on NUL" {
     ),
   )
 }
+
+///|
+#cfg(any(target="wasm", platform="windows"))
+test "windows command line arg escape backslash after quote" {
+  inspect(
+    test_arg("\\\"\\"),
+    content=(
+      #|"\\\"\\"
+    ),
+  )
+  inspect(
+    test_arg("a\\\\\\\"\\\"b"),
+    content=(
+      #|"a\\\\\\\"\\\"b"
+    ),
+  )
+  inspect(
+    test_arg("\"\\"),
+    content=(
+      #|"\"\\"
+    ),
+  )
+  inspect(
+    test_arg("\\\"\u{0000}x\\"),
+    content=(
+      #|"\\\""
+    ),
+  )
+  inspect(
+    test_arg("\\\"\""),
+    content=(
+      #|"\\\"\""
+    ),
+  )
+}
