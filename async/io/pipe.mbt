@@ -79,8 +79,10 @@ pub fn memory_pipe() -> (MemoryPipeRead, MemoryPipeWrite) {
 /// After closing the read end, writing to the write end result in error.
 pub fn MemoryPipeRead::close(self : MemoryPipeRead) -> Unit {
   if self.pipe.writer is (HasWriter(_) as writer) {
-    writer.result = 0
     writer.coro.wake()
+  }
+  if self.pipe.reader is (HasReader(_) as reader) {
+    reader.coro.wake()
   }
   self.pipe.reader = ReadEndClosed
 }
@@ -90,8 +92,10 @@ pub fn MemoryPipeRead::close(self : MemoryPipeRead) -> Unit {
 /// After closing the write end, reading from the read end result in EOF.
 pub fn MemoryPipeWrite::close(self : MemoryPipeWrite) -> Unit {
   if self.pipe.reader is (HasReader(_) as reader) {
-    reader.result = 0
     reader.coro.wake()
+  }
+  if self.pipe.writer is (HasWriter(_) as writer) {
+    writer.coro.wake()
   }
   self.pipe.writer = WriteEndClosed
 }
@@ -108,8 +112,20 @@ impl BinaryReaderImpl for MemoryPipeRead with fn raw_read_impl(
   offset~,
   max_len~,
 ) {
-  guard! self.pipe.reader is NoReader
   @coroutine.check_cancellation()
+  guard offset >= 0 &&
+    max_len >= 0 &&
+    offset <= dst.length() &&
+    max_len <= dst.length() - offset else {
+    abort("`@io.MemoryPipeRead::raw_read_impl()`: buffer range out of bounds")
+  }
+  match self.pipe.reader {
+    NoReader => ()
+    ReadEndClosed => raise PipeClosed
+    HasReader(_) =>
+      abort("`@io.MemoryPipeRead`: concurrent read is not supported")
+  }
+  guard max_len > 0 else { return 0 }
   match self.pipe.writer {
     NoWriter => {
       let coro = @coroutine.current_coroutine()
@@ -121,6 +137,9 @@ impl BinaryReaderImpl for MemoryPipeRead with fn raw_read_impl(
       match @coroutine.suspend_check_cancel() {
         Continue => {
           guard! reader is HasReader(result~, ..)
+          if result == 0 && self.pipe.reader is ReadEndClosed {
+            raise PipeClosed
+          }
           result
         }
         Cancelled if reader is HasReader(result~, ..) && result > 0 =>
@@ -174,7 +193,8 @@ pub extend MemoryPipeRead with BinaryReader::{
 
 ///|
 /// This error will be raised when
-/// writing to a pipe whose read end is already closed.
+/// writing to a pipe whose read end is already closed,
+/// or reading from/writing to a closed pipe end.
 #derive(@debug.Debug, @json.ToJson)
 pub suberror PipeClosed
 
@@ -190,8 +210,23 @@ impl BinaryWriterImpl for MemoryPipeWrite with fn raw_write_impl(
   offset~,
   len~,
 ) {
-  guard! self.pipe.writer is NoWriter
   @coroutine.check_cancellation()
+  guard offset >= 0 &&
+    len >= 0 &&
+    offset <= buf.length() &&
+    len <= buf.length() - offset else {
+    abort("`@io.MemoryPipeWrite::raw_write_impl()`: buffer range out of bounds")
+  }
+  match self.pipe.writer {
+    NoWriter => ()
+    WriteEndClosed => raise PipeClosed
+    HasWriter(_) =>
+      abort("`@io.MemoryPipeWrite`: concurrent write is not supported")
+  }
+  if self.pipe.reader is ReadEndClosed {
+    raise PipeClosed
+  }
+  guard len > 0 else { return 0 }
   match self.pipe.reader {
     NoReader => {
       let coro = @coroutine.current_coroutine()
@@ -206,7 +241,7 @@ impl BinaryWriterImpl for MemoryPipeWrite with fn raw_write_impl(
           guard result > 0 else { raise PipeClosed }
           result
         }
-        Cancelled if self.pipe.writer is HasWriter(result~, ..) && result > 0 =>
+        Cancelled if writer is HasWriter(result~, ..) && result > 0 =>
           // if data is already transferred to the reader
           // within the same scheduler round of cancellaiton,
           // swallow the cancellation so that the writer side
