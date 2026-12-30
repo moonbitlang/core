@@ -334,3 +334,59 @@ async test "proxy at an IPv6 address" {
     inspect(result, content="proxy error 502")
   }
 }
+
+///|
+async test "Server::run_forever exits cleanly after passthrough without close" {
+  let log = []
+  let passthrough_done = @async.Queue(kind=Unbounded)
+  @async.with_task_group() <| group => {
+    let server = @http.Server(@socket.Addr::parse("127.0.0.1:0"))
+    let port = server.local_addr().port
+    group.spawn_bg(no_wait=true) <| () => {
+      server.run_forever(allow_failure=false) <| ((request, conn) => {
+        match request.path {
+          "/passthrough" => {
+            conn..send_response(200, "OK").end_response()
+            conn.enter_passthrough_mode()
+            while conn.read() is Some(chunk) {
+              conn.write(chunk)
+            }
+            log.push("passthrough handler returned without close")
+            passthrough_done.put(())
+          }
+          "/passthrough-immediate" => {
+            conn..send_response(200, "OK").end_response()
+            conn.enter_passthrough_mode()
+            log.push("passthrough-immediate handler returned without close")
+          }
+          "/after" => conn..send_response(200, "OK").write(b"still alive")
+          path => fail("unexpected path: \{path}")
+        }
+      })
+    }
+    let client1 = @http.ClientConnection("http://127.0.0.1:\{port}")
+    let resp1 = client1..request(Connect, "/passthrough").end_request()
+    inspect(resp1.code, content="200")
+    client1.enter_passthrough_mode()
+    client1.write(b"ping")
+    inspect(@utf8.decode(client1.read_exactly(4)), content="ping")
+    client1.close()
+    passthrough_done.get()
+
+    let client2 = @http.ClientConnection("http://127.0.0.1:\{port}")
+    defer client2.close()
+    let resp2 = client2
+      ..request(Connect, "/passthrough-immediate")
+      .end_request()
+    inspect(resp2.code, content="200")
+    client2.enter_passthrough_mode()
+    inspect(client2.read_all(), content="b\"\"")
+
+    let (resp3, body3) = @http.get("http://127.0.0.1:\{port}/after")
+    inspect(resp3.code, content="200")
+    inspect(body3.text(), content="still alive")
+  }
+  json_inspect(log, content=[
+    "passthrough handler returned without close", "passthrough-immediate handler returned without close",
+  ])
+}
