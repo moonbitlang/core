@@ -242,6 +242,9 @@ impl BinaryReader with fn read_exactly(self, len) {
 /// `drop_exactly` waits until enough bytes are available.
 /// If EOF is reached before enough data is dropped, `UnexpectedEof` will be raised.
 impl BinaryReader with fn drop_exactly(self, len) {
+  guard len >= 0 else {
+    abort("`BinaryReader::drop_exactly()`: `len` must not be negative")
+  }
   let controller = BinaryReaderImpl::get_controller(self)
   if controller.buf_len >= len {
     controller.drop(len)
@@ -263,8 +266,8 @@ impl BinaryReader with fn drop_exactly(self, len) {
     if n is 0 {
       raise UnexpectedEof
     }
-    if dropped + n >= len {
-      let remaining = dropped + n - len
+    if n >= len - dropped {
+      let remaining = n - (len - dropped)
       controller.buf_start += n - remaining
       controller.buf_len = remaining
       break
