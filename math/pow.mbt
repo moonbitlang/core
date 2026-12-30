@@ -222,7 +222,7 @@ pub fn powf(base : @float.Float, exponent : @float.Float) -> @float.Float {
   if iy > 0x4d000000 {
     // if |y| > 2**27
     // over/underflow if x is not close to one
-    if ix < 0x3f7ffff6 {
+    if ix < 0x3f7ffff3 {
       return if hy < 0 { sn * huge * huge } else { sn * tiny * tiny }
     }
     if ix > 0x3f800007 {
