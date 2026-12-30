@@ -67,6 +67,10 @@ fn should_parse_as_positional(
   collected : Array[String],
   long_index : Map[String, Arg],
   short_index : Map[Char, Arg],
+  builtin_help_short~ : Bool = false,
+  builtin_help_long~ : Bool = false,
+  builtin_version_short~ : Bool = false,
+  builtin_version_long~ : Bool = false,
 ) -> Bool {
   if !arg.has_prefix("-") || arg == "-" {
     return false
@@ -84,11 +88,18 @@ fn should_parse_as_positional(
     return false
   }
   if arg =~ (re"^--" + (re"[^=]*" as name), after=_) {
+    if (builtin_help_long && name == "help") ||
+      (builtin_version_long && name == "version") {
+      return false
+    }
     return long_index.get_from_string(name) is None &&
       lookup_negated_flag(long_index, name) is None
   }
   match arg {
-    ['-', second, ..] => short_index.get(second) is None
+    ['-', second, ..] =>
+      !((builtin_help_short && second == 'h') ||
+      (builtin_version_short && second == 'V')) &&
+      short_index.get(second) is None
     _ => true
   }
 }
