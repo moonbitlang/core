@@ -55,3 +55,28 @@ async test "console Unicode safety" {
     inspect(pty.stderr.text.read_all().trim(), content="exit 0")
   }
 }
+
+///|
+async test "console stdio kind" {
+  let pty_path = @test_util.build_test_program("pty")
+  let program_path = stdio_kind.wait()
+  @async.with_task_group() <| group => {
+    let pty = @process.spawn(
+      group,
+      pty_path,
+      [program_path],
+      stdin=FeedFromParent,
+      stdout=Discard,
+      stderr=Collect,
+    )
+    defer pty.stdin.close()
+    defer pty.stderr.close()
+    guard pty.stderr.text.read_line() is Some("ok") else {
+      fail("pty failed to start")
+    }
+    guard @async.with_timeout(3000, () => pty.wait()) is 0 else {
+      fail("pty process failed")
+    }
+    inspect(pty.stderr.text.read_all().trim(), content="exit 0")
+  }
+}

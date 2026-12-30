@@ -21,6 +21,11 @@ let concurrent_stdio_write : @async.Lazy[String] = Lazy(() => {
 })
 
 ///|
+let stdio_kind : @async.Lazy[String] = Lazy(() => {
+  @test_util.build_test_program("stdio_kind")
+})
+
+///|
 async test "redirect_file" {
   let cat = cat.wait()
   let out_file = "_build/stdio_file_test"
@@ -143,4 +148,27 @@ async test "concurrent stdio write" {
     result.stderr_text().iter().filter(c => c is 'b').count(),
     content="100",
   )
+}
+
+///|
+async test "stdio kind" {
+  let prog = stdio_kind.wait()
+  let result = @process.run(
+    prog,
+    ["file-to-pipe"],
+    stdin=FromFile("moon.mod"),
+    stdout=Collect,
+    stderr=Discard,
+  )
+  inspect(result.exit_code, content="0")
+  let out_file = "_build/stdio_kind_out"
+  defer @fs.remove(out_file, allow_missing=true)
+  let result = @process.run(
+    prog,
+    ["duplicate-stdout"],
+    stdin=Empty,
+    stdout=ToFile(out_file),
+    stderr=DuplicateStdout,
+  )
+  inspect(result.exit_code, content="0")
 }

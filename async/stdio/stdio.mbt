@@ -23,6 +23,10 @@ pub struct Input {
 }
 
 ///|
+// Both enums use the same tags, as in @fs.FileKind::from_fd_util_file_kind.
+fn file_kind_from_fd_util(kind : @fd_util.FileKind) -> @fs.FileKind = "%identity"
+
+///|
 /// Return the file descriptor of an input channel.
 ///
 /// If the initialization of the input channel failed,
@@ -31,6 +35,16 @@ pub struct Input {
 /// So `.fd()` can be used as a way to tell if `stdin` is valid.
 pub fn Input::fd(self : Input) -> @types.Fd raise {
   self.io.unwrap_or_error().fd()
+}
+
+///|
+/// Return the file kind of an input channel.
+///
+/// If the initialization of the input channel failed,
+/// for example when `stdin` does not exist (Windows) or is not a valid fd (Unix-like),
+/// this method will fail with error.
+pub fn Input::kind(self : Input) -> @fs.FileKind raise {
+  file_kind_from_fd_util(self.io.unwrap_or_error().kind())
 }
 
 ///|
@@ -104,6 +118,16 @@ pub struct Output {
 /// So `.fd()` can be used as a way to tell if `stdout`/`stderr` is valid.
 pub fn Output::fd(self : Output) -> @types.Fd raise {
   self.io.unwrap_or_error().fd()
+}
+
+///|
+/// Return the file kind of an output channel.
+///
+/// If the initialization of the output channel failed,
+/// for example when `stdout` does not exist (Windows) or is not a valid fd (Unix-like),
+/// this method will fail with error.
+pub fn Output::kind(self : Output) -> @fs.FileKind raise {
+  file_kind_from_fd_util(self.io.unwrap_or_error().kind())
 }
 
 ///|
