@@ -115,8 +115,9 @@ async fn[R : @io.BinaryReader, W : @io.BinaryWriter] Tls::server_from_pair(
   if self.ssl.use_private_key_file(private_key_file, private_key_type) != 1 {
     raise TlsError(@tls_util.get_tls_error())
   }
-  while self.ssl.accept() is ret && ret <= 0 {
-    self.handle_error(self.ssl.get_error(ret))
+  while (self.transport.write_seq, self.ssl.accept()) is (write_seq, ret) &&
+        ret <= 0 {
+    self.handle_error(self.ssl.get_error(ret), write_seq~)
   }
   self.transport.flush_write()
   self

@@ -280,7 +280,7 @@ fn BIO::read(bio : BIO, dst : @c_buffer.Buffer, len : Int32) -> Int32 {
 #cfg(not(platform="windows"))
 fn BIO::write(bio : BIO, src : @c_buffer.Buffer, len : Int32) -> Int32 {
   let ep = bio.get_endpoint()
-  guard ep.state is Normal else { -1 }
+  guard ep.state is Normal && ep.write_error is None else { -1 }
   let end = ep.write_buf.start + ep.write_buf.len
   let remaining = ep.write_buf.buf.length() - end
   guard remaining > 0 else {
@@ -290,6 +290,7 @@ fn BIO::write(bio : BIO, src : @c_buffer.Buffer, len : Int32) -> Int32 {
   let len = @cmp.minimum(len, remaining)
   src.blit_to_bytes(dst=ep.write_buf.buf, dst_offset=end, len~)
   ep.write_buf.len += len
+  ep.write_seq += 1
   len
 }
 
@@ -356,10 +357,18 @@ async fn SSL_CTX::client_with_custom_root(root_cert : String) -> SSL_CTX {
 
 ///|
 #cfg(not(platform="windows"))
-async fn Tls::handle_error(self : Tls, err : Int32) -> Unit {
+async fn Tls::handle_error(
+  self : Tls,
+  err : Int32,
+  write_seq~ : Int64 = -1,
+) -> Unit {
   match err {
     SSL_ERROR_WANT_READ => {
-      self.transport.flush_write()
+      if write_seq < 0 {
+        self.transport.flush_write()
+      } else {
+        self.transport.flush_write_since(write_seq)
+      }
       self.transport.read_more()
     }
     SSL_ERROR_WANT_WRITE => {
@@ -372,7 +381,9 @@ async fn Tls::handle_error(self : Tls, err : Int32) -> Unit {
         Closed => raise @io.UnexpectedEof
         Error(err) => raise err
       }
-      self.transport.write_buf.enlarge_to(1)
+      if self.transport.write_error is Some(err) {
+        raise err
+      }
     }
     SSL_ERROR_SSL | SSL_ERROR_SYSCALL =>
       raise TlsError(@tls_util.get_tls_error())
@@ -428,8 +439,9 @@ pub async fn[R : @io.BinaryReader, W : @io.BinaryWriter] Tls::client_from_pair(
       }
     }
   }
-  while self.ssl.connect() is ret && ret <= 0 {
-    self.handle_error(self.ssl.get_error(ret))
+  while (self.transport.write_seq, self.ssl.connect()) is (write_seq, ret) &&
+        ret <= 0 {
+    self.handle_error(self.ssl.get_error(ret), write_seq~)
   }
   self.transport.flush_write()
   self
@@ -444,8 +456,10 @@ impl @io.BinaryReaderImpl for Tls with fn raw_read_impl(
   max_len~,
 ) {
   let controller = @io.BinaryReaderImpl::get_controller(self.transport.reader)
-  let n = while self.ssl.read(buf, offset, max_len) is ret {
+  while (self.transport.write_seq, self.ssl.read(buf, offset, max_len))
+        is (write_seq, ret) {
     if ret > 0 {
+      self.transport.flush_write_since(write_seq)
       break ret
     }
     let err = self.ssl.get_error(ret)
@@ -462,13 +476,10 @@ impl @io.BinaryReaderImpl for Tls with fn raw_read_impl(
         break 0
       }
     }
-    self.handle_error(err)
+    self.handle_error(err, write_seq~)
   } nobreak {
     0
   }
-  // imposible
-  self.transport.flush_write()
-  n
 }
 
 ///|
@@ -491,11 +502,14 @@ impl @io.BinaryWriterImpl for Tls with fn raw_write_impl(
   offset~,
   len~,
 ) {
-  let n = while self.ssl.write(buf, offset, len) is ret {
+  self.transport.check_write()
+  self.transport.flush_write()
+  let n = while (self.transport.write_seq, self.ssl.write(buf, offset, len))
+                is (write_seq, ret) {
     if ret > 0 {
       break ret
     }
-    self.handle_error(self.ssl.get_error(ret))
+    self.handle_error(self.ssl.get_error(ret), write_seq~)
   } nobreak {
     0
   }
@@ -568,9 +582,13 @@ pub async fn Tls::shutdown(self : Tls) -> Unit {
     Closed => raise @io.UnexpectedEof
     Error(err) => raise err
   }
-  while self.ssl.shutdown() is ret && ret < 0 {
+  if self.transport.write_error is Some(err) {
+    raise err
+  }
+  while (self.transport.write_seq, self.ssl.shutdown()) is (write_seq, ret) &&
+        ret < 0 {
     let err = self.ssl.get_error(ret)
-    self.handle_error(err)
+    self.handle_error(err, write_seq~)
   } nobreak {
     self.transport.flush_write()
   }
@@ -657,4 +675,7 @@ let _unused : Unit = {
   ignore(@os_string.from_string)
   ignore((_ : @fs.File) => ())
   ignore(@errno_util.errno_to_string)
+  ignore((transport : Transport, buf : FixedArray[Byte]) => {
+    transport.flush_raw(buf, offset=0, len=0)
+  })
 }
