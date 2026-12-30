@@ -77,7 +77,19 @@ pub impl Show for Json with fn output(self, logger) {
       logger <+ "Number(\{cb => write_contents(cb)})"
     }
     String(s) => logger <+ "String(\{cb => Show::output(s, cb)})"
-    Array(a) => logger <+ "Array(\{cb => Show::output(a, cb)})"
-    Object(o) => logger <+ "Object(\{cb => Show::output(o, cb)})"
+    Array(a) => logger <+ "Array(\{cb => cb.write_iter(a.iter())})"
+    Object(o) => {
+      logger <+ "Object({"
+      let mut first = true
+      for k, v in o {
+        if first {
+          first = false
+        } else {
+          logger <+ ", "
+        }
+        logger <+ "\{cb => cb.write_object(k)}: \{cb => cb.write_object(v)}"
+      }
+      logger <+ "})"
+    }
   }
 }

@@ -718,58 +718,6 @@ test "Show for Ref" {
 }
 
 ///|
-#warnings("-deprecated")
-test "Show for FixedArray" {
-  debug_inspect(
-    (["a", "b", "c"] : FixedArray[_]).to_string(),
-    content=(
-      #|"[a, b, c]"
-    ),
-  )
-  debug_inspect(
-    ([] : FixedArray[String]).to_string(),
-    content=(
-      #|"[]"
-    ),
-  )
-}
-
-///|
-#warnings("-deprecated")
-test "Show for Array" {
-  debug_inspect(
-    ["a", "b", "c"].to_string(),
-    content=(
-      #|"[a, b, c]"
-    ),
-  )
-  debug_inspect(
-    ([] : Array[String]).to_string(),
-    content=(
-      #|"[]"
-    ),
-  )
-}
-
-///|
-#warnings("-deprecated")
-test "Show for ArrayView" {
-  let arr = ["a", "b", "c", "d"]
-  debug_inspect(
-    arr[1:3].to_string(),
-    content=(
-      #|"[b, c]"
-    ),
-  )
-  debug_inspect(
-    arr[2:2].to_string(),
-    content=(
-      #|"[]"
-    ),
-  )
-}
-
-///|
 test "Show for Char" {
   inspect(Show::to_string('a'), content="a")
   inspect(Show::to_string('字'), content="字")

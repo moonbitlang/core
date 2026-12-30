@@ -47,8 +47,6 @@ pub impl[A : Compare] Compare for Queue[A]
 pub impl[A] Default for Queue[A]
 pub impl[A : Eq] Eq for Queue[A]
 pub impl[A : Hash] Hash for Queue[A]
-#deprecated
-pub impl[A : Show] Show for Queue[A]
 pub impl[A : @debug.Debug] @debug.Debug for Queue[A]
 pub impl[A : @json.FromJson] @json.FromJson for Queue[A]
 pub impl[A : @json.ToJson] @json.ToJson for Queue[A]

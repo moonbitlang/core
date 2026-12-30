@@ -104,18 +104,6 @@ test "@hashset.iter" {
 }
 
 ///|
-#warnings("-deprecated")
-test "@hashset.to_string" {
-  let set = @hashset.empty()
-    .insert(1)
-    .insert(3)
-    .insert(0x0f_ff_ff_ff)
-    .insert(42)
-  let content = set.iter().collect()
-  @test.assert_eq(set.to_string(), "@immut/hashset.from_array(\{content})")
-}
-
-///|
 test "@hashset.from_array" {
   let set = @hashset.HashSet(["1", "2", "42"])
   inspect(set.contains("1"), content="true")

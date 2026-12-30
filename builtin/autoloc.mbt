@@ -101,7 +101,7 @@ pub(all) struct ArgsLoc(Array[SourceLoc?])
 #warnings("-deprecated")
 pub impl Show for ArgsLoc with fn output(self, logger) {
   let ArgsLoc(arr) = self
-  Show::output(arr, logger)
+  logger.write_iter(arr.iter())
 }
 
 ///|

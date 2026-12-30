@@ -725,28 +725,6 @@ fn calc_grow_threshold(capacity : Int32) -> Int32 {
 // Utils
 
 ///|
-#deprecated("Use Debug instead of Show for debugging purposes. See https://github.com/moonbitlang/core/blob/main/debug/README.mbt.md")
-pub impl[K : Show, V : Show] Show for Map[K, V]
-
-///|
-pub impl[K : Show, V : Show] Show for Map[K, V] with fn output(self, logger) {
-  logger <+ "{"
-  for x = 0, y = self.head {
-    match (x, y) {
-      (_, None) => break logger <+ "}"
-      (i, Some({ key, value, next, .. })) => {
-        if i > 0 {
-          logger <+ ", "
-        }
-        logger <+
-          "\{cb => cb.write_object(key)}: \{cb => cb.write_object(value)}"
-        continue i + 1, next
-      }
-    }
-  }
-}
-
-///|
 /// Get the number of key-value pairs in the map.
 #alias(size, deprecated)
 pub fn[K, V] Map::length(self : Map[K, V]) -> Int32 {

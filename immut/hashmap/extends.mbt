@@ -36,8 +36,3 @@ pub extend HashMap with Eq::{not_equal}
 #deprecated("Use `Hash::hash_combine` instead", skip_current_package=true)
 #doc(hidden)
 pub extend HashMap with Hash::{hash_combine}
-
-///|
-#deprecated("Use `@debug.Debug` instead of `Show` for collections", skip_current_package=true)
-#doc(hidden)
-pub extend HashMap with Show::{to_string}

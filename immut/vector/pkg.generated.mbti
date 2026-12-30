@@ -70,8 +70,6 @@ pub impl[A : Compare] Compare for Vector[A]
 pub impl[A] Default for Vector[A]
 pub impl[A : Eq] Eq for Vector[A]
 pub impl[A : Hash] Hash for Vector[A]
-#deprecated
-pub impl[A : Show] Show for Vector[A]
 pub impl[A : @debug.Debug] @debug.Debug for Vector[A]
 pub impl[A : @json.FromJson] @json.FromJson for Vector[A]
 pub impl[A : @json.ToJson] @json.ToJson for Vector[A]

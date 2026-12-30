@@ -58,22 +58,6 @@ pub fn[X] Iter::size_hint(self : Iter[X]) -> Int32? {
 }
 
 ///|
-#deprecated("Use Debug instead of Show for debugging purposes. See https://github.com/moonbitlang/core/blob/main/debug/README.mbt.md")
-pub impl[X : Show] Show for Iter[X]
-
-///|
-pub impl[X : Show] Show for Iter[X] with fn output(self, logger) {
-  logger <+ "["
-  if self.next() is Some(x) {
-    logger.write_object(x)
-    while self.next() is Some(x) {
-      logger <+ ", \{cb => cb.write_object(x)}"
-    }
-  }
-  logger <+ "]"
-}
-
-///|
 /// Iterates over each element in the iterator, applying the function `f` to each element.
 ///
 /// # Type Parameters

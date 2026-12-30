@@ -52,19 +52,6 @@ fn[K : Show, V : Show] SortedMap::debug_tree(self : SortedMap[K, V]) -> String {
 }
 
 ///|
-#deprecated("Use @debug.Debug instead of Show for debugging purposes. See https://github.com/moonbitlang/core/blob/main/debug/README.mbt.md")
-pub impl[K : Show, V : Show] Show for SortedMap[K, V]
-
-///|
-#warnings("-deprecated")
-pub impl[K : Show, V : Show] Show for SortedMap[K, V] with fn output(
-  self,
-  logger,
-) {
-  logger.write_iter(self.iter(), prefix="@sorted_map.from_array([", suffix="])")
-}
-
-///|
 pub impl[K : Show, V : @json.ToJson] @json.ToJson for SortedMap[K, V] with fn to_json(
   self,
 ) {

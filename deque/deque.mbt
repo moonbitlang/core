@@ -77,38 +77,6 @@ fn[T] UninitializedArray::unsafe_set(
 ) -> Unit = "%fixedarray.unsafe_set"
 
 ///|
-/// Implements the `Show` trait for deque, enabling string representation of
-/// deque elements for display purposes.
-///
-/// Parameters:
-///
-/// * `self` : The deque to be displayed.
-/// * `logger` : The output buffer where the string representation will be
-/// written.
-///
-/// Example:
-///
-/// ```mbt check
-/// test {
-///   let dq = @deque.from_array([1, 2, 3])
-///   @debug.debug_inspect(
-///     dq,
-///     content=(
-///       #|<Deque: [1, 2, 3]>
-///     ),
-///   )
-/// }
-/// ```
-///
-#deprecated("Use @debug.Debug instead of Show for debugging purposes. See https://github.com/moonbitlang/core/blob/main/debug/README.mbt.md")
-pub impl[A : Show] Show for Deque[A]
-
-///|
-pub impl[A : Show] Show for Deque[A] with fn output(self, logger) {
-  logger.write_iter(self.iter(), prefix="@deque.from_array([", suffix="])")
-}
-
-///|
 /// Implements the `Hash` trait for `Deque`, allowing deques to be used in
 /// hash-based data structures such as hash tables and sets.
 ///

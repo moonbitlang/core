@@ -65,17 +65,6 @@ pub impl[A : Eq] Eq for List[A] with fn equal(self, other) -> Bool {
 }
 
 ///|
-#deprecated("Use @debug.Debug instead of Show for debugging purposes. See https://github.com/moonbitlang/core/blob/main/debug/README.mbt.md")
-pub impl[A : Show] Show for List[A]
-
-///|
-/// Show implementation for List.
-/// Outputs the list in the format @list.from_array([element1, element2, ...]).
-pub impl[A : Show] Show for List[A] with fn output(xs, logger) {
-  logger.write_iter(xs.iter(), prefix="@list.from_array([", suffix="])")
-}
-
-///|
 /// ToJson implementation for List.
 /// Converts a list to a JSON array.
 ///

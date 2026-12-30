@@ -65,8 +65,6 @@ pub fn[K : Eq + Hash, V] HashMap::update(Self[K, V], K, (V?) -> V? raise?) -> Se
 #alias(elems, deprecated)
 pub fn[K, V] HashMap::values(Self[K, V]) -> Iter[V]
 pub impl[K : Hash, V : Hash] Hash for HashMap[K, V]
-#deprecated
-pub impl[K : Show, V : Show] Show for HashMap[K, V]
 pub impl[K : @debug.Debug, V : @debug.Debug] @debug.Debug for HashMap[K, V]
 
 // Type aliases

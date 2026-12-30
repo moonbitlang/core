@@ -164,7 +164,7 @@ test "array_blit_to_grows_dst" {
   let src = [1, 2, 3, 4]
   let dst = [9]
   src.blit_to(dst, len=3, src_offset=1, dst_offset=1)
-  inspect(dst, content="[9, 2, 3, 4]")
+  debug_inspect(dst, content="[9, 2, 3, 4]")
 }
 
 ///|
