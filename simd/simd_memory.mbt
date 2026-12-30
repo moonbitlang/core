@@ -144,26 +144,24 @@ pub fn i8x16_shuffle(
   i14 : Int32,
   i15 : Int32,
 ) -> V128 {
-  pack_u8x16_by(fn(i) {
-    match i {
-      0 => shuffle_lane(value, other, i0)
-      1 => shuffle_lane(value, other, i1)
-      2 => shuffle_lane(value, other, i2)
-      3 => shuffle_lane(value, other, i3)
-      4 => shuffle_lane(value, other, i4)
-      5 => shuffle_lane(value, other, i5)
-      6 => shuffle_lane(value, other, i6)
-      7 => shuffle_lane(value, other, i7)
-      8 => shuffle_lane(value, other, i8)
-      9 => shuffle_lane(value, other, i9)
-      10 => shuffle_lane(value, other, i10)
-      11 => shuffle_lane(value, other, i11)
-      12 => shuffle_lane(value, other, i12)
-      13 => shuffle_lane(value, other, i13)
-      14 => shuffle_lane(value, other, i14)
-      _ => shuffle_lane(value, other, i15)
-    }
-  })
+  // Keep the fallback closure-free on backends without this intrinsic.
+  let lo = shuffle_lane(value, other, i0).to_uint64() |
+    (shuffle_lane(value, other, i1).to_uint64() << 8) |
+    (shuffle_lane(value, other, i2).to_uint64() << 16) |
+    (shuffle_lane(value, other, i3).to_uint64() << 24) |
+    (shuffle_lane(value, other, i4).to_uint64() << 32) |
+    (shuffle_lane(value, other, i5).to_uint64() << 40) |
+    (shuffle_lane(value, other, i6).to_uint64() << 48) |
+    (shuffle_lane(value, other, i7).to_uint64() << 56)
+  let hi = shuffle_lane(value, other, i8).to_uint64() |
+    (shuffle_lane(value, other, i9).to_uint64() << 8) |
+    (shuffle_lane(value, other, i10).to_uint64() << 16) |
+    (shuffle_lane(value, other, i11).to_uint64() << 24) |
+    (shuffle_lane(value, other, i12).to_uint64() << 32) |
+    (shuffle_lane(value, other, i13).to_uint64() << 40) |
+    (shuffle_lane(value, other, i14).to_uint64() << 48) |
+    (shuffle_lane(value, other, i15).to_uint64() << 56)
+  make(lo, hi)
 }
 
 ///|
