@@ -37,9 +37,11 @@ fn OsEnv::add_entry(
 fn OsEnv::make(extra_env : Map[String, String], inherit_env~ : Bool) -> OsEnv {
   let env = OsEnv::new(inherit_env)
   for k, v in extra_env {
-    let key_len = k.length()
-    let value_len = v.length()
-    env.add_entry(key=k, key_len~, value=v, value_len~)
+    if !k.contains_code_unit(0) {
+      let key_len = k.length()
+      let value_len = v.length()
+      env.add_entry(key=k, key_len~, value=v, value_len~)
+    }
   }
   env
 }

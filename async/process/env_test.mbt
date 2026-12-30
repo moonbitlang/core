@@ -110,3 +110,43 @@ async test "set_env injection value" {
   )
   inspect(result.stdout_text().trim_end(chars="\r\n"))
 }
+
+///|
+async test "set_env injection key with inherit_env=false" {
+  let test_prog = dump_env_prog.wait()
+  let only_bad = @process.run(
+    test_prog,
+    [],
+    extra_env={ "BAD\u{0000}KEY": "val" },
+    inherit_env=false,
+    stdout=Collect,
+  )
+  inspect(only_bad.exit_code, content="0")
+  inspect(only_bad.stdout_text(), content="")
+
+  let mixed = @process.run(
+    test_prog,
+    [],
+    extra_env={ "BAD\u{0000}KEY": "val", "GOOD_KEY": "good_val" },
+    inherit_env=false,
+    stdout=Collect,
+  )
+  inspect(mixed.exit_code, content="0")
+  inspect(
+    mixed.stdout_text().replace_all(old="\r\n", new="\n"),
+    content=(
+      #|GOOD_KEY=good_val
+      #|
+    ),
+  )
+
+  let empty = @process.run(
+    test_prog,
+    [],
+    extra_env={},
+    inherit_env=false,
+    stdout=Collect,
+  )
+  inspect(empty.exit_code, content="0")
+  inspect(empty.stdout_text(), content="")
+}
