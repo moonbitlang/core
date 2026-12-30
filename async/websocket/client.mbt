@@ -82,6 +82,42 @@ pub async fn Conn::from_http_client(
 }
 
 ///|
+fn resolve_ws_url(url : StringView) -> (String, StringView, String) raise {
+  guard url.split_once("://") is Some((protocol, rest)) &&
+    protocol.length() > 0 &&
+    !protocol.contains("/") &&
+    !protocol.contains("?") &&
+    !protocol.contains("#") else {
+    raise InvalidHandshake("Invalid URL: missing protocol")
+  }
+  let http_protocol = match protocol {
+    "ws" => "http"
+    "wss" => "https"
+    protocol => raise InvalidHandshake("Invalid protocol: \{protocol}")
+  }
+  let (host, path) = lexmatch rest {
+    (re"^[^/?#]*" as host, after=rest_after) => {
+      let rest_after = match rest_after.split_once("#") {
+        Some((before, _)) => before
+        None => rest_after
+      }
+      let path = if rest_after.length() == 0 {
+        "/"
+      } else if rest_after.has_prefix("/") {
+        rest_after.to_owned()
+      } else {
+        "/\{rest_after}"
+      }
+      (host, path)
+    }
+  }
+  guard host.length() > 0 else {
+    raise InvalidHandshake("Invalid URL: missing host")
+  }
+  (http_protocol, host, path)
+}
+
+///|
 /// Connect to a WebSocket server via the given URL.
 /// The protocol of the URL must be either `ws` (for unencrypted WebSocket connection)
 /// or `wss` (for TLS encrypted WebSocket connection).
@@ -107,19 +143,7 @@ pub async fn Conn::connect(
   headers~ : @http.Headers = Map([]),
   proxy? : @http.Proxy,
 ) -> Conn {
-  guard url.split_once("://") is Some((protocol, rest)) else {
-    abort("`@websocket.Conn::connect()`: invalid URL: missing protocol")
-  }
-  let http_protocol = match protocol {
-    "ws" => "http"
-    "wss" => "https"
-    protocol =>
-      abort("`@websocket.Conn::connect()`: invalid protocol \{protocol}")
-  }
-  let (host, path) = lexmatch rest {
-    (re"^[^/]*" as host, after=path) =>
-      (host, if path.length() > 0 { path } else { "/" })
-  }
+  let (http_protocol, host, path) = resolve_ws_url(url)
   let conn = @http.ClientConnection("\{http_protocol}://\{host}", proxy?)
   Conn::from_http_client(conn, path, extra_headers=headers)
 }
