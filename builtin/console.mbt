@@ -178,6 +178,48 @@ test {
 }
 
 ///|
+fn json_escape_view_to(s : StringView, logger : &Logger) -> Unit {
+  let len = s.length()
+  logger.write_char('"')
+  let mut run_start = 0
+  for i in 0..<len {
+    let code = s.unsafe_get(i)
+    let esc = match code {
+      '"' => "\\\""
+      '\\' => "\\\\"
+      '\b' => "\\b"
+      '\f' => "\\f"
+      '\n' => "\\n"
+      '\r' => "\\r"
+      '\t' => "\\t"
+      0..<0x20 => "\\u00\{code.to_byte().to_hex()}"
+      _ => continue
+    }
+    if i > run_start {
+      logger.write_view(s.unsafe_view(start=run_start, end=i))
+    }
+    logger.write_string(esc)
+    run_start = i + 1
+  }
+  if run_start == 0 {
+    logger.write_view(s)
+  } else if run_start < len {
+    logger.write_view(s.unsafe_view(start=run_start, end=len))
+  }
+  logger.write_char('"')
+}
+
+///|
+fn json_escape_string(s : String) -> String {
+  let len = s.length()
+  let buf = StringBuilder(
+    capacity=if len <= 0x7ffffffd { len + 2 } else { len },
+  )
+  json_escape_view_to(s, buf)
+  buf.to_string()
+}
+
+///|
 /// Tests if the string representation of an object matches the expected content.
 /// Used primarily in test cases to verify the correctness of `Show`
 /// implementations and program outputs.
@@ -217,8 +259,8 @@ pub fn inspect(
   if actual != content {
     let loc = loc.to_json_string()
     let args_loc = args_loc.to_json()
-    let expect_escaped = content.escape()
-    let actual_escaped = actual.escape()
+    let expect_escaped = json_escape_string(content)
+    let actual_escaped = json_escape_string(actual)
     let expect_base64 = "\"\{base64_encode_string_codepoint(content)}\""
     let actual_base64 = "\"\{base64_encode_string_codepoint(actual)}\""
     raise InspectError(
