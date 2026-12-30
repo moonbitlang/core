@@ -709,3 +709,142 @@ test "json_inspect reports locations when the check fails" {
     content="true",
   )
 }
+
+///|
+test "transform deep nested array and object" {
+  let depth = 10000
+  let deep_arr : Json = for _ in 1..<=depth; j = ({ "x": 1, "drop": 2 } : Json) {
+    continue [j]
+  } nobreak {
+    j
+  }
+  let transformed_arr = deep_arr.transform(
+    Replacer((k, v) => {
+      if k == "drop" {
+        None
+      } else if v is Number(n, ..) {
+        Some(Json::number(n + 10))
+      } else {
+        Some(v)
+      }
+    }),
+  )
+  let leaf_arr = for _ in 1..<=depth; cur = transformed_arr {
+    guard cur is Array([inner]) else { fail("expected single-element array") }
+    continue inner
+  } nobreak {
+    cur
+  }
+  @json.json_inspect(leaf_arr, content={ "x": 11 })
+
+  let deep_obj : Json = for _ in 1..<=depth; j = ({ "x": 1, "drop": 2 } : Json) {
+    continue { "a": j, "drop": 99 }
+  } nobreak {
+    j
+  }
+  let transformed_obj = deep_obj.transform(
+    Replacer((k, v) => {
+      if k == "drop" {
+        None
+      } else if v is Number(n, ..) {
+        Some(Json::number(n + 10))
+      } else {
+        Some(v)
+      }
+    }),
+  )
+  let leaf_obj = for _ in 1..<=depth; cur = transformed_obj {
+    guard cur is Object(m) && m.length() == 1 && m.get("a") is Some(inner) else {
+      fail("expected single-key object")
+    }
+    continue inner
+  } nobreak {
+    cur
+  }
+  @json.json_inspect(leaf_obj, content={ "x": 11 })
+
+  // Deep alternating object / array nesting
+  let deep_mixed : Json = for i in 1..<=depth; j = ({ "leaf": 1 } : Json) {
+    if i % 2 == 0 {
+      continue { "k": j, "skip": { "never": 1 } }
+    } else {
+      continue [j]
+    }
+  } nobreak {
+    j
+  }
+  let transformed_mixed = deep_mixed.transform(
+    Replacer((k, v) => {
+      if k == "skip" {
+        None
+      } else if v is Number(n, ..) {
+        Some(Json::number(n + 1))
+      } else {
+        Some(v)
+      }
+    }),
+  )
+  let leaf_mixed = for step in 0..<depth; cur = transformed_mixed {
+    let i = depth - step
+    if i % 2 == 0 {
+      guard cur is Object(m) && m.length() == 1 && m.get("k") is Some(inner) else {
+        fail("expected single-key object")
+      }
+      continue inner
+    } else {
+      guard cur is Array([inner]) else { fail("expected single-element array") }
+      continue inner
+    }
+  } nobreak {
+    cur
+  }
+  @json.json_inspect(leaf_mixed, content={ "leaf": 2 })
+}
+
+///|
+test "transform preserves depth-first replacer order and fresh containers" {
+  let visited : Array[String] = []
+  let input : Json = {
+    "a": { "a1": 1 },
+    "skip": { "never": 2 },
+    "b": [1, { "b1": 3 }],
+    "c": 4,
+  }
+  let out = input.transform(
+    Replacer((k, v) => {
+      visited.push(k)
+      match k {
+        "skip" => None
+        "c" => Some({ "nested": 10 })
+        "nested" =>
+          match v {
+            Number(n, ..) => Some(Json::number(n * 2))
+            _ => Some(v)
+          }
+        _ => Some(v)
+      }
+    }),
+  )
+  debug_inspect(
+    visited,
+    content="[\"a\", \"a1\", \"skip\", \"b\", \"b1\", \"c\", \"nested\"]",
+  )
+  @json.json_inspect(out, content={
+    "a": { "a1": 1 },
+    "b": [1, { "b1": 3 }],
+    "c": { "nested": 20 },
+  })
+
+  // Empty containers must return fresh values rather than aliasing input
+  let empty_arr_in : Array[Json] = []
+  let empty_arr_json = Json::array(empty_arr_in)
+  let empty_arr_out = empty_arr_json.transform(Replacer((_, v) => Some(v)))
+  empty_arr_in.push(1)
+  @json.json_inspect(empty_arr_out, content=[])
+
+  let empty_obj_in : Map[String, Json] = Map([])
+  let empty_obj_json = Json::object(empty_obj_in)
+  let empty_obj_out = empty_obj_json.transform(Replacer((_, v) => Some(v)))
+  empty_obj_in["x"] = 1
+  @json.json_inspect(empty_obj_out, content=Json::empty_object())
+}
