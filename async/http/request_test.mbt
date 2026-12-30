@@ -170,3 +170,31 @@ test "CaseInsensitiveString promotes equal, compare and hash" {
   inspect(a.compare(c) != 0, content="true")
   inspect(hash(a) == b.hash(), content="true")
 }
+
+///|
+#cfg(any(target="native", target="wasm"))
+async test "Content-Encoding identity end-to-end" {
+  @async.with_task_group() <| group => {
+    let server = @http.Server(@socket.Addr::parse("127.0.0.1:0"))
+    let port = server.local_addr().port
+    group.spawn_bg(no_wait=true) <| () => {
+      server.run_forever() <| ((req, conn) => {
+        let encoding = if req.path == "/upper" {
+          "  IDENTITY\t"
+        } else {
+          "identity"
+        }
+        conn.send_response(200, "OK", extra_headers={
+          "Content-Encoding": encoding,
+        })
+        conn.text.write("plain-\{req.path}")
+      })
+    }
+    let (r1, b1) = @http.get("http://127.0.0.1:\{port}/lower")
+    inspect(r1.code, content="200")
+    inspect(b1.text(), content="plain-/lower")
+    let (r2, b2) = @http.get("http://127.0.0.1:\{port}/upper")
+    inspect(r2.code, content="200")
+    inspect(b2.text(), content="plain-/upper")
+  }
+}
