@@ -170,3 +170,27 @@ test "CaseInsensitiveString promotes equal, compare and hash" {
   inspect(a.compare(c) != 0, content="true")
   inspect(hash(a) == b.hash(), content="true")
 }
+
+///|
+async test "query without slash across targets" {
+  let log = StringBuilder()
+  @async.with_task_group() <| group => {
+    let port = test_server(group, log)
+    let (r1, b1) = @http.get("http://127.0.0.1:\{port}?a=1")
+    inspect(r1.code, content="200")
+    inspect(b1.text(), content="/?a=1")
+    let (r2, b2) = @http.get("http://127.0.0.1:\{port}?next=/a")
+    inspect(r2.code, content="200")
+    inspect(b2.text(), content="/?next=/a")
+    let (r3, b3) = @http.get("http://127.0.0.1:\{port}?a=1#frag")
+    inspect(r3.code, content="200")
+    inspect(b3.text(), content="/?a=1")
+    let client_rejected = try {
+      ignore(@http.ClientConnection("http://127.0.0.1:\{port}?a=1"))
+      false
+    } catch {
+      _ => true
+    }
+    assert_true(client_rejected)
+  }
+}

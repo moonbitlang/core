@@ -97,6 +97,10 @@ async fn test_server(group : @async.TaskGroup, log : &Logger) -> UInt16 {
           @async.sleep(300)
           conn..send_response(200, "OK").end_response()
         }
+        path if path.has_prefix("/?") => {
+          conn.send_response(200, "OK")
+          conn.text.write(path)
+        }
         path => raise Failure("unknown request path: \{path}")
       }
     })
@@ -179,6 +183,11 @@ extern "js" fn Server::create(
   #|           }, 300)
   #|         })
   #|       })
+  #|       return
+  #|     }
+  #|     if (req.url.startsWith('/?')) {
+  #|       response.statusCode = 200
+  #|       response.end(req.url)
   #|       return
   #|     }
   #|     throw Error(`unknown request path: ${req.url}`)

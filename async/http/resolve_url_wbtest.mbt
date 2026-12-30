@@ -78,6 +78,82 @@ test "resolve_url" {
       #|(Http, "www.example.org:10042", "/path")
     ),
   )
+  @debug.debug_inspect(
+    to_owned(resolve_url("http://127.0.0.1:8080?a=1")),
+    content=(
+      #|(Http, "127.0.0.1:8080", "/?a=1")
+    ),
+  )
+  @debug.debug_inspect(
+    to_owned(resolve_url("http://example.com?next=/a")),
+    content=(
+      #|(Http, "example.com", "/?next=/a")
+    ),
+  )
+  @debug.debug_inspect(
+    to_owned(resolve_url("https://example.com?a=1&b=2")),
+    content=(
+      #|(Https, "example.com", "/?a=1&b=2")
+    ),
+  )
+  @debug.debug_inspect(
+    to_owned(resolve_url("http://[::1]:8080?a=1")),
+    content=(
+      #|(Http, "[::1]:8080", "/?a=1")
+    ),
+  )
+  @debug.debug_inspect(
+    to_owned(resolve_url("http://example.com?")),
+    content=(
+      #|(Http, "example.com", "/?")
+    ),
+  )
+  @debug.debug_inspect(
+    to_owned(resolve_url("http://example.com#frag")),
+    content=(
+      #|(Http, "example.com", "/")
+    ),
+  )
+  @debug.debug_inspect(
+    to_owned(resolve_url("http://example.com#frag/a")),
+    content=(
+      #|(Http, "example.com", "/")
+    ),
+  )
+  @debug.debug_inspect(
+    to_owned(resolve_url("http://example.com?a=1#frag")),
+    content=(
+      #|(Http, "example.com", "/?a=1")
+    ),
+  )
+  @debug.debug_inspect(
+    to_owned(resolve_url("http://example.com/path?a=1#frag")),
+    content=(
+      #|(Http, "example.com", "/path?a=1")
+    ),
+  )
+  @debug.debug_inspect(
+    to_owned(resolve_url("http://example.com/path#frag?b=2")),
+    content=(
+      #|(Http, "example.com", "/path")
+    ),
+  )
+  @debug.debug_inspect(
+    @test.expect_error(() => to_owned(resolve_url("http://"))),
+    content="InvalidFormat",
+  )
+  @debug.debug_inspect(
+    @test.expect_error(() => to_owned(resolve_url("http:///path"))),
+    content="InvalidFormat",
+  )
+  @debug.debug_inspect(
+    @test.expect_error(() => to_owned(resolve_url("http://?a=1"))),
+    content="InvalidFormat",
+  )
+  @debug.debug_inspect(
+    @test.expect_error(() => to_owned(resolve_url("http://#frag"))),
+    content="InvalidFormat",
+  )
 }
 
 ///|
