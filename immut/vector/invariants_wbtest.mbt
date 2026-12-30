@@ -207,6 +207,29 @@ fn check_contents(
   }
 }
 
+///|
+test "appending a full leaf after a partial radix leaf" {
+  // Exercise a new sibling, a new root, and propagation through ancestors.
+  for count in [1, 2, 32, 33, 64, 1024] {
+    let last = (count - 1) * BRANCHING_FACTOR
+    let leaves = Array::makei(count, i => {
+      let len = if i == count - 1 { 1 } else { BRANCHING_FACTOR }
+      FixedArray::makei(len, j => i * BRANCHING_FACTOR + j)
+    })
+    let shift = shift_of_leaf_count(count)
+    let tree = from_leaves(leaves, shift)
+    let (next, next_shift) = tree.append_right_leaf(
+      shift,
+      FixedArray::makei(BRANCHING_FACTOR, i => last + 1 + i),
+    )
+    check_tree(next, next_shift, "append after \{count} leaves")
+    @test.assert_eq(next.size(next_shift), last + 1 + BRANCHING_FACTOR)
+    for i in last..<=(last + BRANCHING_FACTOR) {
+      @test.assert_eq(next.get(i, next_shift), i)
+    }
+  }
+}
+
 //-----------------------------------------------------------------------------
 // Regression: a full node that still carries sizes
 //-----------------------------------------------------------------------------
