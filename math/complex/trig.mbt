@@ -244,6 +244,7 @@ fn reduce_pi_scaled(x : Double, exp_add : Int32) -> Double {
 ///|
 /// Computes `(sin(2*x), cos(2*x))` for finite `x` without overflowing `2*x`
 /// when `|x| > 2^1023`.
+#hint_return_multi_value
 fn sincos2(x : Double) -> (Double, Double) {
   let x2 = 2.0 * x
   if x2.is_finite() {

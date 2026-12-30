@@ -36,6 +36,7 @@ pub const PI = 0x3.243F6A8885A308CA8A54
 /// Reduces a finite `x` to `(r, q)` with `x = r + q * pi/2` (modulo `2 * pi`)
 /// and `|r|` at most about `pi/4`. The remainder is a `Double`: rounding it to
 /// `Float` would already cost the callers more than half an ulp.
+#hint_return_multi_value
 fn trig_reduce(x : @float.Float) -> (Double, Int32) {
   if x.abs() < 0x1.921fb6p28 {
     // |x| < 2^28 * (pi/2), FreeBSD e_rem_pio2f.c. pio2_1 has 25 bits, so

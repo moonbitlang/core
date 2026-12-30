@@ -959,6 +959,7 @@ pub fn StringView::clamped_view(
 ///   inspect(q2, content="")
 /// }
 /// ```
+#hint_return_multi_value
 pub fn String::split_at(self : String, at : Int32) -> (StringView, StringView) {
   let len = self.length()
   let mut cut = if at < 0 { 0 } else if at > len { len } else { at }
@@ -985,6 +986,7 @@ pub fn String::split_at(self : String, at : Int32) -> (StringView, StringView) {
 ///   inspect(q, content="😀cd")
 /// }
 /// ```
+#hint_return_multi_value
 pub fn StringView::split_at(
   self : StringView,
   at : Int32,

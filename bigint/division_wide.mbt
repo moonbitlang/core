@@ -48,6 +48,7 @@ fn BigInt::div_mod_mag(self : BigInt, other : BigInt) -> (BigInt, BigInt) {
 ///|
 /// Normalize once around the recursive division. Every recursive divisor is a
 /// high slice of this normalized divisor, so its top bit remains set.
+#hint_return_multi_value
 fn BigInt::div_mod_recursive(self : BigInt, other : BigInt) -> (BigInt, BigInt) {
   let shift = nlz(other.limbs.unsafe_get(other.len - 1))
   let u = if shift == 0 { self } else { self << shift }
@@ -81,6 +82,7 @@ fn div_mod_normalized(u : BigInt, v : BigInt) -> (BigInt, BigInt) {
 /// `work` is cloned once and then updated in place. `work_end` excludes stale
 /// processed limbs, so each step copies only its at-most-three-digit window
 /// instead of rebuilding the entire unprocessed low prefix.
+#hint_return_multi_value
 fn div_mod_recursive_steps(u : BigInt, v : BigInt) -> (BigInt, BigInt) {
   let n = v.len
   let block = n / 2
@@ -122,6 +124,7 @@ fn div_mod_recursive_steps(u : BigInt, v : BigInt) -> (BigInt, BigInt) {
 /// Dropping `block - 1` low limbs gives a tightly bounded overestimate. The low
 /// halves refine it with one multiplication and, exceptionally, one or two
 /// add-back corrections.
+#hint_return_multi_value
 fn div_recursive_step(
   window : BigInt,
   divisor : BigInt,

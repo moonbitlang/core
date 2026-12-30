@@ -240,6 +240,7 @@ fn[T] Tree::set(
 /// 
 /// Precondition:
 /// - The height of `self` = `shift` / `NUM_BITS` (the height starts from 0).
+#hint_return_multi_value
 #owned(value)
 fn[T] Tree::push_end(
   self : Tree[T],
@@ -519,6 +520,7 @@ fn[A] Tree::concat(
 ///
 /// `top` is `true` if the resulting node has no upper node.
 /// Returns the new node and its shift.
+#hint_return_multi_value
 fn[A] rebalance(
   left : Tree[A],
   center : Tree[A],
@@ -645,6 +647,7 @@ fn[A] tri_merge(
 /// Termination: each pass drops `new_len` by one and `new_len` is bounded
 /// below by `opt_len + e_max_2`. `i` is only rewound by one per pass, after
 /// having advanced by at least one, so it never goes negative.
+#hint_return_multi_value
 fn[A] redis_plan(t : FixedArray[Tree[A]]) -> (FixedArray[Int32], Int32) {
   let node_counts = FixedArray::makei(t.length(), i => t[i].local_size())
   let total_nodes = node_counts.fold(init=0, (acc, x) => acc + x)

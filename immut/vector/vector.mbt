@@ -470,6 +470,7 @@ pub fn[A] Vector::concat(self : Vector[A], other : Vector[A]) -> Vector[A] {
 
 ///|
 /// Split the vector into `[0, index)` and `[index, len)`.
+#hint_return_multi_value
 pub fn[A] Vector::split(
   self : Vector[A],
   index : Int32,

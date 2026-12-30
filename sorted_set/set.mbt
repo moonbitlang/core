@@ -259,6 +259,7 @@ fn[V] concat(left : Node[V]?, right : Node[V]?) -> Node[V]? {
 
 ///|
 /// Removes the minimum value from a tree, returning it and the remaining tree.
+#hint_return_multi_value
 fn[V] remove_min(node : Node[V]) -> (V, Node[V]?) {
   match node.left {
     None => (node.value, node.right)
@@ -845,6 +846,7 @@ fn[V] rotate_rl(n : Node[V]) -> Node[V] {
 }
 
 ///|
+#hint_return_multi_value
 #owned(value)
 fn[V : Compare] add_node(root : Node[V]?, value : V) -> (Node[V]?, Bool) {
   match root {
@@ -870,6 +872,7 @@ fn[V : Compare] add_node(root : Node[V]?, value : V) -> (Node[V]?, Bool) {
 }
 
 ///|
+#hint_return_multi_value
 fn[V : Compare] delete_node(root : Node[V], value : V) -> (Node[V]?, Bool) {
   let comp = value.compare(root.value)
   if comp == 0 {

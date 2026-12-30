@@ -127,6 +127,7 @@ fn GhashKey::new(h : FixedArray[Byte]) -> GhashKey {
 ///|
 /// Multiply `(y_hi, y_lo)` by `H` in GF(2^128) modulo `x^128 + x^7 + x^2 + x + 1`
 /// using NIST SP 800-38D bit-reflected representation.
+#hint_return_multi_value
 fn GhashKey::mul(
   self : GhashKey,
   y_hi : UInt64,
@@ -159,6 +160,7 @@ fn GhashKey::mul(
 }
 
 ///|
+#hint_return_multi_value
 fn GhashKey::update_view(
   self : GhashKey,
   y_hi : UInt64,
@@ -192,6 +194,7 @@ fn GhashKey::update_view(
 }
 
 ///|
+#hint_return_multi_value
 fn GhashKey::update_fixed(
   self : GhashKey,
   y_hi : UInt64,

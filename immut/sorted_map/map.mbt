@@ -39,6 +39,7 @@ pub fn[K : Compare, V] SortedMap::insert(
 }
 
 ///|
+#hint_return_multi_value
 fn[K, V] SortedMap::split_max(
   self : SortedMap[K, V],
 ) -> (K, V, SortedMap[K, V]) {
@@ -53,6 +54,7 @@ fn[K, V] SortedMap::split_max(
 }
 
 ///|
+#hint_return_multi_value
 fn[K, V] SortedMap::split_min(
   self : SortedMap[K, V],
 ) -> (K, V, SortedMap[K, V]) {
@@ -249,6 +251,7 @@ pub fn[K : Compare, V] SortedMap::merge(
 
 ///|
 /// Splits the map by a key into (keys < k, value at k, keys > k).
+#hint_return_multi_value
 fn[K : Compare, V] SortedMap::split(
   self : SortedMap[K, V],
   key : K,
