@@ -189,3 +189,25 @@ async test "stdout=Discard" {
     }
   }
 }
+
+///|
+async test "stdout=Inherit stderr=DuplicateStdout" {
+  let spawn = spawn_prog.wait()
+  let cat = cat.wait()
+  @async.with_task_group <| group => {
+    let proc = @process.spawn(
+      group,
+      spawn,
+      ["-duplicate-stdout", "-propagate-exit-code", cat, "-stderr"],
+      stdin=FeedFromParent,
+      stdout=Collect,
+    )
+    group.spawn_bg() <| () => {
+      defer proc.stdin.close()
+      proc.stdin.text.write("abcd")
+    }
+    defer proc.stdout.close()
+    inspect(proc.stdout.text.read_all(), content="abcd")
+    inspect(proc.wait(), content="0")
+  }
+}
