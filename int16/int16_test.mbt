@@ -353,6 +353,21 @@ test "Int16::shr" {
 }
 
 ///|
+// Shift counts on Int16 follow Int32's low-5-bit rule before truncating back.
+test "Int16 shift counts wrap mod 32" {
+  let shl = (a : Int16, b : Int32) => a << b
+  let shr = (a : Int16, b : Int32) => a >> b
+  inspect(shl(1, 32), content="1")
+  inspect(shl(1, 33), content="2")
+  inspect(shl(-1, 32), content="-1")
+  inspect(shl(-32768, 32), content="-32768")
+  inspect(shr(-1, 16), content="-1")
+  inspect(shr(1, 32), content="1")
+  inspect(shr(-32768, 32), content="-32768")
+  inspect(shl(1, -31), content="2")
+}
+
+///|
 test "Int16::lor" {
   let lor = (a : Int16, b : Int16) => a | b
   inspect(lor(0, 0), content="0")

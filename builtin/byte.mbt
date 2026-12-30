@@ -442,6 +442,11 @@ pub fn Byte::clamp(self : Byte, min~ : Byte, max~ : Byte) -> Byte {
 /// Shifts the bits of the `Byte` value to the left by the specified number of
 /// positions.
 ///
+/// The `Byte` is first widened to `Int32` for the shift, so the shift distance
+/// follows `Int32`'s rule (only the low 5 bits of `count` are used, wrapping
+/// every 32 positions), and the result is truncated back to `Byte`. For
+/// example, `b'\x01' << 8` is `b'\x00'` while `b'\x01' << 32` is `b'\x01'`.
+///
 /// Parameters:
 ///
 /// - `byte_value` : The `Byte` value whose bits are to be shifted.
@@ -456,6 +461,10 @@ pub impl Shl for Byte with fn shl(self : Byte, count : Int32) -> Byte {
 ///|
 /// Shifts the bits of the `Byte` value to the right by the specified number of
 /// positions.
+///
+/// As for `Shl`, the `Byte` is widened to `Int32` first, so the shift distance
+/// follows `Int32`'s rule (only the low 5 bits of `count` are used) and the
+/// result is truncated back to `Byte`.
 ///
 /// Parameters:
 ///

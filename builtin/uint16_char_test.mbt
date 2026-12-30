@@ -138,3 +138,15 @@ test "Bool to_byte" {
   inspect(true.to_byte().to_int(), content="1")
   inspect(false.to_byte().to_int(), content="0")
 }
+
+///|
+// Shift counts on UInt16 follow Int32's low-5-bit rule before truncating back.
+test "UInt16 shift counts wrap mod 32" {
+  inspect((UInt16(1) << 16).to_int(), content="0")
+  inspect((UInt16(1) << 32).to_int(), content="1")
+  inspect((UInt16(1) << 33).to_int(), content="2")
+  inspect((UInt16(0x8000) << 32).to_int(), content="32768")
+  inspect((UInt16(0x8000) >> 32).to_int(), content="32768")
+  inspect((UInt16(0x8000) >> 33).to_int(), content="16384")
+  inspect((UInt16(1) << -31).to_int(), content="2")
+}
