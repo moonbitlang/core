@@ -41,6 +41,10 @@ pub let macos_ENOTDIR : Int32 = 20
 pub let macos_ENOTSUP : Int32 = 45
 
 ///|
+/// `EOPNOTSUPP`
+pub let macos_EOPNOTSUPP : Int32 = 102
+
+///|
 /// `EAGAIN`
 pub let macos_EAGAIN : Int32 = 35
 

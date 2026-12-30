@@ -21,3 +21,39 @@ test "Node unsupported-operation aliases" {
     ),
   )
 }
+
+///|
+test "Node error name classification" {
+  @debug.debug_inspect(
+    (
+      kind_from_node_name("ENOENT"),
+      kind_from_node_name("EEXIST"),
+      kind_from_node_name("EACCES"),
+      kind_from_node_name("ENOTDIR"),
+      kind_from_node_name("ECONNREFUSED"),
+      kind_from_node_name("ENOTSUP"),
+      kind_from_node_name("EOPNOTSUPP"),
+      kind_from_node_name("ENOTEMPTY"),
+      kind_from_node_name("EPERM"),
+      kind_from_node_name("EBADF"),
+      kind_from_node_name(""),
+      kind_from_node_name("UNKNOWN"),
+    ),
+    content=(
+      #|(
+      #|  NotFound,
+      #|  AlreadyExists,
+      #|  AccessDenied,
+      #|  NotDirectory,
+      #|  ConnectionRefused,
+      #|  OperationNotSupported,
+      #|  OperationNotSupported,
+      #|  NotEmpty,
+      #|  Unknown,
+      #|  Unknown,
+      #|  Unknown,
+      #|  Unknown,
+      #|)
+    ),
+  )
+}
