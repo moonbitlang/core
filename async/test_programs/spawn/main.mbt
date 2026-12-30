@@ -14,18 +14,16 @@
 
 ///|
 async fn main {
-  let args = match @env.args()[1:] {
-    ["-no-stdio", .. rest] => {
-      remove_standard_handles()
-      rest
-    }
-    args => args
-  }
+  let mut propagate_exit_code = false
   let mut is_orphan = false
   let mut cancel_signal : @signal.Signal? = None
   let mut cancel_timeout : Int32? = None
-  let args = for args = args {
+  let args = for args = @env.args()[1:] {
     match args {
+      ["-propagate-exit-code", .. rest] => {
+        propagate_exit_code = true
+        continue rest
+      }
       ["-orphan", .. rest] => {
         is_orphan = true
         continue rest
@@ -62,8 +60,8 @@ async fn main {
     )
     @process.run(cmd, args, cancel_handler~).exit_code
   }
+  if propagate_exit_code {
+    @env.exit(exit_code)
+  }
   println(exit_code)
 }
-
-///|
-extern "C" fn remove_standard_handles() = "remove_standard_handles"
