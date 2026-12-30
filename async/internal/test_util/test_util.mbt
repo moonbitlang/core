@@ -13,6 +13,20 @@
 // limitations under the License.
 
 ///|
+#cfg(all(target="native", not(platform="windows")))
+let _unused_imports : (@types.Fd?, @c_buffer.Buffer?) = (None, None)
+
+///|
+/// A missing Windows standard handle. INVALID_HANDLE_VALUE requests inheritance.
+#cfg(platform="windows")
+pub extern "C" fn null_handle() -> @types.Fd = "moon_test_null_handle"
+
+///|
+/// Pass a null environment block to CreateProcessW to inherit the environment.
+#cfg(platform="windows")
+pub extern "C" fn null_env() -> @c_buffer.Buffer = "moon_test_null_handle"
+
+///|
 /// This function increase the scheduler priority of current thread to realtime on MacOS
 /// to improve robustness of timing sensitive tests.
 #cfg(target="native")

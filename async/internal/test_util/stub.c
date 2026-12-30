@@ -26,6 +26,13 @@ _Noreturn void moonbit_panic();
 
 #include "moonbit.h"
 
+#ifdef _WIN32
+MOONBIT_FFI_EXPORT
+void *moon_test_null_handle(void) {
+  return (void *)0;
+}
+#endif
+
 MOONBIT_FFI_EXPORT
 void increase_current_thread_priority() {
 #ifdef __MACH__

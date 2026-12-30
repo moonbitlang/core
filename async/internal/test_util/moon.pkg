@@ -8,6 +8,12 @@ import {
   "moonbitlang/core/async/process",
 }
 
+#cfg(target="native")
+import {
+  "moonbitlang/core/async/types",
+  "moonbitlang/core/async/internal/c_buffer",
+}
+
 options(
   "native-stub": [ "stub.c" ],
 )
