@@ -340,12 +340,9 @@ fn EventLoop::get_next_timeout(self : Self) -> Int32 {
 ///|
 fn EventLoop::handle_timers(self : Self) -> Unit {
   let now = now()
-  for timer in self.timers {
-    if timer.expire_time <= now {
-      (timer.callback)()
-    } else {
-      break
-    }
+  while self.timers.iter().head() is Some(timer) && timer.expire_time <= now {
+    self.timers.remove(timer)
+    (timer.callback)()
   }
 }
 
