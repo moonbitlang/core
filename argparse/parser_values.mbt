@@ -20,34 +20,12 @@ fn assign_positionals(
 ) -> Unit raise ArgParseError {
   let cursor = for idx, arg in positionals; cursor = 0 {
     let remaining = values.length() - cursor
-    if arg.multiple {
-      let (min, max) = arg_min_max(arg)
-      let reserve = remaining_positional_min(positionals, idx + 1)
-      let mut take = remaining - reserve
-      if take < 0 {
-        take = 0
-      }
-      match max {
-        Some(max_count) if take > max_count => take = max_count
-        _ => ()
-      }
-      if take < min {
-        take = min
-      }
-      if take > remaining {
-        take = remaining
-      }
-      for value in values[cursor:cursor + take] {
-        add_value(matches, arg.name, value, arg, Argv)
-      }
-      continue cursor + take
+    let reserve = remaining_positional_min(positionals, idx + 1)
+    let take = positional_take_count(arg, remaining, reserve)
+    for value in values[cursor:cursor + take] {
+      add_value(matches, arg.name, value, arg, Argv)
     }
-    if remaining > 0 {
-      add_value(matches, arg.name, values[cursor], arg, Argv)
-      continue cursor + 1
-    } else {
-      continue cursor
-    }
+    continue cursor + take
   } nobreak {
     cursor
   }
@@ -63,6 +41,31 @@ fn assign_positionals(
     }
     raise TooManyPositionals(values[cursor], overflow_label)
   }
+}
+
+///|
+fn positional_take_count(
+  arg : Arg,
+  remaining : Int32,
+  reserve : Int32,
+) -> Int32 {
+  let (min, raw_max) = arg_min_max(arg)
+  let max = if arg.multiple { raw_max } else { Some(1) }
+  let mut take = remaining - reserve
+  if take < 0 {
+    take = 0
+  }
+  match max {
+    Some(max_count) if take > max_count => take = max_count
+    _ => ()
+  }
+  if take < min {
+    take = min
+  }
+  if take > remaining {
+    take = remaining
+  }
+  take
 }
 
 ///|
