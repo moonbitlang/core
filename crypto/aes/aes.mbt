@@ -109,7 +109,7 @@ fn expand_key_words(
     let mut temp = words.unsafe_get(i - 1)
     if i % nk == 0 {
       // RotWord on little-endian word [b0, b1, b2, b3] -> [b1, b2, b3, b0].
-      let rotated = (temp >> 8) | ((temp & 0xFFU) << 24)
+      let rotated = temp.rotr(8)
       temp = sub_word(rotated) ^ rcon
       // Advance round constant in GF(2^8) (xtime).
       rcon = ((rcon << 1) ^ (((rcon >> 7) & 1U) * 0x1bU)) & 0xffU

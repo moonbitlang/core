@@ -39,7 +39,7 @@ fn rev64(x : UInt64) -> UInt64 {
     ((x >> 8) & 0x00FF_00FF_00FF_00FFUL)
   let x = ((x & 0x0000_FFFF_0000_FFFFUL) << 16) |
     ((x >> 16) & 0x0000_FFFF_0000_FFFFUL)
-  (x << 32) | (x >> 32)
+  x.rotl(32)
 }
 
 ///|

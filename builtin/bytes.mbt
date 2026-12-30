@@ -1002,7 +1002,7 @@ pub impl Hash for Bytes with fn hash(self : Bytes) -> Int32 {
     (cur, remain)
   }
   for cur = cur, remain = remain; remain >= 1; {
-    acc = rotl(acc + self.unsafe_get(cur).to_uint() * GPRIME5, 11) * GPRIME1
+    acc = (acc + self.unsafe_get(cur).to_uint() * GPRIME5).rotl(11) * GPRIME1
     continue cur + 1, remain - 1
   }
   finalize_acc(acc)

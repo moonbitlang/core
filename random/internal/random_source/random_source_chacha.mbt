@@ -176,17 +176,13 @@ fn chacha_block(
   fn qr(t : Quadruple) -> Quadruple {
     let Quadruple(a, b, c, d) = t
     let a = a + b
-    let d = d ^ a
-    let d = (d << 16) | (d >> 16)
+    let d = (d ^ a).rotl(16)
     let c = c + d
-    let b = b ^ c
-    let b = (b << 12) | (b >> 20)
+    let b = (b ^ c).rotl(12)
     let a = a + b
-    let d = d ^ a
-    let d = (d << 8) | (d >> 24)
+    let d = (d ^ a).rotl(8)
     let c = c + d
-    let b = b ^ c
-    let b = (b << 7) | (b >> 25)
+    let b = (b ^ c).rotl(7)
     Quadruple(a, b, c, d)
   }
 

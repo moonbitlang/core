@@ -142,30 +142,25 @@ fn State::copy(self : State) -> State {
 }
 
 ///|
-fn rotr32(x : UInt32, n : Int32) -> UInt32 {
-  (x >> n) | (x << (32 - n))
-}
-
-///|
 fn big_sigma0(x : UInt32) -> UInt32 {
-  rotr32(x, 2) ^ rotr32(x, 13) ^ rotr32(x, 22)
+  x.rotr(2) ^ x.rotr(13) ^ x.rotr(22)
 }
 
 ///|
 fn big_sigma1(x : UInt32) -> UInt32 {
-  rotr32(x, 6) ^ rotr32(x, 11) ^ rotr32(x, 25)
+  x.rotr(6) ^ x.rotr(11) ^ x.rotr(25)
 }
 
 ///|
 #cfg(not(any(target="native", target="wasm")))
 fn small_sigma0(x : UInt32) -> UInt32 {
-  rotr32(x, 7) ^ rotr32(x, 18) ^ (x >> 3)
+  x.rotr(7) ^ x.rotr(18) ^ (x >> 3)
 }
 
 ///|
 #cfg(not(any(target="native", target="wasm")))
 fn small_sigma1(x : UInt32) -> UInt32 {
-  rotr32(x, 17) ^ rotr32(x, 19) ^ (x >> 10)
+  x.rotr(17) ^ x.rotr(19) ^ (x >> 10)
 }
 
 ///|

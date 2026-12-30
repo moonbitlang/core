@@ -68,12 +68,6 @@ fn State::copy(self : State) -> State {
 
 ///|
 #inline
-fn rotl32(x : UInt32, n : Int32) -> UInt32 {
-  (x << n) | (x >> (32 - n))
-}
-
-///|
-#inline
 fn ch(b : UInt32, c : UInt32, d : UInt32) -> UInt32 {
   d ^ (b & (c ^ d))
 }
@@ -150,315 +144,315 @@ fn State::compress_words(
   let mut e = self.h4
   // Rounds 0..19: f = ch(b, c, d), K = K0
   // Round 0
-  e = rotl32(a, 5) + ch(b, c, d) + e + w0 + K0
-  b = rotl32(b, 30)
+  e = a.rotl(5) + ch(b, c, d) + e + w0 + K0
+  b = b.rotl(30)
   // Round 1
-  d = rotl32(e, 5) + ch(a, b, c) + d + w1 + K0
-  a = rotl32(a, 30)
+  d = e.rotl(5) + ch(a, b, c) + d + w1 + K0
+  a = a.rotl(30)
   // Round 2
-  c = rotl32(d, 5) + ch(e, a, b) + c + w2 + K0
-  e = rotl32(e, 30)
+  c = d.rotl(5) + ch(e, a, b) + c + w2 + K0
+  e = e.rotl(30)
   // Round 3
-  b = rotl32(c, 5) + ch(d, e, a) + b + w3 + K0
-  d = rotl32(d, 30)
+  b = c.rotl(5) + ch(d, e, a) + b + w3 + K0
+  d = d.rotl(30)
   // Round 4
-  a = rotl32(b, 5) + ch(c, d, e) + a + w4 + K0
-  c = rotl32(c, 30)
+  a = b.rotl(5) + ch(c, d, e) + a + w4 + K0
+  c = c.rotl(30)
   // Round 5
-  e = rotl32(a, 5) + ch(b, c, d) + e + w5 + K0
-  b = rotl32(b, 30)
+  e = a.rotl(5) + ch(b, c, d) + e + w5 + K0
+  b = b.rotl(30)
   // Round 6
-  d = rotl32(e, 5) + ch(a, b, c) + d + w6 + K0
-  a = rotl32(a, 30)
+  d = e.rotl(5) + ch(a, b, c) + d + w6 + K0
+  a = a.rotl(30)
   // Round 7
-  c = rotl32(d, 5) + ch(e, a, b) + c + w7 + K0
-  e = rotl32(e, 30)
+  c = d.rotl(5) + ch(e, a, b) + c + w7 + K0
+  e = e.rotl(30)
   // Round 8
-  b = rotl32(c, 5) + ch(d, e, a) + b + w8 + K0
-  d = rotl32(d, 30)
+  b = c.rotl(5) + ch(d, e, a) + b + w8 + K0
+  d = d.rotl(30)
   // Round 9
-  a = rotl32(b, 5) + ch(c, d, e) + a + w9 + K0
-  c = rotl32(c, 30)
+  a = b.rotl(5) + ch(c, d, e) + a + w9 + K0
+  c = c.rotl(30)
   // Round 10
-  e = rotl32(a, 5) + ch(b, c, d) + e + w10 + K0
-  b = rotl32(b, 30)
+  e = a.rotl(5) + ch(b, c, d) + e + w10 + K0
+  b = b.rotl(30)
   // Round 11
-  d = rotl32(e, 5) + ch(a, b, c) + d + w11 + K0
-  a = rotl32(a, 30)
+  d = e.rotl(5) + ch(a, b, c) + d + w11 + K0
+  a = a.rotl(30)
   // Round 12
-  c = rotl32(d, 5) + ch(e, a, b) + c + w12 + K0
-  e = rotl32(e, 30)
+  c = d.rotl(5) + ch(e, a, b) + c + w12 + K0
+  e = e.rotl(30)
   // Round 13
-  b = rotl32(c, 5) + ch(d, e, a) + b + w13 + K0
-  d = rotl32(d, 30)
+  b = c.rotl(5) + ch(d, e, a) + b + w13 + K0
+  d = d.rotl(30)
   // Round 14
-  a = rotl32(b, 5) + ch(c, d, e) + a + w14 + K0
-  c = rotl32(c, 30)
+  a = b.rotl(5) + ch(c, d, e) + a + w14 + K0
+  c = c.rotl(30)
   // Round 15
-  e = rotl32(a, 5) + ch(b, c, d) + e + w15 + K0
-  b = rotl32(b, 30)
+  e = a.rotl(5) + ch(b, c, d) + e + w15 + K0
+  b = b.rotl(30)
   // Round 16
-  w0 = rotl32(w13 ^ w8 ^ w2 ^ w0, 1)
-  d = rotl32(e, 5) + ch(a, b, c) + d + w0 + K0
-  a = rotl32(a, 30)
+  w0 = (w13 ^ w8 ^ w2 ^ w0).rotl(1)
+  d = e.rotl(5) + ch(a, b, c) + d + w0 + K0
+  a = a.rotl(30)
   // Round 17
-  w1 = rotl32(w14 ^ w9 ^ w3 ^ w1, 1)
-  c = rotl32(d, 5) + ch(e, a, b) + c + w1 + K0
-  e = rotl32(e, 30)
+  w1 = (w14 ^ w9 ^ w3 ^ w1).rotl(1)
+  c = d.rotl(5) + ch(e, a, b) + c + w1 + K0
+  e = e.rotl(30)
   // Round 18
-  w2 = rotl32(w15 ^ w10 ^ w4 ^ w2, 1)
-  b = rotl32(c, 5) + ch(d, e, a) + b + w2 + K0
-  d = rotl32(d, 30)
+  w2 = (w15 ^ w10 ^ w4 ^ w2).rotl(1)
+  b = c.rotl(5) + ch(d, e, a) + b + w2 + K0
+  d = d.rotl(30)
   // Round 19
-  w3 = rotl32(w0 ^ w11 ^ w5 ^ w3, 1)
-  a = rotl32(b, 5) + ch(c, d, e) + a + w3 + K0
-  c = rotl32(c, 30)
+  w3 = (w0 ^ w11 ^ w5 ^ w3).rotl(1)
+  a = b.rotl(5) + ch(c, d, e) + a + w3 + K0
+  c = c.rotl(30)
 
   // Rounds 20..39: f = b ^ c ^ d, K = K1
   // Round 20
-  w4 = rotl32(w1 ^ w12 ^ w6 ^ w4, 1)
-  e = rotl32(a, 5) + (b ^ c ^ d) + e + w4 + K1
-  b = rotl32(b, 30)
+  w4 = (w1 ^ w12 ^ w6 ^ w4).rotl(1)
+  e = a.rotl(5) + (b ^ c ^ d) + e + w4 + K1
+  b = b.rotl(30)
   // Round 21
-  w5 = rotl32(w2 ^ w13 ^ w7 ^ w5, 1)
-  d = rotl32(e, 5) + (a ^ b ^ c) + d + w5 + K1
-  a = rotl32(a, 30)
+  w5 = (w2 ^ w13 ^ w7 ^ w5).rotl(1)
+  d = e.rotl(5) + (a ^ b ^ c) + d + w5 + K1
+  a = a.rotl(30)
   // Round 22
-  w6 = rotl32(w3 ^ w14 ^ w8 ^ w6, 1)
-  c = rotl32(d, 5) + (e ^ a ^ b) + c + w6 + K1
-  e = rotl32(e, 30)
+  w6 = (w3 ^ w14 ^ w8 ^ w6).rotl(1)
+  c = d.rotl(5) + (e ^ a ^ b) + c + w6 + K1
+  e = e.rotl(30)
   // Round 23
-  w7 = rotl32(w4 ^ w15 ^ w9 ^ w7, 1)
-  b = rotl32(c, 5) + (d ^ e ^ a) + b + w7 + K1
-  d = rotl32(d, 30)
+  w7 = (w4 ^ w15 ^ w9 ^ w7).rotl(1)
+  b = c.rotl(5) + (d ^ e ^ a) + b + w7 + K1
+  d = d.rotl(30)
   // Round 24
-  w8 = rotl32(w5 ^ w0 ^ w10 ^ w8, 1)
-  a = rotl32(b, 5) + (c ^ d ^ e) + a + w8 + K1
-  c = rotl32(c, 30)
+  w8 = (w5 ^ w0 ^ w10 ^ w8).rotl(1)
+  a = b.rotl(5) + (c ^ d ^ e) + a + w8 + K1
+  c = c.rotl(30)
   // Round 25
-  w9 = rotl32(w6 ^ w1 ^ w11 ^ w9, 1)
-  e = rotl32(a, 5) + (b ^ c ^ d) + e + w9 + K1
-  b = rotl32(b, 30)
+  w9 = (w6 ^ w1 ^ w11 ^ w9).rotl(1)
+  e = a.rotl(5) + (b ^ c ^ d) + e + w9 + K1
+  b = b.rotl(30)
   // Round 26
-  w10 = rotl32(w7 ^ w2 ^ w12 ^ w10, 1)
-  d = rotl32(e, 5) + (a ^ b ^ c) + d + w10 + K1
-  a = rotl32(a, 30)
+  w10 = (w7 ^ w2 ^ w12 ^ w10).rotl(1)
+  d = e.rotl(5) + (a ^ b ^ c) + d + w10 + K1
+  a = a.rotl(30)
   // Round 27
-  w11 = rotl32(w8 ^ w3 ^ w13 ^ w11, 1)
-  c = rotl32(d, 5) + (e ^ a ^ b) + c + w11 + K1
-  e = rotl32(e, 30)
+  w11 = (w8 ^ w3 ^ w13 ^ w11).rotl(1)
+  c = d.rotl(5) + (e ^ a ^ b) + c + w11 + K1
+  e = e.rotl(30)
   // Round 28
-  w12 = rotl32(w9 ^ w4 ^ w14 ^ w12, 1)
-  b = rotl32(c, 5) + (d ^ e ^ a) + b + w12 + K1
-  d = rotl32(d, 30)
+  w12 = (w9 ^ w4 ^ w14 ^ w12).rotl(1)
+  b = c.rotl(5) + (d ^ e ^ a) + b + w12 + K1
+  d = d.rotl(30)
   // Round 29
-  w13 = rotl32(w10 ^ w5 ^ w15 ^ w13, 1)
-  a = rotl32(b, 5) + (c ^ d ^ e) + a + w13 + K1
-  c = rotl32(c, 30)
+  w13 = (w10 ^ w5 ^ w15 ^ w13).rotl(1)
+  a = b.rotl(5) + (c ^ d ^ e) + a + w13 + K1
+  c = c.rotl(30)
   // Round 30
-  w14 = rotl32(w11 ^ w6 ^ w0 ^ w14, 1)
-  e = rotl32(a, 5) + (b ^ c ^ d) + e + w14 + K1
-  b = rotl32(b, 30)
+  w14 = (w11 ^ w6 ^ w0 ^ w14).rotl(1)
+  e = a.rotl(5) + (b ^ c ^ d) + e + w14 + K1
+  b = b.rotl(30)
   // Round 31
-  w15 = rotl32(w12 ^ w7 ^ w1 ^ w15, 1)
-  d = rotl32(e, 5) + (a ^ b ^ c) + d + w15 + K1
-  a = rotl32(a, 30)
+  w15 = (w12 ^ w7 ^ w1 ^ w15).rotl(1)
+  d = e.rotl(5) + (a ^ b ^ c) + d + w15 + K1
+  a = a.rotl(30)
   // Round 32
-  w0 = rotl32(w13 ^ w8 ^ w2 ^ w0, 1)
-  c = rotl32(d, 5) + (e ^ a ^ b) + c + w0 + K1
-  e = rotl32(e, 30)
+  w0 = (w13 ^ w8 ^ w2 ^ w0).rotl(1)
+  c = d.rotl(5) + (e ^ a ^ b) + c + w0 + K1
+  e = e.rotl(30)
   // Round 33
-  w1 = rotl32(w14 ^ w9 ^ w3 ^ w1, 1)
-  b = rotl32(c, 5) + (d ^ e ^ a) + b + w1 + K1
-  d = rotl32(d, 30)
+  w1 = (w14 ^ w9 ^ w3 ^ w1).rotl(1)
+  b = c.rotl(5) + (d ^ e ^ a) + b + w1 + K1
+  d = d.rotl(30)
   // Round 34
-  w2 = rotl32(w15 ^ w10 ^ w4 ^ w2, 1)
-  a = rotl32(b, 5) + (c ^ d ^ e) + a + w2 + K1
-  c = rotl32(c, 30)
+  w2 = (w15 ^ w10 ^ w4 ^ w2).rotl(1)
+  a = b.rotl(5) + (c ^ d ^ e) + a + w2 + K1
+  c = c.rotl(30)
   // Round 35
-  w3 = rotl32(w0 ^ w11 ^ w5 ^ w3, 1)
-  e = rotl32(a, 5) + (b ^ c ^ d) + e + w3 + K1
-  b = rotl32(b, 30)
+  w3 = (w0 ^ w11 ^ w5 ^ w3).rotl(1)
+  e = a.rotl(5) + (b ^ c ^ d) + e + w3 + K1
+  b = b.rotl(30)
   // Round 36
-  w4 = rotl32(w1 ^ w12 ^ w6 ^ w4, 1)
-  d = rotl32(e, 5) + (a ^ b ^ c) + d + w4 + K1
-  a = rotl32(a, 30)
+  w4 = (w1 ^ w12 ^ w6 ^ w4).rotl(1)
+  d = e.rotl(5) + (a ^ b ^ c) + d + w4 + K1
+  a = a.rotl(30)
   // Round 37
-  w5 = rotl32(w2 ^ w13 ^ w7 ^ w5, 1)
-  c = rotl32(d, 5) + (e ^ a ^ b) + c + w5 + K1
-  e = rotl32(e, 30)
+  w5 = (w2 ^ w13 ^ w7 ^ w5).rotl(1)
+  c = d.rotl(5) + (e ^ a ^ b) + c + w5 + K1
+  e = e.rotl(30)
   // Round 38
-  w6 = rotl32(w3 ^ w14 ^ w8 ^ w6, 1)
-  b = rotl32(c, 5) + (d ^ e ^ a) + b + w6 + K1
-  d = rotl32(d, 30)
+  w6 = (w3 ^ w14 ^ w8 ^ w6).rotl(1)
+  b = c.rotl(5) + (d ^ e ^ a) + b + w6 + K1
+  d = d.rotl(30)
   // Round 39
-  w7 = rotl32(w4 ^ w15 ^ w9 ^ w7, 1)
-  a = rotl32(b, 5) + (c ^ d ^ e) + a + w7 + K1
-  c = rotl32(c, 30)
+  w7 = (w4 ^ w15 ^ w9 ^ w7).rotl(1)
+  a = b.rotl(5) + (c ^ d ^ e) + a + w7 + K1
+  c = c.rotl(30)
 
   // Rounds 40..59: f = maj(b, c, d), K = K2
   // Round 40
-  w8 = rotl32(w5 ^ w0 ^ w10 ^ w8, 1)
-  e = rotl32(a, 5) + maj(b, c, d) + e + w8 + K2
-  b = rotl32(b, 30)
+  w8 = (w5 ^ w0 ^ w10 ^ w8).rotl(1)
+  e = a.rotl(5) + maj(b, c, d) + e + w8 + K2
+  b = b.rotl(30)
   // Round 41
-  w9 = rotl32(w6 ^ w1 ^ w11 ^ w9, 1)
-  d = rotl32(e, 5) + maj(a, b, c) + d + w9 + K2
-  a = rotl32(a, 30)
+  w9 = (w6 ^ w1 ^ w11 ^ w9).rotl(1)
+  d = e.rotl(5) + maj(a, b, c) + d + w9 + K2
+  a = a.rotl(30)
   // Round 42
-  w10 = rotl32(w7 ^ w2 ^ w12 ^ w10, 1)
-  c = rotl32(d, 5) + maj(e, a, b) + c + w10 + K2
-  e = rotl32(e, 30)
+  w10 = (w7 ^ w2 ^ w12 ^ w10).rotl(1)
+  c = d.rotl(5) + maj(e, a, b) + c + w10 + K2
+  e = e.rotl(30)
   // Round 43
-  w11 = rotl32(w8 ^ w3 ^ w13 ^ w11, 1)
-  b = rotl32(c, 5) + maj(d, e, a) + b + w11 + K2
-  d = rotl32(d, 30)
+  w11 = (w8 ^ w3 ^ w13 ^ w11).rotl(1)
+  b = c.rotl(5) + maj(d, e, a) + b + w11 + K2
+  d = d.rotl(30)
   // Round 44
-  w12 = rotl32(w9 ^ w4 ^ w14 ^ w12, 1)
-  a = rotl32(b, 5) + maj(c, d, e) + a + w12 + K2
-  c = rotl32(c, 30)
+  w12 = (w9 ^ w4 ^ w14 ^ w12).rotl(1)
+  a = b.rotl(5) + maj(c, d, e) + a + w12 + K2
+  c = c.rotl(30)
   // Round 45
-  w13 = rotl32(w10 ^ w5 ^ w15 ^ w13, 1)
-  e = rotl32(a, 5) + maj(b, c, d) + e + w13 + K2
-  b = rotl32(b, 30)
+  w13 = (w10 ^ w5 ^ w15 ^ w13).rotl(1)
+  e = a.rotl(5) + maj(b, c, d) + e + w13 + K2
+  b = b.rotl(30)
   // Round 46
-  w14 = rotl32(w11 ^ w6 ^ w0 ^ w14, 1)
-  d = rotl32(e, 5) + maj(a, b, c) + d + w14 + K2
-  a = rotl32(a, 30)
+  w14 = (w11 ^ w6 ^ w0 ^ w14).rotl(1)
+  d = e.rotl(5) + maj(a, b, c) + d + w14 + K2
+  a = a.rotl(30)
   // Round 47
-  w15 = rotl32(w12 ^ w7 ^ w1 ^ w15, 1)
-  c = rotl32(d, 5) + maj(e, a, b) + c + w15 + K2
-  e = rotl32(e, 30)
+  w15 = (w12 ^ w7 ^ w1 ^ w15).rotl(1)
+  c = d.rotl(5) + maj(e, a, b) + c + w15 + K2
+  e = e.rotl(30)
   // Round 48
-  w0 = rotl32(w13 ^ w8 ^ w2 ^ w0, 1)
-  b = rotl32(c, 5) + maj(d, e, a) + b + w0 + K2
-  d = rotl32(d, 30)
+  w0 = (w13 ^ w8 ^ w2 ^ w0).rotl(1)
+  b = c.rotl(5) + maj(d, e, a) + b + w0 + K2
+  d = d.rotl(30)
   // Round 49
-  w1 = rotl32(w14 ^ w9 ^ w3 ^ w1, 1)
-  a = rotl32(b, 5) + maj(c, d, e) + a + w1 + K2
-  c = rotl32(c, 30)
+  w1 = (w14 ^ w9 ^ w3 ^ w1).rotl(1)
+  a = b.rotl(5) + maj(c, d, e) + a + w1 + K2
+  c = c.rotl(30)
   // Round 50
-  w2 = rotl32(w15 ^ w10 ^ w4 ^ w2, 1)
-  e = rotl32(a, 5) + maj(b, c, d) + e + w2 + K2
-  b = rotl32(b, 30)
+  w2 = (w15 ^ w10 ^ w4 ^ w2).rotl(1)
+  e = a.rotl(5) + maj(b, c, d) + e + w2 + K2
+  b = b.rotl(30)
   // Round 51
-  w3 = rotl32(w0 ^ w11 ^ w5 ^ w3, 1)
-  d = rotl32(e, 5) + maj(a, b, c) + d + w3 + K2
-  a = rotl32(a, 30)
+  w3 = (w0 ^ w11 ^ w5 ^ w3).rotl(1)
+  d = e.rotl(5) + maj(a, b, c) + d + w3 + K2
+  a = a.rotl(30)
   // Round 52
-  w4 = rotl32(w1 ^ w12 ^ w6 ^ w4, 1)
-  c = rotl32(d, 5) + maj(e, a, b) + c + w4 + K2
-  e = rotl32(e, 30)
+  w4 = (w1 ^ w12 ^ w6 ^ w4).rotl(1)
+  c = d.rotl(5) + maj(e, a, b) + c + w4 + K2
+  e = e.rotl(30)
   // Round 53
-  w5 = rotl32(w2 ^ w13 ^ w7 ^ w5, 1)
-  b = rotl32(c, 5) + maj(d, e, a) + b + w5 + K2
-  d = rotl32(d, 30)
+  w5 = (w2 ^ w13 ^ w7 ^ w5).rotl(1)
+  b = c.rotl(5) + maj(d, e, a) + b + w5 + K2
+  d = d.rotl(30)
   // Round 54
-  w6 = rotl32(w3 ^ w14 ^ w8 ^ w6, 1)
-  a = rotl32(b, 5) + maj(c, d, e) + a + w6 + K2
-  c = rotl32(c, 30)
+  w6 = (w3 ^ w14 ^ w8 ^ w6).rotl(1)
+  a = b.rotl(5) + maj(c, d, e) + a + w6 + K2
+  c = c.rotl(30)
   // Round 55
-  w7 = rotl32(w4 ^ w15 ^ w9 ^ w7, 1)
-  e = rotl32(a, 5) + maj(b, c, d) + e + w7 + K2
-  b = rotl32(b, 30)
+  w7 = (w4 ^ w15 ^ w9 ^ w7).rotl(1)
+  e = a.rotl(5) + maj(b, c, d) + e + w7 + K2
+  b = b.rotl(30)
   // Round 56
-  w8 = rotl32(w5 ^ w0 ^ w10 ^ w8, 1)
-  d = rotl32(e, 5) + maj(a, b, c) + d + w8 + K2
-  a = rotl32(a, 30)
+  w8 = (w5 ^ w0 ^ w10 ^ w8).rotl(1)
+  d = e.rotl(5) + maj(a, b, c) + d + w8 + K2
+  a = a.rotl(30)
   // Round 57
-  w9 = rotl32(w6 ^ w1 ^ w11 ^ w9, 1)
-  c = rotl32(d, 5) + maj(e, a, b) + c + w9 + K2
-  e = rotl32(e, 30)
+  w9 = (w6 ^ w1 ^ w11 ^ w9).rotl(1)
+  c = d.rotl(5) + maj(e, a, b) + c + w9 + K2
+  e = e.rotl(30)
   // Round 58
-  w10 = rotl32(w7 ^ w2 ^ w12 ^ w10, 1)
-  b = rotl32(c, 5) + maj(d, e, a) + b + w10 + K2
-  d = rotl32(d, 30)
+  w10 = (w7 ^ w2 ^ w12 ^ w10).rotl(1)
+  b = c.rotl(5) + maj(d, e, a) + b + w10 + K2
+  d = d.rotl(30)
   // Round 59
-  w11 = rotl32(w8 ^ w3 ^ w13 ^ w11, 1)
-  a = rotl32(b, 5) + maj(c, d, e) + a + w11 + K2
-  c = rotl32(c, 30)
+  w11 = (w8 ^ w3 ^ w13 ^ w11).rotl(1)
+  a = b.rotl(5) + maj(c, d, e) + a + w11 + K2
+  c = c.rotl(30)
 
   // Rounds 60..79: f = b ^ c ^ d, K = K3
   // Round 60
-  w12 = rotl32(w9 ^ w4 ^ w14 ^ w12, 1)
-  e = rotl32(a, 5) + (b ^ c ^ d) + e + w12 + K3
-  b = rotl32(b, 30)
+  w12 = (w9 ^ w4 ^ w14 ^ w12).rotl(1)
+  e = a.rotl(5) + (b ^ c ^ d) + e + w12 + K3
+  b = b.rotl(30)
   // Round 61
-  w13 = rotl32(w10 ^ w5 ^ w15 ^ w13, 1)
-  d = rotl32(e, 5) + (a ^ b ^ c) + d + w13 + K3
-  a = rotl32(a, 30)
+  w13 = (w10 ^ w5 ^ w15 ^ w13).rotl(1)
+  d = e.rotl(5) + (a ^ b ^ c) + d + w13 + K3
+  a = a.rotl(30)
   // Round 62
-  w14 = rotl32(w11 ^ w6 ^ w0 ^ w14, 1)
-  c = rotl32(d, 5) + (e ^ a ^ b) + c + w14 + K3
-  e = rotl32(e, 30)
+  w14 = (w11 ^ w6 ^ w0 ^ w14).rotl(1)
+  c = d.rotl(5) + (e ^ a ^ b) + c + w14 + K3
+  e = e.rotl(30)
   // Round 63
-  w15 = rotl32(w12 ^ w7 ^ w1 ^ w15, 1)
-  b = rotl32(c, 5) + (d ^ e ^ a) + b + w15 + K3
-  d = rotl32(d, 30)
+  w15 = (w12 ^ w7 ^ w1 ^ w15).rotl(1)
+  b = c.rotl(5) + (d ^ e ^ a) + b + w15 + K3
+  d = d.rotl(30)
   // Round 64
-  w0 = rotl32(w13 ^ w8 ^ w2 ^ w0, 1)
-  a = rotl32(b, 5) + (c ^ d ^ e) + a + w0 + K3
-  c = rotl32(c, 30)
+  w0 = (w13 ^ w8 ^ w2 ^ w0).rotl(1)
+  a = b.rotl(5) + (c ^ d ^ e) + a + w0 + K3
+  c = c.rotl(30)
   // Round 65
-  w1 = rotl32(w14 ^ w9 ^ w3 ^ w1, 1)
-  e = rotl32(a, 5) + (b ^ c ^ d) + e + w1 + K3
-  b = rotl32(b, 30)
+  w1 = (w14 ^ w9 ^ w3 ^ w1).rotl(1)
+  e = a.rotl(5) + (b ^ c ^ d) + e + w1 + K3
+  b = b.rotl(30)
   // Round 66
-  w2 = rotl32(w15 ^ w10 ^ w4 ^ w2, 1)
-  d = rotl32(e, 5) + (a ^ b ^ c) + d + w2 + K3
-  a = rotl32(a, 30)
+  w2 = (w15 ^ w10 ^ w4 ^ w2).rotl(1)
+  d = e.rotl(5) + (a ^ b ^ c) + d + w2 + K3
+  a = a.rotl(30)
   // Round 67
-  w3 = rotl32(w0 ^ w11 ^ w5 ^ w3, 1)
-  c = rotl32(d, 5) + (e ^ a ^ b) + c + w3 + K3
-  e = rotl32(e, 30)
+  w3 = (w0 ^ w11 ^ w5 ^ w3).rotl(1)
+  c = d.rotl(5) + (e ^ a ^ b) + c + w3 + K3
+  e = e.rotl(30)
   // Round 68
-  w4 = rotl32(w1 ^ w12 ^ w6 ^ w4, 1)
-  b = rotl32(c, 5) + (d ^ e ^ a) + b + w4 + K3
-  d = rotl32(d, 30)
+  w4 = (w1 ^ w12 ^ w6 ^ w4).rotl(1)
+  b = c.rotl(5) + (d ^ e ^ a) + b + w4 + K3
+  d = d.rotl(30)
   // Round 69
-  w5 = rotl32(w2 ^ w13 ^ w7 ^ w5, 1)
-  a = rotl32(b, 5) + (c ^ d ^ e) + a + w5 + K3
-  c = rotl32(c, 30)
+  w5 = (w2 ^ w13 ^ w7 ^ w5).rotl(1)
+  a = b.rotl(5) + (c ^ d ^ e) + a + w5 + K3
+  c = c.rotl(30)
   // Round 70
-  w6 = rotl32(w3 ^ w14 ^ w8 ^ w6, 1)
-  e = rotl32(a, 5) + (b ^ c ^ d) + e + w6 + K3
-  b = rotl32(b, 30)
+  w6 = (w3 ^ w14 ^ w8 ^ w6).rotl(1)
+  e = a.rotl(5) + (b ^ c ^ d) + e + w6 + K3
+  b = b.rotl(30)
   // Round 71
-  w7 = rotl32(w4 ^ w15 ^ w9 ^ w7, 1)
-  d = rotl32(e, 5) + (a ^ b ^ c) + d + w7 + K3
-  a = rotl32(a, 30)
+  w7 = (w4 ^ w15 ^ w9 ^ w7).rotl(1)
+  d = e.rotl(5) + (a ^ b ^ c) + d + w7 + K3
+  a = a.rotl(30)
   // Round 72
-  w8 = rotl32(w5 ^ w0 ^ w10 ^ w8, 1)
-  c = rotl32(d, 5) + (e ^ a ^ b) + c + w8 + K3
-  e = rotl32(e, 30)
+  w8 = (w5 ^ w0 ^ w10 ^ w8).rotl(1)
+  c = d.rotl(5) + (e ^ a ^ b) + c + w8 + K3
+  e = e.rotl(30)
   // Round 73
-  w9 = rotl32(w6 ^ w1 ^ w11 ^ w9, 1)
-  b = rotl32(c, 5) + (d ^ e ^ a) + b + w9 + K3
-  d = rotl32(d, 30)
+  w9 = (w6 ^ w1 ^ w11 ^ w9).rotl(1)
+  b = c.rotl(5) + (d ^ e ^ a) + b + w9 + K3
+  d = d.rotl(30)
   // Round 74
-  w10 = rotl32(w7 ^ w2 ^ w12 ^ w10, 1)
-  a = rotl32(b, 5) + (c ^ d ^ e) + a + w10 + K3
-  c = rotl32(c, 30)
+  w10 = (w7 ^ w2 ^ w12 ^ w10).rotl(1)
+  a = b.rotl(5) + (c ^ d ^ e) + a + w10 + K3
+  c = c.rotl(30)
   // Round 75
-  w11 = rotl32(w8 ^ w3 ^ w13 ^ w11, 1)
-  e = rotl32(a, 5) + (b ^ c ^ d) + e + w11 + K3
-  b = rotl32(b, 30)
+  w11 = (w8 ^ w3 ^ w13 ^ w11).rotl(1)
+  e = a.rotl(5) + (b ^ c ^ d) + e + w11 + K3
+  b = b.rotl(30)
   // Round 76
-  w12 = rotl32(w9 ^ w4 ^ w14 ^ w12, 1)
-  d = rotl32(e, 5) + (a ^ b ^ c) + d + w12 + K3
-  a = rotl32(a, 30)
+  w12 = (w9 ^ w4 ^ w14 ^ w12).rotl(1)
+  d = e.rotl(5) + (a ^ b ^ c) + d + w12 + K3
+  a = a.rotl(30)
   // Round 77
-  w13 = rotl32(w10 ^ w5 ^ w15 ^ w13, 1)
-  c = rotl32(d, 5) + (e ^ a ^ b) + c + w13 + K3
-  e = rotl32(e, 30)
+  w13 = (w10 ^ w5 ^ w15 ^ w13).rotl(1)
+  c = d.rotl(5) + (e ^ a ^ b) + c + w13 + K3
+  e = e.rotl(30)
   // Round 78
-  w14 = rotl32(w11 ^ w6 ^ w0 ^ w14, 1)
-  b = rotl32(c, 5) + (d ^ e ^ a) + b + w14 + K3
-  d = rotl32(d, 30)
+  w14 = (w11 ^ w6 ^ w0 ^ w14).rotl(1)
+  b = c.rotl(5) + (d ^ e ^ a) + b + w14 + K3
+  d = d.rotl(30)
   // Round 79
-  w15 = rotl32(w12 ^ w7 ^ w1 ^ w15, 1)
-  a = rotl32(b, 5) + (c ^ d ^ e) + a + w15 + K3
-  c = rotl32(c, 30)
+  w15 = (w12 ^ w7 ^ w1 ^ w15).rotl(1)
+  a = b.rotl(5) + (c ^ d ^ e) + a + w15 + K3
+  c = c.rotl(30)
 
   self.h0 += a
   self.h1 += b
