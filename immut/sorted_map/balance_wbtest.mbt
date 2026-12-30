@@ -26,6 +26,15 @@ fn[K, V] height(t : SortedMap[K, V]) -> Int32 {
 }
 
 ///|
+/// Check the mathematical size bound independently of the Int32 comparisons.
+fn sizes_balanced(left : Int32, right : Int32) -> Bool {
+  let l = left.to_int64()
+  let r = right.to_int64()
+  let delta = DELTA.to_int64()
+  l + r < 2 || (l <= delta * r && r <= delta * l)
+}
+
+///|
 /// Whether every node caches the right `size` and satisfies the size-balance
 /// condition that `balance` checks: its subtrees hold fewer than 2 nodes
 /// in total, or neither holds more than `DELTA` times as many as the other.
@@ -36,7 +45,7 @@ fn[K, V] is_balanced(t : SortedMap[K, V]) -> Bool {
       let ln = l.length()
       let rn = r.length()
       size == ln + rn + 1 &&
-      (ln + rn < 2 || (ln <= DELTA * rn && rn <= DELTA * ln)) &&
+      sizes_balanced(ln, rn) &&
       is_balanced(l) &&
       is_balanced(r)
     }
@@ -53,6 +62,30 @@ fn[K : Compare, V] is_valid(t : SortedMap[K, V]) -> Bool {
     }
   }
   is_balanced(t)
+}
+
+///|
+test "balance and join compare large subtree sizes without overflow" {
+  // Sharing both children gives exact sizes using only one node per level.
+  // These operations only inspect the shape, so all entries can be Unit.
+  let mut small : SortedMap[Unit, Unit] = Empty
+  for _ in 0..<29 {
+    small = make_tree((), (), small, small)
+  }
+  let large = make_tree((), (), small, small)
+  for t in [balance((), (), large, small), join(large, (), (), small)] {
+    guard t is Tree(_, l, r, ..) else { fail("expected a node") }
+    @test.assert_eq(l.length(), large.length())
+    @test.assert_eq(r.length(), small.length())
+  }
+  // A single rotation is needed even though twice the outer size (2^30)
+  // cannot be represented by Int32.
+  let outer = large.add_max_entry((), ())
+  let (_, _, inner) = small.split_min()
+  let heavy = make_tree((), (), inner, outer)
+  let rotated = balance((), (), small, heavy)
+  guard rotated is Tree(_, _, r, ..) else { fail("expected a node") }
+  inspect(r.length(), content="1073741824")
 }
 
 ///|
@@ -151,7 +184,7 @@ fn[K, V] unbalanced_nodes(t : SortedMap[K, V]) -> Array[(Int32, Int32)] {
     guard t is Tree(_, l, r, ..) else { return }
     let ln = l.length()
     let rn = r.length()
-    if ln + rn >= 2 && (ln > DELTA * rn || rn > DELTA * ln) {
+    if !sizes_balanced(ln, rn) {
       acc.push((ln, rn))
     }
     go(l)
