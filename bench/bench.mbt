@@ -23,30 +23,44 @@ fn iter_n_microseconds(inner : () -> Unit, k : Int32) -> Double {
 }
 
 ///|
-fn iter_count(name? : String, inner : () -> Unit, count : UInt32) -> Summary {
+fn iter_count_with(
+  name? : String,
+  inner : () -> Unit,
+  count : UInt32,
+  measure : (() -> Unit, Int32) -> Double,
+) -> Summary {
   guard! count > 0 && count <= 0x7FFFFFFFU
   let count = count.reinterpret_as_int()
   let threshold = 100000.0 // 100 ms
+  let max_trial = 1 << 30
   let target_batch_size = for trial = 1 {
-    let single_us = iter_n_microseconds(inner, trial) / trial.to_double()
-    let target_batch_size = threshold /
-      (if single_us < 1.0 { 1.0 } else { single_us })
-    if trial.to_double() * single_us > threshold {
-      break target_batch_size
+    let elapsed = measure(inner, trial)
+    if elapsed.is_nan() {
+      break 1.0
+    }
+    if elapsed > threshold || trial >= max_trial {
+      let single_us = elapsed / trial.to_double()
+      let denom = if !(single_us >= 1.0) { 1.0 } else { single_us }
+      break threshold / denom
     }
     continue trial * 2
   }
-  let batch_size = if target_batch_size < 1.0 {
+  let batch_size = if !(target_batch_size >= 1.0) {
     1
   } else {
     target_batch_size.ceil().to_int()
   }
   let samples = Array::makei(count, _ => {
-    iter_n_microseconds(inner, batch_size) / batch_size.to_double()
+    measure(inner, batch_size) / batch_size.to_double()
   })
   samples.sort()
   winsorize(sorted_data=samples, 5.0)
   Summary::new(name?, sorted_data=samples, batch_size)
+}
+
+///|
+fn iter_count(name? : String, inner : () -> Unit, count : UInt32) -> Summary {
+  iter_count_with(name?, inner, count, iter_n_microseconds)
 }
 
 ///|
