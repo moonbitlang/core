@@ -238,21 +238,100 @@ fn mul_slow(
 }
 
 ///|
-pub impl Mul for Complex with fn mul(self, other) {
-  let a = self.re
-  let b = self.im
-  let c = other.re
-  let d = other.im
+const MAX_DOUBLE : Double = 0x1.fffffffffffffp1023
+
+///|
+const MIN_NORMAL_DOUBLE : Double = 0x1.0p-1022
+
+///|
+fn sum_of_products_finite(
+  a : Double,
+  c : Double,
+  b : Double,
+  d : Double,
+) -> Double {
+  let ac_zero = a == 0.0 || c == 0.0
+  let bd_zero = b == 0.0 || d == 0.0
+  if ac_zero && bd_zero {
+    return a * c + b * d
+  }
+  if ac_zero {
+    let (mb, eb) = split_finite(b)
+    let (md, ed) = split_finite(d)
+    return a * c + @math.scalbn(mb * md, eb + ed)
+  }
+  if bd_zero {
+    let (ma, ea) = split_finite(a)
+    let (mc, ec) = split_finite(c)
+    return @math.scalbn(ma * mc, ea + ec) + b * d
+  }
+  let (ma, ea) = split_finite(a)
+  let (mc, ec) = split_finite(c)
+  let (mb, eb) = split_finite(b)
+  let (md, ed) = split_finite(d)
+  let p1 = ma * mc
+  let e1 = ea + ec
+  let p2 = mb * md
+  let e2 = eb + ed
+  let (p_hi, e_hi, p_lo, e_lo) = if e1 >= e2 {
+    (p1, e1, p2, e2)
+  } else {
+    (p2, e2, p1, e1)
+  }
+  let diff = e_hi - e_lo
+  if diff > 60 {
+    return @math.scalbn(p_hi, e_hi)
+  }
+  @math.scalbn(p_hi + @math.scalbn(p_lo, -diff), e_hi)
+}
+
+///|
+fn mul_fallback(a : Double, b : Double, c : Double, d : Double) -> Complex {
   let ac = a * c
   let bd = b * d
   let ad = a * d
   let bc = b * c
   let x = ac - bd
   let y = ad + bc
-  if x.is_nan() && y.is_nan() {
-    return mul_slow(a, b, c, d, ac, bd, ad, bc)
+  if !a.is_finite() || !b.is_finite() || !c.is_finite() || !d.is_finite() {
+    if x.is_nan() && y.is_nan() {
+      return mul_slow(a, b, c, d, ac, bd, ad, bc)
+    }
+    return { re: x, im: y, }
   }
-  { re: x, im: y, }
+  let ax = x.abs()
+  let ay = y.abs()
+  if ax <= MAX_DOUBLE &&
+    ay <= MAX_DOUBLE &&
+    (ac.abs() >= MIN_NORMAL_DOUBLE || a == 0.0 || c == 0.0) &&
+    (bd.abs() >= MIN_NORMAL_DOUBLE || b == 0.0 || d == 0.0) &&
+    (ad.abs() >= MIN_NORMAL_DOUBLE || a == 0.0 || d == 0.0) &&
+    (bc.abs() >= MIN_NORMAL_DOUBLE || b == 0.0 || c == 0.0) {
+    return { re: x, im: y, }
+  }
+  {
+    re: sum_of_products_finite(a, c, -b, d),
+    im: sum_of_products_finite(a, d, b, c),
+  }
+}
+
+///|
+pub impl Mul for Complex with fn mul(self, other) {
+  let a = self.re
+  let b = self.im
+  let c = other.re
+  let d = other.im
+  let x = a * c - b * d
+  let y = a * d + b * c
+  let ax = x.abs()
+  let ay = y.abs()
+  if ax >= 0x1.0p-960 &&
+    ax <= MAX_DOUBLE &&
+    ay >= 0x1.0p-960 &&
+    ay <= MAX_DOUBLE {
+    return { re: x, im: y, }
+  }
+  mul_fallback(a, b, c, d)
 }
 
 ///|
