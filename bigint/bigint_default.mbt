@@ -1510,44 +1510,80 @@ pub fn BigInt::pow(self : BigInt, exp : BigInt, modulus? : BigInt) -> BigInt {
   if exp.sign == Negative {
     abort("negative exponent")
   }
-  let bits = exp.bit_length()
   match modulus {
-    None =>
-      for i in 0..<bits; result = BigInt(1), base = self {
-        let result = if exp.pow_exponent_bit(i) {
-          result * base
-        } else {
-          result
-        }
-        let base = if i + 1 < bits { base * base } else { base }
-        continue result, base
-      } nobreak {
-        result
+    None => {
+      if exp.is_zero() {
+        return one
       }
+      if self.is_zero() {
+        return zero
+      }
+      if self == one {
+        return one
+      }
+      if self == neg_one {
+        return if (exp.limbs[0] & UInt(1)) == UInt(0) { one } else { neg_one }
+      }
+      let top = exp.limbs[exp.len - 1]
+      let top_bits = RADIX_BIT_LEN - top.clz()
+      let mut result = self
+      for b in (top_bits - 1)>..0 {
+        result = result * result
+        if ((top >> b) & UInt(1)) != UInt(0) {
+          result = result * self
+        }
+      }
+      for i in (exp.len - 1)>..0 {
+        let word = exp.limbs[i]
+        for b in RADIX_BIT_LEN>..0 {
+          result = result * result
+          if ((word >> b) & UInt(1)) != UInt(0) {
+            result = result * self
+          }
+        }
+      }
+      result
+    }
     Some(modulus) => {
       guard! !(modulus.is_zero() || modulus.sign == Negative)
-      let init_result = BigInt(1) % modulus
-      let init_base = (self % modulus + modulus) % modulus
-      for i in 0..<bits; result = init_result, base = init_base {
-        let result = if exp.pow_exponent_bit(i) {
-          result * base % modulus
-        } else {
-          result
-        }
-        let base = if i + 1 < bits { base * base % modulus } else { base }
-        continue result, base
-      } nobreak {
-        result
+      if modulus == one {
+        return zero
       }
+      if exp.is_zero() {
+        return one
+      }
+      let r = self % modulus
+      let base = if r.sign == Negative { r + modulus } else { r }
+      if base.is_zero() {
+        return zero
+      }
+      if base == one {
+        return one
+      }
+      if base == modulus - one {
+        return if (exp.limbs[0] & UInt(1)) == UInt(0) { one } else { base }
+      }
+      let top = exp.limbs[exp.len - 1]
+      let top_bits = RADIX_BIT_LEN - top.clz()
+      let mut result = base
+      for b in (top_bits - 1)>..0 {
+        result = result * result % modulus
+        if ((top >> b) & UInt(1)) != UInt(0) {
+          result = result * base % modulus
+        }
+      }
+      for i in (exp.len - 1)>..0 {
+        let word = exp.limbs[i]
+        for b in RADIX_BIT_LEN>..0 {
+          result = result * result % modulus
+          if ((word >> b) & UInt(1)) != UInt(0) {
+            result = result * base % modulus
+          }
+        }
+      }
+      result
     }
   }
-}
-
-///|
-/// Requires a nonnegative exponent and 0 <= i < its bit length.
-fn BigInt::pow_exponent_bit(self : BigInt, i : Int32) -> Bool {
-  let word = self.limbs.unsafe_get(i / RADIX_BIT_LEN)
-  ((word >> (i % RADIX_BIT_LEN)) & UInt(1)) != UInt(0)
 }
 
 ///|
@@ -2390,6 +2426,12 @@ pub fn BigInt::compare_uint64(self : BigInt, other : UInt64) -> Int32 {
 #inline
 fn is_neg(x : BigInt) -> Bool {
   x.sign == Negative
+}
+
+///|
+#inline
+fn exceeds_1024_bits(x : BigInt) -> Bool {
+  x.len > 32
 }
 
 ///|

@@ -36,3 +36,64 @@ test "pow scans multiple exponent limbs" {
     BigInt(623872701),
   )
 }
+
+///|
+test "pow handles multi-limb exponents without modulus and with even/odd moduli" {
+  // Multi-limb exponent without modulus (spans 32-bit and 64-bit limb boundaries).
+  assert_eq(@bigint.BigInt(2).pow(BigInt(64)), BigInt(1) << 64)
+  assert_eq(@bigint.BigInt(2).pow(BigInt(129)), BigInt(1) << 129)
+  assert_eq(@bigint.BigInt(-2).pow(BigInt(65)), -(BigInt(1) << 65))
+  assert_eq(@bigint.BigInt(-2).pow(BigInt(66)), BigInt(1) << 66)
+  assert_eq(
+    @bigint.BigInt(3).pow((BigInt(1) << 6) + BigInt(5)),
+    @bigint.BigInt(3).pow(BigInt(69)),
+  )
+
+  // Modular exponentiation with 3-limb / 4-limb exponents and both odd and even moduli.
+  let e1 = (@bigint.BigInt(1) << 64) + BigInt(1)
+  let e2 = (@bigint.BigInt(1) << 96) + (BigInt(1) << 33) + BigInt(7)
+  let mod_odd = (@bigint.BigInt(1) << 70) + BigInt(13)
+  let mod_even = (@bigint.BigInt(1) << 70) + BigInt(14)
+  for base in ([@bigint.BigInt(5), BigInt(-5), BigInt(17)] : Array[_]) {
+    assert_eq(
+      base.pow(e1 + e2, modulus=mod_odd),
+      base.pow(e1, modulus=mod_odd) * base.pow(e2, modulus=mod_odd) % mod_odd,
+    )
+    assert_eq(
+      base.pow(e1 + e2, modulus=mod_even),
+      base.pow(e1, modulus=mod_even) * base.pow(e2, modulus=mod_even) % mod_even,
+    )
+  }
+  assert_eq(
+    @bigint.BigInt(2).pow(BigInt(1) << 64, modulus=BigInt(1000000008)),
+    BigInt(901455424),
+  )
+  assert_eq(
+    @bigint.BigInt(2).pow(
+      (BigInt(1) << 64) + BigInt(1),
+      modulus=BigInt(1000000008),
+    ),
+    BigInt(802910840),
+  )
+}
+
+///|
+#cfg(not(target="js"))
+test "pow with huge exponent overflowing bit_length" {
+  let mut exp = @bigint.BigInt(0x8000_0000) << 2_147_483_616
+  assert_eq(@bigint.BigInt(0).pow(exp), BigInt(0))
+  assert_eq(@bigint.BigInt(1).pow(exp), BigInt(1))
+  assert_eq(@bigint.BigInt(-1).pow(exp), BigInt(1))
+  assert_eq(@bigint.BigInt(2).pow(exp, modulus=BigInt(1)), BigInt(0))
+  assert_eq(@bigint.BigInt(2).pow(exp, modulus=BigInt(2)), BigInt(0))
+  assert_eq(@bigint.BigInt(3).pow(exp, modulus=BigInt(2)), BigInt(1))
+  assert_eq(@bigint.BigInt(3).pow(exp, modulus=BigInt(4)), BigInt(1))
+  assert_eq(@bigint.BigInt(10).pow(exp, modulus=BigInt(11)), BigInt(1))
+
+  exp = exp + BigInt(1)
+  assert_eq(@bigint.BigInt(0).pow(exp), BigInt(0))
+  assert_eq(@bigint.BigInt(1).pow(exp), BigInt(1))
+  assert_eq(@bigint.BigInt(-1).pow(exp), BigInt(-1))
+  assert_eq(@bigint.BigInt(3).pow(exp, modulus=BigInt(4)), BigInt(3))
+  assert_eq(@bigint.BigInt(10).pow(exp, modulus=BigInt(11)), BigInt(10))
+}

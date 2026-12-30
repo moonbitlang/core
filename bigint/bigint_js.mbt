@@ -925,6 +925,10 @@ extern "js" fn is_neg(x : BigInt) -> Bool =
   #|(x) => x < 0n
 
 ///|
+extern "js" fn exceeds_1024_bits(x : BigInt) -> Bool =
+  #|(x) => { const limit = 1n << 1024n; return x >= limit || x <= -limit; }
+
+///|
 fn BigInt::hash_magnitude_words(self : Self, hasher : Hasher) -> Unit {
   guard !self.is_zero() else {
     hasher.combine(UInt(0))

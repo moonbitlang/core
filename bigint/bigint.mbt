@@ -249,6 +249,13 @@ pub fn BigInt::to_double(self : BigInt) -> Double {
     return 0.0
   }
   let negative = is_neg(self)
+  if exceeds_1024_bits(self) {
+    return if negative {
+      UInt64(0xFFF0000000000000).reinterpret_as_double()
+    } else {
+      UInt64(0x7FF0000000000000).reinterpret_as_double()
+    }
+  }
   let mag = self.abs()
   let bits = mag.bit_length()
   let magnitude = if bits <= 53 {

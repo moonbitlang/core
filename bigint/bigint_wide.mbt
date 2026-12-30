@@ -643,14 +643,37 @@ pub fn BigInt::pow(self : BigInt, exp : BigInt, modulus? : BigInt) -> BigInt {
   }
   match modulus {
     None => {
-      let bits = exp.bit_length()
-      for i in 0..<bits; result = one, base = self {
-        let result = if exp.test_bit(i) { result * base } else { result }
-        let base = if i + 1 < bits { base * base } else { base }
-        continue result, base
-      } nobreak {
-        result
+      if exp.is_zero() {
+        return one
       }
+      if self.is_zero() {
+        return zero
+      }
+      if self == one {
+        return one
+      }
+      if self == neg_one {
+        return if (exp.limbs.unsafe_get(0) & 1) == 0 { one } else { neg_one }
+      }
+      let top = exp.limbs.unsafe_get(exp.len - 1)
+      let top_bits = RADIX_BIT_LEN - nlz(top)
+      let mut result = self
+      for b in (top_bits - 1)>..0 {
+        result = result * result
+        if ((top >> b) & 1) != 0 {
+          result = result * self
+        }
+      }
+      for i in (exp.len - 1)>..0 {
+        let word = exp.limbs.unsafe_get(i)
+        for b in RADIX_BIT_LEN>..0 {
+          result = result * result
+          if ((word >> b) & 1) != 0 {
+            result = result * self
+          }
+        }
+      }
+      result
     }
     Some(m) => {
       if m.is_zero() || m.sign == Negative {
@@ -668,6 +691,12 @@ pub fn BigInt::pow(self : BigInt, exp : BigInt, modulus? : BigInt) -> BigInt {
       if base.is_zero() {
         return zero
       }
+      if base == one {
+        return one
+      }
+      if base == m - one {
+        return if (exp.limbs.unsafe_get(0) & 1) == 0 { one } else { base }
+      }
       if (m.limbs.unsafe_get(0) & 1) == 1 {
         base.pow_mont(exp, m)
       } else {
@@ -678,28 +707,29 @@ pub fn BigInt::pow(self : BigInt, exp : BigInt, modulus? : BigInt) -> BigInt {
 }
 
 ///|
-/// Bit `i` of the magnitude.
-fn BigInt::test_bit(self : BigInt, i : Int32) -> Bool {
-  let w = i / 64
-  if w >= self.len {
-    return false
-  }
-  ((self.limbs.unsafe_get(w) >> (i % 64)) & 1) == 1
-}
-
-///|
 /// Square-and-multiply with an explicit reduction each step. Used when the
 /// modulus is even, where Montgomery does not apply (it needs `m` invertible
-/// mod 2^64).
+/// mod 2^64). Requires `0 < self < m`, `exp > 0`, `m >= 2`.
 fn BigInt::pow_mod_plain(self : BigInt, exp : BigInt, m : BigInt) -> BigInt {
-  let bits = exp.bit_length()
-  for i in 0..<bits; result = one, base = self {
-    let result = if exp.test_bit(i) { result * base % m } else { result }
-    let base = if i + 1 < bits { base * base % m } else { base }
-    continue result, base
-  } nobreak {
-    result
+  let top = exp.limbs.unsafe_get(exp.len - 1)
+  let top_bits = RADIX_BIT_LEN - nlz(top)
+  let mut result = self
+  for b in (top_bits - 1)>..0 {
+    result = result * result % m
+    if ((top >> b) & 1) != 0 {
+      result = result * self % m
+    }
   }
+  for i in (exp.len - 1)>..0 {
+    let word = exp.limbs.unsafe_get(i)
+    for b in RADIX_BIT_LEN>..0 {
+      result = result * result % m
+      if ((word >> b) & 1) != 0 {
+        result = result * self % m
+      }
+    }
+  }
+  result
 }
 
 ///|
@@ -1370,6 +1400,12 @@ pub fn BigInt::compare_uint64(self : BigInt, other : UInt64) -> Int32 {
 #inline
 fn is_neg(x : BigInt) -> Bool {
   x.sign == Negative
+}
+
+///|
+#inline
+fn exceeds_1024_bits(x : BigInt) -> Bool {
+  x.len > 16
 }
 
 ///|
