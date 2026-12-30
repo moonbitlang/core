@@ -23,6 +23,7 @@ pub fn rand_bytes(num : Int32) -> Bytes raise {
   let result = FixedArray::make(num, b'\x00')
   if rand_bytes_ffi(result, num) < 0 {
     @os_error.check_errno("@tls.rand_bytes()")
+    raise Failure::Failure("@tls.rand_bytes(): failed to generate random bytes")
   }
   result.unsafe_reinterpret_as_bytes()
 }

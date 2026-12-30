@@ -18,12 +18,23 @@
 extern "C" fn get_tls_error_ffi(buf : Bytes) -> Int32 = "moonbit_rt_tls_get_error"
 
 ///|
+#cfg(all(target="native", not(platform="windows")))
+extern "C" fn err_peek_error_code() -> UInt64 = "moonbit_rt_tls_peek_error_code"
+
+///|
 /// Get TLS library error, only available for OpenSSL backend
 #cfg(all(target="native", not(platform="windows")))
 pub fn get_tls_error() -> String {
   let buf = Bytes::make(256, 0)
   let len = get_tls_error_ffi(buf)
-  @bytes_util.ascii_to_string(buf[:len])
+  let msg = @bytes_util.ascii_to_string(buf[:len])
+  if err_peek_error_code() != 0 {
+    let drain_buf = Bytes::make(256, 0)
+    while err_peek_error_code() != 0 {
+      ignore(get_tls_error_ffi(drain_buf))
+    }
+  }
+  msg
 }
 
 ///|

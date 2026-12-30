@@ -31,6 +31,30 @@ extern "C" fn load_openssl_ffi(
 ) -> Int32 = "moonbit_rt_load_openssl"
 
 ///|
+#cfg(all(target="native", not(platform="windows")))
+fn check_load_openssl_status(
+  status : Int32,
+  major : Int32,
+  minor : Int32,
+  fix : Int32,
+) -> Unit raise {
+  match status {
+    0 => ()
+    1 => {
+      @os_error.check_errno("load OpenSSL")
+      raise Failure::Failure("failed to load OpenSSL")
+    }
+    2 => raise Failure::Failure("failed to get OpenSSL version")
+    3 =>
+      raise Failure::Failure(
+        "unsupported OpenSSL version \{major}.\{minor}.\{fix}",
+      )
+    4 => raise Failure::Failure("failed to load some OpenSSL function")
+    _ => panic()
+  }
+}
+
+///|
 /// Lazily load OpenSSL on first use, so a program that never touches TLS pays
 /// nothing. Every raw-symbol FFI wrapper calls this first; all other FFI runs on
 /// handles those produce, so it is transitively covered. The outcome is cached →
@@ -40,23 +64,15 @@ let load_openssl_result : @lazy.Lazy[Result[Unit, Error]] = Lazy(() => {
   let major = @ref.Ref(0)
   let minor = @ref.Ref(0)
   let fix = @ref.Ref(0)
-  match load_openssl_ffi(major, minor, fix) {
-    0 => Ok(())
-    1 =>
-      try @os_error.check_errno("load OpenSSL") catch {
-        err => Err(err)
-      } noraise {
-        _ => Ok(())
-      }
-    2 => Err(Failure("failed to get OpenSSL version"))
-    3 =>
-      Err(
-        Failure(
-          "unsupported OpenSSL version \{major.val}.\{minor.val}.\{fix.val}",
-        ),
-      )
-    4 => Err(Failure("failed to load some OpenSSL function"))
-    _ => panic()
+  Ok(
+    check_load_openssl_status(
+      load_openssl_ffi(major, minor, fix),
+      major.val,
+      minor.val,
+      fix.val,
+    ),
+  ) catch {
+    err => Err(err)
   }
 })
 
