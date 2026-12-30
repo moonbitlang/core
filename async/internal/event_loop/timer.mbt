@@ -13,10 +13,12 @@
 // limitations under the License.
 
 ///|
-/// A one-shot timer that may run in parallel with other async code
+/// A one-shot timer that may run in parallel with other async code.
+/// Note: keep the field order `(timer_id, expire_time, callback)` intact
+/// because `moonbitlang/async` shares `EventLoop.timers` via `%identity`.
 pub struct Timer {
-  expire_time : Int64
   priv timer_id : Int32
+  expire_time : Int64
   priv callback : () -> Unit
 }
 
