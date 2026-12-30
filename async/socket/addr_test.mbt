@@ -212,3 +212,8 @@ test "Parse address with non-decimal numbers" {
     }
   }
 }
+
+///|
+test "panic IpAddr::v6 rejects oversized address" {
+  @socket.IpAddr::v6(Bytes::make(17, 0)) |> ignore
+}

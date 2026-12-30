@@ -152,6 +152,11 @@ fn parse_port(port_str : StringView) -> UInt16 raise InvalidAddr {
 
 ///|
 fn write_ipv6_str(addr : BytesView, logger : &Logger) -> Unit {
+  guard addr.length() == 16 else {
+    abort(
+      "invalid IPv6 address length: expected 16 bytes, got \{addr.length()}",
+    )
+  }
   let mut longest_zero_group = None
   fn add_zero_group(start, end) {
     if end > start {

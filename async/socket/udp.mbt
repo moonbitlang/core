@@ -53,11 +53,11 @@ pub fn UdpClient::local_addr(self : UdpClient) -> Addr {
 #alias(new, deprecated)
 pub async fn UdpClient::UdpClient(addr : Addr) -> UdpClient {
   let context = "@socket.UdpClient::new()"
+  let os_addr = addr.to_os_addr()
   let family = addr.family()
   let sock = make_udp_socket(family, multicast=false, context~)
   let io = @event_loop.IoHandle::from_fd(sock, kind=Socket, read_only=true)
   errdefer io.close()
-  let os_addr = addr.to_os_addr()
   let dst_addr = if addr.ip.is_multicast() {
     if @event_loop.platform is Windows {
       let local_addr = OsAddr::any(family)
@@ -243,6 +243,7 @@ pub async fn UdpServer::UdpServer(
   reuse_port_lb~ : Bool = false,
 ) -> UdpServer {
   let context = "@socket.UdpServer::new()"
+  let os_addr = addr.to_os_addr()
   let family = addr.family()
   let sock = make_udp_socket(family, multicast=false, context~)
   let io = @event_loop.IoHandle::from_fd(sock, kind=Socket)
@@ -255,7 +256,7 @@ pub async fn UdpServer::UdpServer(
   if @event_loop.platform is Linux && reuse_port_lb {
     guard allow_reuse_port(sock) >= 0 else { @os_error.check_errno(context) }
   }
-  io.bind(addr.to_os_addr().0, context~)
+  io.bind(os_addr.0, context~)
   // If `addr` specifies zero as the listen port,
   // the OS will assign a random port for us,
   // in this case, we need to retrieve the actual port via `getsockname`.

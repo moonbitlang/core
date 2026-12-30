@@ -104,6 +104,7 @@ pub async fn TcpServer::TcpServer(
   reuse_port_lb~ : Bool = false,
 ) -> TcpServer {
   let context = "@socket.TcpServer::new()"
+  let os_addr = addr.to_os_addr()
   let family = addr.family()
   let sock = make_tcp_socket(family, context~)
   let io = @event_loop.IoHandle::from_fd(sock, kind=Socket, read_only=true)
@@ -119,7 +120,7 @@ pub async fn TcpServer::TcpServer(
   if @event_loop.platform is Linux && reuse_port_lb {
     guard allow_reuse_port(sock) >= 0 else { @os_error.check_errno(context) }
   }
-  io.bind(addr.to_os_addr().0, context~)
+  io.bind(os_addr.0, context~)
   if 0 != listen_ffi(sock) {
     @os_error.check_errno(context)
   }
