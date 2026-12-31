@@ -12,9 +12,10 @@ Wasm and Wasm GC trap without printing the message or requiring I/O imports.
 
 ```mbt check
 ///|
+#panic
 #cfg(any(target="wasm", target="wasm-gc", target="js"))
 #warnings("-deprecated")
-test "panic abort" {
+test "abort" {
   @abort.abort("something went wrong")
 }
 ```
