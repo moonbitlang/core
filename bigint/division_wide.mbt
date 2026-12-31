@@ -35,14 +35,16 @@ fn use_recursive_division(dividend_len : Int32, divisor_len : Int32) -> Bool {
 
 ///|
 /// Magnitude-only division. Both operands must be positive and `self > other`.
+#hint_return_multi_value
 fn BigInt::div_mod_mag(self : BigInt, other : BigInt) -> (BigInt, BigInt) {
-  if other.len == 1 {
+  let (q, r) = if other.len == 1 {
     self.div_mod_single_limb(other.limbs.unsafe_get(0))
   } else if use_recursive_division(self.len, other.len) {
     self.div_mod_recursive(other)
   } else {
     self.knuth_div(other)
   }
+  (q, r)
 }
 
 ///|
@@ -59,6 +61,7 @@ fn BigInt::div_mod_recursive(self : BigInt, other : BigInt) -> (BigInt, BigInt) 
 
 ///|
 /// Divide positive magnitudes with a normalized divisor.
+#hint_return_multi_value
 fn div_mod_normalized(u : BigInt, v : BigInt) -> (BigInt, BigInt) {
   let cmp = u.cmp_mag(v)
   if cmp < 0 {
@@ -68,12 +71,15 @@ fn div_mod_normalized(u : BigInt, v : BigInt) -> (BigInt, BigInt) {
     return (one, zero)
   }
   if v.len == 1 {
-    return u.div_mod_single_limb(v.limbs.unsafe_get(0))
+    let (q, r) = u.div_mod_single_limb(v.limbs.unsafe_get(0))
+    return (q, r)
   }
   if use_recursive_division(u.len, v.len) {
-    return div_mod_recursive_steps(u, v)
+    let (q, r) = div_mod_recursive_steps(u, v)
+    return (q, r)
   }
-  u.knuth_div(v)
+  let (q, r) = u.knuth_div(v)
+  (q, r)
 }
 
 ///|
