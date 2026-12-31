@@ -810,6 +810,8 @@ fn[K, V] rotate_rl(n : Node[K, V]) -> Node[K, V] {
 
 ///|
 #owned(value)
+#warnings("-invalid_attribute")
+#hint_return_multi_value
 fn[K : Compare, V] add_node(
   root : Node[K, V]?,
   key : K,
@@ -865,6 +867,8 @@ fn[K : Compare, V] update_or_default_node(
 }
 
 ///|
+#warnings("-invalid_attribute")
+#hint_return_multi_value
 fn[K : Compare, V] delete_node(
   root : Node[K, V],
   key : K,

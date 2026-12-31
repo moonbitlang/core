@@ -297,6 +297,8 @@ fn[K : Compare, V] predecessor(
 ///|
 /// Removes the leftmost node of the subtree rooted at `node`, rebalancing on
 /// the way back up. Returns the new subtree root and the removed entry.
+#warnings("-invalid_attribute")
+#hint_return_multi_value
 fn[K, V] remove_min_node(node : Node[K, V]) -> (Node[K, V]?, K, V) {
   match node.left {
     None => (node.right, node.key, node.value)
@@ -311,6 +313,8 @@ fn[K, V] remove_min_node(node : Node[K, V]) -> (Node[K, V]?, K, V) {
 ///|
 /// Removes the rightmost node of the subtree rooted at `node`, rebalancing on
 /// the way back up. Returns the new subtree root and the removed entry.
+#warnings("-invalid_attribute")
+#hint_return_multi_value
 fn[K, V] remove_max_node(node : Node[K, V]) -> (Node[K, V]?, K, V) {
   match node.right {
     None => (node.left, node.key, node.value)
