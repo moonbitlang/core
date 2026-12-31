@@ -259,6 +259,8 @@ fn[V] concat(left : Node[V]?, right : Node[V]?) -> Node[V]? {
 
 ///|
 /// Removes the minimum value from a tree, returning it and the remaining tree.
+#warnings("-invalid_attribute")
+#hint_return_multi_value
 fn[V] remove_min(node : Node[V]) -> (V, Node[V]?) {
   match node.left {
     None => (node.value, node.right)
@@ -846,6 +848,8 @@ fn[V] rotate_rl(n : Node[V]) -> Node[V] {
 
 ///|
 #owned(value)
+#warnings("-invalid_attribute")
+#hint_return_multi_value
 fn[V : Compare] add_node(root : Node[V]?, value : V) -> (Node[V]?, Bool) {
   match root {
     None => (Some(new_node(value)), true)
@@ -870,6 +874,8 @@ fn[V : Compare] add_node(root : Node[V]?, value : V) -> (Node[V]?, Bool) {
 }
 
 ///|
+#warnings("-invalid_attribute")
+#hint_return_multi_value
 fn[V : Compare] delete_node(root : Node[V], value : V) -> (Node[V]?, Bool) {
   let comp = value.compare(root.value)
   if comp == 0 {
