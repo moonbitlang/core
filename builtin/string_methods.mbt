@@ -2347,7 +2347,6 @@ pub fn StringView::replace_all(
   let buf = StringBuilder(capacity=len)
   let old_len = old.length()
   let new = new.to_owned()
-  // use write_substring to avoid intermediate allocations
   if old_len == 0 {
     buf.write_string(new)
     for c in self {
@@ -2359,18 +2358,13 @@ pub fn StringView::replace_all(
     let first_end = self.find(old)
     if first_end is Some(end) {
       for view = self, end = end {
-        let seg = view.unsafe_view(start=0, end~)
-        buf.write_substring(seg.data(), seg.start_offset(), seg.length())
+        buf.write_view(view.unsafe_view(start=0, end~))
         buf.write_string(new)
         // check if there is no more characters after the last occurrence of `old`
         guard end + old_len <= len else { break }
         let next_view = view.unsafe_view(start=end + old_len, end=view.length())
         guard next_view.find(old) is Some(next_end) else {
-          buf.write_substring(
-            next_view.data(),
-            next_view.start_offset(),
-            next_view.length(),
-          )
+          buf.write_view(next_view)
           break
         }
         continue next_view, next_end
@@ -2397,7 +2391,6 @@ pub fn String::replace_all(
   let buf = StringBuilder(capacity=len)
   let old_len = old.length()
   let new = new.to_owned()
-  // use write_substring to avoid intermediate allocations
   if old_len == 0 {
     buf.write_string(new)
     for c in self {
@@ -2409,18 +2402,13 @@ pub fn String::replace_all(
     let first_end = self.find(old)
     if first_end is Some(end) {
       for view = self[:], end = end {
-        let seg = view.unsafe_view(start=0, end~)
-        buf.write_substring(seg.data(), seg.start_offset(), seg.length())
+        buf.write_view(view.unsafe_view(start=0, end~))
         buf.write_string(new)
         // check if there is no more characters after the last occurrence of `old`
         guard end + old_len <= len else { break }
         let next_view = view.unsafe_view(start=end + old_len, end=view.length())
         guard next_view.find(old) is Some(next_end) else {
-          buf.write_substring(
-            next_view.data(),
-            next_view.start_offset(),
-            next_view.length(),
-          )
+          buf.write_view(next_view)
           break
         }
         continue next_view, next_end
@@ -2803,8 +2791,7 @@ pub fn StringView::to_lower(self : StringView) -> StringView {
     return self
   }
   let buf = StringBuilder(capacity=self.length())
-  let head = self.unsafe_view(start=0, end=idx)
-  buf.write_substring(head.data(), head.start_offset(), head.length())
+  buf.write_view(self.unsafe_view(start=0, end=idx))
   for c in self.unsafe_view(start=idx, end=self.length()) {
     if c.is_ascii_uppercase() {
       buf.write_char((c.to_int() + 32).unsafe_to_char())
@@ -2826,8 +2813,7 @@ pub fn String::to_lower(self : String) -> String {
     return self
   }
   let buf = StringBuilder(capacity=self.length())
-  let head = self.unsafe_view(start=0, end=idx)
-  buf.write_substring(head.data(), head.start_offset(), head.length())
+  buf.write_view(self.unsafe_view(start=0, end=idx))
   for c in self.unsafe_view(start=idx, end=self.length()) {
     if c.is_ascii_uppercase() {
       buf.write_char((c.to_int() + 32).unsafe_to_char())
@@ -2921,8 +2907,7 @@ pub fn StringView::to_upper(self : StringView) -> StringView {
     return self
   }
   let buf = StringBuilder(capacity=self.length())
-  let head = self.unsafe_view(start=0, end=idx)
-  buf.write_substring(head.data(), head.start_offset(), head.length())
+  buf.write_view(self.unsafe_view(start=0, end=idx))
   for c in self.unsafe_view(start=idx, end=self.length()) {
     if c.is_ascii_lowercase() {
       buf.write_char((c.to_int() - 32).unsafe_to_char())
@@ -2944,8 +2929,7 @@ pub fn String::to_upper(self : String) -> String {
     return self
   }
   let buf = StringBuilder(capacity=self.length())
-  let head = self.unsafe_view(start=0, end=idx)
-  buf.write_substring(head.data(), head.start_offset(), head.length())
+  buf.write_view(self.unsafe_view(start=0, end=idx))
   for c in self.unsafe_view(start=idx, end=self.length()) {
     if c.is_ascii_lowercase() {
       buf.write_char((c.to_int() - 32).unsafe_to_char())

@@ -78,3 +78,16 @@ pub fn StringBuilder::write_stringview(
 ) -> Unit {
   self.write_view(view)
 }
+
+///|
+/// Writes `value[start:start + len]` to the builder.
+// Moon's generated test drivers still call this method. Keep it warning-free
+// until they use write_view so that moon test --deny-warn works.
+pub fn StringBuilder::write_substring(
+  self : StringBuilder,
+  value : String,
+  start : Int32,
+  len : Int32,
+) -> Unit {
+  self.write_view(value[start:start + len])
+}
