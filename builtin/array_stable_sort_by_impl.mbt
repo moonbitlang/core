@@ -97,6 +97,7 @@ fn[T] merge_by(
 
 ///|
 // Descending runs must be strict so reversing them never reverses equal elements.
+#hint_return_multi_value
 fn[T] find_streak_by(
   arr : MutArrayView[T],
   cmp : (T, T) -> Int32,
