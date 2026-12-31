@@ -13,6 +13,7 @@
 // limitations under the License.
 
 ///|
+#hint_return_multi_value
 fn sinhcosh(x : Double) -> (Double, Double) {
   let ax = x.abs()
   if ax <= 0.5 || ax > 708.0 {
