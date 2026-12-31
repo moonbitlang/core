@@ -109,6 +109,7 @@ fn[T : Compare] merge(arr : MutArrayView[T], mid : Int32) -> Unit {
 /// Finds a streak of presorted elements starting at the beginning of the slice. Returns the first
 /// value that is not part of said streak, and a bool denoting whether the streak was reversed.
 /// Streaks can be increasing or decreasing.
+#hint_return_multi_value
 fn[T : Compare] find_streak(arr : MutArrayView[T]) -> (Int32, Bool) {
   let len = arr.length()
   if len < 2 {
@@ -360,6 +361,7 @@ test "fixed_try_bubble_sort" {
 }
 
 ///|
+#hint_return_multi_value
 fn[T : Compare] fixed_partition(
   arr : MutArrayView[T],
   pivot_index : Int32,
@@ -392,6 +394,7 @@ fn[T : Compare] fixed_partition(
 /// It avoids worst case performance by choosing a pivot that is likely to be close to the median.
 /// 
 /// Returns the pivot index and whether the array is likely sorted.
+#hint_return_multi_value
 fn[T : Compare] fixed_choose_pivot(arr : MutArrayView[T]) -> (Int32, Bool) {
   let len = arr.length()
   let use_median_of_medians = 50

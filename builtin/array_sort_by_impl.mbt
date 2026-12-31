@@ -135,6 +135,7 @@ test "try_bubble_sort" {
 }
 
 ///|
+#hint_return_multi_value
 fn[T] fixed_partition_by(
   arr : MutArrayView[T],
   cmp : (T, T) -> Int32,
@@ -168,6 +169,7 @@ fn[T] fixed_partition_by(
 /// It avoids worst case performance by choosing a pivot that is likely to be close to the median.
 ///
 /// Returns the pivot index and whether the array is likely sorted.
+#hint_return_multi_value
 fn[T] fixed_choose_pivot_by(
   arr : MutArrayView[T],
   cmp : (T, T) -> Int32,
