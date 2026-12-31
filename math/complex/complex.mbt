@@ -70,6 +70,7 @@ fn complex_inf() -> Complex {
 ///|
 /// Splits a finite nonzero `Double` into `(mantissa, exp)` with
 /// `1.0 <= |mantissa| < 2.0` and `x == mantissa * 2^exp`.
+#hint_return_multi_value
 fn split_finite(x : Double) -> (Double, Int32) {
   let ax = x.abs()
   let (nx, extra) = if ax < 0x1.0p-1022 { (x * 0x1.0p54, -54) } else { (x, 0) }
