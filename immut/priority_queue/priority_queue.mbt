@@ -242,6 +242,8 @@ pub fn[A : Compare] PriorityQueue::pop(
 }
 
 ///|
+#warnings("-invalid_attribute")
+#hint_return_multi_value
 fn[A] Node::remove_last_leaf(self : Node[A], path : Path) -> (A, Node[A]) {
   match self {
     Empty => abort("Priority queue is empty!")
