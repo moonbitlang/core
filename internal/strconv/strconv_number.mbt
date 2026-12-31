@@ -25,28 +25,36 @@ priv struct Number {
 
 ///|
 /// Returns the remaining slice, the parsed number, and the number of digits parsed.
+#hint_return_multi_value
 fn parse_digits(s : StringView, x : UInt64) -> (StringView, UInt64, Int32) {
-  s.fold_digits(x, (digit, acc : UInt64) => {
+  let (rest, acc, len) = s.fold_digits(x, (digit, acc : UInt64) => {
     acc * 10UL + digit.reinterpret_as_uint().to_uint64()
   })
+  (rest, acc, len)
 }
 
 ///|
+#hint_return_multi_value
 fn try_parse_19digits(
   s : StringView,
   x : UInt64,
 ) -> (StringView, UInt64, Int32) {
-  for s = s, x = x, len = 0 {
+  let mut s = s
+  let mut x = x
+  let mut len = 0
+  while true {
     match s {
       // no overflows here
-      ['0'..<='9' as ch, .. rest] if x < min_19digit_int =>
-        continue rest,
-          x * 10UL + (ch.to_int() - '0').reinterpret_as_uint().to_uint64(),
-          len + 1
-      ['_', .. rest] => continue rest, x, len
-      s => break (s, x, len)
+      ['0'..<='9' as ch, .. rest] if x < min_19digit_int => {
+        s = rest
+        x = x * 10UL + (ch.to_int() - '0').reinterpret_as_uint().to_uint64()
+        len += 1
+      }
+      ['_', .. rest] => s = rest
+      _ => break
     }
   }
+  (s, x, len)
 }
 
 ///|
