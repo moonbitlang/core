@@ -474,6 +474,8 @@ pub fn[A] SortedSet::max_option(self : SortedSet[A]) -> A? {
 ///   @test.assert_eq(right, SortedSet([6, 7, 8, 9]))
 /// }
 /// ```
+#warnings("-invalid_attribute")
+#hint_return_multi_value
 pub fn[A : Compare] SortedSet::split(
   self : SortedSet[A],
   divide : A,
