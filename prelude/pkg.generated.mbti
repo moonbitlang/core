@@ -8,6 +8,8 @@ import {
   "moonbitlang/core/builtin",
   "moonbitlang/core/bytes",
   "moonbitlang/core/debug",
+  "moonbitlang/core/float",
+  "moonbitlang/core/int16",
   "moonbitlang/core/json",
   "moonbitlang/core/lazy",
   "moonbitlang/core/lexbuf",
@@ -127,7 +129,7 @@ pub using @builtin {type Failure}
 
 pub using @builtin {type FixedArray}
 
-pub using @builtin {type Float}
+pub using @float {type Float}
 
 pub using @builtin {type FuncRef}
 
@@ -137,7 +139,7 @@ pub using @builtin {type InspectError}
 
 pub using @builtin {type Int}
 
-pub using @builtin {type Int16}
+pub using @int16 {type Int16}
 
 pub using @builtin {type Int as Int32}
 
