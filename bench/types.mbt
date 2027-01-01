@@ -19,7 +19,7 @@ priv trait OpaqueValue {}
 impl[X] OpaqueValue for @ref.Ref[X]
 
 ///|
-#alias(T)
+#alias(T, pending_deprecated)
 struct Bench {
   buffer : StringBuilder
   summaries : Array[Summary]
