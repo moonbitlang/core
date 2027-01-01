@@ -709,3 +709,21 @@ test "json_inspect reports locations when the check fails" {
     content="true",
   )
 }
+
+///|
+test "explicit max_nesting_depth rejects deeper input" {
+  for limit in [24, 32, 64, 128, 200] {
+    let within = "[".repeat(limit) + "0" + "]".repeat(limit)
+    ignore(@json.parse(within, max_nesting_depth=limit))
+    let deeper = "[".repeat(limit + 1) + "0" + "]".repeat(limit + 1)
+    let err_msg = try {
+      ignore(@json.parse(deeper, max_nesting_depth=limit))
+      ""
+    } catch {
+      err => err.to_string()
+    }
+    assert_eq(
+      err_msg, "Depth limit exceeded, please increase the max_nesting_depth parameter",
+    )
+  }
+}

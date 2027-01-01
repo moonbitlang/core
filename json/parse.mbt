@@ -27,7 +27,17 @@ pub fn valid(input : StringView) -> Bool {
 }
 
 ///|
+let default_recursive_depth : Int32 = 128
+
+///|
 /// Parse a JSON input string into a Json value.
+///
+/// By default, `parse` is stack-safe and accepts arbitrarily deep nesting by
+/// switching to an explicit heap stack for deeply nested containers. Pass
+/// `max_nesting_depth` to enforce an explicit upper bound on container nesting
+/// depth; inputs nested deeper than `max_nesting_depth` raise
+/// `DepthLimitExceeded` regardless of whether parsing runs recursively or on
+/// the heap stack.
 ///
 /// By default, duplicate object keys keep the last value. Set
 /// `reject_duplicate_keys=true` to raise `DuplicateKey` instead, in any object.
@@ -79,10 +89,9 @@ pub fn valid(input : StringView) -> Bool {
 /// here. Rust's serde_json rejects it too when parsing into `String` or
 /// `Value`, though its byte-oriented mode admits WTF-8; Go's `encoding/json`
 /// substitutes U+FFFD, while its experimental v2 parser is stricter.
-#label_migration(max_nesting_depth, fill=false)
 pub fn parse(
   input : StringView,
-  max_nesting_depth~ : Int32 = 128,
+  max_nesting_depth? : Int32,
   reject_duplicate_keys~ : Bool = false,
   preserve_number_repr~ : Bool = false,
 ) -> Json raise ParseError {
@@ -93,7 +102,11 @@ pub fn parse(
   )
   let val = match ctx.lex_value() {
     Some(value) => value
-    None => ctx.parse_container(remaining_available_depth=max_nesting_depth)
+    None =>
+      ctx.parse_container(
+        remaining_recursive_depth=default_recursive_depth,
+        remaining_limit=max_nesting_depth,
+      )
   }
   ctx.lex_skip_whitespace()
   if ctx.offset >= ctx.end_offset {
@@ -110,12 +123,13 @@ pub fn parse(
 /// the frame of its DFA.
 fn ParseContext::parse_container(
   ctx : ParseContext,
-  remaining_available_depth~ : Int32,
+  remaining_recursive_depth~ : Int32,
+  remaining_limit~ : Int32?,
 ) -> Json raise ParseError {
   if ctx.input.unsafe_get(ctx.offset - 1) == '{' {
-    ctx.parse_object(remaining_available_depth~)
+    ctx.parse_object(remaining_recursive_depth~, remaining_limit~)
   } else {
-    ctx.parse_array(remaining_available_depth~)
+    ctx.parse_array(remaining_recursive_depth~, remaining_limit~)
   }
 }
 
@@ -130,26 +144,38 @@ fn ParseContext::parse_container(
 /// `lex_property_name`.
 fn ParseContext::parse_object(
   ctx : ParseContext,
-  remaining_available_depth~ : Int32,
+  remaining_recursive_depth~ : Int32,
+  remaining_limit~ : Int32?,
 ) -> Json raise ParseError {
+  let child_limit = match remaining_limit {
+    Some(limit) => {
+      if limit <= 0 {
+        raise DepthLimitExceeded
+      }
+      Some(limit - 1)
+    }
+    None => None
+  }
   let map = Map([])
   if ctx.lex_empty_container_end('}') {
     return Json::object(map)
   }
-  if remaining_available_depth <= 0 {
+  if remaining_recursive_depth <= 0 {
     let name = ctx.lex_property_name(map)
     return ctx.stack_safe_parse(
       InsideObject(map, last_key=name, next=Outermost),
+      remaining_limit=child_limit,
     )
   }
-  let child_remaining_available_depth = remaining_available_depth - 1
+  let child_remaining_recursive_depth = remaining_recursive_depth - 1
   for ;; {
     let name = ctx.lex_property_name(map)
     map[name] = match ctx.lex_value() {
       Some(value) => value
       None =>
         ctx.parse_container(
-          remaining_available_depth=child_remaining_available_depth,
+          remaining_recursive_depth=child_remaining_recursive_depth,
+          remaining_limit=child_limit,
         )
     }
     // After `,` only a property name may follow, not `}`, and
@@ -191,22 +217,36 @@ fn ParseContext::lex_property_name(
 /// anything else is an error, reported by `unexpected_token`.
 fn ParseContext::parse_array(
   ctx : ParseContext,
-  remaining_available_depth~ : Int32,
+  remaining_recursive_depth~ : Int32,
+  remaining_limit~ : Int32?,
 ) -> Json raise ParseError {
+  let child_limit = match remaining_limit {
+    Some(limit) => {
+      if limit <= 0 {
+        raise DepthLimitExceeded
+      }
+      Some(limit - 1)
+    }
+    None => None
+  }
   let vec = []
   if ctx.lex_empty_container_end(']') {
     return Json::array(vec)
   }
-  if remaining_available_depth <= 0 {
-    return ctx.stack_safe_parse(InsideArray(vec, next=Outermost))
+  if remaining_recursive_depth <= 0 {
+    return ctx.stack_safe_parse(
+      InsideArray(vec, next=Outermost),
+      remaining_limit=child_limit,
+    )
   }
-  let child_remaining_available_depth = remaining_available_depth - 1
+  let child_remaining_recursive_depth = remaining_recursive_depth - 1
   for ;; {
     let value = match ctx.lex_value() {
       Some(value) => value
       None =>
         ctx.parse_container(
-          remaining_available_depth=child_remaining_available_depth,
+          remaining_recursive_depth=child_remaining_recursive_depth,
+          remaining_limit=child_limit,
         )
     }
     vec.push(value)
@@ -247,36 +287,53 @@ priv enum ParserStack {
 fn ParseContext::stack_safe_parse(
   ctx : ParseContext,
   stack : ParserStack,
+  remaining_limit~ : Int32?,
 ) -> Json raise ParseError {
-  main_parse_loop~: for stack = stack {
+  main_parse_loop~: for stack = stack, remaining_limit = remaining_limit {
     let value = if ctx.lex_value() is Some(value) {
       value
-    } else if ctx.input.unsafe_get(ctx.offset - 1) == '{' {
-      let map = Map([])
-      if ctx.lex_empty_container_end('}') {
-        Json::object(map)
-      } else {
-        let last_key = ctx.lex_property_name(map)
-        continue main_parse_loop~ InsideObject(map, last_key~, next=stack)
-      }
     } else {
-      let vec = []
-      if ctx.lex_empty_container_end(']') {
-        Json::array(vec)
+      let child_limit = match remaining_limit {
+        Some(limit) => {
+          if limit <= 0 {
+            raise DepthLimitExceeded
+          }
+          Some(limit - 1)
+        }
+        None => None
+      }
+      if ctx.input.unsafe_get(ctx.offset - 1) == '{' {
+        let map = Map([])
+        if ctx.lex_empty_container_end('}') {
+          Json::object(map)
+        } else {
+          let last_key = ctx.lex_property_name(map)
+          continue main_parse_loop~ InsideObject(map, last_key~, next=stack),
+            child_limit
+        }
       } else {
-        continue main_parse_loop~ InsideArray(vec, next=stack)
+        let vec = []
+        if ctx.lex_empty_container_end(']') {
+          Json::array(vec)
+        } else {
+          continue main_parse_loop~ InsideArray(vec, next=stack), child_limit
+        }
       }
     }
     // we have obtained a new complete JSON value,
     // feed the value to surrounding containers, if any
-    for value = value, stack = stack {
+    for value = value, stack = stack, remaining_limit = remaining_limit {
       match stack {
         Outermost => break main_parse_loop~ value
         InsideArray(vec, next~) => {
           vec.push(value)
           lexscan ctx {
-            re"^[ \t\r\n]*" + re"," => continue main_parse_loop~ stack
-            re"^[ \t\r\n]*" + re"\]" => continue Json::array(vec), next
+            re"^[ \t\r\n]*" + re"," =>
+              continue main_parse_loop~ stack, remaining_limit
+            re"^[ \t\r\n]*" + re"\]" =>
+              continue Json::array(vec),
+                next,
+                remaining_limit.map(limit => limit + 1)
             _ => ctx.unexpected_token()
           }
         }
@@ -287,9 +344,12 @@ fn ParseContext::stack_safe_parse(
           lexscan ctx {
             re"^[ \t\r\n]*" + re"," => {
               obj.last_key = ctx.lex_property_name(map)
-              continue main_parse_loop~ stack
+              continue main_parse_loop~ stack, remaining_limit
             }
-            re"^[ \t\r\n]*" + re"[}]" => continue Json::object(map), next
+            re"^[ \t\r\n]*" + re"[}]" =>
+              continue Json::object(map),
+                next,
+                remaining_limit.map(limit => limit + 1)
             _ => ctx.unexpected_token()
           }
         }
