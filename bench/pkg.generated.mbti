@@ -16,7 +16,7 @@ pub fn single_bench(name? : String, () -> Unit, count? : UInt32) -> Summary
 // Errors
 
 // Types and methods
-#alias(T)
+#alias(T, pending_deprecated)
 type Bench
 #alias(new, deprecated)
 #as_free_fn(new, deprecated)
