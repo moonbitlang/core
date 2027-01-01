@@ -72,3 +72,12 @@ pub fn run_async_main(main : async () -> Unit) -> Unit {
   }
   @event_loop.reschedule()
 }
+
+///|
+#coverage.skip
+#cfg(target="wasm-gc")
+#doc(hidden)
+pub fn run_async_main(main : async () -> Unit) -> Unit {
+  ignore(main)
+  abort("`async fn main` is unimplemented on wasm-gc backend")
+}
