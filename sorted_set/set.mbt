@@ -488,13 +488,120 @@ pub fn[V : Compare] SortedSet::intersection(
 }
 
 ///|
+fn[V : Compare] subset_tree(a : Node[V]?, b : Node[V]?) -> Bool {
+  match (a, b) {
+    (None, _) => true
+    (Some(_), None) => false
+    (Some(na), Some(nb)) =>
+      match na.value.compare(nb.value) {
+        0 => subset_tree(na.left, nb.left) && subset_tree(na.right, nb.right)
+        _..<0 =>
+          subset_left(na.left, na.value, nb.left) && subset_tree(na.right, b)
+        _ =>
+          subset_right(na.value, na.right, nb.right) && subset_tree(na.left, b)
+      }
+  }
+}
+
+///|
+/// Checks whether `{va} ∪ la` (with all elements in `la` strictly `< va`) is a
+/// subset of `b`, without allocating intermediate nodes or iterators.
+fn[V : Compare] subset_left(la : Node[V]?, va : V, b : Node[V]?) -> Bool {
+  for node = b {
+    match node {
+      None => break false
+      Some(nb) =>
+        match va.compare(nb.value) {
+          0 => break subset_tree(la, nb.left)
+          _..<0 => continue nb.left
+          _ => break lookup(nb.right, va) is Some(_) && subset_tree(la, node)
+        }
+    }
+  }
+}
+
+///|
+/// Checks whether `{va} ∪ ra` (with all elements in `ra` strictly `> va`) is a
+/// subset of `b`, without allocating intermediate nodes or iterators.
+fn[V : Compare] subset_right(va : V, ra : Node[V]?, b : Node[V]?) -> Bool {
+  for node = b {
+    match node {
+      None => break false
+      Some(nb) =>
+        match va.compare(nb.value) {
+          0 => break subset_tree(ra, nb.right)
+          _..<0 => break lookup(nb.left, va) is Some(_) && subset_tree(ra, node)
+          _ => continue nb.right
+        }
+    }
+  }
+}
+
+///|
+fn[V : Compare] disjoint_tree(a : Node[V]?, b : Node[V]?) -> Bool {
+  match (a, b) {
+    (None, _) | (_, None) => true
+    (Some(na), Some(nb)) =>
+      match na.value.compare(nb.value) {
+        0 => false
+        _..<0 =>
+          disjoint_left(na.left, na.value, nb.left) &&
+          disjoint_tree(na.right, b)
+        _ =>
+          disjoint_right(na.value, na.right, nb.right) &&
+          disjoint_tree(na.left, b)
+      }
+  }
+}
+
+///|
+/// Checks whether `{va} ∪ la` (with all elements in `la` strictly `< va`) is
+/// disjoint from `b`, pruning `la` immediately whenever `b` narrows to `None`.
+fn[V : Compare] disjoint_left(la : Node[V]?, va : V, b : Node[V]?) -> Bool {
+  for node = b {
+    match node {
+      None => break true
+      Some(nb) =>
+        match va.compare(nb.value) {
+          0 => break false
+          _..<0 => continue nb.left
+          _ =>
+            break !(lookup(nb.right, va) is Some(_)) && disjoint_tree(la, node)
+        }
+    }
+  }
+}
+
+///|
+/// Checks whether `{va} ∪ ra` (with all elements in `ra` strictly `> va`) is
+/// disjoint from `b`, pruning `ra` immediately whenever `b` narrows to `None`.
+fn[V : Compare] disjoint_right(va : V, ra : Node[V]?, b : Node[V]?) -> Bool {
+  for node = b {
+    match node {
+      None => break true
+      Some(nb) =>
+        match va.compare(nb.value) {
+          0 => break false
+          _..<0 =>
+            break !(lookup(nb.left, va) is Some(_)) && disjoint_tree(ra, node)
+          _ => continue nb.right
+        }
+    }
+  }
+}
+
+///|
 /// Returns `true` if every element of `self` is also in `src`.
 #alias(subset, deprecated="Use `is_subset` instead")
 pub fn[V : Compare] SortedSet::is_subset(
   self : SortedSet[V],
   src : SortedSet[V],
 ) -> Bool {
-  self.iter().all(x => src.contains(x))
+  if physical_equal(self, src) {
+    return true
+  }
+  guard self.size <= src.size else { return false }
+  subset_tree(self.root, src.root)
 }
 
 ///|
@@ -504,7 +611,14 @@ pub fn[V : Compare] SortedSet::is_disjoint(
   self : SortedSet[V],
   src : SortedSet[V],
 ) -> Bool {
-  self.iter().all(x => !src.contains(x))
+  if physical_equal(self, src) {
+    return self.size == 0
+  }
+  if self.size <= src.size {
+    disjoint_tree(self.root, src.root)
+  } else {
+    disjoint_tree(src.root, self.root)
+  }
 }
 
 ///|

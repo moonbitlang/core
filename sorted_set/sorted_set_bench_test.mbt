@@ -33,3 +33,66 @@ test "bench SortedSet::to_array Ref n=50000" (it : @bench.T) {
   )
   it.bench(fn() { it.keep(s.to_array()) })
 }
+
+///|
+test "bench SortedSet::is_subset dense n=1000" (it : @bench.T) {
+  let sub = @sorted_set.from_array(Array::makei(1000, i => i * 2))
+  let sup = @sorted_set.from_array(Array::makei(2001, i => i))
+  it.bench(fn() { it.keep(sub.is_subset(sup)) })
+}
+
+///|
+test "bench SortedSet::is_subset dense n=10000" (it : @bench.T) {
+  let sub = @sorted_set.from_array(Array::makei(10000, i => i * 2))
+  let sup = @sorted_set.from_array(Array::makei(20001, i => i))
+  it.bench(fn() { it.keep(sub.is_subset(sup)) })
+}
+
+///|
+test "bench SortedSet::is_subset dense n=100000" (it : @bench.T) {
+  let sub = @sorted_set.from_array(Array::makei(100000, i => i * 2))
+  let sup = @sorted_set.from_array(Array::makei(200001, i => i))
+  it.bench(fn() { it.keep(sub.is_subset(sup)) })
+}
+
+///|
+test "bench SortedSet::is_subset larger-self n=100000" (it : @bench.T) {
+  let big = @sorted_set.from_array(Array::makei(100000, i => i))
+  let small = @sorted_set.from_array(Array::makei(99999, i => i))
+  it.bench(fn() { it.keep(big.is_subset(small)) })
+}
+
+///|
+test "bench SortedSet::is_disjoint interleaved n=1000" (it : @bench.T) {
+  let evens = @sorted_set.from_array(Array::makei(1000, i => i * 2))
+  let odds = @sorted_set.from_array(Array::makei(1000, i => i * 2 + 1))
+  it.bench(fn() { it.keep(evens.is_disjoint(odds)) })
+}
+
+///|
+test "bench SortedSet::is_disjoint interleaved n=10000" (it : @bench.T) {
+  let evens = @sorted_set.from_array(Array::makei(10000, i => i * 2))
+  let odds = @sorted_set.from_array(Array::makei(10000, i => i * 2 + 1))
+  it.bench(fn() { it.keep(evens.is_disjoint(odds)) })
+}
+
+///|
+test "bench SortedSet::is_disjoint interleaved n=100000" (it : @bench.T) {
+  let evens = @sorted_set.from_array(Array::makei(100000, i => i * 2))
+  let odds = @sorted_set.from_array(Array::makei(100000, i => i * 2 + 1))
+  it.bench(fn() { it.keep(evens.is_disjoint(odds)) })
+}
+
+///|
+test "bench SortedSet::is_disjoint non-overlapping n=100000" (it : @bench.T) {
+  let lo = @sorted_set.from_array(Array::makei(100000, i => i))
+  let hi = @sorted_set.from_array(Array::makei(100000, i => i + 100000))
+  it.bench(fn() { it.keep(lo.is_disjoint(hi)) })
+}
+
+///|
+test "bench SortedSet::is_disjoint asymmetric 100000 vs 8" (it : @bench.T) {
+  let big = @sorted_set.from_array(Array::makei(100000, i => i * 2))
+  let tiny = @sorted_set.from_array(Array::makei(8, i => i * 25000 + 1))
+  it.bench(fn() { it.keep(big.is_disjoint(tiny)) })
+}
