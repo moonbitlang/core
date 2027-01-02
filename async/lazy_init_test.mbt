@@ -141,3 +141,61 @@ async test "lazy init multiple waiters 2" {
     "lazy init started", "first wait cancelled", "second wait cancelled", "lazy init cancelled",
   ])
 }
+
+///|
+async test "lazy init waiter joins while cancelled worker unwinds" {
+  let runs = Ref(0)
+  let lz = @async.Lazy(() => {
+    runs.val += 1
+    let run = runs.val
+    @async.sleep(50)
+    run
+  })
+  let mut result = 0
+  @async.with_task_group(group => {
+    let a = group.spawn(() => lz.wait())
+    @async.sleep(10)
+    a.cancel()
+    @async.pause()
+    result = lz.wait()
+  })
+  assert_eq(result, 2)
+  assert_eq(runs.val, 2)
+}
+
+///|
+async test "lazy init multiple waiters join while cancelled worker unwinds" {
+  let runs = Ref(0)
+  let lz = @async.Lazy(() => {
+    runs.val += 1
+    let run = runs.val
+    if run == 1 {
+      match @async.handle_cancellation(() => @async.sleep(200)) {
+        None => {
+          @async.protect_from_cancel(() => @async.sleep(40))
+          @coroutine.check_cancellation()
+        }
+        Some(_) => ()
+      }
+    } else {
+      @async.sleep(20)
+    }
+    run
+  })
+  let mut r1 = 0
+  let mut r2 = 0
+  @async.with_task_group(group => {
+    let a = group.spawn(() => lz.wait())
+    @async.sleep(10)
+    a.cancel()
+    // Join while the first worker is still in its protected cleanup sleep.
+    @async.sleep(10)
+    let w1 = group.spawn(() => lz.wait())
+    let w2 = group.spawn(() => lz.wait())
+    r1 = w1.wait()
+    r2 = w2.wait()
+  })
+  assert_eq(r1, 2)
+  assert_eq(r2, 2)
+  assert_eq(runs.val, 2)
+}
