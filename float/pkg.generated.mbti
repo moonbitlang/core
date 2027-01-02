@@ -31,9 +31,11 @@ pub fn Float::equal(Float, Float) -> Bool
 pub fn Float::floor(Float) -> Float
 pub fn Float::from_byte(Byte) -> Float
 pub fn Float::from_double(Double) -> Float
-pub fn Float::from_int(Int32) -> Float
+#alias(from_int, pending_deprecated)
+pub fn Float::from_int32(Int32) -> Float
 pub fn Float::from_int64(Int64) -> Float
-pub fn Float::from_uint(UInt32) -> Float
+#alias(from_uint, pending_deprecated)
+pub fn Float::from_uint32(UInt32) -> Float
 pub fn Float::from_uint64(UInt64) -> Float
 pub fn Float::hash(Float) -> Int32
 pub fn Float::is_close(Float, Float, relative_tolerance? : Float, absolute_tolerance? : Float) -> Bool

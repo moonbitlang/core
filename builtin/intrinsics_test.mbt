@@ -292,7 +292,7 @@ test "float" {
   inspect(Float(0.3).to_double() == 0.3, content="false")
   inspect(Float(0.3).reinterpret_as_int(), content="1050253722")
   inspect(Float::from_byte(b'5').to_double(), content="53")
-  inspect(Float::from_int(123456).to_double(), content="123456")
+  inspect(Float::from_int32(123456).to_double(), content="123456")
   // inspect(Float(0.36).sqrt().to_double(), content="0.6000000238418579")
 }
 

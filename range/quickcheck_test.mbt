@@ -257,7 +257,7 @@ test "quickcheck: UInt matches the exact-arithmetic model" {
     )
     .take(CAP)
     .to_array()
-    .map(BigInt::from_uint) ==
+    .map(BigInt::from_uint32) ==
     model(from, to, step, inclusive, min, max)
   }
 }
@@ -290,9 +290,9 @@ test "quickcheck: Int16 matches the exact-arithmetic model" {
     let max = 32767N
     let (from, to, step) = build_case(min, max, a, b, c)
     @range.iter(
-      start=Int16::from_int(from.to_int()),
-      end=Int16::from_int(to.to_int()),
-      step=Int16::from_int(step.to_int()),
+      start=Int16::from_int32(from.to_int()),
+      end=Int16::from_int32(to.to_int()),
+      step=Int16::from_int32(step.to_int()),
       inclusive~,
     )
     .take(CAP)

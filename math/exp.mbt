@@ -221,8 +221,8 @@ pub fn expm1f(x : @float.Float) -> @float.Float {
       }
     } else {
       k = (inv_ln2 * x + (if sign { -0.5 } else { 0.5 })).to_int()
-      hi = x - @float.Float::from_int(k) * float_ln2_hi // t*ln2_hi is exact here
-      lo = @float.Float::from_int(k) * float_ln2_lo
+      hi = x - @float.Float::from_int32(k) * float_ln2_hi // t*ln2_hi is exact here
+      lo = @float.Float::from_int32(k) * float_ln2_lo
     }
     x = hi - lo
     c = hi - x - lo

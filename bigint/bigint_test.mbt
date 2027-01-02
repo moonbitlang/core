@@ -472,7 +472,7 @@ test "decimal_string" {
 }
 
 ///|
-test "from_int" {
+test "from_int32" {
   let a = @bigint.BigInt(1234567899)
   inspect(a.to_string(), content="1234567899")
   let b = @bigint.BigInt(-1234567890)
@@ -627,7 +627,7 @@ test "compare exact -1/0/1 contract across matrix and primitive helpers" {
     }
     for k in uint_vals {
       let got = x.compare_uint(k)
-      assert_eq(got, x.compare(@bigint.BigInt::from_uint(k)))
+      assert_eq(got, x.compare(@bigint.BigInt::from_uint32(k)))
       assert_true(got == -1 || got == 0 || got == 1)
     }
     for k in uint64_vals {
@@ -1023,7 +1023,7 @@ test "to_int" {
 
 ///|
 test "to_uint" {
-  let a = @bigint.BigInt::from_uint(1234567899)
+  let a = @bigint.BigInt::from_uint32(1234567899)
   inspect(a.to_uint(), content="1234567899")
   let b = @bigint.BigInt(-1234567890)
   inspect(b.to_uint(), content="3060399406")
@@ -1581,7 +1581,7 @@ test "equal/compare int/uint boundaries match BigInt oracle" {
       assert_eq(b.compare_int64(x), b.compare(bx))
     }
     for x in uints {
-      let bx = @bigint.BigInt::from_uint(x)
+      let bx = @bigint.BigInt::from_uint32(x)
       assert_eq(b.equal_uint(x), b == bx)
       assert_eq(b.compare_uint(x), b.compare(bx))
     }

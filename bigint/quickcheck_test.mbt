@@ -132,7 +132,7 @@ test "quickcheck: Int64 oracle for every operation" {
         return false
       }
       let yu32 = yu64.to_uint()
-      guard a.compare_uint(yu32) == a.compare(@bigint.BigInt::from_uint(yu32)) else {
+      guard a.compare_uint(yu32) == a.compare(@bigint.BigInt::from_uint32(yu32)) else {
         return false
       }
       guard (a & b) == @bigint.BigInt::from_int64(x & y) else { return false }

@@ -22,17 +22,17 @@ test "Int16::to_int" {
 }
 
 ///|
-test "Int16::from_int" {
-  inspect(Int16::from_int(0), content="0")
-  inspect(Int16::from_int(123), content="123")
-  inspect(Int16::from_int(-123), content="-123")
-  inspect(Int16::from_int(32767), content="32767")
-  inspect(Int16::from_int(-32768), content="-32768")
-  inspect(Int16::from_int(32768), content="-32768")
-  inspect(Int16::from_int(-32769), content="32767")
-  inspect(Int16::from_int(65535), content="-1")
-  inspect(Int16::from_int(-65536), content="0")
-  inspect(Int16::from_int(65536), content="0")
+test "Int16::from_int32" {
+  inspect(Int16::from_int32(0), content="0")
+  inspect(Int16::from_int32(123), content="123")
+  inspect(Int16::from_int32(-123), content="-123")
+  inspect(Int16::from_int32(32767), content="32767")
+  inspect(Int16::from_int32(-32768), content="-32768")
+  inspect(Int16::from_int32(32768), content="-32768")
+  inspect(Int16::from_int32(-32769), content="32767")
+  inspect(Int16::from_int32(65535), content="-1")
+  inspect(Int16::from_int32(-65536), content="0")
+  inspect(Int16::from_int32(65536), content="0")
 }
 
 ///|
@@ -557,7 +557,7 @@ test "Int16 constructor syntax" {
 ///|
 test "Int16 clz/ctz/popcnt match a bitwise reference for every value" {
   for i in -32768..<32768 {
-    let x = Int16::from_int(i)
+    let x = Int16::from_int32(i)
     let bits = i & 0xFFFF
     let mut clz = 0
     for b = 15; b >= 0 && ((bits >> b) & 1) == 0; b = b - 1 {
@@ -594,27 +594,27 @@ test "Int16 min, max, clamp are signed" {
 ///|
 test "Int16 to_double" {
   for i in [-32768, -1, 0, 1, 32767] {
-    assert_eq(Int16::from_int(i).to_double(), i.to_double())
+    assert_eq(Int16::from_int32(i).to_double(), i.to_double())
   }
 }
 
 ///|
-test "Int16 from_uint and from_uint64 keep the low 16 bits" {
+test "Int16 from_uint32 and from_uint64 keep the low 16 bits" {
   for x in [0U, 1U, 0x7FFFU, 0x8000U, 0xFFFFU, 0x10000U, 0xFFFF_FFFFU] {
-    assert_eq(Int16::from_uint(x), Int16::from_int(x.reinterpret_as_int()))
+    assert_eq(Int16::from_uint32(x), Int16::from_int32(x.reinterpret_as_int()))
     assert_eq(
       Int16::from_uint64(x.to_uint64() | 0xABCD_0000_0000_0000UL),
-      Int16::from_uint(x),
+      Int16::from_uint32(x),
     )
   }
-  inspect(Int16::from_uint(0x8000U), content="-32768")
+  inspect(Int16::from_uint32(0x8000U), content="-32768")
   inspect(Int16::from_uint64(0x7FFFUL), content="32767")
 }
 
 ///|
 test "Int16 to_uint and to_uint64 sign-extend, then wrap" {
   for i in -32768..<32768 {
-    let x = Int16::from_int(i)
+    let x = Int16::from_int32(i)
     assert_eq(x.to_uint(), i.reinterpret_as_uint())
     assert_eq(x.to_uint64(), i.to_uint64())
     // Same bits as going through Int64.

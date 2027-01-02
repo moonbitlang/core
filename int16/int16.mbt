@@ -45,27 +45,27 @@ pub fn Int16::Int16(self : Int16) -> Int16 = "%identity"
 
 ///|
 pub impl Add for Int16 with fn add(self : Int16, that : Int16) -> Int16 {
-  Int16::from_int(self.to_int() + that.to_int())
+  Int16::from_int32(self.to_int() + that.to_int())
 }
 
 ///|
 pub impl Sub for Int16 with fn sub(self : Int16, that : Int16) -> Int16 {
-  Int16::from_int(self.to_int() - that.to_int())
+  Int16::from_int32(self.to_int() - that.to_int())
 }
 
 ///|
 pub impl Mul for Int16 with fn mul(self : Int16, that : Int16) -> Int16 {
-  Int16::from_int(self.to_int() * that.to_int())
+  Int16::from_int32(self.to_int() * that.to_int())
 }
 
 ///|
 pub impl Div for Int16 with fn div(self : Int16, that : Int16) -> Int16 {
-  Int16::from_int(self.to_int() / that.to_int())
+  Int16::from_int32(self.to_int() / that.to_int())
 }
 
 ///|
 pub impl Mod for Int16 with fn mod(self : Int16, that : Int16) -> Int16 {
-  Int16::from_int(self.to_int() % that.to_int())
+  Int16::from_int32(self.to_int() % that.to_int())
 }
 
 ///|
@@ -112,27 +112,27 @@ pub impl Hash for Int16 with fn hash_combine(self, hasher) {
 
 ///|
 pub impl Shl for Int16 with fn shl(self : Int16, that : Int32) -> Int16 {
-  Int16::from_int(self.to_int() << that)
+  Int16::from_int32(self.to_int() << that)
 }
 
 ///|
 pub impl Shr for Int16 with fn shr(self : Int16, that : Int32) -> Int16 {
-  Int16::from_int(self.to_int() >> that)
+  Int16::from_int32(self.to_int() >> that)
 }
 
 ///|
 pub impl BitOr for Int16 with fn lor(self : Int16, that : Int16) -> Int16 {
-  Int16::from_int(self.to_int() | that.to_int())
+  Int16::from_int32(self.to_int() | that.to_int())
 }
 
 ///|
 pub impl BitAnd for Int16 with fn land(self : Int16, that : Int16) -> Int16 {
-  Int16::from_int(self.to_int() & that.to_int())
+  Int16::from_int32(self.to_int() & that.to_int())
 }
 
 ///|
 pub impl BitXOr for Int16 with fn lxor(self : Int16, that : Int16) -> Int16 {
-  Int16::from_int(self.to_int() ^ that.to_int())
+  Int16::from_int32(self.to_int() ^ that.to_int())
 }
 
 ///|
@@ -154,12 +154,12 @@ pub impl BitXOr for Int16 with fn lxor(self : Int16, that : Int16) -> Int16 {
 /// }
 /// ```
 pub fn Int16::lnot(self : Int16) -> Int16 {
-  Int16::from_int(self.to_int().lnot())
+  Int16::from_int32(self.to_int().lnot())
 }
 
 ///|
 pub impl Neg for Int16 with fn neg(self : Int16) -> Int16 {
-  Int16::from_int(-self.to_int())
+  Int16::from_int32(-self.to_int())
 }
 
 ///|
@@ -191,7 +191,7 @@ pub fn Int16::reinterpret_as_uint16(self : Int16) -> UInt16 {
 ///|
 /// reinterpret from an unsigned integer with binary complement
 pub fn Int16::reinterpret_from_uint16(self : UInt16) -> Int16 {
-  Int16::from_int(self.to_int())
+  Int16::from_int32(self.to_int())
 }
 
 ///|
@@ -212,13 +212,14 @@ pub fn Int16::reinterpret_from_uint16(self : UInt16) -> Int16 {
 ///
 /// ```mbt check
 /// test {
-///   let n = Int16::from_int(42)
+///   let n = Int16::from_int32(42)
 ///   inspect(n, content="42")
-///   let neg = Int16::from_int(-42)
+///   let neg = Int16::from_int32(-42)
 ///   inspect(neg, content="-42")
 /// }
 /// ```
-pub fn Int16::from_int(self : Int32) -> Int16 = "%i32_to_i16"
+#alias(from_int, pending_deprecated)
+pub fn Int16::from_int32(self : Int32) -> Int16 = "%i32_to_i16"
 
 ///|
 /// Converts a `Byte` value to a 16-bit signed integer (`Int16`).
@@ -277,7 +278,7 @@ pub fn Int16::from_int64(self : Int64) -> Int16 = "%i64_to_i16"
 /// Convert `Int64` to `Int16`.
 #cfg(target="js")
 pub fn Int16::from_int64(self : Int64) -> Int16 {
-  Int16::from_int(self.to_int())
+  Int16::from_int32(self.to_int())
 }
 
 ///|
@@ -360,19 +361,20 @@ pub fn Int16::to_double(self : Int16) -> Double {
 ///|
 /// Converts a `UInt` to a 16-bit signed integer (`Int16`), keeping the lower
 /// 16 bits and interpreting them as a signed integer. This matches
-/// `Int16::from_int`.
+/// `Int16::from_int32`.
 ///
 /// Example:
 ///
 /// ```mbt check
 /// test {
-///   inspect(Int16::from_uint(42U), content="42")
-///   inspect(Int16::from_uint(0xFFFFU), content="-1")
-///   inspect(Int16::from_uint(0x12345U), content="9029")
+///   inspect(Int16::from_uint32(42U), content="42")
+///   inspect(Int16::from_uint32(0xFFFFU), content="-1")
+///   inspect(Int16::from_uint32(0x12345U), content="9029")
 /// }
 /// ```
-pub fn Int16::from_uint(self : UInt32) -> Int16 {
-  Int16::from_int(self.reinterpret_as_int())
+#alias(from_uint, pending_deprecated)
+pub fn Int16::from_uint32(self : UInt32) -> Int16 {
+  Int16::from_int32(self.reinterpret_as_int())
 }
 
 ///|
@@ -390,7 +392,7 @@ pub fn Int16::from_uint(self : UInt32) -> Int16 {
 /// }
 /// ```
 pub fn Int16::from_uint64(self : UInt64) -> Int16 {
-  Int16::from_int(self.to_int())
+  Int16::from_int32(self.to_int())
 }
 
 ///|

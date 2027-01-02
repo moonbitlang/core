@@ -44,7 +44,7 @@
 /// wherever this function would repeat an element, and for a zero `step`:
 /// `@range.iter(start=x, end=x, step=0.0, inclusive=true)` yields `[x]`, while
 /// this function yields nothing. For exact decimal end points, iterate over
-/// integers and scale, e.g. `(0).until(10).map(k => Float::from_int(k) / 10.0)`.
+/// integers and scale, e.g. `(0).until(10).map(k => Float::from_int32(k) / 10.0)`.
 #deprecated("Use `@range.iter(start=start, end=end, step=..., inclusive=...)` instead; `Float::until` accumulates rounding error")
 #coverage.skip
 pub fn Float::until(

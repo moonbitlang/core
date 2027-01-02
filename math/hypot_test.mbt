@@ -57,9 +57,9 @@ test "hypotf exact Pythagorean triples across exponents" {
   for exponent in [0, 100, -140, -149] {
     for m in 2..<=40 {
       for n in 1..<m {
-        let a = @math.scalbnf(Float::from_int(m * m - n * n), exponent)
-        let b = @math.scalbnf(Float::from_int(2 * m * n), exponent)
-        let expected = @math.scalbnf(Float::from_int(m * m + n * n), exponent)
+        let a = @math.scalbnf(Float::from_int32(m * m - n * n), exponent)
+        let b = @math.scalbnf(Float::from_int32(2 * m * n), exponent)
+        let expected = @math.scalbnf(Float::from_int32(m * m + n * n), exponent)
         assert_eq(@math.hypotf(a, b), expected)
         assert_eq(@math.hypotf(-b, a), expected)
       }

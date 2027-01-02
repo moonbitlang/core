@@ -100,7 +100,8 @@ pub fn BigInt::from_uint64(n : UInt64) -> BigInt {
 
 ///|
 /// Creates a non-negative `BigInt` from an unsigned 32-bit integer.
-pub fn BigInt::from_uint(n : UInt32) -> BigInt {
+#alias(from_uint, pending_deprecated)
+pub fn BigInt::from_uint32(n : UInt32) -> BigInt {
   BigInt::from_uint64(n.to_uint64())
 }
 
@@ -1312,7 +1313,7 @@ pub fn BigInt::compare_int64(self : BigInt, other : Int64) -> Int32 {
 /// Compares a `BigInt` with a `UInt` and returns their relative order.
 ///
 /// Returns `-1`, `0`, or `1` across all backends (matching
-/// `self.compare(BigInt::from_uint(other))`):
+/// `self.compare(BigInt::from_uint32(other))`):
 ///
 /// * `-1` if `self` is less than `other`
 /// * `0` if `self` equals `other`

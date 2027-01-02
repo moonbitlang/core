@@ -328,7 +328,8 @@ pub extern "js" fn BigInt::from_int32(x : Int32) -> BigInt =
 /// * `x` : The unsigned 32-bit integer to be converted.
 ///
 /// Returns a `BigInt` representing the same numerical value as the input.
-pub extern "js" fn BigInt::from_uint(x : UInt32) -> BigInt =
+#alias(from_uint, pending_deprecated)
+pub extern "js" fn BigInt::from_uint32(x : UInt32) -> BigInt =
   #|(x) => BigInt(x >>> 0)
 
 ///|
@@ -876,7 +877,7 @@ pub extern "js" fn BigInt::compare_int64(self : BigInt, other : Int64) -> Int32 
 /// Compares a `BigInt` with a `UInt` and returns their relative order.
 ///
 /// Returns `-1`, `0`, or `1` across all backends (matching
-/// `self.compare(BigInt::from_uint(other))`):
+/// `self.compare(BigInt::from_uint32(other))`):
 ///
 /// * `-1` if `self` is less than `other`
 /// * `0` if `self` equals `other`
