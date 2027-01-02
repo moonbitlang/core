@@ -1968,7 +1968,7 @@ pub fn[A] Deque::chunks(self : Deque[A], size : Int32) -> Deque[Deque[A]] {
   guard! size > 0
   let chunks = from_array([])
   for i = 0; i < self.length(); {
-    let chunk = Deque([], capacity=size)
+    let chunk = Deque([], capacity=size.min(self.length() - i))
     let i = for _ in 0..<size; i = i {
       if i >= self.length() {
         break i
