@@ -45,21 +45,7 @@ pub async fn[X] Lazy::wait(self : Lazy[X]) -> X {
   match self.state {
     Done(result) => return result
     Fail(err) => raise err
-    Running(_) => ()
-    Uninitialized => {
-      let coro = @coroutine.spawn(loc=self.loc, () => {
-        try @coroutine.handle_cancellation(self.worker) catch {
-          err => self.state = Fail(err)
-        } noraise {
-          None => self.state = Uninitialized
-          Some(ret) => self.state = Done(ret)
-        }
-        for waiter in self.waiters {
-          waiter.wake()
-        }
-      })
-      self.state = Running(coro)
-    }
+    Running(_) | Uninitialized => ()
   }
   let curr_coro = @coroutine.current_coroutine()
   self.waiters.insert(curr_coro)
@@ -69,11 +55,27 @@ pub async fn[X] Lazy::wait(self : Lazy[X]) -> X {
       coro.cancel()
     }
   }
-  @coroutine.suspend()
-  match self.state {
-    Done(result) => result
-    Fail(err) => raise err
-    Running(_) | Uninitialized => abort("@async.Lazy::wait")
+  for ;; {
+    match self.state {
+      Done(result) => return result
+      Fail(err) => raise err
+      Running(_) => ()
+      Uninitialized => {
+        let coro = @coroutine.spawn(loc=self.loc, () => {
+          try @coroutine.handle_cancellation(self.worker) catch {
+            err => self.state = Fail(err)
+          } noraise {
+            None => self.state = Uninitialized
+            Some(ret) => self.state = Done(ret)
+          }
+          for waiter in self.waiters {
+            waiter.wake()
+          }
+        })
+        self.state = Running(coro)
+      }
+    }
+    @coroutine.suspend()
   }
 }
 
