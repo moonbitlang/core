@@ -184,9 +184,6 @@ pub async fn[X] Queue::put(self : Queue[X], data : X) -> Unit {
             @coroutine.raise_cancellation_signal()
           }
         }
-        if self.closed is Some(err) {
-          raise err
-        }
       }
       DiscardOldest(n) =>
         if n > 0 {

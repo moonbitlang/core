@@ -157,3 +157,42 @@ async test "close with completed get" {
     )
   }
 }
+
+///|
+async test "close with completed put on zero-buffered queue" {
+  let q : @aqueue.Queue[Int32] = Queue(kind=Blocking(0))
+  let mut put_completed = false
+  @async.with_task_group() <| group => {
+    group.spawn_bg() <| () => {
+      q.put(42)
+      put_completed = true
+    }
+    // Let `put` block on the zero-buffered queue first.
+    @async.pause()
+    // Take the value from the blocked writer, then close before it resumes.
+    assert_eq(q.get(), 42)
+    q.close()
+  }
+  assert_true(put_completed)
+}
+
+///|
+async test "close with completed put on full blocking queue" {
+  let q : @aqueue.Queue[Int32] = Queue(kind=Blocking(1))
+  q.put(1)
+  let mut put_completed = false
+  @async.with_task_group() <| group => {
+    group.spawn_bg() <| () => {
+      q.put(2)
+      put_completed = true
+    }
+    // Let `put(2)` block behind the full buffer.
+    @async.pause()
+    // Drain one slot so `put(2)`'s value is transferred into the buffer,
+    // then close before the woken writer resumes.
+    assert_eq(q.get(), 1)
+    q.close()
+    assert_eq(q.get(), 2)
+  }
+  assert_true(put_completed)
+}
