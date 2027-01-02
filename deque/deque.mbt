@@ -45,9 +45,13 @@ fn[A] Deque::tail_index(self : Deque[A]) -> Int32 {
 /// `i % cap` for `0 <= i < 2 * cap`, without the division: `head < cap`
 /// whenever the buffer is non-empty, and every offset added to it is below
 /// `cap`, so a single subtraction brings the sum back into range.
+///
+/// When `cap` is above 2^30 the sum itself can overflow and arrive here as a
+/// negative `i`. It is below 2^32 though, so it is right as an unsigned number:
+/// compare it as one. The subtraction then wraps back into range.
 #inline
 fn wrap_index(i : Int32, cap : Int32) -> Int32 {
-  if i >= cap {
+  if i.reinterpret_as_uint() >= cap.reinterpret_as_uint() {
     i - cap
   } else {
     i
@@ -342,14 +346,14 @@ pub fn[A] Deque::blit_to(
     }
     // Copy in reverse order
     for i in len>..0 {
-      let dst_idx = (dst.head + dst_offset + i) % dst.buf.length()
-      let src_idx = (self.head + src_offset + i) % self.buf.length()
+      let dst_idx = wrap_index(dst.head + dst_offset + i, dst.buf.length())
+      let src_idx = wrap_index(self.head + src_offset + i, self.buf.length())
       dst.buf[dst_idx] = self.buf[src_idx]
     }
   } else {
     for i in 0..<len {
-      let dst_idx = (dst.head + dst_offset + i) % dst.buf.length()
-      let src_idx = (self.head + src_offset + i) % self.buf.length()
+      let dst_idx = wrap_index(dst.head + dst_offset + i, dst.buf.length())
+      let src_idx = wrap_index(self.head + src_offset + i, self.buf.length())
       dst.buf[dst_idx] = self.buf[src_idx]
       if dst_offset + i >= dst_len {
         dst.len += 1
@@ -415,8 +419,8 @@ pub fn[A] Deque::append(self : Deque[A], other : Deque[A]) -> Unit {
   let cap = self.buf.length()
   // Use captured state to read from other, avoiding aliasing issues
   for i in 0..<other_len {
-    let read_idx = (other_head + i) % other_buf_len
-    let write_idx = (self.head + self.len) % cap
+    let read_idx = wrap_index(other_head + i, other_buf_len)
+    let write_idx = wrap_index(self.head + self.len, cap)
     self.buf[write_idx] = other_buf[read_idx]
     self.len += 1
   }
@@ -2522,7 +2526,7 @@ pub fn[A] Deque::rev_in_place(self : Deque[A]) -> Unit {
     let temp = self.buf[left]
     self.buf[left] = self.buf[right]
     self.buf[right] = temp
-    continue (left + 1) % cap, (right - 1 + cap) % cap
+    continue wrap_index(left + 1, cap), wrap_index(right - 1 + cap, cap)
   }
 }
 
@@ -2560,7 +2564,7 @@ pub fn[A] Deque::rev(self : Deque[A]) -> Deque[A] {
   let new_buf = UninitializedArray::make(len)
   // Copy elements in reverse order
   for i in 0..<len {
-    let src_idx = (self.head + len - i - 1) % self.buf.length()
+    let src_idx = wrap_index(self.head + len - i - 1, self.buf.length())
     new_buf[i] = self.buf[src_idx]
   }
   // Create new deque with reversed elements
