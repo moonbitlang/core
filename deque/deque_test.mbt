@@ -2384,6 +2384,16 @@ test "chunks_size_larger_than_length" {
 }
 
 ///|
+/// Test that chunks reserves by the number of elements, not by the chunk size
+test "chunks_huge_size" {
+  let d = @deque.from_array(["a", "b", "c"])
+  let chunks = d.chunks(2147483647)
+  @test.assert_eq(chunks.length(), 1)
+  @test.assert_eq(chunks.to_array()[0].to_array(), ["a", "b", "c"])
+  inspect(chunks.to_array()[0].capacity(), content="3")
+}
+
+///|
 /// Test chunks on empty deque
 test "chunks_empty" {
   let d : @deque.Deque[Int32] = @deque.from_array([])
