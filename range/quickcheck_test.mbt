@@ -166,17 +166,17 @@ fn build_case(
   let anc = anchors(min, max)
   let from = anc[wrap_index(a, anc.length())]
   let to = if wrap_index(b, 2) == 0 {
-    clamp(from + BigInt::from_int(wrap_index(b / 2, 129) - 64), min, max)
+    clamp(from + BigInt::from_int32(wrap_index(b / 2, 129) - 64), min, max)
   } else {
     anc[wrap_index(b / 2, anc.length())]
   }
   let step = match wrap_index(c, 3) {
     // -8 ..= 8, including the zero step
-    0 => BigInt::from_int(wrap_index(c / 3, 17) - 8)
+    0 => BigInt::from_int32(wrap_index(c / 3, 17) - 8)
     // large enough to cross the whole range in a few hundred additions
     1 => {
-      let unit = (max - min) / BigInt::from_int(CAP) + 1N
-      let scaled = unit * BigInt::from_int(1 + wrap_index(c / 3, 4))
+      let unit = (max - min) / BigInt::from_int32(CAP) + 1N
+      let scaled = unit * BigInt::from_int32(1 + wrap_index(c / 3, 4))
       if wrap_index(c / 12, 2) == 0 {
         scaled
       } else {
@@ -219,7 +219,7 @@ test "quickcheck: Int matches the exact-arithmetic model" {
     )
     .take(CAP)
     .to_array()
-    .map(BigInt::from_int) ==
+    .map(BigInt::from_int32) ==
     model(from, to, step, inclusive, min, max)
   }
 }
@@ -297,7 +297,7 @@ test "quickcheck: Int16 matches the exact-arithmetic model" {
     )
     .take(CAP)
     .to_array()
-    .map(v => BigInt::from_int(v.to_int())) ==
+    .map(v => BigInt::from_int32(v.to_int())) ==
     model(from, to, step, inclusive, min, max)
   }
 }
@@ -317,7 +317,7 @@ test "quickcheck: UInt16 matches the exact-arithmetic model" {
     )
     .take(CAP)
     .to_array()
-    .map(v => BigInt::from_int(v.to_int())) ==
+    .map(v => BigInt::from_int32(v.to_int())) ==
     model(from, to, step, inclusive, min, max)
   }
 }
@@ -337,7 +337,7 @@ test "quickcheck: Byte matches the exact-arithmetic model" {
     )
     .take(CAP)
     .to_array()
-    .map(v => BigInt::from_int(v.to_int())) ==
+    .map(v => BigInt::from_int32(v.to_int())) ==
     model(from, to, step, inclusive, min, max)
   }
 }
@@ -377,7 +377,7 @@ test "quickcheck: the general shape of an Int enumeration" {
       )
       .take(CAP)
       .to_array()
-      .map(BigInt::from_int)
+      .map(BigInt::from_int32)
     if values.is_empty() {
       return true
     }
@@ -385,7 +385,9 @@ test "quickcheck: the general shape of an Int enumeration" {
     guard values[0] == from else { return false }
     for i in 0..<values.length() {
       // it is an arithmetic progression with common difference `step`
-      guard values[i] == from + step * BigInt::from_int(i) else { return false }
+      guard values[i] == from + step * BigInt::from_int32(i) else {
+        return false
+      }
       // every value is on the correct side of `to`; `to` itself may
       // appear only when the range is inclusive
       let past_end = if step > 0N {
@@ -428,7 +430,7 @@ test "quickcheck: an inclusive range is the exclusive one plus at most its endpo
     } else {
       inclusive.length() == exclusive.length() + 1 &&
       inclusive[0:exclusive.length()].to_owned() == exclusive &&
-      BigInt::from_int(inclusive[exclusive.length()]) == to
+      BigInt::from_int32(inclusive[exclusive.length()]) == to
     }
   }
 }

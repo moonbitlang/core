@@ -617,7 +617,7 @@ test "compare exact -1/0/1 contract across matrix and primitive helpers" {
   for x in ordered {
     for k in int_vals {
       let got = x.compare_int(k)
-      assert_eq(got, x.compare(@bigint.BigInt::from_int(k)))
+      assert_eq(got, x.compare(@bigint.BigInt::from_int32(k)))
       assert_true(got == -1 || got == 0 || got == 1)
     }
     for k in int64_vals {
@@ -1571,7 +1571,7 @@ test "equal/compare int/uint boundaries match BigInt oracle" {
   ]
   for b in bigs {
     for x in ints {
-      let bx = @bigint.BigInt::from_int(x)
+      let bx = @bigint.BigInt::from_int32(x)
       assert_eq(b.equal_int(x), b == bx)
       assert_eq(b.compare_int(x), b.compare(bx))
     }

@@ -84,9 +84,9 @@ fn oracle_double(neg : Bool, digits : String, exponent : Int32) -> Double? {
   let mut num = mantissa
   let mut den = big_one
   if exponent >= 0 {
-    num = num * big_ten.pow(@bigint.BigInt::from_int(exponent))
+    num = num * big_ten.pow(@bigint.BigInt::from_int32(exponent))
   } else {
-    den = big_ten.pow(@bigint.BigInt::from_int(-exponent))
+    den = big_ten.pow(@bigint.BigInt::from_int32(-exponent))
   }
   // `p` is the position of the leading bit: the largest p with
   // num/den >= 2^p. Start from the bit lengths and correct by one.

@@ -218,7 +218,7 @@ test "decimal_limb_capacity holds every decimal input" {
 
 ///|
 test "from_int and from_int64 cache -1" {
-  let a = BigInt::from_int(-1)
+  let a = BigInt::from_int32(-1)
   let b = BigInt::from_int64(Int64(-1))
   inspect(a, content="-1")
   inspect(b, content="-1")

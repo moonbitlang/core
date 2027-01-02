@@ -297,7 +297,7 @@ test "point group order and double scalar mult consistency" {
 fn wb_bigint_from_le(bs : BytesView) -> @bigint.BigInt {
   let mut acc = @bigint.BigInt(0)
   for i = bs.length() - 1; i >= 0; i = i - 1 {
-    acc = (acc << 8) + @bigint.BigInt::from_int(bs[i].to_int())
+    acc = (acc << 8) + @bigint.BigInt::from_int32(bs[i].to_int())
   }
   acc
 }
