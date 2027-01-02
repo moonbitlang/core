@@ -68,11 +68,13 @@ priv enum ArgInfo {
     short~ : Char?,
     long~ : String?,
     action~ : OptionAction,
+    value_hint~ : ValueHint,
     default_values~ : Array[String]?,
     allow_hyphen_values~ : Bool,
   )
   PositionalInfo(
     num_args~ : ValueRange?,
+    value_hint~ : ValueHint,
     default_values~ : Array[String]?,
     allow_hyphen_values~ : Bool,
   )
@@ -149,6 +151,7 @@ struct OptionArg {
 /// - Use `long=""` to disable the long form.
 /// - At least one of `short`, `long`, or `env` must be available.
 /// - Use `action=Append` to keep repeated occurrences.
+/// - `value_hint` guides shell completion only; it does not validate values.
 /// - `global=true` makes the option available in subcommands.
 /// - `allow_hyphen_values=true` allows values like `-1` or `--raw` to be
 ///   consumed as this option's value when parsing argv.
@@ -167,6 +170,7 @@ pub fn OptionArg::OptionArg(
   required~ : Bool = false,
   global~ : Bool = false,
   hidden~ : Bool = false,
+  value_hint~ : ValueHint = Unspecified,
 ) -> OptionArg {
   let name = name.to_owned()
   let long = if long == "" { None } else { Some(long.to_owned()) }
@@ -186,6 +190,7 @@ pub fn OptionArg::OptionArg(
         short~,
         long~,
         action~,
+        value_hint~,
         default_values=default_values.map(values => values.to_owned()),
         allow_hyphen_values~,
       ),
@@ -207,6 +212,7 @@ struct PositionArg {
 /// Notes:
 /// - PositionArg order follows declaration order.
 /// - `num_args` controls accepted value count.
+/// - `value_hint` guides shell completion only; it does not validate values.
 /// - If `num_args` is omitted, the default is an optional single value
 ///   (`0..=1`).
 /// - Use `num_args=ValueRange::single()` for a required single positional.
@@ -225,6 +231,7 @@ pub fn PositionArg::PositionArg(
   conflicts_with~ : ArrayView[String] = [],
   global~ : Bool = false,
   hidden~ : Bool = false,
+  value_hint~ : ValueHint = Unspecified,
 ) -> PositionArg {
   let name = name.to_owned()
   let about = about.map(v => v.to_owned())
@@ -241,6 +248,7 @@ pub fn PositionArg::PositionArg(
       hidden,
       info: PositionalInfo(
         num_args~,
+        value_hint~,
         default_values=default_values.map(values => values.to_owned()),
         allow_hyphen_values~,
       ),

@@ -324,11 +324,15 @@ fn parse_command(
         inherited_globals,
         command_path,
       )
-    Unsupported(msg) =>
-      raise ArgError::Message(
-        "error: command definition validation failed: \{msg}",
-      )
     err => raise err
+  }
+}
+
+///|
+// Construction validates the whole tree, including hidden subcommands.
+fn Command::check_definition(self : Command) -> Unit raise ArgError {
+  if self.build_error is Some(Unsupported(msg)) {
+    raise Message("error: command definition validation failed: \{msg}")
   }
 }
 
@@ -343,9 +347,7 @@ fn parse_command_impl(
   command_path : String,
   seed_matches : Matches,
 ) -> Matches raise {
-  if cmd.build_error is Some(err) {
-    raise err
-  }
+  cmd.check_definition()
   let args = cmd.args
   let groups = cmd.groups
   let subcommands = cmd.subcommands
