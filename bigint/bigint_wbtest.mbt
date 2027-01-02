@@ -395,7 +395,7 @@ test "parse_bigint radix 16 with leading zeros" {
 }
 
 ///|
-test "from_int" {
+test "from_int32" {
   let a = BigInt(1234567899)
   check_invariant(a)
   inspect(a, content="1234567899")
@@ -405,7 +405,7 @@ test "from_int" {
 }
 
 ///|
-test "from_int/uint/int64/uint64 boundaries" {
+test "from_int32/uint32/int64/uint64 boundaries" {
   let ints : Array[Int32] = [0, 1, -1, 2, -2, -2147483648, 2147483647]
   for x in ints {
     let b = BigInt::from_int32(x)
@@ -421,7 +421,7 @@ test "from_int/uint/int64/uint64 boundaries" {
     UInt(0xFFFF_FFFF),
   ]
   for x in uints {
-    let b = BigInt::from_uint(x)
+    let b = BigInt::from_uint32(x)
     check_invariant(b)
     @test.assert_eq(b.to_string(), x.to_string())
   }

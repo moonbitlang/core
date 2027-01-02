@@ -341,17 +341,17 @@ test "division qh estimation corners, three-limb divisors" {
     }
     for v2 in pats {
       for v3 in pats {
-        let b = (@bigint.BigInt::from_uint(v1) << 64) |
-          (@bigint.BigInt::from_uint(v2) << 32) |
-          @bigint.BigInt::from_uint(v3)
+        let b = (@bigint.BigInt::from_uint32(v1) << 64) |
+          (@bigint.BigInt::from_uint32(v2) << 32) |
+          @bigint.BigInt::from_uint32(v3)
         let qs : Array[@bigint.BigInt] = []
         for q1 in pats {
           if q1 == 0 {
             continue
           }
           qs.push(
-            (@bigint.BigInt::from_uint(q1) << 32) |
-            @bigint.BigInt::from_uint(UInt(0xffffffff)),
+            (@bigint.BigInt::from_uint32(q1) << 32) |
+            @bigint.BigInt::from_uint32(UInt(0xffffffff)),
           )
         }
         for bq in big_qs {

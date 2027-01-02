@@ -214,6 +214,6 @@ pub fn ln_1pf(x : @float.Float) -> @float.Float {
   let t2 = z * (lg1_f + w * lg3_f)
   let r = t2 + t1
   let hfsq = f * f * 0.5
-  let dk = @float.Float::from_int(k)
+  let dk = @float.Float::from_int32(k)
   s * (hfsq + r) + (dk * float_ln2_lo + c) - hfsq + f + dk * float_ln2_hi
 }

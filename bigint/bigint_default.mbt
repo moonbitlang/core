@@ -194,10 +194,11 @@ pub fn BigInt::from_int32(n : Int32) -> BigInt {
 /// ```mbt check
 /// test {
 ///   let n = UInt(42)
-///   inspect(@bigint.BigInt::from_uint(n), content="42")
+///   inspect(@bigint.BigInt::from_uint32(n), content="42")
 /// }
 /// ```
-pub fn BigInt::from_uint(n : UInt32) -> BigInt {
+#alias(from_uint, pending_deprecated)
+pub fn BigInt::from_uint32(n : UInt32) -> BigInt {
   if n == UInt(0) {
     return zero
   }
@@ -2328,7 +2329,7 @@ pub fn BigInt::compare_int64(self : BigInt, other : Int64) -> Int32 {
 /// Compares a `BigInt` with a `UInt` and returns their relative order.
 ///
 /// Returns `-1`, `0`, or `1` across all backends (matching
-/// `self.compare(BigInt::from_uint(other))`):
+/// `self.compare(BigInt::from_uint32(other))`):
 ///
 /// * `-1` if `self` is less than `other`
 /// * `0` if `self` equals `other`

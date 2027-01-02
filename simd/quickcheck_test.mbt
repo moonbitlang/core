@@ -1578,13 +1578,19 @@ test "quickcheck: f32x4 ops match scalar Float reference" {
     // Relaxed fused multiply-add: use small integers so that fused and
     // unfused lowerings give bit-identical results.
     let sa = Array::makei(4, i => {
-      Float::from_int((seed_at(seeds, i, 0x303) % 33).reinterpret_as_int() - 16)
+      Float::from_int32(
+        (seed_at(seeds, i, 0x303) % 33).reinterpret_as_int() - 16,
+      )
     })
     let sb = Array::makei(4, i => {
-      Float::from_int((seed_at(seeds, i, 0x304) % 33).reinterpret_as_int() - 16)
+      Float::from_int32(
+        (seed_at(seeds, i, 0x304) % 33).reinterpret_as_int() - 16,
+      )
     })
     let sc = Array::makei(4, i => {
-      Float::from_int((seed_at(seeds, i, 0x305) % 33).reinterpret_as_int() - 16)
+      Float::from_int32(
+        (seed_at(seeds, i, 0x305) % 33).reinterpret_as_int() - 16,
+      )
     })
     let vsa = @simd.f32x4_const(sa[0], sa[1], sa[2], sa[3])
     let vsb = @simd.f32x4_const(sb[0], sb[1], sb[2], sb[3])
@@ -1793,7 +1799,7 @@ test "quickcheck: lane-type conversions match scalar reference" {
     // Relaxed truncations are only fully specified for values that fit, so
     // feed them small in-range values and expect exact truncation.
     let small = Array::makei(4, i => {
-      Float::from_int(
+      Float::from_int32(
         (seed_at(seeds, i, 0x324) % 2001).reinterpret_as_int() - 1000,
       ) *
       0.5F
@@ -1806,7 +1812,7 @@ test "quickcheck: lane-type conversions match scalar reference" {
       }
     }
     let small_pos = Array::makei(4, i => {
-      Float::from_int((seed_at(seeds, i, 0x325) % 2001).reinterpret_as_int()) *
+      Float::from_int32((seed_at(seeds, i, 0x325) % 2001).reinterpret_as_int()) *
       0.5F
     })
     let vsmall_pos = @simd.f32x4_const(

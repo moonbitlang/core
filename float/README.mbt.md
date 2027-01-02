@@ -178,7 +178,7 @@ Convert from other numeric types:
 ```mbt check
 ///|
 test "conversions" {
-  inspect(Float::from_int(42), content="42")
+  inspect(Float::from_int32(42), content="42")
   inspect(
     Float::from_double(3.14),
     content=(
@@ -186,7 +186,7 @@ test "conversions" {
     ),
   )
   inspect(Float::from_int64(100L), content="100")
-  inspect(Float::from_uint(42U), content="42")
+  inspect(Float::from_uint32(42U), content="42")
   inspect(Float::from_byte(b'\x41'), content="65")
   inspect(Float(3.14).to_double(), content="3.140000104904175")
   inspect(Float(3.14).to_int(), content="3")
@@ -231,7 +231,9 @@ test "range" {
     content="[0, 0.5, 1]",
   )
   // each element is the Float nearest to k / 10, exactly like the literals
-  let tenths = (0).until(3, inclusive=true).map(k => Float::from_int(k) / 10.0)
+  let tenths = (0)
+    .until(3, inclusive=true)
+    .map(k => Float::from_int32(k) / 10.0)
   inspect(tenths.to_array() == [0.0, 0.1, 0.2, 0.3], content="true")
 }
 ```

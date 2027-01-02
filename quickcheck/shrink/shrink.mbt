@@ -56,7 +56,7 @@ pub impl Shrink for Int64 with fn shrink(x) {
 
 ///|
 pub impl Shrink for @int16.Int16 with fn shrink(x) {
-  Shrink::shrink(x.to_int()).map(@int16.Int16::from_int)
+  Shrink::shrink(x.to_int()).map(@int16.Int16::from_int32)
 }
 
 ///|

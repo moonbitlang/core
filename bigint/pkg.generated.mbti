@@ -35,7 +35,8 @@ pub fn BigInt::from_int64(Int64) -> Self
 pub fn BigInt::from_octets(BytesView, signum? : Int32) -> Self
 #deprecated
 pub fn BigInt::from_string(String, radix? : Int32) -> Self
-pub fn BigInt::from_uint(UInt32) -> Self
+#alias(from_uint, pending_deprecated)
+pub fn BigInt::from_uint32(UInt32) -> Self
 pub fn BigInt::from_uint64(UInt64) -> Self
 pub fn BigInt::hash(Self) -> Int32
 pub fn BigInt::is_zero(Self) -> Bool

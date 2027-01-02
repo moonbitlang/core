@@ -251,8 +251,8 @@ pub fn Rand::float(
   max~ : @float.Float = 1.0F,
 ) -> @float.Float {
   if min == 0.0F && max == 1.0F {
-    @float.Float::from_uint(self.uint() << 8 >> 8) /
-    @float.Float::from_uint(1U << 24)
+    @float.Float::from_uint32(self.uint() << 8 >> 8) /
+    @float.Float::from_uint32(1U << 24)
   } else {
     self.float_in_range(min~, max~)
   }

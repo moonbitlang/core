@@ -668,8 +668,8 @@ pub impl Sub for Float with fn sub(self, other) = "%f32.sub"
 ///
 /// ```mbt check
 /// test {
-///   let x = Float::from_int(2)
-///   let y = Float::from_int(3)
+///   let x = Float::from_int32(2)
+///   let y = Float::from_int32(3)
 ///   let z = x * y
 ///   inspect(z.to_double(), content="6")
 /// }
@@ -902,12 +902,13 @@ test "Float::reinterpret" {
 /// ```mbt check
 /// test {
 ///   let n = 42
-///   let f = Float::from_int(n)
+///   let f = Float::from_int32(n)
 ///   // `Float` implements `Show`, so `f` could also be inspected directly
 ///   inspect(f.to_double(), content="42")
 /// }
 /// ```
-pub fn Float::from_int(self : Int32) -> Float = "%i32.to_f32"
+#alias(from_int, pending_deprecated)
+pub fn Float::from_int32(self : Int32) -> Float = "%i32.to_f32"
 
 ///|
 /// Converts a byte value to a 32-bit floating-point number (IEEE 754
@@ -971,12 +972,13 @@ pub fn Float::from_double(self : Double) -> Float = "%f64.to_f32"
 /// ```mbt check
 /// test {
 ///   let n = 42U
-///   inspect(Float::from_uint(n).to_double(), content="42")
+///   inspect(Float::from_uint32(n).to_double(), content="42")
 ///   let big = 16777216U // 2^24
-///   inspect(Float::from_uint(big).to_double(), content="16777216") // Last precisely representable integer
+///   inspect(Float::from_uint32(big).to_double(), content="16777216") // Last precisely representable integer
 /// }
 /// ```
-pub fn Float::from_uint(self : UInt32) -> Float = "%u32.to_f32"
+#alias(from_uint, pending_deprecated)
+pub fn Float::from_uint32(self : UInt32) -> Float = "%u32.to_f32"
 
 ///|
 /// Converts an unsigned 64-bit integer to a 32-bit floating-point number. Due to

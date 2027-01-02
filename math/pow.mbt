@@ -305,7 +305,7 @@ pub fn powf(base : @float.Float, exponent : @float.Float) -> @float.Float {
     z_h = cp_h * p_h // cp_h+cp_l = 2/(3*log2)
     z_l = cp_l * p_h + p_l * cp + dp_l[k]
     // log2(ax) = (s+..)*2/(3*log2) = n + dp_h + z_h + z_l
-    t = @float.Float::from_int(n)
+    t = @float.Float::from_int32(n)
     t1 = z_h + z_l + dp_h[k] + t
     i_s = t1.reinterpret_as_int()
     t1 = @float.Float::reinterpret_from_int(i_s & 0xfffff000)

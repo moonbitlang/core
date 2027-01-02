@@ -486,7 +486,7 @@ pub fn f32x4_ge(value : V128, other : V128) -> V128 {
 #doc(hidden)
 pub fn f32x4_convert_i32x4_s(value : V128) -> V128 {
   pack_f32x4_by(i => {
-    @float.Float::from_int(u32_lane(value, i).reinterpret_as_int())
+    @float.Float::from_int32(u32_lane(value, i).reinterpret_as_int())
   })
 }
 
@@ -496,7 +496,7 @@ pub fn f32x4_convert_i32x4_s(value : V128) -> V128 {
 #internal(experimental, "subject to breaking change without notice")
 #doc(hidden)
 pub fn f32x4_convert_i32x4_u(value : V128) -> V128 {
-  pack_f32x4_by(i => @float.Float::from_uint(u32_lane(value, i)))
+  pack_f32x4_by(i => @float.Float::from_uint32(u32_lane(value, i)))
 }
 
 ///|
