@@ -230,7 +230,7 @@ test "parse_bigint sliced StringView across radices" {
       @bigint.parse_bigint(pow2_zeros.exact_view(start=2, end=7), base~).to_string(),
       "0",
     )
-    let expected = -(@bigint.BigInt::from_int(base * base) + BigInt(1))
+    let expected = -(@bigint.BigInt::from_int32(base * base) + BigInt(1))
     assert_eq(
       @bigint.parse_bigint(pow2_zeros.exact_view(start=2, end=10), base~),
       expected,

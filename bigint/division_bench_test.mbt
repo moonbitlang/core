@@ -67,7 +67,7 @@ fn make_narrow_division(
     divisor_limbs * 8,
     UInt64(0x8796a5b4c3d2e1f0),
   )
-  let quotient = @bigint.BigInt::from_int(quotient)
+  let quotient = @bigint.BigInt::from_int32(quotient)
   (quotient * divisor + divisor - BigInt(1), divisor)
 }
 

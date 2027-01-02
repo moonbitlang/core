@@ -30,7 +30,7 @@
 
 ///|
 fn big(n : Int32) -> @bigint.BigInt {
-  @bigint.BigInt::from_int(n)
+  @bigint.BigInt::from_int32(n)
 }
 
 ///|

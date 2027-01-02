@@ -29,7 +29,8 @@ pub fn BigInt::equal_int(Self, Int32) -> Bool
 pub fn BigInt::equal_int64(Self, Int64) -> Bool
 pub fn BigInt::equal_uint(Self, UInt32) -> Bool
 pub fn BigInt::equal_uint64(Self, UInt64) -> Bool
-pub fn BigInt::from_int(Int32) -> Self
+#alias(from_int, pending_deprecated)
+pub fn BigInt::from_int32(Int32) -> Self
 pub fn BigInt::from_int64(Int64) -> Self
 pub fn BigInt::from_octets(BytesView, signum? : Int32) -> Self
 #deprecated

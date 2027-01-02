@@ -123,7 +123,7 @@ test "quickcheck: Int64 oracle for every operation" {
       guard cmp == x.compare(y) else { return false }
       guard a.compare_int64(y) == cmp else { return false }
       let y32 = y.to_int()
-      guard a.compare_int(y32) == a.compare(@bigint.BigInt::from_int(y32)) else {
+      guard a.compare_int(y32) == a.compare(@bigint.BigInt::from_int32(y32)) else {
         return false
       }
       let yu64 = y.reinterpret_as_uint64()

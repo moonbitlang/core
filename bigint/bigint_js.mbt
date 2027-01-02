@@ -95,17 +95,17 @@ fn BigInt::from_string_radix(str : StringView, radix : Int32) -> BigInt raise {
         guard digit_from_char(cu) is Some(digit) && digit < radix else {
           syntax_err()
         }
-        continue (acc << shift) | BigInt::from_int(digit)
+        continue (acc << shift) | BigInt::from_int32(digit)
       } nobreak {
         acc
       }
     None => {
-      let base = BigInt::from_int(radix)
+      let base = BigInt::from_int32(radix)
       for cu in digits.code_unit_iter(); acc = BigInt(0) {
         guard digit_from_char(cu) is Some(digit) && digit < radix else {
           syntax_err()
         }
-        continue acc * base + BigInt::from_int(digit)
+        continue acc * base + BigInt::from_int32(digit)
       } nobreak {
         acc
       }
@@ -316,7 +316,8 @@ pub impl Eq for BigInt with fn equal(self, other) {
 /// * `x` : The 32-bit signed integer to be converted.
 ///
 /// Returns a `BigInt` equivalent to the input integer.
-pub extern "js" fn BigInt::from_int(x : Int32) -> BigInt =
+#alias(from_int, pending_deprecated)
+pub extern "js" fn BigInt::from_int32(x : Int32) -> BigInt =
   #|(x) => BigInt(x)
 
 ///|
@@ -829,7 +830,7 @@ pub extern "js" fn BigInt::equal_uint64(self : BigInt, other : UInt64) -> Bool =
 /// Compares a `BigInt` with an `Int` and returns their relative order.
 ///
 /// Returns `-1`, `0`, or `1` across all backends (matching
-/// `self.compare(BigInt::from_int(other))`):
+/// `self.compare(BigInt::from_int32(other))`):
 ///
 /// * `-1` if `self` is less than `other`
 /// * `0` if `self` equals `other`
@@ -930,7 +931,7 @@ fn BigInt::hash_magnitude_words(self : Self, hasher : Hasher) -> Unit {
     hasher.combine(UInt(0))
     return
   }
-  for n = self * BigInt::from_int(self.signum()); n > 0; n = n >> 32 {
+  for n = self * BigInt::from_int32(self.signum()); n > 0; n = n >> 32 {
     hasher.combine(n.to_uint())
   }
 }

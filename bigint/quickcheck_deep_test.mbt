@@ -443,7 +443,7 @@ test "recursive decimal conversion at power-table boundaries" {
   // around twice and four times that exponent exercise exact divisors and the
   // zero padding on either side of every recursive split.
   for digits in ([607, 608, 609, 1215, 1216, 1217, 2432] : Array[_]) {
-    let power = @bigint.BigInt(10).pow(@bigint.BigInt::from_int(digits))
+    let power = @bigint.BigInt(10).pow(@bigint.BigInt::from_int32(digits))
     let exact = StringBuilder(capacity=digits + 1)
     exact.write_char('1')
     for _ in 0..<digits {
@@ -475,7 +475,7 @@ test "pow against iterated multiplication, modpow against reduction" {
       let m = mag_of_limbs(UInt64(0x60D5EED) + seed_u64(t), 2)
       let mut acc = @bigint.BigInt(1)
       for e in 0..<9 {
-        let eb = @bigint.BigInt::from_int(e)
+        let eb = @bigint.BigInt::from_int32(e)
         assert_eq(b.pow(eb), acc)
         // modpow result is canonical: in [0, m) even for negative bases
         assert_eq(b.pow(eb, modulus=m), (acc % m + m) % m)

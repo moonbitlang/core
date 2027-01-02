@@ -161,7 +161,8 @@ let neg_one : BigInt = { limbs: one.limbs, sign: Negative, len: 1, }
 ///   inspect(neg, content="-42")
 /// }
 /// ```
-pub fn BigInt::from_int(n : Int32) -> BigInt {
+#alias(from_int, pending_deprecated)
+pub fn BigInt::from_int32(n : Int32) -> BigInt {
   if n == 0 {
     return zero
   }
@@ -1284,12 +1285,12 @@ fn BigInt::from_string_radix(input : StringView, radix : Int32) -> BigInt raise 
       if digits.is_empty() {
         syntax_err()
       }
-      let base = BigInt::from_int(radix)
+      let base = BigInt::from_int32(radix)
       let acc = for cu in digits.code_unit_iter(); acc = zero {
         guard digit_from_char(cu) is Some(digit) && digit < radix else {
           syntax_err()
         }
-        continue acc * base + BigInt::from_int(digit)
+        continue acc * base + BigInt::from_int32(digit)
       } nobreak {
         acc
       }
@@ -2236,7 +2237,7 @@ pub fn BigInt::equal_uint64(self : BigInt, other : UInt64) -> Bool {
 /// Compares a `BigInt` with an `Int` and returns their relative order.
 ///
 /// Returns `-1`, `0`, or `1` across all backends (matching
-/// `self.compare(BigInt::from_int(other))`):
+/// `self.compare(BigInt::from_int32(other))`):
 ///
 /// * `-1` if `self` is less than `other`
 /// * `0` if `self` equals `other`
