@@ -14,6 +14,7 @@ options(
   targets: {
     "algebraic_double_js.mbt": [ "js" ],
     "algebraic_double_nonjs.mbt": [ "not", "js" ],
+    "array_literal_out_param_nonjs_wbtest.mbt": [ "not", "js" ],
     "exp_double_js.mbt": [ "js" ],
     "exp_double_nonjs.mbt": [ "not", "js" ],
     "hyperbolic_double_js.mbt": [ "js" ],
